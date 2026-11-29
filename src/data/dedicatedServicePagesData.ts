@@ -202,16 +202,16 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'Website Design & Development',
   hero: {
     eyebrow: '01 · Website Design & Development',
-    headline: 'Custom websites engineered for clarity, speed, and full client ownership.',
+    headline: 'Custom websites engineered for clarity, speed, and full ownership.',
     description:
-      'Bespoke WordPress block builds and React or Next.js platforms for UK businesses—built clean without page-builder clutter or agency lock-in.',
+      'Bespoke WordPress block builds and React or Next.js platforms—built lean without page-builder bloat.',
     primaryCtaLabel: 'Book a Consultation',
     secondaryCtaLabel: 'Explore What We Build',
     secondaryCtaTargetId: 'service-intro',
-    imageUrl: '/src/assets/images/service_web_design_studio_1795466283235.webp',
+    imageUrl: '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
     imageAlt:
-      'WPCarePoint digital architecture studio showing wireframe schematics and design specification',
-    imageCaption: 'Tailored UK business web platforms · Clean WordPress & TypeScript architecture',
+      'Laptop and smartphone displaying a custom responsive UK agency website engineered in WPCarePoint coastal teal palette',
+    imageCaption: 'Tailored UK business web platforms · WordPress & TypeScript architecture',
     standards: [
       { label: 'Core Platforms', value: 'WordPress · React · Next.js' },
       { label: 'Design Standard', value: 'WCAG 2.2 AA & Mobile-First' },
@@ -232,27 +232,26 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Approach to Modern Web Builds',
     title: 'Web platforms shaped around how UK teams actually publish and grow.',
     paragraphs: [
-      'Many business websites look clean on the surface but slow down underneath—weighed down by multipurpose themes, heavy page builders, and conflicting plugins that break on routine updates.',
-      'We engineer websites cleanly from the ground up. Where your team publishes content regularly, we build lightweight WordPress Gutenberg block themes. Where custom workflows or portals are required, we develop with React, Next.js, and TypeScript.',
-      'Every project is scoped in writing before build, tested on isolated staging, and handed over under your own UK domain registrar and hosting accounts.',
+      'Many business sites slow down beneath multipurpose themes, heavy page builders, and conflicting plugins that break on routine updates.',
+      'We build lean WordPress Gutenberg themes for teams publishing regularly, and React or Next.js platforms when custom portals or logic are required—tested on staging and owned outright by your company.',
     ],
     asideEyebrow: 'Built for Long-Term Stewardship',
-    asideTitle: 'What stays consistent across every WPCarePoint build',
+    asideTitle: 'Consistent standards on every build',
     asidePoints: [
       {
         title: 'Clean Semantic HTML & Hierarchy',
         detail:
-          'Logical headings, clean CSS architecture, and fast-rendering templates built for readability across Google UK and AI search tools.',
+          'Logical headings and fast-rendering templates built for Google UK and AI search.',
       },
       {
         title: 'Unrestricted Editorial Control',
         detail:
-          'Update pages, service descriptions, imagery, and navigation cleanly without paying developer retainers for routine text edits.',
+          'Edit pages, copy, and imagery cleanly without developer retainers for routine updates.',
       },
       {
         title: 'Zero Proprietary Lock-In',
         detail:
-          'Domains, source repositories, themes, and hosting remain registered cleanly in your company name.',
+          'Domains, repositories, themes, and hosting stay registered in your company name.',
       },
     ],
   },
@@ -559,15 +558,15 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'WordPress Speed Optimisation',
   hero: {
     eyebrow: 'WordPress Performance Engineering · UK',
-    headline: 'WordPress speed optimisation driven by real diagnostics, not guesswork plugins.',
+    headline: 'WordPress speed optimisation driven by real diagnostics.',
     description:
-      'Slow pages cost enquiries across UK mobile networks. We trace the root causes inside your theme, plugins, media, database, and hosting—and resolve them safely on staging.',
+      'We trace genuine slowdowns across your theme, plugins, media, database, and UK hosting—fixing bottlenecks safely on staging.',
     primaryCtaLabel: 'Book a Speed Consultation',
     secondaryCtaLabel: 'Why Speed Matters',
     secondaryCtaTargetId: 'why-speed-matters',
-    imageUrl: '/src/assets/images/wordpress_speed_engineering_1795466283304.webp',
+    imageUrl: '/src/assets/images/wp_speed_analytics_1795994146824.jpg',
     imageAlt:
-      'Minimalist architectural engineering components representing streamlined WordPress caching and load speed optimisation',
+      'Studio monitor displaying Web Performance Dashboard with Core Web Vitals, waterfall charts, and LCP/CLS telemetry',
     imageCaption: 'Staging-tested speed engineering · Safe for business sites & WooCommerce',
     standards: [
       { label: 'Core Web Vitals', value: 'LCP · INP · CLS Focus' },
@@ -587,29 +586,28 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'why-speed-matters',
     eyebrow: 'Why WordPress Website Speed Matters',
-    title: 'Fast loading keeps mobile visitors engaged and reduces wasted acquisition spend.',
+    title: 'Fast loading keeps mobile visitors engaged and protects conversions.',
     paragraphs: [
-      'Speed problems usually show up before any audit report: product pages hesitate, menus stutter on 4G connections, or checkouts feel sluggish during busy trading hours.',
-      'Stacking extra caching plugins rarely fixes the root cause—and often breaks forms or WooCommerce baskets. Effective performance work starts by measuring what is actually delaying the browser and server.',
-      'We document every finding in plain British English so you know what slowed the site down, what changes stay safe for dynamic routes, and whether the bottleneck sits inside WordPress or hosting.',
+      'Stacking extra caching plugins rarely fixes slow TTFB, uncropped images, or autoloaded SQL bloat—and often breaks forms or WooCommerce baskets.',
+      'We profile what actually delays your pages on UK mobile connections, apply clean fixes on staging, and document every change in plain English.',
     ],
     asideEyebrow: 'Honest Engineering Standards',
-    asideTitle: 'Measured progress without inflated promises',
+    asideTitle: 'Measured progress without artificial score tricks',
     asidePoints: [
       {
-        title: 'No Artificial Score Tricks',
+        title: 'No Brittle Script-Delay Hacks',
         detail:
-          'We never use brittle script-delaying hacks that trick automated grading tools while breaking menus, analytics consent, or real visitor interactions.',
+          'We never break menus, consent banners, or real UX just to game synthetic lab scores.',
       },
       {
         title: 'Plain-English Diagnostics',
         detail:
-          'Before modifying live settings, we show whether slowdowns stem from heavy images, page builders, bloated plugins, or high server Time to First Byte.',
+          'We pinpoint whether delays stem from oversized media, plugins, or server TTFB.',
       },
       {
         title: 'Realistic Outcomes',
         detail:
-          'Search rankings and live load timings depend on third-party tags, hosting capacity, and competition—so we report verifiable technical improvements rather than fabricated guarantees.',
+          'Verifiable technical speed gains reported transparently without fabricated guarantees.',
       },
     ],
   },
@@ -918,16 +916,16 @@ export const ECOMMERCE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'eCommerce & WooCommerce Development',
   hero: {
     eyebrow: '02 · eCommerce & WooCommerce Development',
-    headline: 'UK online stores built for fast mobile checkouts, VAT clarity, and clean scale.',
+    headline: 'UK online stores built for fast checkouts, VAT clarity, and scale.',
     description:
-      'Reliable WooCommerce and custom storefronts built around GBP (£), UK VAT logic, Stripe 3D Secure checkouts, and maintainable stock operations.',
+      'WooCommerce and custom storefronts built around GBP (£), UK VAT logic, Stripe 3D Secure checkouts, and clean stock control.',
     primaryCtaLabel: 'Book a Store Consultation',
     secondaryCtaLabel: 'Explore eCommerce Architecture',
     secondaryCtaTargetId: 'service-intro',
-    imageUrl: '/src/assets/images/service_ecommerce_studio_1795468677049.webp',
+    imageUrl: '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
     imageAlt:
-      'Clean UK eCommerce storefront wireframe on tablet paired with coastal teal parcel geometry on limestone',
-    imageCaption: 'WooCommerce HPOS & bespoke retail builds · Engineered for UK commerce operations',
+      'Laptop and tablet displaying a clean UK WooCommerce retail store and GBP checkout basket screen',
+    imageCaption: 'WooCommerce HPOS & bespoke retail builds · Engineered for UK commerce',
     standards: [
       { label: 'Core Stack', value: 'WooCommerce HPOS · Next.js' },
       { label: 'UK Tax & Currency', value: 'GBP (£) & UK VAT Ready' },
@@ -946,11 +944,10 @@ export const ECOMMERCE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Introduction to eCommerce Development',
-    title: 'Online stores engineered for real buyers, clean stock data, and dependable fulfilment.',
+    title: 'Online stores engineered for mobile buyers and dependable fulfilment.',
     paragraphs: [
-      'A reliable UK online store needs more than an off-the-shelf retail theme. Slow category filters, unclear delivery bands, heavy checkout scripts, and conflicting extensions steadily erode conversion.',
-      'We build WooCommerce stores using lean custom theme code and High-Performance Order Storage (HPOS)—alongside bespoke JavaScript or headless storefronts when specialist trade workflows require it.',
-      'From product variations and UK VAT rules to optional Stripe, Xero, HubSpot, or courier shipping integrations, every shop is scoped around your exact fulfilment operations.',
+      'We build lean WooCommerce stores using custom theme templates and High-Performance Order Storage (HPOS)—plus custom storefronts when trade rules require it.',
+      'From GBP VAT rules and postage zones to optional Stripe, Xero, or HubSpot integrations, every store is scoped cleanly around your actual fulfilment workflow.',
     ],
     asideEyebrow: 'Built for UK Retail Operations',
     asideTitle: 'Practical fundamentals in every store build',
@@ -958,17 +955,17 @@ export const ECOMMERCE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
       {
         title: 'Clean Catalogue & Order Data',
         detail:
-          'Thoughtful SKU hierarchies, category navigation, and WooCommerce HPOS indexing keep back-office order searching snappy as sales grow.',
+          'Thoughtful SKU structure and WooCommerce HPOS indexing keep order management snappy.',
       },
       {
         title: 'Frictionless Mobile Purchasing',
         detail:
-          'Streamlined basket drawers, express wallet readiness, and uncluttered address fields tuned specifically for UK phone screens.',
+          'Streamlined basket drawers, express wallets, and clean UK address fields.',
       },
       {
-        title: 'Scoped Integrations Without Bloat',
+        title: 'Scoped Integrations Only',
         detail:
-          'Third-party links such as accounting, CRM, or shipping tools are scoped explicitly per brief rather than stacking unused add-on extensions.',
+          'Accounting, CRM, and courier links scoped explicitly—no heavy plugin bloat.',
       },
     ],
   },
@@ -1276,16 +1273,16 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'AI & Business Automation',
   hero: {
     eyebrow: '03 · AI & Business Process Automation',
-    headline: 'Practical workflows connecting your website, CRM, and operations—with human oversight.',
+    headline: 'Practical workflows connecting your site, CRM, and operations.',
     description:
-      'Eliminate manual copy-pasting and repetitive admin using reliable APIs and scoped AI workflows built around UK GDPR data limits and human sign-off.',
+      'Cut manual copy-pasting using reliable APIs and scoped AI workflows built around UK GDPR limits and human sign-off.',
     primaryCtaLabel: 'Request Automation Consultation',
     secondaryCtaLabel: 'How We Approach Automation',
     secondaryCtaTargetId: 'service-intro',
-    imageUrl: '/src/assets/images/service_ai_workflow_1795541283281.webp',
+    imageUrl: '/src/assets/images/ai_automation_desk_1795994146398.jpg',
     imageAlt:
-      'Modular frosted glass nodes and brushed coastal teal metallic routing blocks representing structured workflow engineering',
-    imageCaption: 'Structured API pipelines · Scoped AI assistance with mandatory human checkpoints',
+      'WPCarePoint Surrey team reviewing automated CRM workflow architecture and API diagrams on laptops',
+    imageCaption: 'Structured API pipelines · Scoped AI assistance with human checkpoints',
     standards: [
       { label: 'Core Focus', value: 'APIs · CRM · Task Automation' },
       { label: 'Governance Model', value: 'Human Approval Checkpoints' },
@@ -1304,29 +1301,28 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Introduction to Practical Business Automation',
-    title: 'Useful automation begins with clear business workflows—not AI hype.',
+    title: 'Useful automation begins with clear workflows—not AI hype.',
     paragraphs: [
-      'Growing teams lose hours each week to predictable tasks: copying website leads into spreadsheets or CRMs, formatting recurring digests, answering repeat triage queries, or reconciling records between tools.',
-      'Before introducing any AI model, we handle what works best through clean APIs, webhooks, and validation rules. Where language intelligence genuinely helps—triaging inbound briefs or summarising reference docs—we keep outputs grounded and verifiable.',
-      'We never advise letting autonomous AI send unchecked client replies or edit live databases unsupervised. Critical actions stay behind clear human approval checkpoints.',
+      'Before introducing any AI model, we automate repeatable data handoffs cleanly via deterministic APIs, webhooks, and validation rules.',
+      'Where language AI adds value—such as enquiry triage or draft summaries—outputs stay grounded and gated behind explicit staff approval.',
     ],
     asideEyebrow: 'Responsible Automation Principles',
     asideTitle: 'Why structured governance beats unchecked autonomy',
     asidePoints: [
       {
-        title: 'Deterministic Rules First, AI Where Helpful',
+        title: 'Deterministic Rules First',
         detail:
-          'Standard data syncs and validation run via deterministic code; AI models are applied selectively for triage, summarisation, and draft preparation.',
+          'Core syncs run via reliable API code; AI assists selectively with triage and drafting.',
       },
       {
-        title: 'Human Approval Before External Action',
+        title: 'Human Approval Gates',
         detail:
-          'Customer replies, quotes, invoices, or live website edits are drafted for team review rather than auto-sent blindly.',
+          'Customer replies, quotes, and live database changes stay behind staff sign-off.',
       },
       {
-        title: 'Clear Failure Handling & Logs',
+        title: 'Clear Failure Logs',
         detail:
-          'Every API sync records timestamps, statuses, and readable alerts so your team spots and recovers from third-party outages quickly.',
+          'Every API sync records readable statuses and failure alerts for rapid recovery.',
       },
     ],
   },
@@ -1633,16 +1629,16 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'Website Care & Technical Support',
   hero: {
     eyebrow: '04 · Website Care & Technical Support',
-    headline: 'Proactive website care keeping WordPress updated, backed up, and protected.',
+    headline: 'Proactive website care keeping WordPress updated and protected.',
     description:
-      'Staging-tested updates, encrypted off-site backups, hacked-site and malware cleanup triage, plus urgent troubleshooting and standalone WordPress Quick Fixes.',
+      'Staging-tested updates, encrypted off-site backups, malware cleanup triage, plus one-off WordPress Quick Fixes.',
     primaryCtaLabel: 'Book a Care Consultation',
     secondaryCtaLabel: 'View Care Tiers',
     secondaryCtaTargetId: 'care-plan-tiers',
-    imageUrl: '/src/assets/images/service_website_care_1795468678272.webp',
+    imageUrl: '/src/assets/images/wp_care_support_desk_1795994146455.jpg',
     imageAlt:
-      'Brushed steel and deep coastal teal protective vault block on pale travertine representing website backup and security stewardship',
-    imageCaption: 'Staging-first updates · Encrypted UK/EEA backups · Direct engineering support',
+      'Developer workstation showing WordPress staging dashboard, automated cloud backup checks, and clean code maintenance',
+    imageCaption: 'Staging-first updates · Encrypted off-site backups · Direct email support',
     standards: [
       { label: 'Update Workflow', value: 'Tested on Staging First' },
       { label: 'Backup Discipline', value: 'Encrypted Off-Site Copies' },
@@ -1662,29 +1658,28 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Why Ongoing Website Maintenance Matters',
-    title: 'Preventing quiet WordPress decay costs far less than recovering a broken site.',
+    title: 'Preventing WordPress decay costs far less than emergency recovery.',
     paragraphs: [
-      'A healthy WordPress or WooCommerce site relies on coordinated layers—WordPress core, PHP versions, SSL, themes, and third-party plugins. Left unattended, outdated components invite malware or break silently after automated host updates.',
-      'Clicking "Update All" straight on a live site without backups or staging checks frequently breaks contact forms, styling, or checkout flows mid-week.',
-      'WPCarePoint runs updates in staging first, maintains independent encrypted off-site backups, watches uptime, and provides direct written diagnosis whenever errors or urgent security issues surface.',
+      'Blind "Update All" clicks on live sites often break forms, styling, or checkouts mid-week.',
+      'We test updates on staging first, maintain independent encrypted off-site backups, monitor uptime, and handle standalone bug or security triage by email.',
     ],
     asideEyebrow: 'Honest Stewardship Standard',
-    asideTitle: 'Clear terms without invented SLAs or locked contracts',
+    asideTitle: 'Clear terms without invented SLA gimmicks',
     asidePoints: [
       {
         title: 'No Arbitrary Response Promises',
         detail:
-          'We never publish fabricated "24/7" or "<30 minute" marketing claims. Actual support hours and scope boundaries are agreed transparently in writing.',
+          'Support hours and scope boundaries are confirmed transparently in writing—never invented "24/7" claims.',
       },
       {
-        title: 'Tailored Scoping Over Blanket Pricing',
+        title: 'Fair Scope-Led Pricing',
         detail:
-          'A simple brochure website and a multi-gateway WooCommerce store carry very different backup and regression needs—every tier is scoped fairly.',
+          'Brochure sites and active WooCommerce shops receive tailored backup and testing schedules.',
       },
       {
-        title: 'Emergency Help Subject to Availability',
+        title: 'Emergency Help by Availability',
         detail:
-          'Urgent error diagnosis or malware cleanup requests are assessed promptly by email at contact@wpcarepoint.co.uk based on verified engineering capacity.',
+          'Urgent faults or malware requests are assessed directly via contact@wpcarepoint.co.uk.',
       },
     ],
   },
@@ -2050,15 +2045,15 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'SEO & AI Search Optimisation',
   hero: {
     eyebrow: '05 · SEO & AI Search Optimisation',
-    headline: 'Search visibility built for Google UK crawlers, real visitors, and AI assistants.',
+    headline: 'Search clarity built for Google UK crawlers and AI assistants.',
     description:
-      'Technical SEO, validated Schema.org data, Search Experience Optimisation (SXO), and practical AIO / GEO clarity—without artificial ranking promises.',
+      'Technical SEO, validated Schema.org data, Search Experience (SXO), and AIO / GEO clarity—with zero fabricated ranking guarantees.',
     primaryCtaLabel: 'Request Search Audit Scope',
     secondaryCtaLabel: 'SEO, AIO, GEO & SXO Explained',
     secondaryCtaTargetId: 'service-intro',
-    imageUrl: '/src/assets/images/service_ai_search_1795541283476.webp',
+    imageUrl: '/src/assets/images/wp_speed_analytics_1795994146824.jpg',
     imageAlt:
-      'Optical glass prism over layered archival index sheets casting crisp coastal teal geometry on limestone',
+      'Wide display showing technical search performance waterfall, Core Web Vitals metrics, and organic visibility telemetry',
     imageCaption: 'Technical SEO · Schema.org entity clarity · AIO & GEO readiness',
     standards: [
       { label: 'Core Foundations', value: 'Technical SEO & Crawlability' },
@@ -2078,11 +2073,10 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Introduction to Modern Search Visibility',
-    title: 'Clear architecture helps both classic search engines and AI systems read your business accurately.',
+    title: 'Clear architecture helps both classic search engines and AI systems read your business.',
     paragraphs: [
-      'Search engines and generative AI assistants (ChatGPT, Gemini, Perplexity, Claude) rely on overlapping engineering fundamentals: accessible HTML without script blockers, verifiable entity facts, clean internal linking, and unambiguous canonical URLs.',
-      'Rebranding thin copywriting as "AI SEO" or promising guaranteed #1 positions misleads clients. Rankings and AI citations depend on competition, domain authority, query phrasing, and external retrieval behaviour.',
-      'We focus strictly on what engineering controls cleanly: technical crawlability, Schema.org structured data, concise British English copy, fast Core Web Vitals, and clean URL governance.',
+      'Search crawlers and AI tools (ChatGPT, Gemini, Perplexity, Claude) rely on accessible HTML, verified Schema entities, clean internal linking, and unambiguous canonicals.',
+      'We focus strictly on what engineering controls: crawl hygiene, Schema.org JSON-LD, concise British English copy, fast Core Web Vitals, and single-hop 301 governance.',
     ],
     asideEyebrow: 'Terminology Explained Plainly',
     asideTitle: 'How Technical SEO, SXO, AIO, and GEO work together',
@@ -2090,17 +2084,17 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
       {
         title: 'Technical & On-Page SEO',
         detail:
-          'Making sure Googlebot can crawl, render, canonicalise, and index important UK commercial pages efficiently without dead 404 loops or duplicate tags.',
+          'Clean crawling, rendering, canonicals, and indexation without 404 loops or duplicate tags.',
       },
       {
-        title: 'SXO (Search Experience Optimisation)',
+        title: 'SXO (Search Experience)',
         detail:
-          'Matching the landing page layout, reading clarity, mobile speed, and conversion paths to what a searcher genuinely came to evaluate.',
+          'Matching page clarity, speed, and enquiry flows to real searcher intent.',
       },
       {
-        title: 'AIO & GEO (AI & Generative Search)',
+        title: 'AIO & GEO (AI Search)',
         detail:
-          'Structuring unambiguous brand, service, location, and FAQ entities using Schema.org and plain-English factual answers easy for AI retrieval systems to parse accurately.',
+          'Unambiguous brand, service, and FAQ entities formatted clearly via Schema.org.',
       },
     ],
   },

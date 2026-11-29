@@ -27,7 +27,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
       url: 'https://wpcarepoint.co.uk/',
       email: BRAND_INFO.email,
       image:
-        'https://wpcarepoint.co.uk/src/assets/images/hero_wpcarepoint_studio_1795464512427.jpg',
+        'https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg',
       address: {
         '@type': 'PostalAddress',
         streetAddress: 'Robert Denholm House, Bletchingley Road',

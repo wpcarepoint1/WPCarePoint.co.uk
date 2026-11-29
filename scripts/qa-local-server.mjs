@@ -491,6 +491,7 @@ async function runPlaywrightChecks() {
     );
     const menuBtn = mobilePage.getByRole('button', { name: /Open navigation menu/i });
     await menuBtn.click();
+    await mobilePage.locator('nav[aria-label="Mobile Navigation"] a[href="/"]').waitFor({ state: 'visible' });
     await mobilePage.getByRole('link', { name: /About/i }).first().waitFor({ state: 'visible' });
     await mobileCtx.close();
 
@@ -498,6 +499,7 @@ async function runPlaywrightChecks() {
     const perfCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const perfPage = await perfCtx.newPage();
     await perfPage.goto(`${BASE_URL}/contact/`, { waitUntil: 'load' });
+    await perfPage.locator('nav[aria-label="Primary Navigation"] a[href="/"]').waitFor({ state: 'visible' });
     const contactChunks = await perfPage.evaluate(() =>
       performance
         .getEntriesByType('resource')
@@ -527,7 +529,7 @@ async function runPlaywrightChecks() {
     );
     assert(fontLinksCount <= 1, `Expected <=1 Google Fonts stylesheet request, got ${fontLinksCount}`);
 
-    // Confirm on-demand route chunk loads when navigating client-side from /contact/ -> /about/
+    // Confirm on-demand route chunk loads when navigating client-side from /contact/ -> /about/ -> / (Home nav link)
     await perfPage.locator('header a[href="/about/"]').first().click();
     await perfPage.waitForURL('**/about/');
     await perfPage.waitForTimeout(250);
@@ -541,6 +543,9 @@ async function runPlaywrightChecks() {
       afterNavChunks.some((n) => n.includes('AboutPageView')),
       `Expected AboutPageView chunk to load on navigation to /about/`
     );
+    await perfPage.locator('nav[aria-label="Primary Navigation"] a[href="/"]').click();
+    await perfPage.waitForURL(`${BASE_URL}/`);
+    await perfPage.waitForSelector('#main-content h1');
     await perfCtx.close();
 
     await interactiveCtx.close();

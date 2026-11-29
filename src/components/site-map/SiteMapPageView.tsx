@@ -239,7 +239,7 @@ export function SiteMapPageView({
               <div
                 key={std.label}
                 style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
-                className="wpc-hero-stagger space-y-1.5 pb-3 border-b border-transparent hover:border-[#00749c]/35 transition-colors"
+                className="wpc-hero-stagger wpc-ledger-row space-y-1.5 pb-3.5 border-b border-[#e9eff2] transition-colors"
               >
                 <p className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#5a6570]">
                   {std.label}

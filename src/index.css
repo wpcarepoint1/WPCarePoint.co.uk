@@ -78,12 +78,12 @@
   --selection-bg: #00749c;
   --selection-text: #ffffff;
 
-  /* Task 2.17 Reusable Motion System Tokens */
-  --wpc-dur-fast: 160ms;
+  /* Task 2.17+ Modern Reusable Motion System Tokens */
+  --wpc-dur-fast: 170ms;
   --wpc-dur-base: 260ms;
-  --wpc-dur-reveal: 540ms;
-  --wpc-dur-hero: 620ms;
-  --wpc-stagger: 65ms;
+  --wpc-dur-reveal: 480ms;
+  --wpc-dur-hero: 580ms;
+  --wpc-stagger: 45ms;
   --wpc-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --wpc-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --wpc-ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
@@ -140,8 +140,10 @@
   background-size: 64px 64px;
 }
 
-/* Studio card elevation & smooth border/shadow response */
+/* Studio card elevation, border precision & subtle diagonal light sweep */
 .wpc-studio-card {
+  position: relative;
+  overflow: hidden;
   transition:
     border-color var(--wpc-dur-base) var(--wpc-ease-out-expo),
     background-color var(--wpc-dur-base) var(--wpc-ease-out-expo),
@@ -149,10 +151,139 @@
     transform var(--wpc-dur-base) var(--wpc-ease-out-expo);
 }
 
+.wpc-studio-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(0, 178, 212, 0.08) 50%,
+    transparent 65%
+  );
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 640ms var(--wpc-ease-out-expo);
+  z-index: 0;
+}
+
+.wpc-studio-card > * {
+  position: relative;
+  z-index: 1;
+}
+
 .wpc-studio-card:hover,
 .wpc-studio-card:focus-within {
-  box-shadow: 0 18px 36px -20px rgba(0, 59, 79, 0.18);
+  box-shadow: 0 22px 44px -22px rgba(0, 59, 79, 0.2);
   transform: translate3d(0, -3px, 0);
+}
+
+.wpc-studio-card:hover::before,
+.wpc-studio-card:focus-within::before {
+  transform: translate3d(120%, 0, 0);
+}
+
+/* Luminous compositor sheen on primary & onDark buttons */
+.wpc-btn-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.wpc-btn-shine::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 85%
+  );
+  transform: translate3d(-160%, 0, 0);
+  transition: transform 560ms var(--wpc-ease-out-expo);
+  z-index: 0;
+}
+
+.wpc-btn-shine:hover::after,
+.wpc-btn-shine:focus-visible::after {
+  transform: translate3d(280%, 0, 0);
+}
+
+.wpc-btn-shine > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Editorial ledger row hover accent hairline */
+.wpc-ledger-row {
+  position: relative;
+}
+
+.wpc-ledger-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--wpc-primary), var(--wpc-hover));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--wpc-dur-base) var(--wpc-ease-out-expo);
+  pointer-events: none;
+}
+
+.wpc-ledger-row:hover::after,
+.wpc-ledger-row:focus-within::after {
+  transform: scaleX(1);
+}
+
+/* Kinetic architectural capabilities ticker */
+@keyframes wpc-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.wpc-marquee-wrap {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+}
+
+.wpc-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: wpc-marquee 34s linear infinite;
+}
+
+.wpc-marquee-wrap:hover .wpc-marquee-track,
+.wpc-marquee-wrap:focus-within .wpc-marquee-track {
+  animation-play-state: paused;
 }
 
 /* Header floating rail & scroll state */
@@ -177,9 +308,9 @@
 }
 
 .wpc-header-rail[data-scrolled="true"] {
-  background-color: rgba(255, 255, 255, 0.98);
+  background-color: rgba(255, 255, 255, 0.96);
   border-color: #c5d6df;
-  box-shadow: 0 18px 38px -18px rgba(0, 59, 79, 0.24);
+  box-shadow: 0 20px 42px -18px rgba(0, 59, 79, 0.24);
 }
 
 /* Animated nav link underline (compositor transform scaleX only) */
@@ -268,7 +399,7 @@
 
 .wpc-drawer-item {
   animation: wpc-fade-in var(--wpc-dur-reveal) var(--wpc-ease-out-expo) both;
-  animation-delay: calc(var(--wpc-stagger-index, 0) * 28ms);
+  animation-delay: calc(var(--wpc-stagger-index, 0) * 26ms);
 }
 
 /* Compositor-only route, tab, hero, and media animations */
@@ -325,6 +456,17 @@
   }
 }
 
+@keyframes wpc-panel-item-in {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes wpc-float-slow {
   0%, 100% {
     transform: translate3d(0, 0, 0);
@@ -361,6 +503,11 @@
 
 .wpc-panel-enter {
   animation: wpc-panel-switch var(--wpc-dur-base) var(--wpc-ease-out-expo) both;
+}
+
+.wpc-panel-item {
+  animation: wpc-panel-item-in var(--wpc-dur-reveal) var(--wpc-ease-out-expo) both;
+  animation-delay: calc(var(--wpc-item-index, 0) * 38ms);
 }
 
 /* Main H1 never uses opacity:0 so SEO & LCP remain instant */
@@ -441,7 +588,7 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-stagger-child {
   transform: translate3d(0, 0, 0);
 }
 
-/* Eyebrow rule & process connecting line animations */
+/* Eyebrow rule & process connecting line + node markers */
 .wpc-rule-draw {
   transform-origin: left center;
 }
@@ -465,7 +612,25 @@ html.wpc-motion-ready .wpc-reveal[data-visible="false"] .wpc-process-line {
 
 html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-process-line {
   transform: scaleX(1);
-  transition: transform 760ms var(--wpc-ease-out-expo) 140ms;
+  transition: transform 720ms var(--wpc-ease-out-expo) 120ms;
+}
+
+.wpc-process-node {
+  transform: scale(1);
+}
+
+html.wpc-motion-ready .wpc-reveal[data-visible="false"] .wpc-process-node {
+  transform: scale(0.35);
+  opacity: 0.35;
+}
+
+html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-process-node {
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    transform 420ms var(--wpc-ease-spring),
+    opacity 320ms var(--wpc-ease-standard);
+  transition-delay: calc(140ms + var(--wpc-stagger-index, 0) * 90ms);
 }
 
 /* Lightweight compositor image reveal inside cards */
@@ -519,6 +684,7 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-header-rail,
   .wpc-route-enter,
   .wpc-panel-enter,
+  .wpc-panel-item,
   .wpc-hero-h1,
   .wpc-hero-stagger,
   .wpc-hero-visual,
@@ -531,13 +697,37 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-stagger-child,
   .wpc-rule-draw,
   .wpc-process-line,
+  .wpc-process-node,
   .wpc-media-reveal,
-  .wpc-studio-card {
+  .wpc-studio-card,
+  .wpc-btn-shine,
+  .wpc-ledger-row,
+  .wpc-marquee-track {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
     will-change: auto !important;
+  }
+
+  .wpc-marquee-wrap {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .wpc-marquee-track {
+    width: 100%;
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .wpc-marquee-clone {
+    display: none;
+  }
+
+  .wpc-studio-card::before,
+  .wpc-btn-shine::after {
+    display: none !important;
   }
 
   .wpc-dropdown-panel[data-open="false"] {

@@ -178,7 +178,7 @@ export function ServicePageHero({
                   />
                 )}
               </div>
-              <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#6c757d]">
+              <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
                 {page.hero.imageCaption}
               </figcaption>
             </figure>
@@ -191,7 +191,7 @@ export function ServicePageHero({
             <div
               key={item.label}
               style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
-              className="wpc-hero-stagger pb-3 border-b border-transparent hover:border-[#00749c]/35 transition-colors"
+              className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
             >
               <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
                 {item.label}

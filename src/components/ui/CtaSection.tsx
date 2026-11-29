@@ -19,8 +19,8 @@ interface CtaSectionProps {
 export function CtaSection({
   id = 'contact',
   eyebrow = 'Book a Consultation',
-  headline = 'Plan your website, store, or care agreement directly by email.',
-  description = 'Share your website URL, commercial priorities, or WordPress issue with engineering at contact@wpcarepoint.co.uk. Every enquiry is reviewed in writing—no automated queues or call centres.',
+  headline = 'Start a scoping enquiry directly by email.',
+  description = 'Send your website URL, objectives, or technical issue to contact@wpcarepoint.co.uk for a clear written reply.',
   mailtoSubject = 'WPCarePoint Consultation & Project Scoping',
   primaryButtonLabel = 'Email contact@wpcarepoint.co.uk',
   contactRouteHref,
@@ -176,7 +176,7 @@ export function CtaSection({
           </StaggerItem>
 
           <StaggerItem index={1} className="lg:col-span-5">
-            <aside className="rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.06] hover:border-[#00b2d4]/40 transition-all duration-200 backdrop-blur-xs p-7 sm:p-8 space-y-6">
+            <aside className="rounded-2xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] hover:border-[#00b2d4]/45 hover:-translate-y-0.5 transition-all duration-200 backdrop-blur-md p-7 sm:p-8 space-y-6 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.45)]">
               <div>
                 <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#00b2d4]">
                   Official Contact Channel

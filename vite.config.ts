@@ -67,7 +67,7 @@ function buildHomePrerenderBody(): string {
         <header><a href="/">WPCarePoint</a> · <a href="/contact/">Contact</a></header>
         <section>
           <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
-          <p>WPCarePoint is a UK ${escapeHtml(BRAND_INFO.positioning)} delivering bespoke websites, WooCommerce stores, AI workflow automation, structured website care, and SEO &amp; AI search optimisation.</p>
+          <p>WPCarePoint is a Surrey-based UK digital engineering studio delivering bespoke websites, WooCommerce stores, AI workflow automation, structured website care, and SEO &amp; AI search optimisation.</p>
           <p>United Kingdom: ${escapeHtml(BRAND_INFO.address)} · Email: ${escapeHtml(BRAND_INFO.email)}</p>
         </section>
         <section>
@@ -980,7 +980,7 @@ export default defineConfig(({command}) => {
           const homeHtml = homePreloaded
             .replace(
               '</head>',
-              '    <link rel="preload" as="image" href="/src/assets/images/hero_wpcarepoint_studio_1795464512427.webp" fetchpriority="high" />\n  </head>'
+              '    <link rel="preload" as="image" href="/src/assets/images/hero_wp_studio_1795994143557.jpg" fetchpriority="high" />\n    <link rel="preload" as="image" href="/src/assets/images/wp_architecture_ui_1795994147316.jpg" />\n    <link rel="preload" as="image" href="/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg" />\n  </head>'
             )
             .replace(
               '<div id="root"></div>',

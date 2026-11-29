@@ -33,10 +33,10 @@ export const ABOUT_PAGE_DATA = {
   eyebrow: 'About WPCarePoint · Surrey, United Kingdom',
   headline: 'Practical UK web engineering rooted in clarity and client ownership.',
   description:
-    'A Surrey-based WordPress, WooCommerce, Next.js, and AI solutions agency helping British organisations build fast, dependable digital assets they genuinely own.',
-  heroImageUrl: '/src/assets/images/about_studio_craft_1795678351505.webp',
+    'A Surrey-based WordPress, WooCommerce, Next.js, and AI agency helping British organisations build fast sites they genuinely own.',
+  heroImageUrl: '/src/assets/images/ai_automation_desk_1795994146398.jpg',
   heroImageAlt:
-    'WPCarePoint engineering studio desk with open coastal teal architectural sketchbook, fountain pen, and precision compass',
+    'Two WPCarePoint UK engineers collaborating over web workflow architecture in our Surrey studio',
   heroImageCaption:
     'Nutfield, Surrey · Practical engineering craft built around client ownership',
   standards: [
@@ -50,116 +50,109 @@ export const ABOUT_PAGE_DATA = {
     eyebrow: 'Our Story & Purpose',
     title: 'Focused digital craft built for day-to-day operational reliability.',
     paragraphs: [
-      'WPCarePoint started with a straightforward goal: keeping WordPress websites fast, clean, and reliable in daily operation rather than patching over fragile page builders.',
-      'As client needs grew, our work expanded into WooCommerce retail, React and Next.js web builds, API workflow automation, and Technical SEO / AI Search—guided by the same disciplined engineering standards.',
-      'From Nutfield, Surrey (RH1 4HW), we work remotely with UK businesses that prefer candid technical advice, clean handovers, and direct written scoping over agency layers.',
+      'WPCarePoint started with a straightforward goal: keeping WordPress websites fast, clean, and reliable rather than patching over fragile page builders.',
+      'From Nutfield, Surrey (RH1 4HW), we deliver custom WordPress, WooCommerce, Next.js, API automation, and Technical SEO across the UK with direct written scoping.',
     ],
     summaryCard: {
       eyebrow: 'Agency Positioning',
       title: 'WordPress Core · Hybrid Digital Capability',
       points: [
-        'Deep specialisation in custom WordPress block builds, speed diagnostics, and technical stewardship',
-        'WooCommerce online retail engineering built around GBP (£), UK VAT, and Stripe SCA',
-        'Modern React, Next.js, and TypeScript builds where custom application control is needed',
-        'Human-supervised AI workflows, API integrations, and Technical SEO / AI Search readiness',
+        'Custom WordPress block builds, speed tuning & care',
+        'WooCommerce retail built around GBP (£), VAT & Stripe SCA',
+        'React, Next.js & TypeScript for bespoke applications',
+        'Human-supervised AI workflows, APIs & Technical SEO',
       ],
     },
   },
   whatWeDoSection: {
     id: 'what-we-do',
     eyebrow: 'What We Do',
-    title: 'Five connected capabilities engineered to work cleanly together.',
+    title: 'Five connected capabilities engineered cleanly together.',
     description:
-      'Every discipline supports the others—from initial design and storefront reliability to automation, ongoing care, and search visibility.',
+      'From initial build and online checkout reliability to automation, ongoing care, and search visibility.',
     tracks: CORE_SERVICE_TRACKS,
   },
   approachSection: {
     id: 'our-approach',
     eyebrow: 'Our Approach',
-    title: 'A disciplined five-step way of working on every engagement.',
+    title: 'Five clear steps on every engagement.',
     description:
-      'Good digital engineering relies on understanding operational context before recommending code or tools.',
+      'Understanding operational context before recommending code or tooling.',
     steps: [
       {
         step: '01.',
-        title: 'Understand the business requirement.',
+        title: 'Understand Business Goals',
         summary:
-          'We begin with your commercial objectives, existing website constraints, audience journeys, and team editing needs—not a pre-sold template.',
+          'Clarify objectives, URL constraints, and editing needs before scoping.',
       },
       {
         step: '02.',
-        title: 'Recommend an appropriate technical solution.',
+        title: 'Recommend Right Stack',
         summary:
-          'Where WordPress Gutenberg fits best, we say so. Where WooCommerce, custom Next.js code, or a simple API workflow solves the problem more cleanly, we scope that directly.',
+          'WordPress Gutenberg, WooCommerce, or custom Next.js based strictly on fit.',
       },
       {
         step: '03.',
-        title: 'Build with maintainability in mind.',
+        title: 'Build Maintainably',
         summary:
-          'Clean markup, predictable component hierarchy, minimal plugin bloat, and documented integrations ensure your platform stays easy to adapt in future years.',
+          'Clean markup, minimal plugins, and documented code built to last.',
       },
       {
         step: '04.',
-        title: 'Test before delivery.',
+        title: 'Test on Staging',
         summary:
-          'Responsive breakpoints, accessibility contrast, forms, payment flows, redirects, and page speed payloads are checked carefully on staging prior to launch.',
+          'Verify mobile breakpoints, WCAG contrast, payments, and 301s before release.',
       },
       {
         step: '05.',
-        title: 'Support ongoing improvements where agreed.',
+        title: 'Support Ongoing Growth',
         summary:
-          'Once live, clients can retain complete independence or partner with WPCarePoint for structured Website Care Plans, speed tuning, and incremental improvements.',
+          'Run independently or pair with Website Care Plans and speed tuning.',
       },
     ] as AboutApproachStep[],
   },
   valuesSection: {
     id: 'our-values',
     eyebrow: 'Our Values',
-    title: 'Six principles that guide every architecture and support decision.',
+    title: 'Six principles guiding every architecture and support choice.',
     description:
-      'Clear engineering standards matter most when real businesses depend on their websites daily.',
+      'Engineering discipline for businesses that depend on their website daily.',
     items: [
       {
         index: '01.',
-        title: 'Quality over unnecessary complexity',
-        summary:
-          'We favour clean, dependable architecture over heavy visual gimmicks, stacked third-party plugins, or brittle trends that slow sites down.',
+        title: 'Quality over complexity',
+        summary: 'Clean architecture over heavy visual gimmicks or stacked plugins.',
         standard: 'Lean Semantic Builds',
       },
       {
         index: '02.',
-        title: 'Transparency in communication',
-        summary:
-          'Every technical scope, trade-off, and next step is shared plainly in writing—with zero hidden restrictions or unclear deliverables.',
+        title: 'Transparent communication',
+        summary: 'Every scope, trade-off, and next step confirmed clearly in writing.',
         standard: 'Direct Written Clarity',
       },
       {
         index: '03.',
-        title: 'Responsible technology use',
-        summary:
-          'We treat UK GDPR boundaries, accessibility readiness, and human sign-off for AI-assisted tools as non-negotiable standards rather than afterthoughts.',
-        standard: 'Privacy & Human Oversight',
+        title: 'Responsible technology',
+        summary: 'UK GDPR boundaries, WCAG accessibility, and human AI oversight.',
+        standard: 'Privacy & Control',
       },
       {
         index: '04.',
-        title: 'Client ownership and control',
-        summary:
-          'Domains, hosting infrastructure, code repositories, and commercial data stay owned cleanly by your organisation at every stage.',
+        title: 'Full client ownership',
+        summary: 'Domains, hosting, and code repositories remain in your company name.',
         standard: 'Zero Vendor Lock-In',
       },
       {
         index: '05.',
         title: 'Long-term maintainability',
-        summary:
-          'Sites are built so both our engineers and your future internal or external teams can update content and features cleanly without fear of breakage.',
+        summary: 'Clean structure so any competent engineer or editor can step in safely.',
         standard: 'Clean Technical Handover',
       },
       {
         index: '06.',
-        title: 'Continuous improvement',
-        summary:
-          'From Core Web Vitals refinements to evolving AI Search readability, we treat websites as living assets refined iteratively on verified evidence.',
-        standard: 'Evidence-Led Iteration',
+        title: 'Evidence-led improvement',
+        summary: 'Speed, crawlability, and UI refinements guided by real site diagnostics.',
+        standard: 'Measured Iteration',
       },
     ] as AboutValueItem[],
   },
@@ -168,56 +161,56 @@ export const ABOUT_PAGE_DATA = {
     eyebrow: 'Technology & Expertise',
     title: 'Proven platforms chosen for business utility, speed, and longevity.',
     description:
-      'We focus on verified open ecosystems and structured engineering practices rather than proprietary lock-in.',
+      'Open ecosystems and clean code rather than proprietary agency lock-in.',
     items: [
       {
         index: '01.',
         name: 'WordPress',
         role: 'Core CMS Specialisation',
         summary:
-          'Bespoke Gutenberg block themes, clean custom post architecture, and lightweight editorial control tailored to UK teams.',
+          'Custom Gutenberg block themes and lightweight editorial control for UK teams.',
       },
       {
         index: '02.',
         name: 'WooCommerce',
         role: 'UK Online Retail',
         summary:
-          'High-Performance Order Storage (HPOS), GBP (£) and UK VAT rules, Stripe SCA checkouts, and Royal Mail / DPD shipping workflows.',
+          'HPOS order tables, GBP (£) & UK VAT logic, Stripe SCA, and Royal Mail / DPD zones.',
       },
       {
         index: '03.',
         name: 'React',
         role: 'Interactive Interfaces',
         summary:
-          'Modular TypeScript user interfaces for multi-step tools, booking flows, calculators, and custom frontend applications.',
+          'Modular TypeScript UIs for calculators, booking steps, and bespoke frontends.',
       },
       {
         index: '04.',
         name: 'Next.js',
         role: 'Modern Web Architecture',
         summary:
-          'Structured routing, static pre-rendering, clean metadata pipelines, and decoupled frontend experiences where custom apps fit best.',
+          'Structured routing, static pre-rendering, and clean SEO metadata pipelines.',
       },
       {
         index: '05.',
         name: 'APIs & Integrations',
         role: 'Connected Systems',
         summary:
-          'Reliable webhooks and REST integrations connecting websites with HubSpot, Xero, Stripe, courier systems, and internal databases.',
+          'Signed webhooks and REST syncs connecting HubSpot, Xero, Stripe, and back-office tools.',
       },
       {
         index: '06.',
         name: 'Business Automation',
         role: 'Workflow Engineering',
         summary:
-          'Structured enquiry routing, CRM synchronisation, and scoped AI assistance operating inside UK GDPR boundaries and human checkpoints.',
+          'Lead routing, CRM syncs, and bounded AI workflows under UK GDPR guardrails.',
       },
       {
         index: '07.',
-        name: 'Website Performance & Optimisation',
+        name: 'Performance & Search Readiness',
         role: 'Speed, SEO & AI Search',
         summary:
-          'Diagnostic Core Web Vitals remediation, caching hygiene, technical crawl structure, Schema.org JSON-LD, and AI Search structuring.',
+          'Core Web Vitals tuning, caching hygiene, crawl structure, Schema.org JSON-LD, and AIO / GEO clarity.',
       },
     ] as AboutTechItem[],
   },
@@ -226,7 +219,7 @@ export const ABOUT_PAGE_DATA = {
     eyebrow: 'Our Working Process',
     title: 'Consistent staging-first delivery across builds and support.',
     description:
-      'The same clear sequence underpins every WPCarePoint build, speed project, and care onboarding.',
+      'One clear sequence across every WPCarePoint build, speed review, and care plan.',
     steps: WORKING_PROCESS_STEPS,
   },
   whyWorkWithUsSection: {
@@ -234,38 +227,38 @@ export const ABOUT_PAGE_DATA = {
     eyebrow: 'Why Businesses Work With Us',
     title: 'Dependable technical stewardship without agency friction.',
     description:
-      'UK organisations choose WPCarePoint when they want clear answers, resilient builds, and direct access to people actually doing the engineering.',
+      'Direct access to the engineers building and supporting your platform.',
     points: [
       {
         index: '01.',
         title: 'Direct Engineering Correspondence',
         summary:
-          'No layers of account-manager translation or call-centre scripts. Scope discussions at contact@wpcarepoint.co.uk happen directly in clear written technical English.',
+          'No sales layers or call-centre scripts—scoping at contact@wpcarepoint.co.uk happens directly in writing.',
       },
       {
         index: '02.',
-        title: 'Honest Technical Trade-Offs',
+        title: 'Honest Technical Advice',
         summary:
-          'We tell you plainly whether an existing site needs a focused WordPress Speed Optimisation or Quick Fix instead of pushing an unnecessary rebuild.',
+          'We tell you plainly when a targeted Speed Optimisation or Quick Fix beats an unnecessary rebuild.',
       },
       {
         index: '03.',
-        title: 'Staging Discipline & Safe Migrations',
+        title: 'Staging & Safe Migrations',
         summary:
-          'Updates, redesigns, and structural SEO changes are verified cleanly in staging alongside single-hop 301 planning before touching live production domains.',
+          'Updates, redesigns, and single-hop 301 maps are checked in staging before touching live domains.',
       },
       {
         index: '04.',
-        title: 'Verified Standards Over Unfounded Claims',
+        title: 'Zero Fabricated Claims',
         summary:
-          'We never publish fabricated case metrics, fake review scores, unverified partner badges, or ranking guarantees—trust is built on transparent deliverables.',
+          'No invented review scores, fake case metrics, or ranking guarantees—trust built on clean delivery.',
       },
     ],
   },
   cta: {
     eyebrow: 'Discuss Your Requirements',
-    headline: 'Speak directly with WPCarePoint about your website, store, or automation plans.',
-    description: `Start a clear written scoping conversation via our Contact page or email ${BRAND_INFO.email} directly.`,
+    headline: 'Speak directly with WPCarePoint about your site or store.',
+    description: `Start a written scoping conversation via Contact or email ${BRAND_INFO.email}.`,
     mailtoSubject: 'About WPCarePoint — Project & Support Enquiry',
     primaryButtonLabel: 'Go to Contact Page',
   },

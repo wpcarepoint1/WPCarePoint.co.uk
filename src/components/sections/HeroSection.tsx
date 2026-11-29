@@ -8,6 +8,16 @@ interface HeroSectionProps {
   onNavigatePath?: (path: string) => void;
 }
 
+const HERO_CAPABILITIES = [
+  'WordPress Engineering',
+  'WooCommerce Retail',
+  'Core Web Vitals Speed',
+  'Technical SEO & AI Search',
+  'Staging-First Delivery',
+  'Full Code Ownership',
+  'UK GDPR & WCAG 2.2 AA',
+] as const;
+
 export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [archFailed, setArchFailed] = useState(false);
@@ -47,10 +57,10 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
             <p
               style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
-              className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-2xl"
+              className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
             >
-              We design, speed-tune, and support fast business websites and online
-              stores—built cleanly so you keep full control of your code, hosting, and growth.
+              Fast WordPress, WooCommerce, and Next.js builds—engineered cleanly so
+              you own your code, hosting, and growth.
             </p>
 
             <div
@@ -109,13 +119,13 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             style={{ '--wpc-hero-delay': '110ms' } as CSSProperties}
             className="wpc-hero-stagger lg:col-span-5"
           >
-            <div className="border-t border-[#dde6eb] pt-6">
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+            <div className="rounded-2xl border border-[#dde6eb]/90 bg-white/85 backdrop-blur-sm p-6 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
                 {HERO_COMMITMENTS.map((item, idx) => (
                   <div
                     key={item.label}
                     style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
-                    className="wpc-hero-stagger pb-5 border-b border-[#e9eff2] transition-colors hover:border-[#00749c]/40"
+                    className="wpc-hero-stagger wpc-ledger-row pb-4 border-b border-[#e9eff2] transition-colors"
                   >
                     <dt className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#6c757d]">
                       {item.label}
@@ -159,15 +169,12 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               )}
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#003b4f]/90 via-[#003b4f]/35 to-transparent"
+                className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#003b4f]/85 via-[#003b4f]/25 to-transparent"
               />
-              <div className="absolute inset-x-0 bottom-0 px-6 py-5 flex items-center justify-between gap-4">
+              <div className="absolute inset-x-0 bottom-0 bg-[#003b4f]/72 backdrop-blur-md border-t border-white/15 px-6 py-3.5 flex items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm font-medium text-white">
-                  Nutfield, Surrey · Serving organisations across the United Kingdom
+                  Nutfield, Surrey · Serving UK organisations
                 </p>
-                <span className="hidden sm:inline-block text-[11px] font-mono text-[#00b2d4]">
-                  en-GB · Staging First
-                </span>
               </div>
             </div>
           </div>
@@ -201,7 +208,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     width={1200}
                     height={896}
                     loading="eager"
-                    decoding="async"
+                    decoding="sync"
                     onError={() => setArchFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                   />
@@ -220,10 +227,10 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </span>
                 </div>
                 <p className="text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
-                  Websites, WooCommerce &amp; Care Systems
+                  Websites, WooCommerce &amp; Care
                 </p>
                 <p className="text-xs text-[#6c757d] leading-relaxed">
-                  Explore all five technical disciplines and UK engineering standards.
+                  Five core engineering and support tracks.
                 </p>
               </div>
             </a>
@@ -246,9 +253,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     src={BRAND_INFO.portfolioImageUrl}
                     alt={BRAND_INFO.portfolioImageAlt}
                     width={1200}
-                    height={750}
+                    height={900}
                     loading="eager"
-                    decoding="async"
+                    decoding="sync"
                     onError={() => setWorkFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                   />
@@ -270,10 +277,44 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   Verified Fiverr Portfolio &amp; Reviews
                 </p>
                 <p className="text-xs text-[#6c757d] leading-relaxed">
-                  Inspect delivered WordPress &amp; WooCommerce work directly on Fiverr.
+                  Inspect delivered work and reviews on Fiverr.
                 </p>
               </div>
             </a>
+          </div>
+        </div>
+
+        {/* Tier 3: Kinetic Engineering Capabilities Ribbon */}
+        <div
+          style={{ '--wpc-hero-delay': '210ms' } as CSSProperties}
+          className="wpc-hero-stagger mt-10 pt-6 border-t border-[#dde6eb]/80"
+        >
+          <div className="wpc-marquee-wrap" aria-label="Core engineering capabilities">
+            <div className="wpc-marquee-track text-xs sm:text-sm font-mono text-[#003b4f]/85">
+              <ul className="flex items-center shrink-0 flex-wrap sm:flex-nowrap">
+                {HERO_CAPABILITIES.map((cap) => (
+                  <li key={cap} className="inline-flex items-center whitespace-nowrap">
+                    <span className="font-medium tracking-tight">{cap}</span>
+                    <span aria-hidden="true" className="mx-4 sm:mx-6 text-[#00b2d4]">
+                      ·
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <ul
+                aria-hidden="true"
+                className="wpc-marquee-clone flex items-center shrink-0"
+              >
+                {HERO_CAPABILITIES.map((cap) => (
+                  <li key={`${cap}-clone`} className="inline-flex items-center whitespace-nowrap">
+                    <span className="font-medium tracking-tight">{cap}</span>
+                    <span aria-hidden="true" className="mx-4 sm:mx-6 text-[#00b2d4]">
+                      ·
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </div>

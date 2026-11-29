@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { ArrowRight, Check, Wrench, Zap } from 'lucide-react';
 import {
   BRAND_INFO,
@@ -21,7 +21,6 @@ export function ServicesSections({
   onJumpToSection,
 }: ServicesSectionsProps) {
   const [activeTrackIndex, setActiveTrackIndex] = useState(0);
-  const [archFailed, setArchFailed] = useState(false);
 
   const activeTrack = CORE_SERVICE_TRACKS[activeTrackIndex] ?? CORE_SERVICE_TRACKS[0];
   const seoAiSearchTrack = CORE_SERVICE_TRACKS[4];
@@ -49,7 +48,7 @@ export function ServicesSections({
           <SectionHeading
             eyebrow="Capabilities"
             title="Five focused disciplines engineered cleanly together."
-            description="Select a track to inspect deliverables and platform standards, or open its full specification."
+            description="Select a track to inspect deliverables or open its full specification."
             actions={
               onNavigatePath ? (
                 <Button
@@ -161,10 +160,11 @@ export function ServicesSections({
                 </p>
 
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  {activeTrack.deliverables.map((item) => (
+                  {activeTrack.deliverables.map((item, itemIdx) => (
                     <li
                       key={item}
-                      className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
+                      style={{ '--wpc-item-index': itemIdx } as CSSProperties}
+                      className="wpc-panel-item flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
                     >
                       <Check
                         className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
@@ -210,53 +210,6 @@ export function ServicesSections({
                 </div>
               </div>
 
-              {/* Direct Crawlable Index Strip Across Core Routes */}
-              <div className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-                <div className="sm:col-span-5 aspect-[16/10] rounded-xl overflow-hidden bg-[#eef3f6] border border-[#e9eff2]">
-                  {archFailed ? (
-                    <div className="w-full h-full flex items-center justify-center p-4 text-xs text-[#6c757d]">
-                      {BRAND_INFO.architectureImageAlt}
-                    </div>
-                  ) : (
-                    <img
-                      src={BRAND_INFO.architectureImageUrl}
-                      alt={BRAND_INFO.architectureImageAlt}
-                      width={1200}
-                      height={896}
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => setArchFailed(true)}
-                      className="wpc-media-reveal w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                    />
-                  )}
-                </div>
-                <div className="sm:col-span-7 space-y-2.5">
-                  <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                    Engineering Principle
-                  </p>
-                  <p className="text-base font-semibold text-[#003b4f] leading-snug">
-                    Lean codebases engineered for direct team ownership.
-                  </p>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-[#00749c]">
-                    {CORE_SERVICE_TRACKS.map((t) => (
-                      <li key={t.id}>
-                        <a
-                          href={t.routePath || '#'}
-                          onClick={(e) => {
-                            if (t.routePath && onNavigatePath) {
-                              e.preventDefault();
-                              onNavigatePath(t.routePath);
-                            }
-                          }}
-                          className="inline-flex items-center min-h-[36px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
-                        >
-                          {t.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
             </StaggerItem>
           </FadeInUpOnScroll>
         </div>
@@ -271,8 +224,8 @@ export function ServicesSections({
           <SectionHeading
             align="center"
             eyebrow="Website Care & Support"
-            title="Predictable maintenance to keep business sites backed up and stable."
-            description="Three scoped tiers without hidden add-ons—plus one-off WordPress repairs and emergency triage."
+            title="Predictable care keeping business sites backed up and stable."
+            description="Three scoped monthly tiers—plus standalone one-off WordPress repairs."
             actions={
               onNavigatePath ? (
                 <Button
@@ -382,8 +335,7 @@ export function ServicesSections({
                     Need a standalone WordPress fix or malware triage?
                   </h3>
                   <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
-                    Resolve plugin conflicts, fatal PHP errors, broken layouts, or suspected
-                    security incidents without locking into a monthly retainer.
+                    Resolve plugin conflicts, fatal PHP errors, or security incidents without a monthly contract.
                   </p>
                 </div>
               </div>
@@ -500,25 +452,24 @@ export function ServicesSections({
                 </h3>
 
                 <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                  We trace genuine slowdowns across images, theme scripts, autoloaded SQL tables,
-                  and UK server TTFB, then apply verified fixes safely in staging.
+                  We trace slowdowns across images, scripts, SQL tables, and TTFB—applying fixes safely in staging.
                 </p>
 
                 <dl className="divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2] text-sm">
-                  <div className="py-4">
+                  <div className="wpc-ledger-row py-4">
                     <dt className="font-semibold text-[#003b4f]">
                       LCP, INP &amp; CLS Engineering
                     </dt>
                     <dd className="text-[#6c757d] mt-1">
-                      Targeted image delivery, font preloads, and zero layout shift on mobile.
+                      WebP media, font preloads, and zero mobile layout shift.
                     </dd>
                   </div>
-                  <div className="py-4">
+                  <div className="wpc-ledger-row py-4">
                     <dt className="font-semibold text-[#003b4f]">
                       WooCommerce-Safe Caching
                     </dt>
                     <dd className="text-[#6c757d] mt-1">
-                      Dynamic baskets, forms, and nonces kept safely excluded and tested live.
+                      Dynamic baskets, forms, and nonces kept safely excluded.
                     </dd>
                   </div>
                 </dl>

@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { ArrowUpRight, Mail, ShieldCheck } from 'lucide-react';
 import {
   BRAND_INFO,
@@ -33,14 +33,14 @@ export function TrustAndProcessSections({
             <SectionHeading
               eyebrow="Why Choose WPCarePoint"
               title="Direct engineering without page-builder bloat or agency lock-in."
-              description="Work directly with senior UK engineers so your website stays fast, auditable, and cleanly under your business ownership."
+              description="Work directly with senior UK engineers so your site stays fast and under your ownership."
             />
           </div>
 
           <FadeInUpOnScroll className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
             {WHY_CHOOSE_POINTS.map((point, idx) => (
               <StaggerItem key={point.index} index={idx}>
-                <article className="group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/60 px-2 -mx-2 rounded-xl">
+                <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2 flex items-center justify-between sm:block">
                     <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {point.index}
@@ -76,25 +76,36 @@ export function TrustAndProcessSections({
             align="center"
             eyebrow="Working Process"
             title="Staging-first delivery from audit to live UK release."
-            description="Every milestone is tested on an isolated staging link before anything changes on your live website."
+            description="Every milestone is verified on an isolated staging link before live rollout."
             tone="dark"
           />
 
           <FadeInUpOnScroll className="mt-12 relative">
-            {/* Subtle desktop connecting progress rail */}
-            <div
-              aria-hidden="true"
-              className="hidden lg:block mb-5 px-7"
-            >
+            {/* Subtle desktop connecting progress rail with sequential node joints */}
+            <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
               <div className="relative h-px bg-white/10 overflow-hidden">
                 <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              </div>
+              <div className="grid grid-cols-4 gap-6 -mt-[5px]">
+                {WORKING_PROCESS_STEPS.map((item, idx) => (
+                  <div key={item.step} className="flex items-center">
+                    <span
+                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
               {WORKING_PROCESS_STEPS.map((item, idx) => (
                 <StaggerItem key={item.step} index={idx} className="flex">
-                  <li className="group w-full rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[250px]">
+                  <li className="group relative overflow-hidden w-full rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[250px]">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                    />
                     <div>
                       <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
                         {item.deliverable}
@@ -131,8 +142,8 @@ export function TrustAndProcessSections({
           <SectionHeading
             align="center"
             eyebrow="Portfolio & Client Reviews"
-            title="Inspect verified work and client reviews on our official Fiverr profile."
-            description="We never publish invented case metrics or fabricated quotes. While UK case records await written client sign-off for this domain, you can review delivered WordPress and WooCommerce work directly on Fiverr."
+            title="Verified work and client reviews on our official Fiverr profile."
+            description="Review delivered WordPress and WooCommerce builds and genuine client feedback directly at source."
           />
 
           <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
@@ -148,7 +159,7 @@ export function TrustAndProcessSections({
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                     <ShieldCheck className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
-                    <span className="font-semibold text-[#00749c]">Independent Marketplace Proof</span>
+                    <span className="font-semibold text-[#00749c]">Verified Fiverr Account</span>
                     <span className="text-[#6c757d]" aria-hidden="true">
                       ·
                     </span>
@@ -156,34 +167,12 @@ export function TrustAndProcessSections({
                   </div>
 
                   <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
-                    Authentic Client Reviews on Fiverr
+                    Authentic Client Reviews
                   </h3>
 
                   <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                    Genuine client feedback across WordPress builds, website redesigns, WooCommerce
-                    stores, speed tuning, and troubleshooting sits publicly on our owner-verified
-                    Fiverr account—displayed transparently at source without synthetic star widgets
-                    or rewritten quotes.
+                    Read unedited client feedback across WordPress builds, WooCommerce stores, and speed optimisation directly on Fiverr—with zero synthetic star widgets.
                   </p>
-
-                  <dl className="pt-3 border-t border-[#e9eff2] divide-y divide-[#e9eff2] text-sm">
-                    <div className="py-3 flex items-baseline justify-between gap-4">
-                      <dt className="text-[#6c757d]">Official Profile</dt>
-                      <dd className="font-mono font-semibold text-[#003b4f]">
-                        {FIVERR_PROOF_LINKS.handle}
-                      </dd>
-                    </div>
-                    <div className="py-3 flex items-baseline justify-between gap-4">
-                      <dt className="text-[#6c757d]">Core Services Reviewed</dt>
-                      <dd className="font-medium text-[#2e2e2e] text-right">
-                        WordPress · WooCommerce · Speed
-                      </dd>
-                    </div>
-                    <div className="py-3 flex items-baseline justify-between gap-4">
-                      <dt className="text-[#6c757d]">Direct UK Scoping</dt>
-                      <dd className="font-medium text-[#00749c]">{BRAND_INFO.email}</dd>
-                    </div>
-                  </dl>
                 </div>
 
                 <div className="pt-4 border-t border-[#e9eff2] flex flex-col gap-3">

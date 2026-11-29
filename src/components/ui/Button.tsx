@@ -5,11 +5,11 @@ type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#00749c] text-white border border-transparent hover:bg-[#00b2d4] hover:text-[#003b4f] shadow-[0_8px_20px_-10px_rgba(0,116,156,0.55)] hover:shadow-[0_14px_28px_-12px_rgba(0,178,212,0.55)] hover:-translate-y-0.5',
+    'wpc-btn-shine bg-[#00749c] text-white border border-transparent hover:bg-[#00b2d4] hover:text-[#003b4f] shadow-[0_8px_20px_-10px_rgba(0,116,156,0.55)] hover:shadow-[0_14px_28px_-12px_rgba(0,178,212,0.55)] hover:-translate-y-0.5',
   secondary:
     'bg-white text-[#003b4f] border border-[#b9ccd6] hover:border-[#00749c] hover:bg-[#f7f9fa] hover:-translate-y-0.5 shadow-[0_4px_12px_-10px_rgba(0,59,79,0.2)] hover:shadow-[0_10px_22px_-14px_rgba(0,59,79,0.25)]',
   onDark:
-    'bg-[#00749c] text-white border border-transparent hover:bg-[#00b2d4] hover:text-[#003b4f] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.35)] hover:shadow-[0_14px_28px_-12px_rgba(0,178,212,0.45)] hover:-translate-y-0.5',
+    'wpc-btn-shine bg-[#00749c] text-white border border-transparent hover:bg-[#00b2d4] hover:text-[#003b4f] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.35)] hover:shadow-[0_14px_28px_-12px_rgba(0,178,212,0.45)] hover:-translate-y-0.5',
   ghostOnDark:
     'bg-white/[0.04] text-white border border-white/25 hover:border-[#00b2d4] hover:bg-white/10 hover:-translate-y-0.5',
 };

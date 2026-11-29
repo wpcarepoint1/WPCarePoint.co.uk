@@ -20,8 +20,10 @@ interface SiteHeaderProps {
 
 function isSameRoute(currentPath: string, targetPath?: string): boolean {
   if (!targetPath) return false;
-  const normA = currentPath.replace(/\/+$/, '') || '/';
-  const normB = targetPath.replace(/\/+$/, '') || '/';
+  const cleanA = currentPath.split('#')[0].split('?')[0].replace(/\/index\.html$/i, '') || '/';
+  const cleanB = targetPath.split('#')[0].split('?')[0].replace(/\/index\.html$/i, '') || '/';
+  const normA = cleanA.replace(/\/+$/, '') || '/';
+  const normB = cleanB.replace(/\/+$/, '') || '/';
   return normA === normB;
 }
 
@@ -38,6 +40,7 @@ export function SiteHeader({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const openedViaHoverRef = useRef<boolean>(false);
 
+  const isHomeActive = isSameRoute(currentPath, '/');
   const isServiceSectionActive =
     isSameRoute(currentPath, '/services/') ||
     currentPath.startsWith('/services/') ||
@@ -124,19 +127,29 @@ export function SiteHeader({
     onNavigateHome(svc.href);
   };
 
-  const nonDropdownNavItems = NAV_ITEMS.filter((item) => !item.hasDropdown);
+  const homeNavItem = NAV_ITEMS.find((item) => item.routePath === '/') ?? {
+    label: 'Home',
+    href: '/',
+    routePath: '/',
+  };
+  const primaryNavItems = NAV_ITEMS.some((item) => item.routePath === '/')
+    ? NAV_ITEMS
+    : [homeNavItem, ...NAV_ITEMS];
+  const secondaryMobileNavItems = primaryNavItems.filter(
+    (item) => !item.hasDropdown && item.routePath !== '/'
+  );
 
   return (
     <header className="sticky top-0 z-40 pt-3 px-4 sm:px-6 pointer-events-none">
       <div
         data-scrolled={scrolled ? 'true' : 'false'}
-        className="wpc-header-rail pointer-events-auto max-w-7xl mx-auto rounded-2xl bg-white/92 backdrop-blur-md text-[#003b4f] border border-[#dde6eb] shadow-[0_10px_30px_-16px_rgba(0,59,79,0.16)]"
+        className="wpc-header-rail pointer-events-auto max-w-7xl mx-auto rounded-2xl bg-white/85 backdrop-blur-xl text-[#003b4f] border border-[#dde6eb]/90 shadow-[0_12px_32px_-16px_rgba(0,59,79,0.16)]"
       >
         <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark */}
           <a
             href="/"
-            aria-current={isSameRoute(currentPath, '/') ? 'page' : undefined}
+            aria-current={isHomeActive ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault();
               openedViaHoverRef.current = false;
@@ -160,9 +173,9 @@ export function SiteHeader({
           {/* Zone 2: Primary Desktop Navigation */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden lg:flex items-center gap-7"
+            className="hidden lg:flex items-center gap-5 xl:gap-7"
           >
-            {NAV_ITEMS.map((item) => {
+            {primaryNavItems.map((item) => {
               if (item.hasDropdown) {
                 return (
                   <div
@@ -231,7 +244,7 @@ export function SiteHeader({
                       data-open={servicesOpen ? 'true' : 'false'}
                       className="wpc-dropdown-panel absolute -left-8 top-full pt-3 w-[40rem] z-50"
                     >
-                      <div className="rounded-2xl bg-white text-[#2e2e2e] border border-[#dde6eb] shadow-[0_24px_48px_-16px_rgba(0,59,79,0.22)] p-4">
+                      <div className="rounded-2xl bg-white/96 backdrop-blur-xl text-[#2e2e2e] border border-[#dde6eb] shadow-[0_28px_56px_-18px_rgba(0,59,79,0.24)] p-4">
                         <div className="flex items-center justify-between px-3 py-2 border-b border-[#e9eff2] mb-2.5">
                           <a
                             href="/services/"
@@ -305,9 +318,11 @@ export function SiteHeader({
 
               if (item.routePath) {
                 const activeRoute =
-                  item.routePath === '/about/'
-                    ? isAboutActive
-                    : isSameRoute(currentPath, item.routePath);
+                  item.routePath === '/'
+                    ? isHomeActive
+                    : item.routePath === '/about/'
+                      ? isAboutActive
+                      : isSameRoute(currentPath, item.routePath);
                 return (
                   <a
                     key={item.label}
@@ -388,8 +403,25 @@ export function SiteHeader({
 
         {/* Mobile Navigation Drawer with Staggered Navigation Items */}
         {mobileOpen && (
-          <div className="wpc-drawer-panel lg:hidden bg-white border-t border-[#e9eff2] rounded-b-2xl px-5 py-5 space-y-4">
+          <div className="wpc-drawer-panel lg:hidden bg-white/95 backdrop-blur-xl border-t border-[#e9eff2] rounded-b-2xl px-5 py-5 space-y-4">
             <nav aria-label="Mobile Navigation" className="space-y-1">
+              <a
+                href="/"
+                aria-current={isHomeActive ? 'page' : undefined}
+                data-active={isHomeActive ? 'true' : 'false'}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleRouteClick('/');
+                }}
+                style={{ '--wpc-stagger-index': 0 } as CSSProperties}
+                className={`wpc-drawer-item flex min-h-[44px] items-center text-sm font-semibold border-b border-[#e9eff2] mb-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md ${
+                  isHomeActive
+                    ? 'text-[#00749c] bg-[#f2f7f9] px-3'
+                    : 'text-[#003b4f] hover:text-[#00749c]'
+                }`}
+              >
+                {homeNavItem.label}
+              </a>
               <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c] pb-1">
                 Services
               </p>
@@ -400,7 +432,7 @@ export function SiteHeader({
                   e.preventDefault();
                   handleRouteClick('/services/', '#services-overview');
                 }}
-                style={{ '--wpc-stagger-index': 0 } as CSSProperties}
+                style={{ '--wpc-stagger-index': 1 } as CSSProperties}
                 className="wpc-drawer-item flex min-h-[44px] items-center justify-between text-sm font-semibold text-[#00749c] hover:text-[#003b4f] border-b border-[#e9eff2] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
               >
                 <span>Services Hub Overview</span>
@@ -417,7 +449,11 @@ export function SiteHeader({
                       e.preventDefault();
                       handleDropdownItemClick(svc);
                     }}
-                    style={{ '--wpc-stagger-index': idx + 1 } as CSSProperties}
+                    style={
+                      {
+                        '--wpc-stagger-index': idx + 2,
+                      } as CSSProperties
+                    }
                     className={`wpc-drawer-item flex min-h-[44px] items-center justify-between text-sm font-medium border-b border-[#e9eff2] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md ${
                       activeSvc
                         ? 'text-[#00749c] font-semibold'
@@ -431,7 +467,7 @@ export function SiteHeader({
               })}
 
               <div className="pt-3 space-y-1">
-                {nonDropdownNavItems.map((item, idx) => {
+                {secondaryMobileNavItems.map((item, idx) => {
                   const activeRoute =
                     item.routePath && isSameRoute(currentPath, item.routePath);
                   return (
@@ -449,7 +485,7 @@ export function SiteHeader({
                       }}
                       style={
                         {
-                          '--wpc-stagger-index': NAV_SERVICE_DROPDOWN.length + idx + 1,
+                          '--wpc-stagger-index': NAV_SERVICE_DROPDOWN.length + idx + 2,
                         } as CSSProperties
                       }
                       className={`wpc-drawer-item flex min-h-[44px] items-center text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md ${
@@ -467,7 +503,7 @@ export function SiteHeader({
               style={
                 {
                   '--wpc-stagger-index':
-                    NAV_SERVICE_DROPDOWN.length + nonDropdownNavItems.length + 1,
+                    NAV_SERVICE_DROPDOWN.length + secondaryMobileNavItems.length + 2,
                 } as CSSProperties
               }
               className="wpc-drawer-item pt-2"

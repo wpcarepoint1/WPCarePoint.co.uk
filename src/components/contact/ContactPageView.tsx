@@ -333,7 +333,7 @@ export function ContactPageView({
                     />
                   )}
                 </div>
-                <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#6c757d]">
+                <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
                   {CONTACT_PAGE_DATA.imageCaption}
                 </figcaption>
               </figure>
@@ -345,7 +345,7 @@ export function ContactPageView({
               <div
                 key={item.label}
                 style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
-                className="wpc-hero-stagger pb-3 border-b border-transparent hover:border-[#00749c]/35 transition-colors"
+                className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
               >
                 <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
                   {item.label}
@@ -555,9 +555,19 @@ export function ContactPageView({
           />
 
           <FadeInUpOnScroll className="mt-12 relative">
-            <div aria-hidden="true" className="hidden lg:block mb-5 px-7">
+            <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
               <div className="relative h-px bg-white/10 overflow-hidden">
                 <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              </div>
+              <div className="grid grid-cols-3 gap-6 -mt-[5px]">
+                {CONTACT_PAGE_DATA.processSteps.map((step, idx) => (
+                  <div key={step.step} className="flex items-center">
+                    <span
+                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -566,8 +576,12 @@ export function ContactPageView({
                 <li
                   key={step.step}
                   style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                  className="wpc-stagger-child group rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[210px]"
+                  className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[210px]"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  />
                   <div>
                     <h3 className="text-xl font-semibold text-white leading-snug">
                       {step.title}

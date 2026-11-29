@@ -71,17 +71,20 @@ export const FIVERR_PROOF_LINKS = {
 export const BRAND_INFO = {
   name: 'WPCarePoint',
   positioning: 'UK Digital Engineering · WordPress · eCommerce · AI',
-  heroHeadline: 'Websites, WooCommerce & AI systems engineered for UK businesses.',
+  heroHeadline: 'Websites, WooCommerce & AI engineered for UK businesses.',
   tagline: 'Building, improving and supporting digital businesses.',
   email: 'contact@wpcarepoint.co.uk',
   address: 'Robert Denholm House, Bletchingley Road, Nutfield RH1 4HW, United Kingdom',
-  channelNote: 'Direct written scoping with engineering—no call-centre queues or sales layers.',
-  heroImageUrl: '/src/assets/images/hero_wpcarepoint_studio_1795464512427.webp',
-  heroImageAlt: 'WPCarePoint UK studio workspace with architectural interface schematics in soft daylight',
-  architectureImageUrl: '/src/assets/images/service_web_architecture_1795464512894.webp',
-  architectureImageAlt: 'Modular web engineering architecture blocks in WPCarePoint deep coastal teal palette',
-  portfolioImageUrl: '/src/assets/images/portfolio_showcase_frame_1795464512602.webp',
-  portfolioImageAlt: 'Minimalist UK web design layout blueprint and tablet presentation frame',
+  channelNote: 'Direct written scoping by email—no call centres or sales layers.',
+  heroImageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
+  heroImageAlt:
+    'WPCarePoint studio laptop displaying a live coastal teal agency web design alongside clean frontend code',
+  architectureImageUrl: '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
+  architectureImageAlt:
+    'Desktop and mobile mockups of a responsive UK business website engineered in WPCarePoint coastal teal palette',
+  portfolioImageUrl: '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
+  portfolioImageAlt:
+    'Laptop and tablet showing a modern WooCommerce storefront catalogue and GBP basket checkout interface',
 } as const;
 
 export const NAV_ITEMS: Array<{
@@ -90,6 +93,7 @@ export const NAV_ITEMS: Array<{
   routePath?: string;
   hasDropdown?: boolean;
 }> = [
+  { label: 'Home', href: '/', routePath: '/' },
   { label: 'Services', href: '/services/', routePath: '/services/', hasDropdown: true },
   { label: 'Care Plans', href: '#website-care' },
   { label: 'Process', href: '#our-process' },
@@ -100,41 +104,41 @@ export const NAV_ITEMS: Array<{
 export const NAV_SERVICE_DROPDOWN: NavServiceItem[] = [
   {
     label: 'Website Design & Development',
-    description: 'Bespoke WordPress block builds, React & Next.js web platforms.',
+    description: 'Custom WordPress blocks, React & Next.js builds.',
     href: '/services/website-development/',
     routePath: '/services/website-development/',
     serviceSlug: 'website-development',
   },
   {
     label: 'WordPress Speed Optimisation',
-    description: 'Core Web Vitals tuning, image payloads, caching & database hygiene.',
+    description: 'Core Web Vitals tuning, caching & SQL hygiene.',
     href: '/wordpress-speed-optimisation/',
     routePath: '/wordpress-speed-optimisation/',
   },
   {
     label: 'eCommerce Development',
-    description: 'WooCommerce & custom retail checkouts for GBP, UK VAT & shipping.',
+    description: 'WooCommerce HPOS, GBP/VAT & Stripe SCA.',
     href: '/services/ecommerce-development/',
     routePath: '/services/ecommerce-development/',
     serviceSlug: 'ecommerce-development',
   },
   {
     label: 'AI & Business Automation',
-    description: 'UK GDPR–aligned CRM workflows, enquiry triage & API integrations.',
+    description: 'UK GDPR CRM workflows, APIs & human review.',
     href: '/services/ai-business-automation/',
     routePath: '/services/ai-business-automation/',
     serviceSlug: 'ai-business-automation',
   },
   {
     label: 'Website Care & Technical Support',
-    description: 'Staging-tested updates, off-site backups, Care Plans & Quick Fixes.',
+    description: 'Staging updates, off-site backups & Quick Fixes.',
     href: '/services/website-care-support/',
     routePath: '/services/website-care-support/',
     serviceSlug: 'website-care-support',
   },
   {
     label: 'SEO & AI Search Optimisation',
-    description: 'Technical SEO, Schema.org, SXO & AI search visibility (AIO / GEO).',
+    description: 'Technical SEO, Schema.org & AIO / GEO clarity.',
     href: '/services/ai-search-optimisation/',
     routePath: '/services/ai-search-optimisation/',
     serviceSlug: 'ai-search-optimisation',
@@ -155,12 +159,12 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     title: 'Website Design & Development',
     subtitle: 'WordPress · React · Next.js',
     description:
-      'Bespoke WordPress Gutenberg builds for teams publishing regularly, and React or Next.js platforms when custom web application logic is needed—free of heavy page-builder clutter.',
+      'Custom WordPress block themes and React or Next.js platforms built lean without page-builder bloat.',
     deliverables: [
-      'Custom WordPress block themes with a lean, auditable plugin footprint',
-      'React, Next.js & TypeScript frontends for bespoke web portals',
-      'WCAG 2.2 AA mobile-first layouts tested across UK devices',
-      'Single-hop 301 redirect governance during domain or site rebuilds',
+      'Lean custom WordPress block themes',
+      'React, Next.js & TypeScript web portals',
+      'WCAG 2.2 AA responsive mobile layouts',
+      'Single-hop 301 redirect governance',
     ],
     standards: 'WordPress Blocks · Next.js · TypeScript',
     routePath: '/services/website-development/',
@@ -173,12 +177,12 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     title: 'eCommerce Development',
     subtitle: 'WooCommerce HPOS · Stripe UK SCA',
     description:
-      'Online stores built for clear mobile checkouts, clean catalogue filtering, British VAT rules, and Royal Mail or DPD shipping workflows—in WooCommerce or custom storefronts.',
+      'UK online stores built for fast mobile checkouts, VAT accuracy, and Royal Mail or DPD shipping.',
     deliverables: [
-      'WooCommerce HPOS and custom UK online retail engineering',
-      'GBP (£) pricing, UK VAT logic & Royal Mail / DPD courier bands',
-      'Stripe UK, Apple Pay & 3D Secure (SCA) checkout integration',
-      'Clean product taxonomy with structured Product & Offer Schema',
+      'WooCommerce HPOS & custom retail storefronts',
+      'GBP (£), UK VAT & Royal Mail / DPD zones',
+      'Stripe UK, Apple Pay & 3D Secure (SCA)',
+      'Structured Product & Offer Schema.org data',
     ],
     standards: 'WooCommerce HPOS · GBP/VAT · Stripe SCA',
     routePath: '/services/ecommerce-development/',
@@ -191,12 +195,12 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     title: 'AI & Business Automation',
     subtitle: 'APIs · CRM Workflows · Human Oversight',
     description:
-      'Practical workflow automation linking your website, CRM, and accounting tools—designed around UK GDPR data boundaries and human approval checkpoints.',
+      'API pipelines linking your site, CRM, and finance tools under UK GDPR limits and staff sign-off.',
     deliverables: [
-      'Structured lead routing and validation into CRMs such as HubSpot',
-      'Defensive REST and webhook integrations for Xero, Stripe & back-office tools',
-      'Grounded AI brief triage and draft summaries behind staff sign-off',
-      'Server-side secret isolation and reliable failure alerts',
+      'Validated lead routing into HubSpot CRM',
+      'REST & webhook syncs for Xero and Stripe',
+      'Grounded AI brief summaries for staff review',
+      'Server-side secret isolation & error alerts',
     ],
     standards: 'API Pipelines · UK GDPR · Human Review',
     routePath: '/services/ai-business-automation/',
@@ -209,12 +213,12 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     title: 'Website Care & Technical Support',
     subtitle: 'Staging Updates · Backups · Quick Fix',
     description:
-      'Ongoing website care keeping WordPress and WooCommerce updated in staging first, backed up off-site, and supported directly by engineers—plus one-off Quick Fixes.',
+      'Staging-tested WordPress updates, encrypted off-site backups, Care Plans, and standalone Quick Fixes.',
     deliverables: [
-      'Core, theme & plugin updates validated on staging before live release',
-      'Encrypted off-site backups stored independently from your web host',
-      'Uptime monitoring, security hardening & Emergency & Malware Triage',
-      'Standalone WordPress Quick Fix repairs without a monthly contract',
+      'Core, theme & plugin updates tested on staging',
+      'Independent encrypted off-site backups',
+      'Uptime monitoring & Malware Triage',
+      'One-off Quick Fixes without a contract',
     ],
     standards: 'Staging First · Off-Site Backups · No Lock-In',
     routePath: '/services/website-care-support/',
@@ -227,12 +231,12 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     title: 'SEO & AI Search Optimisation',
     subtitle: 'Technical SEO · Speed · GEO & AIO',
     description:
-      'Technical crawl hygiene, WordPress Core Web Vitals speed engineering, and Schema.org clarity so both Google UK and modern AI search tools read your business accurately.',
+      'Crawl hygiene, Core Web Vitals tuning, and Schema.org clarity for Google UK and AI search tools.',
     deliverables: [
-      'Technical crawl audits, clean canonicals & single-hop 301 hygiene',
-      'Dedicated WordPress Speed Optimisation (LCP, INP & CLS tuning)',
-      'Structured JSON-LD entities & plain-English AIO / GEO clarity',
-      'Candid technical search advice with zero fabricated ranking promises',
+      'Crawl audits, canonicals & 301 redirect hygiene',
+      'WordPress Speed Optimisation (LCP, INP, CLS)',
+      'Validated JSON-LD & plain-English AIO / GEO',
+      'Honest scoping with zero ranking guarantees',
     ],
     standards: 'Technical SEO · Core Web Vitals · AIO/GEO',
     routePath: '/services/ai-search-optimisation/',
@@ -247,13 +251,12 @@ export const CARE_PLAN_TIERS: CarePlanTier[] = [
     name: 'Essential Care',
     audience: 'Brochure sites & small UK firms',
     pricingLabel: 'Enquire for Pricing',
-    summary:
-      'Core security hygiene, scheduled off-site backups, and staging-tested updates to keep brochure sites dependable.',
+    summary: 'Core security hygiene, off-site backups, and staging-tested updates.',
     highlights: [
-      'Encrypted off-site backups with verified restore points',
-      'WordPress core, theme & plugin updates tested on staging',
-      'Uptime monitoring and access security checks',
-      'Direct email support from senior engineering',
+      'Encrypted off-site backups & restores',
+      'Staging-tested core & plugin updates',
+      'Uptime & access security monitoring',
+      'Direct email engineering support',
     ],
   },
   {
@@ -262,13 +265,12 @@ export const CARE_PLAN_TIERS: CarePlanTier[] = [
     audience: 'Growing service & lead-gen sites',
     pricingLabel: 'Enquire for Pricing',
     highlighted: true,
-    summary:
-      'Proactive speed oversight, priority incident remediation, and recurring monthly engineering time for site improvements.',
+    summary: 'Proactive speed reviews, priority remediation, and monthly engineering time.',
     highlights: [
-      'Higher-frequency off-site backups & staging checks',
-      'WordPress speed tuning & Core Web Vitals review',
-      'Priority malware investigation & remediation triage',
-      'Monthly engineering allocation for UI or content updates',
+      'Higher-frequency backups & staging QA',
+      'WordPress speed & Core Web Vitals checks',
+      'Priority malware & incident remediation',
+      'Monthly hours for UI or content changes',
     ],
   },
   {
@@ -276,13 +278,12 @@ export const CARE_PLAN_TIERS: CarePlanTier[] = [
     name: 'Elite Care',
     audience: 'WooCommerce & critical platforms',
     pricingLabel: 'Enquire for Pricing',
-    summary:
-      'High-frequency database protection and full checkout regression testing for revenue-critical retail and portal sites.',
+    summary: 'Frequent database snapshots and checkout testing for revenue-critical stores.',
     highlights: [
-      'Frequent database snapshots protecting active orders',
-      'Checkout, gateway & basket regression checks on staging',
-      'Structured monthly engineering allocation for roadmap work',
-      'Bespoke written scope around operational demands',
+      'High-frequency order database snapshots',
+      'Checkout, gateway & basket staging checks',
+      'Structured monthly engineering allocation',
+      'Written scope tailored to operations',
     ],
   },
 ];
@@ -291,29 +292,25 @@ export const WHY_CHOOSE_POINTS: WhyChoosePoint[] = [
   {
     index: '01.',
     title: '100% Client Code & Domain Ownership',
-    description:
-      'Domains, hosting accounts, and repositories stay registered cleanly in your business name—zero proprietary lock-in or captive tooling.',
+    description: 'Domains, hosting, and repositories stay in your business name with zero lock-in.',
     standard: 'Full Asset Ownership',
   },
   {
     index: '02.',
     title: 'Clean Code Over Page Builders',
-    description:
-      'Custom WordPress blocks and TypeScript interfaces built for Core Web Vitals, accessibility, and straightforward day-to-day editing.',
+    description: 'Lightweight WordPress blocks and TypeScript engineered for mobile speed.',
     standard: 'Fast UK Mobile Load',
   },
   {
     index: '03.',
     title: 'UK Standards, Accessibility & Privacy',
-    description:
-      'Engineered around British English (en-GB), WCAG 2.2 AA contrast and keyboard focus, and UK GDPR / PECR discipline.',
+    description: 'Built around British English (en-GB), WCAG 2.2 AA, and UK GDPR discipline.',
     standard: 'WCAG 2.2 AA · UK GDPR',
   },
   {
     index: '04.',
     title: 'Direct Senior Email Consultations',
-    description:
-      'Clear written proposals, staging preview links, and candid technical trade-offs directly with engineering—no sales layers or scripts.',
+    description: 'Clear written scopes and staging previews directly with engineers—no sales layers.',
     standard: 'Written Scope · Zero Fluff',
   },
 ];
@@ -322,29 +319,25 @@ export const WORKING_PROCESS_STEPS: ProcessStep[] = [
   {
     step: '01.',
     title: 'Discovery & Audit',
-    summary:
-      'Review commercial goals, existing URLs, hosting constraints, and integration needs before recommending architecture.',
+    summary: 'Review goals, existing URLs, hosting, and integrations before writing code.',
     deliverable: 'Written technical scope',
   },
   {
     step: '02.',
     title: 'Staging Architecture',
-    summary:
-      'Build page systems, WooCommerce logic, or API connectors on an isolated staging link for direct review.',
+    summary: 'Build pages, WooCommerce flows, or APIs on an isolated staging link for review.',
     deliverable: 'Interactive staging preview',
   },
   {
     step: '03.',
     title: 'QA & Safe Launch',
-    summary:
-      'Verify mobile breakpoints, WCAG contrast, SSL, 301 redirects, and Core Web Vitals before coordinated DNS cut-over.',
+    summary: 'Verify mobile breakpoints, WCAG contrast, SSL, and 301s before DNS cut-over.',
     deliverable: 'Verified live release',
   },
   {
     step: '04.',
     title: 'Care & Growth',
-    summary:
-      'Retain full independence or pair with Website Care, WordPress Speed Optimisation, and SEO & AI Search tuning.',
+    summary: 'Run independently or pair with Website Care, Speed Tuning, and Technical SEO.',
     deliverable: 'Ongoing support option',
   },
 ];
@@ -352,15 +345,15 @@ export const WORKING_PROCESS_STEPS: ProcessStep[] = [
 export const FIVERR_PORTFOLIO_SHOWCASE: PortfolioShowcaseItem = {
   id: 'fiverr-official-portfolio',
   eyebrow: 'Official Portfolio · @hdhiren on Fiverr',
-  scope: 'WordPress · WooCommerce · Redesigns · Speed & Support',
-  title: 'Inspect real WordPress & WooCommerce work on our official Fiverr portfolio.',
+  scope: 'WordPress · WooCommerce · Speed & Care',
+  title: 'Inspect delivered WordPress & WooCommerce work on Fiverr.',
   summary:
-    'While curated UK case records await written client publication sign-off for this website, delivered website builds, store redesigns, speed tuning, and troubleshooting examples are publicly accessible on our official Fiverr portfolio.',
+    'Explore verified website builds, store redesigns, speed tuning, and troubleshooting examples on our official Fiverr portfolio.',
   serviceTracks: [
-    'WordPress business website design & custom builds',
-    'Website redesigns and responsive UX cleanup',
-    'WooCommerce storefront development & fixes',
-    'Speed optimisation & WordPress troubleshooting',
+    'Custom WordPress business builds',
+    'Responsive UX & site redesigns',
+    'WooCommerce store fixes & setup',
+    'Speed tuning & troubleshooting',
   ],
   externalLabel: 'View Official Fiverr Portfolio',
   externalUrl: FIVERR_PROOF_LINKS.portfolioUrl,
@@ -371,32 +364,32 @@ export const FIVERR_PORTFOLIO_SHOWCASE: PortfolioShowcaseItem = {
 export const HOMEPAGE_FAQS: FaqEntry[] = [
   {
     id: 'faq-platforms',
-    question: 'Do you build exclusively with WordPress, or modern React and Next.js as well?',
+    question: 'Do you build with both WordPress and React / Next.js?',
     answer:
-      'We build with both. For marketing and service websites where teams edit pages regularly, we build lightweight custom WordPress block themes. For portals, web apps, and headless storefronts, we build with React, Next.js, and TypeScript.',
+      'Yes. We build custom WordPress block themes for teams editing content regularly, and React, Next.js, and TypeScript platforms for custom portals and web apps.',
   },
   {
     id: 'faq-care-pricing',
-    question: 'Why do Essential, Advanced, and Elite Care Plans show "Enquire for Pricing"?',
+    question: 'Why do Website Care Plans show "Enquire for Pricing"?',
     answer:
-      'Support effort varies substantially between a five-page brochure site, a multi-API portal, and an active WooCommerce store. Scoping in writing via email ensures you pay fairly for the backup frequency and staging time your site genuinely needs.',
+      'Backup frequency and staging time vary between a five-page brochure site and an active WooCommerce store. Email scoping ensures you only pay for what your site needs.',
   },
   {
     id: 'faq-quick-fix',
-    question: 'Can we request a one-off WordPress fix without signing up for a Care Plan?',
+    question: 'Can we book a one-off WordPress fix without a monthly Care Plan?',
     answer:
-      'Yes. Our WordPress Quick Fix pathway covers standalone plugin conflicts, fatal errors, broken layouts, or urgent troubleshooting without committing to an ongoing monthly retainer.',
+      'Yes. Our WordPress Quick Fix covers plugin conflicts, fatal PHP errors, layout regressions, and security triage without any ongoing contract.',
   },
   {
     id: 'faq-speed-seo',
-    question: 'What is included in SEO & AI Search Optimisation alongside WordPress Speed?',
+    question: 'How do WordPress Speed and SEO & AI Search work together?',
     answer:
-      'We pair technical crawl hygiene, clean headings, single-hop 301 governance, and Schema.org JSON-LD with WordPress Speed Optimisation and clear AIO / GEO structuring so search crawlers and AI systems interpret your services accurately.',
+      'We combine Core Web Vitals tuning with clean crawl architecture, single-hop 301s, Schema.org JSON-LD, and plain-English AIO / GEO clarity.',
   },
   {
     id: 'faq-contact',
-    question: 'How do we book a consultation or start an enquiry with WPCarePoint?',
+    question: 'How do we start a consultation with WPCarePoint?',
     answer:
-      'Email contact@wpcarepoint.co.uk with your website URL, commercial goals, or technical fault. We review every brief directly and reply in writing with clear next steps.',
+      'Email contact@wpcarepoint.co.uk with your website URL, objectives, or issue. Every brief is reviewed directly in writing.',
   },
 ];

@@ -210,7 +210,7 @@ export function AboutPageView({
                     />
                   )}
                 </div>
-                <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#6c757d]">
+                <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
                   {ABOUT_PAGE_DATA.heroImageCaption}
                 </figcaption>
               </figure>
@@ -222,7 +222,7 @@ export function AboutPageView({
               <div
                 key={item.label}
                 style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
-                className="wpc-hero-stagger pb-3 border-b border-transparent hover:border-[#00749c]/35 transition-colors"
+                className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
               >
                 <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
                   {item.label}
@@ -495,9 +495,19 @@ export function AboutPageView({
           />
 
           <FadeInUpOnScroll className="mt-12 relative">
-            <div aria-hidden="true" className="hidden lg:block mb-5 px-7">
+            <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
               <div className="relative h-px bg-white/10 overflow-hidden">
                 <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              </div>
+              <div className="grid grid-cols-4 gap-6 -mt-[5px]">
+                {ABOUT_PAGE_DATA.processSection.steps.map((step, idx) => (
+                  <div key={step.step} className="flex items-center">
+                    <span
+                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -506,8 +516,12 @@ export function AboutPageView({
                 <li
                   key={step.step}
                   style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                  className="wpc-stagger-child group rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
+                  className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  />
                   <div>
                     <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
                       {step.deliverable}
@@ -593,7 +607,7 @@ export function AboutPageView({
           <FadeInUpOnScroll className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
             {ABOUT_PAGE_DATA.whyWorkWithUsSection.points.map((pt, idx) => (
               <StaggerItem key={pt.index} index={idx}>
-                <article className="group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/60 px-2 -mx-2 rounded-xl">
+                <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2">
                     <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {pt.index}

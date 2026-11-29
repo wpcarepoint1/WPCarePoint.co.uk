@@ -12,7 +12,7 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
   return (
     <article className="group wpc-studio-card h-full rounded-2xl border border-[#dde6eb] bg-white overflow-hidden flex flex-col justify-between hover:border-[#00749c]">
       <div>
-        <div className="aspect-[16/9] bg-[#eef3f6] overflow-hidden border-b border-[#e9eff2]">
+        <div className="aspect-[16/10] bg-[#eef3f6] overflow-hidden border-b border-[#e9eff2]">
           {imgFailed ? (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-[#6c757d]">
               <Layers className="h-7 w-7 mb-2 text-[#00749c]" aria-hidden="true" />
@@ -23,7 +23,7 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
               src={item.imageUrl}
               alt={item.imageAlt}
               width={1200}
-              height={750}
+              height={900}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"

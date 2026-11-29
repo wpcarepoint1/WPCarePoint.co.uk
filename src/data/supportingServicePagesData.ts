@@ -11,15 +11,15 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
   breadcrumbLabel: 'Search Engine Optimisation',
   hero: {
     eyebrow: 'Supporting Service · Search Engine Optimisation (UK)',
-    headline: 'Search Engine Optimisation rooted in clean technical foundations and genuine user intent.',
+    headline: 'Search Engine Optimisation rooted in clean technical foundations.',
     description:
-      'Effective organic search performance starts beneath the surface—with crawlable URLs, logical information architecture, fast mobile delivery, and honest page content written for UK buyers rather than keyword checklists.',
+      'Crawlable URLs, logical headings, fast mobile delivery, and honest page copy built for UK buyers—with zero fake ranking promises.',
     primaryCtaLabel: 'Request SEO Review',
     secondaryCtaLabel: 'Who This Suits',
     secondaryCtaTargetId: 'seo-suitability',
-    imageUrl: '/src/assets/images/service_seo_architecture_1795679595425.webp',
+    imageUrl: '/src/assets/images/wp_speed_analytics_1795994146824.jpg',
     imageAlt:
-      'Clean architectural indexation and search structure blocks in WPCarePoint deep coastal teal and limestone palette',
+      'Studio monitor displaying SEO analytics, Core Web Vitals performance waterfall, and crawl health metrics',
     imageCaption: 'Technical SEO, SXO & semantic HTML discipline · UK Search Console led',
     standards: [
       { label: 'Core Focus', value: 'Technical · On-Page · SXO' },
@@ -50,29 +50,28 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
   introSection: {
     id: 'service-intro',
     eyebrow: 'Search Engineering Perspective',
-    title: 'Replacing superficial plugin scores with solid site structure and search clarity.',
+    title: 'Replacing superficial plugin scores with solid site structure.',
     paragraphs: [
-      'Many UK organisations discover that green traffic lights inside a WordPress SEO plugin do very little when underlying templates generate duplicate archive pages, broken canonical tags, conflicting heading levels, or sluggish mobile page loads.',
-      'WPCarePoint treats Search Engine Optimisation as a practical blend of structural engineering and clear British English (en-GB) communication. We inspect how search crawlers actually read your templates, tidy URL indexing paths, align service pages with real customer questions, and build clean Schema.org structured data directly into your site.',
-      'We are always candid about boundaries: no reputable agency can guarantee a #1 Google spot, exact organic traffic growth, or automated citations. Our commitment is eliminating verifiable technical obstacles and making your pages unmistakably clear to both search engines and prospective UK clients.',
+      'Green SEO plugin lights mean little when templates output duplicate archives, broken canonicals, or slow mobile payloads.',
+      'We fix crawl paths in code, structure clean British English (en-GB) service pages, and implement Schema.org JSON-LD without fabricated ranking promises.',
     ],
     asideEyebrow: 'Realistic Scope Boundaries',
-    asideTitle: 'What our SEO work delivers — and what we never claim',
+    asideTitle: 'What SEO engineering delivers',
     asidePoints: [
       {
         title: 'Evidence Before Adjustments',
         detail:
-          'Priorities come from live template structure, Google Search Console behaviour, and crawl diagnostics rather than generic automated PDFs.',
+          'Priorities come from live template structure and Search Console diagnostics.',
       },
       {
         title: 'Honest Commercial Language',
         detail:
-          'We never promise specific ranking positions, fixed lead increases, or guaranteed AI search placements—because live search algorithms remain outside any agency’s control.',
+          'We eliminate verifiable technical obstacles without promising #1 spots.',
       },
       {
         title: 'Connected to AI Search (AIO / GEO)',
         detail:
-          'Clean technical SEO forms the essential base for modern AI search discoverability; we link both disciplines seamlessly when helpful.',
+          'Clean SEO structure forms the essential base for modern AI discovery.',
       },
     ],
   },
@@ -433,16 +432,16 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'Custom Web Solutions & Integrations',
   hero: {
     eyebrow: 'Supporting Service · Bespoke Functionality & Systems Connectivity',
-    headline: 'Custom web solutions and integrations engineered around how your team actually works.',
+    headline: 'Custom web solutions and APIs built around how your team works.',
     description:
-      'When off-the-shelf WordPress plugins and rigid SaaS widgets force clumsy manual workarounds, WPCarePoint builds clean tailored modules, secure REST/webhook connectors, and bespoke React / TypeScript interfaces scoped cleanly around your stack.',
+      'Replace fragile plugin stacks with clean tailored WordPress modules, signed REST/webhook connectors, and React interfaces.',
     primaryCtaLabel: 'Discuss Custom Scope',
     secondaryCtaLabel: 'See Integration Guardrails',
     secondaryCtaTargetId: 'integration-guardrails',
-    imageUrl: '/src/assets/images/service_custom_integrations_1795679595670.webp',
+    imageUrl: '/src/assets/images/wp_care_support_desk_1795994146455.jpg',
     imageAlt:
-      'Interlocking architectural API bridge and custom system geometry in deep coastal teal and stone',
-    imageCaption: 'Tailored web functionality & signed API connectivity · Built with server-side safety',
+      'Developer workstation showing WordPress staging management, API code integration, and verification checks',
+    imageCaption: 'Tailored web functionality & signed API connectivity · Server-side safety',
     standards: [
       { label: 'Integration Pattern', value: 'REST · GraphQL · Webhooks' },
       { label: 'Core Stacks', value: 'WordPress · React · TypeScript' },
@@ -471,29 +470,28 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Why Custom Engineering Matters',
-    title: 'Replacing fragile multi-plugin glue with clean, maintainable software.',
+    title: 'Replacing fragile multi-plugin glue with clean maintainable code.',
     paragraphs: [
-      'Growing UK organisations frequently outgrow simple brochure websites long before they need an enterprise custom software overhaul. You might need structured client portals, multi-step quote estimators, clean CRM synchronisation, or custom WordPress workflows linking online orders to back-office tools.',
-      'Stacking half a dozen unrelated third-party plugins and fragile Zapier chains creates brittle failure points, duplicated customer data, and security headaches. We engineer targeted custom modules—in clean PHP/WordPress blocks or TypeScript/Node APIs—that perform one job cleanly without dragging down the rest of your website.',
-      'We are clear about integration boundaries from the start: third-party connectivity always depends on API availability, client licensing, and sandbox testing. We never represent custom integrations as unverified turnkey plugins included automatically out of the box.',
+      'Stacking unrelated WordPress plugins and brittle no-code zaps creates security risks and silent data failures.',
+      'We build targeted custom modules and server-side API connectors scoped explicitly to verified third-party APIs and tested cleanly in sandbox.',
     ],
     asideEyebrow: 'Architectural Honesty',
-    asideTitle: 'Dependable systems over over-engineered complexity',
+    asideTitle: 'Dependable systems over unnecessary complexity',
     asidePoints: [
       {
         title: 'Right-Sized Custom Code',
         detail:
-          'We only write custom components where native WordPress or vetted tools fall short—keeping ongoing maintenance straightforward.',
+          'Custom components only where native WordPress or vetted tools fall short.',
       },
       {
         title: 'Strict Server-Side Boundaries',
         detail:
-          'API keys, OAuth tokens, and webhook signing secrets always remain protected inside server-side routes, never exposed in browser code.',
+          'API keys, OAuth tokens, and webhook secrets remain strictly server-side.',
       },
       {
         title: 'Audited Before Cut-Over',
         detail:
-          'All external connectors are tested against staging/sandbox accounts with malformed inputs, timeouts, and duplicate submissions checked.',
+          'Tested against sandbox accounts for timeouts, retries, and edge payloads.',
       },
     ],
   },
@@ -849,16 +847,16 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'AI-Powered Website Development',
   hero: {
     eyebrow: 'Supporting Service · Scoped AI Website Features (UK)',
-    headline: 'Practical AI-powered website features engineered with clear human guardrails.',
+    headline: 'Practical AI website features built with human guardrails.',
     description:
-      'Rather than bolting noisy unverified chat widgets onto brochure sites, WPCarePoint builds selective, well-bounded AI capabilities—such as grounded knowledge search, structured brief assistants, and guided triage—grounded strictly in your approved content.',
+      'Selective AI capabilities—such as grounded site search and structured brief triage—anchored strictly to your approved documentation.',
     primaryCtaLabel: 'Discuss AI Feature Scope',
     secondaryCtaLabel: 'View AI Boundaries',
     secondaryCtaTargetId: 'ai-web-guardrails',
-    imageUrl: '/src/assets/images/service_ai_web_systems_1795679596000.webp',
+    imageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
     imageAlt:
-      'Architectural frosted glass AI node connected cleanly to structured website geometry in coastal teal',
-    imageCaption: 'Grounded AI website capabilities · Scoped per brief with UK GDPR discipline',
+      'WPCarePoint workspace displaying web interface design and clean TypeScript code side by side',
+    imageCaption: 'Grounded AI website capabilities · UK GDPR discipline & human sign-off',
     standards: [
       { label: 'Core Principle', value: 'Grounded in Approved Copy' },
       { label: 'Governance Rule', value: 'Human Approval Gates' },
@@ -887,29 +885,28 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Sensible AI on Modern Websites',
-    title: 'Useful website assistance without hype, hallucinations, or loss of control.',
+    title: 'Useful assistance without hallucinations or loss of control.',
     paragraphs: [
-      'A great deal of modern marketing treats "AI-powered website" as adding an unconstrained chat bubble that guesses pricing, invents policies, or annoys visitors who simply want a phone number or service page.',
-      'WPCarePoint takes an engineering-first approach. We start with fast, intuitive navigation and clear written copy—because clean UX outperforms gimmicks every time. Where AI genuinely adds measurable visitor or team value (for example, searching large technical product catalogues, pre-organising complex project briefs, or drafting internal summaries for staff review), we architect it cleanly around strict server boundaries and verified source documents.',
-      'Crucially, AI capabilities are individually scoped add-ons tailored to genuine use cases—never claimed as autonomous self-running platforms or bundled unnecessarily into every client site.',
+      'Clean UX outperforms gimmicky chat bubbles every time. Where AI genuinely helps—such as searching large product catalogues or organising multi-step project briefs—we bind it strictly to verified source documents.',
+      'AI capabilities are individually scoped add-ons, never forced into standard brochure builds.',
     ],
     asideEyebrow: 'Responsible Development Policy',
-    asideTitle: 'Clear governance across every AI-assisted feature',
+    asideTitle: 'Clear governance across every AI feature',
     asidePoints: [
       {
-        title: 'No Autonomous Unmonitored Promises',
+        title: 'No Unmonitored Promises',
         detail:
-          'Customer-facing outputs stay constrained to verified documentation and never make binding pricing or legal commitments on your behalf.',
+          'Outputs stay grounded in verified copy and never make binding pricing claims.',
       },
       {
-        title: 'Not Every Website Needs AI',
+        title: 'Not Every Site Needs AI',
         detail:
-          'If clean filtering, crisp FAQ architecture, or straightforward email scoping serves visitors faster, we tell you honestly upfront.',
+          'If crisp FAQs or deterministic filters serve visitors faster, we say so upfront.',
       },
       {
         title: 'Protected Server API Calls',
         detail:
-          'Model keys, rate limits, and prompt instructions remain secured server-side with UK GDPR personal data minimisation.',
+          'Keys, rate caps, and prompts stay secured server-side under UK GDPR limits.',
       },
     ],
   },
@@ -1265,15 +1262,15 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'Branding & Brand Identity',
   hero: {
     eyebrow: 'Supporting Service · Digital Visual Systems (UK)',
-    headline: 'Coherent web brand identity built for legibility, credibility, and consistent UI.',
+    headline: 'Web brand identity built for legibility, trust, and consistent UI.',
     description:
-      'Visitors judge the reliability of a British service firm within seconds of opening your website. WPCarePoint establishes disciplined digital visual systems—pairing accessible colour palettes, structured typography, and clean UI rules tailored directly to web and eCommerce delivery.',
+      'Accessible colour palettes, structured web typography, and cohesive UI rules built directly for websites and WooCommerce.',
     primaryCtaLabel: 'Discuss Visual Direction',
     secondaryCtaLabel: 'Explore Visual Pillars',
     secondaryCtaTargetId: 'brand-capabilities',
-    imageUrl: '/src/assets/images/service_brand_identity_1795679596599.webp',
+    imageUrl: '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
     imageAlt:
-      'Curated architectural material swatches, typographic grids, and coastal teal identity palette on warm stone',
+      'MacBook and smartphone showcasing consistent coastal teal agency visual identity and responsive web UI',
     imageCaption: 'Web-first visual consistency · WCAG 2.2 AA contrast & typographic craft',
     standards: [
       { label: 'Accessibility', value: 'WCAG 2.2 AA Contrast Verified' },
@@ -1304,29 +1301,28 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Visual Trust on the Web',
-    title: 'Bridging the gap between scattered assets and a composed digital presence.',
+    title: 'Turning scattered assets into a composed digital presence.',
     paragraphs: [
-      'Many capable UK businesses possess strong real-world reputations undermined online by fragmented visual presentation: clashing stock templates, illegible low-contrast buttons, inconsistent font pairings across pages, and generic layouts that look indistinguishable from competitors.',
-      'Our Branding & Brand Identity work concentrates specifically on practical digital and web identity—turning either a fresh starting brief or existing brand assets into a disciplined system of colour tokens, type scales, spacing geometry, iconography rules, and WordPress / React UI components.',
-      'We are transparent about studio boundaries: we do not operate as a traditional print, packaging, or offline advertising agency, and we never fabricate brand awards or fictional client portfolios. When a project aligns cleanly with modern web architecture and accessibility standards, visual direction and frontend code work seamlessly together.',
+      'Clashing templates, inconsistent typography, and low-contrast buttons undermine strong real-world UK reputations online.',
+      'We turn new briefs or existing logos into clean digital identity systems—colour tokens, type scales, spacing rules, and WordPress / React UI components ready for browsers.',
     ],
     asideEyebrow: 'Honest Studio Boundaries',
-    asideTitle: 'What web-focused brand identity covers cleanly',
+    asideTitle: 'What web brand identity covers cleanly',
     asidePoints: [
       {
-        title: 'Engineered for Live Browsers, Not Just PDFs',
+        title: 'Engineered for Live Browsers',
         detail:
-          'Colours and type sizes are validated inside real responsive web viewports (320px to 1440px) rather than static slides that fail contrast checks.',
+          'Colours and type sizes validated across 320px to 1440px screens for WCAG contrast.',
       },
       {
-        title: 'Respecting Existing Brand Assets',
+        title: 'Respecting Existing Assets',
         detail:
-          'Already have an established logo or guidelines? We refine and adapt them respectfully for accessible web and WooCommerce UI without forcing unnecessary rebrands.',
+          'Have an established logo? We adapt it cleanly for accessible web and store UI.',
       },
       {
-        title: 'Direct Translation Into Code',
+        title: 'Direct Code Translation',
         detail:
-          'Every typographic scale, spacing step, and border style maps straight into clean Tailwind tokens or WordPress block theme JSON.',
+          'Design tokens map straight into WordPress theme.json or Tailwind CSS.',
       },
     ],
   },
@@ -1678,15 +1674,15 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   breadcrumbLabel: 'Digital Marketing & Online Growth',
   hero: {
     eyebrow: 'Supporting Service · Digital Growth & Conversion Support (UK)',
-    headline: 'Digital growth built on clearer websites, structured visibility, and honest measurement.',
+    headline: 'Digital growth built on clear websites and honest measurement.',
     description:
-      'Sending visitors to confusing, slow, or outdated landing pages wastes acquisition effort. WPCarePoint supports UK businesses by aligning organic search structure, conversion-focused service copy, and cohesive growth campaigns—grounded cleanly without inflated ROI guarantees.',
+      'Align search structure, fast landing pages, and conversion-focused UK copy—without inflated ROI promises.',
     primaryCtaLabel: 'Discuss Growth Support',
     secondaryCtaLabel: 'Challenges Addressed',
     secondaryCtaTargetId: 'growth-problems',
-    imageUrl: '/src/assets/images/service_digital_growth_1795679597182.webp',
+    imageUrl: '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
     imageAlt:
-      'Layered minimalist growth architecture contours in deep coastal teal and bright cyan on pale limestone',
+      'Laptop and tablet displaying a conversion-focused online store interface and clean basket journey',
     imageCaption: 'Structured online growth · Conversion clarity, SEO alignment & PECR hygiene',
     standards: [
       { label: 'Core Strength', value: 'Search + Landing Conversion' },
@@ -1717,29 +1713,28 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   introSection: {
     id: 'service-intro',
     eyebrow: 'Engineering-Led Growth Philosophy',
-    title: 'Fixing website clarity and discoverability before chasing volume.',
+    title: 'Fixing website clarity before chasing traffic volume.',
     paragraphs: [
-      'A common trap for growing British organisations is spending budget on external outreach or social posts while their actual destination pages remain unclear, slow on mobile, or awkward to enquire through. Traffic alone never creates sustainable revenue if visitors leave confused.',
-      'WPCarePoint approaches Digital Marketing & Online Growth from the website outward: tightening commercial value propositions, refining landing and service page journeys, coordinating Search Engine Optimisation and AI Search readiness, and building clean, privacy-respecting conversion tracking so decisions rest on reality rather than guesswork.',
-      'We keep expectations transparent throughout: we do not publish imaginary percentage multipliers, guaranteed monthly lead counts, or exaggerated revenue claims. Instead, we align technical execution, clearer UK messaging, and steady measurable improvements scoped cleanly in writing.',
+      'Sending visitors to slow, confusing service pages wastes acquisition budget. Traffic converts when propositions are clear and mobile journeys feel effortless.',
+      'We align landing architecture, Technical SEO, AI Search readiness, and privacy-respecting analytics without fake lead multipliers.',
     ],
     asideEyebrow: 'Transparent Growth Ethics',
-    asideTitle: 'What sets practical web growth apart from marketing noise',
+    asideTitle: 'Practical web growth over marketing noise',
     asidePoints: [
       {
         title: 'Conversion-Ready Pages First',
         detail:
-          'Every campaign or content push starts by making sure service pages answer buyer questions concisely and present clear next steps.',
+          'Every service page answers key buyer questions concisely with clear next steps.',
       },
       {
         title: 'Coordinated Across Disciplines',
         detail:
-          'Technical SEO, visual identity, page speed, and copy clarity reinforce each other instead of sitting in disconnected agency silos.',
+          'Technical SEO, visual clarity, and mobile speed pull in one direction.',
       },
       {
         title: 'UK GDPR & PECR Respect',
         detail:
-          'Analytics and conversion measurement respect consent rules cleanly without loading bloated invasive marketing scripts.',
+          'Lightweight consent-aware measurement without bloated third-party scripts.',
       },
     ],
   },
