@@ -7,7 +7,15 @@ import {
 } from './data/servicePageLoader';
 
 export type ResolvedRouteBundle =
-  | { kind: 'home'; path: '/' }
+  | {
+      kind: 'home';
+      path: '/';
+      Component: ComponentType<{
+        onJumpToSection: (hash?: string) => void;
+        onExploreService: (slug: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
   | {
       kind: 'contact';
       path: '/contact/';
@@ -72,7 +80,8 @@ export async function resolveRouteBundle(
   const norm = normalizeAppPath(rawPath);
 
   if (norm === '/') {
-    return { kind: 'home', path: '/' };
+    const mod = await import('./components/home/HomePageView');
+    return { kind: 'home', path: '/', Component: mod.HomePageView };
   }
 
   if (norm === '/contact/') {

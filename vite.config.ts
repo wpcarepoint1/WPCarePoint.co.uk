@@ -886,14 +886,67 @@ ${entries}
 `;
 }
 
-export default defineConfig(() => {
+function injectModulePreloads(html: string, hrefs: string[]): string {
+  const unique = [...new Set(hrefs.filter(Boolean))];
+  if (unique.length === 0) return html;
+  const tags = unique
+    .map((href) => `    <link rel="modulepreload" crossorigin href="/${href}" />`)
+    .join('\n');
+  return html.replace('</head>', `${tags}\n  </head>`);
+}
+
+export default defineConfig(({command}) => {
+  if (command === 'build' && process.env.NODE_ENV !== 'production') {
+    process.env.NODE_ENV = 'production';
+  }
+
+  const chunkByName = new Map<string, string>();
+
   return {
+    define:
+      command === 'build'
+        ? {'process.env.NODE_ENV': JSON.stringify('production')}
+        : undefined,
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (
+              id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/scheduler/')
+            ) {
+              return 'react-vendor';
+            }
+            if (id.includes('node_modules/lucide-react/')) {
+              return 'ui-icons';
+            }
+            if (
+              id.includes('src/components/ui/SectionHeading') ||
+              id.includes('src/components/ui/FaqAccordion') ||
+              id.includes('src/components/ui/CtaSection')
+            ) {
+              return 'ui-shared';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),
       {
         name: 'copy-assets-and-prerender-seo',
         apply: 'build',
+        generateBundle(_options, bundle) {
+          chunkByName.clear();
+          for (const [fileName, output] of Object.entries(bundle)) {
+            if (output.type === 'chunk') {
+              chunkByName.set(output.name, fileName);
+            }
+          }
+        },
         closeBundle(error?: Error): void {
           if (error) {
             return;
@@ -910,9 +963,21 @@ export default defineConfig(() => {
             return;
           }
           const rawTemplate = fs.readFileSync(indexHtmlPath, 'utf-8');
+          const basePreloads = [
+            chunkByName.get('react-vendor') || '',
+            chunkByName.get('ui-icons') || '',
+          ];
+          const sharedPreloads = [
+            ...basePreloads,
+            chunkByName.get('ui-shared') || '',
+          ];
 
-          // 1. Pre-render semantic HTML inside dist/index.html (with homepage-only WebP hero preload)
-          const homeHtml = rawTemplate
+          // 1. Pre-render semantic HTML inside dist/index.html (with homepage-only WebP hero + route chunk preloads)
+          const homePreloaded = injectModulePreloads(rawTemplate, [
+            ...sharedPreloads,
+            chunkByName.get('HomePageView') || '',
+          ]);
+          const homeHtml = homePreloaded
             .replace(
               '</head>',
               '    <link rel="preload" as="image" href="/src/assets/images/hero_wpcarepoint_studio_1795464512427.webp" fetchpriority="high" />\n  </head>'
@@ -928,34 +993,74 @@ export default defineConfig(() => {
           fs.mkdirSync(servicesOutDir, {recursive: true});
           const dedicatedServiceSlugs: Array<{
             slug: string;
+            dataChunk: 'dedicatedServicePagesData' | 'supportingServicePagesData';
             config: DedicatedServicePageConfig;
           }> = [
-            {slug: 'website-development', config: WEBSITE_DEVELOPMENT_PAGE_DATA},
-            {slug: 'ecommerce-development', config: ECOMMERCE_DEVELOPMENT_PAGE_DATA},
-            {slug: 'ai-business-automation', config: AI_AUTOMATION_PAGE_DATA},
-            {slug: 'website-care-support', config: WEBSITE_CARE_SUPPORT_PAGE_DATA},
-            {slug: 'ai-search-optimisation', config: AI_SEARCH_OPTIMISATION_PAGE_DATA},
-            {slug: 'search-engine-optimisation', config: SEARCH_ENGINE_OPTIMISATION_PAGE_DATA},
+            {
+              slug: 'website-development',
+              dataChunk: 'dedicatedServicePagesData',
+              config: WEBSITE_DEVELOPMENT_PAGE_DATA,
+            },
+            {
+              slug: 'ecommerce-development',
+              dataChunk: 'dedicatedServicePagesData',
+              config: ECOMMERCE_DEVELOPMENT_PAGE_DATA,
+            },
+            {
+              slug: 'ai-business-automation',
+              dataChunk: 'dedicatedServicePagesData',
+              config: AI_AUTOMATION_PAGE_DATA,
+            },
+            {
+              slug: 'website-care-support',
+              dataChunk: 'dedicatedServicePagesData',
+              config: WEBSITE_CARE_SUPPORT_PAGE_DATA,
+            },
+            {
+              slug: 'ai-search-optimisation',
+              dataChunk: 'dedicatedServicePagesData',
+              config: AI_SEARCH_OPTIMISATION_PAGE_DATA,
+            },
+            {
+              slug: 'search-engine-optimisation',
+              dataChunk: 'supportingServicePagesData',
+              config: SEARCH_ENGINE_OPTIMISATION_PAGE_DATA,
+            },
             {
               slug: 'custom-web-solutions-integrations',
+              dataChunk: 'supportingServicePagesData',
               config: CUSTOM_WEB_SOLUTIONS_PAGE_DATA,
             },
             {
               slug: 'ai-powered-website-development',
+              dataChunk: 'supportingServicePagesData',
               config: AI_POWERED_WEBSITE_DEV_PAGE_DATA,
             },
-            {slug: 'branding-brand-identity', config: BRANDING_IDENTITY_PAGE_DATA},
+            {
+              slug: 'branding-brand-identity',
+              dataChunk: 'supportingServicePagesData',
+              config: BRANDING_IDENTITY_PAGE_DATA,
+            },
             {
               slug: 'digital-marketing-online-growth',
+              dataChunk: 'supportingServicePagesData',
               config: DIGITAL_MARKETING_GROWTH_PAGE_DATA,
             },
           ];
 
+          const serviceDetailTemplate = injectModulePreloads(rawTemplate, [
+            ...sharedPreloads,
+            chunkByName.get('DedicatedServicePage') || '',
+          ]);
+
           for (const entry of dedicatedServiceSlugs) {
             const pageDir = path.join(servicesOutDir, entry.slug);
             fs.mkdirSync(pageDir, {recursive: true});
+            const pagePreloaded = injectModulePreloads(serviceDetailTemplate, [
+              chunkByName.get(entry.dataChunk) || '',
+            ]);
             const pageHtml = buildDedicatedServicePrerenderHtml(
-              rawTemplate,
+              pagePreloaded,
               entry.config
             );
             fs.writeFileSync(path.join(pageDir, 'index.html'), pageHtml, 'utf-8');
@@ -964,8 +1069,11 @@ export default defineConfig(() => {
           // 3. Emit dedicated HTTP-200 static HTML for /wordpress-speed-optimisation/
           const speedDir = path.join(distDir, 'wordpress-speed-optimisation');
           fs.mkdirSync(speedDir, {recursive: true});
+          const speedPreloaded = injectModulePreloads(serviceDetailTemplate, [
+            chunkByName.get('dedicatedServicePagesData') || '',
+          ]);
           const speedHtml = buildDedicatedServicePrerenderHtml(
-            rawTemplate,
+            speedPreloaded,
             WP_SPEED_OPTIMISATION_PAGE_DATA
           );
           fs.writeFileSync(path.join(speedDir, 'index.html'), speedHtml, 'utf-8');
@@ -975,13 +1083,23 @@ export default defineConfig(() => {
           fs.mkdirSync(contactDir, {recursive: true});
           fs.writeFileSync(
             path.join(contactDir, 'index.html'),
-            buildContactPrerenderHtml(rawTemplate),
+            buildContactPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('ContactPageView') || '',
+              ])
+            ),
             'utf-8'
           );
 
           fs.writeFileSync(
             path.join(servicesOutDir, 'index.html'),
-            buildServicesHubPrerenderHtml(rawTemplate),
+            buildServicesHubPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('ServicesHubView') || '',
+              ])
+            ),
             'utf-8'
           );
 
@@ -989,7 +1107,12 @@ export default defineConfig(() => {
           fs.mkdirSync(aboutDir, {recursive: true});
           fs.writeFileSync(
             path.join(aboutDir, 'index.html'),
-            buildAboutPrerenderHtml(rawTemplate),
+            buildAboutPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('AboutPageView') || '',
+              ])
+            ),
             'utf-8'
           );
 
@@ -997,14 +1120,24 @@ export default defineConfig(() => {
           fs.mkdirSync(siteMapDir, {recursive: true});
           fs.writeFileSync(
             path.join(siteMapDir, 'index.html'),
-            buildSiteMapPrerenderHtml(rawTemplate),
+            buildSiteMapPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('SiteMapPageView') || '',
+              ])
+            ),
             'utf-8'
           );
 
           // 5. Emit dedicated noindex 404.html (distinct from homepage index.html)
           fs.writeFileSync(
             path.join(distDir, '404.html'),
-            buildNotFoundPrerenderHtml(rawTemplate),
+            buildNotFoundPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...basePreloads,
+                chunkByName.get('NotFoundPageView') || '',
+              ])
+            ),
             'utf-8'
           );
 

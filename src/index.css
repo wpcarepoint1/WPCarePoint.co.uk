@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source(".");
+@source "../index.html";
 
 @font-face {
   font-family: "DM Sans Fallback";
@@ -377,12 +378,14 @@
   animation-delay: var(--wpc-hero-delay, 90ms);
 }
 
-.wpc-float-ambient {
-  animation: wpc-float-slow 7.5s ease-in-out infinite;
-}
+@media (min-width: 768px) {
+  .wpc-float-ambient {
+    animation: wpc-float-slow 7.5s ease-in-out infinite;
+  }
 
-.wpc-cta-ambient {
-  animation: wpc-cta-drift 11s ease-in-out infinite;
+  .wpc-cta-ambient {
+    animation: wpc-cta-drift 11s ease-in-out infinite;
+  }
 }
 
 .wpc-icon-pop {
@@ -405,13 +408,11 @@ html.wpc-motion-ready .wpc-reveal {
   transition:
     opacity var(--wpc-dur-reveal) var(--wpc-ease-out-expo),
     transform var(--wpc-dur-reveal) var(--wpc-ease-out-expo);
-  will-change: transform, opacity;
 }
 
 html.wpc-motion-ready .wpc-reveal[data-visible="true"] {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  will-change: auto;
 }
 
 /* Staggered child entrances inside a revealed container */

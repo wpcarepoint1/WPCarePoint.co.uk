@@ -83,10 +83,10 @@ export function CtaSection({
       id={id}
       className="relative overflow-hidden scroll-mt-24 py-20 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-t border-white/10"
     >
-      {/* Subtle decorative radial ambient glow (disabled automatically under prefers-reduced-motion) */}
+      {/* Subtle decorative radial ambient glow (desktop-only, disabled under prefers-reduced-motion) */}
       <div
         aria-hidden="true"
-        className="wpc-cta-ambient pointer-events-none absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(0,178,212,0.18)_0%,rgba(0,178,212,0)_70%)]"
+        className="wpc-cta-ambient pointer-events-none hidden md:block absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(0,178,212,0.18)_0%,rgba(0,178,212,0)_70%)]"
       />
 
       <div className="relative max-w-7xl mx-auto px-6">

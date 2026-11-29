@@ -472,14 +472,76 @@ async function runPlaywrightChecks() {
     assert(reducedCheck.revealsOpaque, 'Expected all .wpc-reveal elements at opacity 1 under reduced-motion');
     await reducedCtx.close();
 
-    // Mobile drawer regression check (390px)
+    // Mobile drawer & mobile ambient animation gating check (390px)
     const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobilePage = await mobileCtx.newPage();
     await mobilePage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const mobileAmbient = await mobilePage.evaluate(() => {
+      const floatEl = document.querySelector('.wpc-float-ambient');
+      const ctaEl = document.querySelector('.wpc-cta-ambient');
+      return {
+        floatDisplay: floatEl ? getComputedStyle(floatEl).display : 'none',
+        ctaDisplay: ctaEl ? getComputedStyle(ctaEl).display : 'none',
+        ctaAnim: ctaEl ? getComputedStyle(ctaEl).animationName : 'none',
+      };
+    });
+    assert(
+      mobileAmbient.floatDisplay === 'none' && mobileAmbient.ctaDisplay === 'none',
+      `Expected ambient decorative loops hidden on mobile 390px, got ${JSON.stringify(mobileAmbient)}`
+    );
     const menuBtn = mobilePage.getByRole('button', { name: /Open navigation menu/i });
     await menuBtn.click();
     await mobilePage.getByRole('link', { name: /About/i }).first().waitFor({ state: 'visible' });
     await mobileCtx.close();
+
+    // 4. Task 2.18 Route Chunk Isolation, Zero Micro-Chunks & Font Request Checks
+    const perfCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const perfPage = await perfCtx.newPage();
+    await perfPage.goto(`${BASE_URL}/contact/`, { waitUntil: 'load' });
+    const contactChunks = await perfPage.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .map((r) => ({ name: r.name.replace(location.origin, ''), size: r.decodedBodySize }))
+        .filter((r) => r.name.endsWith('.js'))
+    );
+    assert(
+      contactChunks.some((c) => c.name.includes('ContactPageView')),
+      `Expected ContactPageView chunk on /contact/, got ${JSON.stringify(contactChunks)}`
+    );
+    for (const forbiddenChunk of ['HomePageView', 'ServicesHubView', 'AboutPageView', 'dedicatedServicePagesData', 'supportingServicePagesData']) {
+      assert(
+        !contactChunks.some((c) => c.name.includes(forbiddenChunk)),
+        `Direct /contact/ load unexpectedly fetched ${forbiddenChunk}`
+      );
+    }
+    const microChunks = contactChunks.filter((c) => c.size > 0 && c.size < 1000);
+    assert(
+      microChunks.length === 0,
+      `Detected sub-1KB micro-chunk waterfall on /contact/: ${JSON.stringify(microChunks)}`
+    );
+
+    const fontLinksCount = await perfPage.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .filter((r) => r.name.includes('fonts.googleapis.com')).length
+    );
+    assert(fontLinksCount <= 1, `Expected <=1 Google Fonts stylesheet request, got ${fontLinksCount}`);
+
+    // Confirm on-demand route chunk loads when navigating client-side from /contact/ -> /about/
+    await perfPage.locator('header a[href="/about/"]').first().click();
+    await perfPage.waitForURL('**/about/');
+    await perfPage.waitForTimeout(250);
+    const afterNavChunks = await perfPage.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .map((r) => r.name.replace(location.origin, ''))
+        .filter((n) => n.endsWith('.js'))
+    );
+    assert(
+      afterNavChunks.some((n) => n.includes('AboutPageView')),
+      `Expected AboutPageView chunk to load on navigation to /about/`
+    );
+    await perfCtx.close();
 
     await interactiveCtx.close();
   } finally {
@@ -521,7 +583,7 @@ async function main() {
     );
     await runPlaywrightChecks();
     console.log(
-      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, Task 2.17 motion/scroll/mega-menu/Back-to-top/CLS/reduced-motion, and mobile nav.`
+      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, Task 2.17 motion/reduced-motion, Task 2.18 chunk isolation/mobile-ambient/font checks.`
     );
   } catch (err) {
     console.error('❌ Local QA FAILED:', err instanceof Error ? err.message : err);

@@ -201,7 +201,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     width={1200}
                     height={896}
                     loading="eager"
-                    decoding="sync"
+                    decoding="async"
                     onError={() => setArchFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                   />
@@ -248,7 +248,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     width={1200}
                     height={750}
                     loading="eager"
-                    decoding="sync"
+                    decoding="async"
                     onError={() => setWorkFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                   />

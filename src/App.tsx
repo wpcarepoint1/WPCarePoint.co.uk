@@ -7,10 +7,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { ScrollProgressBar } from './components/MotionPrimitives';
-import { HeroSection } from './components/sections/HeroSection';
-import { ServicesSections } from './components/sections/ServicesSections';
-import { TrustAndProcessSections } from './components/sections/TrustAndProcessSections';
-import { CtaSection } from './components/ui/CtaSection';
 import {
   cleanRawPathname,
   resolveRouteBundle,
@@ -246,33 +242,16 @@ export default function App({ initialRoute }: AppProps) {
         );
       }
       case 'home':
-      default:
+      default: {
+        const HomeView = routeState.Component;
         return (
-          <div key="wpcarepoint-homepage">
-            {/* Section 2: Hero Section */}
-            <HeroSection
-              onJumpToSection={navigateHome}
-              onNavigatePath={navigateToPath}
-            />
-
-            {/* Sections 3-5: Interactive Core Services, Website Care + Quick Fix, Speed & SEO/AI Spotlight */}
-            <ServicesSections
-              onExploreService={navigateToService}
-              onNavigatePath={navigateToPath}
-              onJumpToSection={navigateHome}
-            />
-
-            {/* Sections 6-9: Why Choose Us, Working Process, Fiverr Portfolio & Reviews, FAQ */}
-            <TrustAndProcessSections onNavigatePath={navigateToPath} />
-
-            {/* Section 10: Contact CTA */}
-            <CtaSection
-              contactRouteHref="/contact/"
-              contactRouteLabel="View Consultation Guides"
-              onNavigatePath={navigateToPath}
-            />
-          </div>
+          <HomeView
+            onJumpToSection={navigateHome}
+            onExploreService={navigateToService}
+            onNavigatePath={navigateToPath}
+          />
         );
+      }
     }
   };
 

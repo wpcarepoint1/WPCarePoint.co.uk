@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+let motionClassApplied = false;
+
+function ensureMotionReadyClass() {
+  if (!motionClassApplied && typeof document !== 'undefined') {
+    document.documentElement.classList.add('wpc-motion-ready');
+    motionClassApplied = true;
+  }
+}
 
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -62,35 +69,56 @@ export function ScrollProgressBar() {
       return;
     }
 
-    document.documentElement.classList.add('wpc-motion-ready');
+    ensureMotionReadyClass();
 
     let rafId = 0;
+    let cachedMaxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
 
-    const updateProgress = () => {
+    const drawProgress = () => {
       rafId = 0;
       const el = barRef.current;
       if (!el) return;
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      const ratio =
+        cachedMaxScroll > 0
+          ? Math.min(1, Math.max(0, window.scrollY / cachedMaxScroll))
+          : 0;
       el.style.transform = `scale3d(${ratio}, 1, 1)`;
     };
 
-    const onScroll = () => {
+    const scheduleDraw = () => {
       if (!rafId) {
-        rafId = window.requestAnimationFrame(updateProgress);
+        rafId = window.requestAnimationFrame(drawProgress);
       }
     };
 
-    updateProgress();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    const syncMetricsAndDraw = () => {
+      cachedMaxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      scheduleDraw();
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(syncMetricsAndDraw)
+        : null;
+    resizeObserver?.observe(document.documentElement);
+
+    drawProgress();
+    window.addEventListener('scroll', scheduleDraw, { passive: true });
+    window.addEventListener('resize', syncMetricsAndDraw, { passive: true });
 
     return () => {
       if (rafId) {
         window.cancelAnimationFrame(rafId);
       }
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      resizeObserver?.disconnect();
+      window.removeEventListener('scroll', scheduleDraw);
+      window.removeEventListener('resize', syncMetricsAndDraw);
     };
   }, []);
 
@@ -104,8 +132,87 @@ export function ScrollProgressBar() {
   );
 }
 
+// Single shared IntersectionObserver + passive scroll/hash fallback registry
+// so pages with many sections avoid N independent observers and scroll listeners.
+const pendingReveals = new Map<Element, () => void>();
+let sharedObserver: IntersectionObserver | null = null;
+let viewportListenersAttached = false;
+let viewportCheckRaf = 0;
+
+function detachViewportListenersIfEmpty() {
+  if (pendingReveals.size > 0 || !viewportListenersAttached || typeof window === 'undefined') {
+    return;
+  }
+  window.removeEventListener('scroll', scheduleViewportFlush);
+  window.removeEventListener('hashchange', scheduleViewportFlush);
+  viewportListenersAttached = false;
+  if (viewportCheckRaf) {
+    window.cancelAnimationFrame(viewportCheckRaf);
+    viewportCheckRaf = 0;
+  }
+}
+
+function checkPendingRevealsInViewport() {
+  viewportCheckRaf = 0;
+  if (typeof window === 'undefined' || pendingReveals.size === 0) return;
+  const thresholdBottom = window.innerHeight + 80;
+  for (const [el, trigger] of Array.from(pendingReveals.entries())) {
+    if (el.getBoundingClientRect().top <= thresholdBottom) {
+      pendingReveals.delete(el);
+      sharedObserver?.unobserve(el);
+      trigger();
+    }
+  }
+  detachViewportListenersIfEmpty();
+}
+
+function scheduleViewportFlush() {
+  if (!viewportCheckRaf && typeof window !== 'undefined') {
+    viewportCheckRaf = window.requestAnimationFrame(checkPendingRevealsInViewport);
+  }
+}
+
+function registerRevealTarget(el: Element, trigger: () => void): () => void {
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        const thresholdBottom = window.innerHeight + 80;
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.boundingClientRect.top <= thresholdBottom) {
+            const cb = pendingReveals.get(entry.target);
+            if (cb) {
+              pendingReveals.delete(entry.target);
+              sharedObserver?.unobserve(entry.target);
+              cb();
+            }
+          }
+        }
+        detachViewportListenersIfEmpty();
+      },
+      { rootMargin: '120px 0px 80px 0px', threshold: 0 }
+    );
+  }
+
+  pendingReveals.set(el, trigger);
+  sharedObserver.observe(el);
+
+  if (!viewportListenersAttached && typeof window !== 'undefined') {
+    window.addEventListener('scroll', scheduleViewportFlush, { passive: true });
+    window.addEventListener('hashchange', scheduleViewportFlush, { passive: true });
+    viewportListenersAttached = true;
+  }
+
+  return () => {
+    if (pendingReveals.has(el)) {
+      pendingReveals.delete(el);
+      sharedObserver?.unobserve(el);
+    }
+    detachViewportListenersIfEmpty();
+  };
+}
+
 /**
- * Progressive scroll-triggered section reveal using IntersectionObserver + CSS transitions.
+ * Progressive scroll-triggered section reveal using a shared IntersectionObserver + CSS transitions.
  * Never blocks readability when JS is disabled, reduced-motion is set, or the page loads mid-scroll.
  */
 export function FadeInUpOnScroll({
@@ -131,7 +238,7 @@ export function FadeInUpOnScroll({
       return;
     }
 
-    document.documentElement.classList.add('wpc-motion-ready');
+    ensureMotionReadyClass();
 
     const el = ref.current;
     if (!el) {
@@ -139,57 +246,27 @@ export function FadeInUpOnScroll({
       return;
     }
 
-    const revealNowIfInOrAboveViewport = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.top <= window.innerHeight + 80) {
-        setVisible(true);
-        return true;
-      }
-      return false;
-    };
-
-    if (revealNowIfInOrAboveViewport()) {
+    if (el.getBoundingClientRect().top <= window.innerHeight + 80) {
+      setVisible(true);
       return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries.some(
-            (entry) => entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 80
-          )
-        ) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '120px 0px 80px 0px', threshold: 0 }
-    );
-
-    observer.observe(el);
-
-    const onViewportJump = () => {
-      if (revealNowIfInOrAboveViewport()) {
-        observer.disconnect();
-        window.removeEventListener('scroll', onViewportJump);
-        window.removeEventListener('hashchange', onViewportJump);
-      }
+    let settled = false;
+    const reveal = () => {
+      if (settled) return;
+      settled = true;
+      setVisible(true);
     };
 
-    window.addEventListener('scroll', onViewportJump, { passive: true });
-    window.addEventListener('hashchange', onViewportJump, { passive: true });
+    const unregister = registerRevealTarget(el, reveal);
     const safetyTimer = window.setTimeout(() => {
-      setVisible(true);
-      observer.disconnect();
-      window.removeEventListener('scroll', onViewportJump);
-      window.removeEventListener('hashchange', onViewportJump);
+      unregister();
+      reveal();
     }, 1100);
 
     return () => {
       window.clearTimeout(safetyTimer);
-      window.removeEventListener('scroll', onViewportJump);
-      window.removeEventListener('hashchange', onViewportJump);
-      observer.disconnect();
+      unregister();
     };
   }, []);
 
@@ -216,22 +293,6 @@ export function Reveal({
   delay?: number;
   y?: number;
   className?: string;
-}) {
-  return (
-    <FadeInUpOnScroll delay={delay} className={className}>
-      {children}
-    </FadeInUpOnScroll>
-  );
-}
-
-export function StaggerGrid({
-  children,
-  delay = 0,
-  className = '',
-}: {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
 }) {
   return (
     <FadeInUpOnScroll delay={delay} className={className}>
