@@ -99,7 +99,10 @@ export function SiteHeader({
     if (hasLocalContact) {
       const contactEl = document.getElementById('contact');
       if (contactEl) {
-        contactEl.scrollIntoView({ behavior: 'smooth' });
+        const prefersReduced =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        contactEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         return;
       }
     }

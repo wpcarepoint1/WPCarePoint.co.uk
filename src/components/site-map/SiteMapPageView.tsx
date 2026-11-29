@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { ArrowRight, Compass, FolderTree, Mail } from 'lucide-react';
 import { BRAND_INFO } from '../../data/homepageData';
 import { SITE_MAP_PAGE_DATA } from '../../data/siteMapPageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
-import { FadeInUpOnScroll } from '../MotionPrimitives';
+import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { SectionHeading } from '../ui/SectionHeading';
@@ -19,11 +19,16 @@ export function SiteMapPageView({
 }: SiteMapPageViewProps) {
 
   useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          document.getElementById(activeHash)?.scrollIntoView({ behavior: 'smooth' });
+          document
+            .getElementById(activeHash)
+            ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         });
       });
     } else {
@@ -95,8 +100,13 @@ export function SiteMapPageView({
   return (
     <article>
       {/* Studio Hero Band */}
-      <section className="bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+        <div
+          aria-hidden="true"
+          className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
+        />
+
+        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
@@ -118,8 +128,11 @@ export function SiteMapPageView({
           </nav>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            <div className="lg:col-span-8 wpc-route-enter">
-              <div className="inline-flex items-center gap-3">
+            <div className="lg:col-span-8">
+              <div
+                style={{ '--wpc-hero-delay': '0ms' } as CSSProperties}
+                className="wpc-hero-stagger inline-flex items-center gap-3"
+              >
                 <span aria-hidden="true" className="h-px w-6 bg-[#b9ccd6]" />
                 <p className="text-xs font-mono font-semibold tracking-[0.12em] uppercase text-[#00749c]">
                   {SITE_MAP_PAGE_DATA.eyebrow}
@@ -127,7 +140,7 @@ export function SiteMapPageView({
               </div>
 
               <h1
-                className="font-semibold tracking-[-0.03em] text-[#003b4f] mt-3.5 text-balance"
+                className="wpc-hero-h1 font-semibold tracking-[-0.03em] text-[#003b4f] mt-3.5 text-balance"
                 style={{
                   fontSize: 'clamp(2.15rem, 4vw, 3.45rem)',
                   lineHeight: 1.07,
@@ -136,11 +149,17 @@ export function SiteMapPageView({
                 {SITE_MAP_PAGE_DATA.headline}
               </h1>
 
-              <p className="text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-2xl">
+              <p
+                style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
+                className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-2xl"
+              >
                 {SITE_MAP_PAGE_DATA.description}
               </p>
 
-              <div className="mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4">
+              <div
+                style={{ '--wpc-hero-delay': '130ms' } as CSSProperties}
+                className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
+              >
                 <Button
                   href="/services/"
                   onClick={(e) => {
@@ -154,7 +173,7 @@ export function SiteMapPageView({
                   <span>Browse All Services Hub</span>
                   <span
                     aria-hidden="true"
-                    className="h-8 w-8 rounded-full bg-white text-[#003b4f] inline-flex items-center justify-center transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="h-8 w-8 rounded-full bg-white text-[#003b4f] inline-flex items-center justify-center transition-transform duration-200 ease-out group-hover:translate-x-1 group-hover:scale-105 group-focus-visible:translate-x-1"
                   >
                     <ArrowRight className="h-4 w-4" />
                   </span>
@@ -175,7 +194,10 @@ export function SiteMapPageView({
               </div>
             </div>
 
-            <aside className="wpc-studio-card lg:col-span-4 rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.18)]">
+            <aside
+              style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
+              className="wpc-hero-visual wpc-studio-card lg:col-span-4 rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.18)]"
+            >
               <div className="flex items-center gap-2.5 text-[#003b4f]">
                 <FolderTree className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
                 <p className="text-xs font-mono font-semibold uppercase tracking-wider">
@@ -196,10 +218,13 @@ export function SiteMapPageView({
                           e.preventDefault();
                           handleJump(jump.targetId);
                         }}
-                        className="flex items-center justify-between min-h-[44px] text-sm font-medium text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                        className="group flex items-center justify-between min-h-[44px] text-sm font-medium text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                       >
                         <span>{jump.label}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                        <ArrowRight
+                          className="h-3.5 w-3.5 text-[#00749c] transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                          aria-hidden="true"
+                        />
                       </a>
                     </li>
                   ))}
@@ -210,8 +235,12 @@ export function SiteMapPageView({
 
           {/* Factual Standards Strip */}
           <div className="mt-12 pt-8 border-t border-[#dde6eb] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {SITE_MAP_PAGE_DATA.standards.map((std) => (
-              <div key={std.label} className="space-y-1.5">
+            {SITE_MAP_PAGE_DATA.standards.map((std, idx) => (
+              <div
+                key={std.label}
+                style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
+                className="wpc-hero-stagger space-y-1.5 pb-3 border-b border-transparent hover:border-[#00749c]/35 transition-colors"
+              >
                 <p className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#5a6570]">
                   {std.label}
                 </p>
@@ -237,72 +266,71 @@ export function SiteMapPageView({
             className={`scroll-mt-24 py-16 lg:py-22 ${sectionBg} border-b border-[#dde6eb]`}
           >
             <div className="max-w-7xl mx-auto px-6">
-              <FadeInUpOnScroll>
-                <SectionHeading
-                  eyebrow={category.eyebrow}
-                  title={category.title}
-                  description={category.description}
-                />
-              </FadeInUpOnScroll>
+              <SectionHeading
+                eyebrow={category.eyebrow}
+                title={category.title}
+                description={category.description}
+              />
 
-              <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {category.entries.map((entry) => (
-                  <div
-                    key={entry.routePath}
-                    className={`group wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} p-6 sm:p-7 flex flex-col justify-between hover:border-[#00749c]`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-mono text-xs font-semibold text-[#00749c] tabular-nums">
-                          {entry.index}
-                        </span>
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-[#5a6570]">
-                          {entry.badgeLabel}
-                        </span>
+              <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {category.entries.map((entry, idx) => (
+                  <StaggerItem key={entry.routePath} index={idx} className="flex">
+                    <div
+                      className={`group w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} p-6 sm:p-7 flex flex-col justify-between hover:border-[#00749c]`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-mono text-xs font-semibold text-[#00749c] tabular-nums">
+                            {entry.index}
+                          </span>
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-[#5a6570]">
+                            {entry.badgeLabel}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-3 text-lg font-semibold tracking-tight text-[#003b4f]">
+                          <a
+                            href={entry.routePath}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigatePath(entry.routePath);
+                            }}
+                            aria-current={entry.isCurrentPage ? 'page' : undefined}
+                            className="inline-block py-1 hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                          >
+                            {entry.title}
+                          </a>
+                        </h3>
+
+                        <p className="mt-2 text-sm text-[#2e2e2e] leading-relaxed">
+                          {entry.summary}
+                        </p>
                       </div>
 
-                      <h3 className="mt-3 text-lg font-semibold tracking-tight text-[#003b4f]">
+                      <div className="mt-6 pt-4 border-t border-[#dde6eb] flex items-center justify-between gap-3">
+                        <code className="text-xs font-mono text-[#5a6570] truncate">
+                          {entry.routePath}
+                        </code>
+
                         <a
                           href={entry.routePath}
                           onClick={(e) => {
                             e.preventDefault();
                             onNavigatePath(entry.routePath);
                           }}
-                          aria-current={entry.isCurrentPage ? 'page' : undefined}
-                          className="inline-block py-1 hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                          className="inline-flex items-center gap-1.5 min-h-[44px] shrink-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                         >
-                          {entry.title}
+                          <span>{entry.isCurrentPage ? 'Top of Directory' : 'View Page'}</span>
+                          <ArrowRight
+                            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                            aria-hidden="true"
+                          />
                         </a>
-                      </h3>
-
-                      <p className="mt-2 text-sm text-[#2e2e2e] leading-relaxed">
-                        {entry.summary}
-                      </p>
+                      </div>
                     </div>
-
-                    <div className="mt-6 pt-4 border-t border-[#dde6eb] flex items-center justify-between gap-3">
-                      <code className="text-xs font-mono text-[#5a6570] truncate">
-                        {entry.routePath}
-                      </code>
-
-                      <a
-                        href={entry.routePath}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onNavigatePath(entry.routePath);
-                        }}
-                        className="inline-flex items-center gap-1.5 min-h-[44px] shrink-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
-                      >
-                        <span>{entry.isCurrentPage ? 'Top of Directory' : 'View Page'}</span>
-                        <ArrowRight
-                          className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </a>
-                    </div>
-                  </div>
+                  </StaggerItem>
                 ))}
-              </div>
+              </FadeInUpOnScroll>
             </div>
           </section>
         );
@@ -311,37 +339,43 @@ export function SiteMapPageView({
       {/* Governance / Scope Note Band */}
       <section className="py-14 lg:py-18 bg-[#f7f9fa] border-b border-[#dde6eb]">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="space-y-2 max-w-3xl">
-              <div className="inline-flex items-center gap-2 text-[#00749c]">
-                <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <p className="text-xs font-mono font-semibold uppercase tracking-wider">
-                  {SITE_MAP_PAGE_DATA.scopeNote.eyebrow}
+          <FadeInUpOnScroll>
+            <div className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="space-y-2 max-w-3xl">
+                <div className="inline-flex items-center gap-2 text-[#00749c]">
+                  <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p className="text-xs font-mono font-semibold uppercase tracking-wider">
+                    {SITE_MAP_PAGE_DATA.scopeNote.eyebrow}
+                  </p>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
+                  {SITE_MAP_PAGE_DATA.scopeNote.title}
+                </h2>
+                <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                  {SITE_MAP_PAGE_DATA.scopeNote.description}
                 </p>
               </div>
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
-                {SITE_MAP_PAGE_DATA.scopeNote.title}
-              </h2>
-              <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                {SITE_MAP_PAGE_DATA.scopeNote.description}
-              </p>
-            </div>
 
-            <div className="shrink-0">
-              <Button
-                href="/contact/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigatePath('/contact/');
-                }}
-                variant="secondary"
-                size="md"
-              >
-                <span>Request Written Scope</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
+              <div className="shrink-0">
+                <Button
+                  href="/contact/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath('/contact/');
+                  }}
+                  variant="secondary"
+                  size="md"
+                  className="group"
+                >
+                  <span>Request Written Scope</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </div>
             </div>
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
 

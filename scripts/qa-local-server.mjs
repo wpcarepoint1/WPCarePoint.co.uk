@@ -372,6 +372,106 @@ async function runPlaywrightChecks() {
       );
     }
 
+    // 3. Task 2.17 Motion, Mid-Scroll Visibility, Header Scroll, Mega-Menu, Back-to-Top, CLS & Reduced-Motion Checks
+    const motionCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const motionPage = await motionCtx.newPage();
+
+    await motionPage.addInitScript(() => {
+      window.__wpcCls = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (!entry.hadRecentInput) {
+            window.__wpcCls += entry.value;
+          }
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+
+    for (const clsRoute of ['/', '/services/', '/about/', '/contact/']) {
+      await motionPage.goto(`${BASE_URL}${clsRoute}`, { waitUntil: 'load' });
+      await motionPage.waitForSelector('#main-content h1');
+      // H1 must be immediately visible without opacity trap
+      const h1Opacity = await motionPage.evaluate(() => {
+        const h1 = document.querySelector('#main-content h1');
+        return h1 ? parseFloat(getComputedStyle(h1).opacity) : 0;
+      });
+      assert(h1Opacity >= 0.99, `H1 opacity not immediately 1 on ${clsRoute}: ${h1Opacity}`);
+
+      await motionPage.evaluate(() => window.scrollTo({ top: 1800, behavior: 'instant' }));
+      await motionPage.waitForTimeout(850);
+      const hiddenVisibleBlocks = await motionPage.evaluate(() => {
+        const blocks = [...document.querySelectorAll('.wpc-reveal, .wpc-stagger-child')];
+        return blocks
+          .filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.top <= window.innerHeight && parseFloat(getComputedStyle(el).opacity) < 0.99;
+          })
+          .map((el) => el.className);
+      });
+      assert(
+        hiddenVisibleBlocks.length === 0,
+        `Scroll reveal stuck below opacity 1 on ${clsRoute}: ${hiddenVisibleBlocks.join(', ')}`
+      );
+
+      const routeCls = await motionPage.evaluate(() => window.__wpcCls || 0);
+      assert(routeCls < 0.05, `Elevated CLS (${routeCls}) on ${clsRoute} with motion enabled`);
+    }
+
+    // Header scroll elevation + Services mega-menu Escape close + Back to top
+    await motionPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const initialScrolled = await motionPage.locator('.wpc-header-rail').getAttribute('data-scrolled');
+    assert(initialScrolled === 'false', `Expected data-scrolled="false" at y=0, got ${initialScrolled}`);
+    await motionPage.evaluate(() => window.scrollTo({ top: 240, behavior: 'instant' }));
+    await motionPage.waitForTimeout(150);
+    const afterScrolled = await motionPage.locator('.wpc-header-rail').getAttribute('data-scrolled');
+    assert(afterScrolled === 'true', `Expected data-scrolled="true" after scroll, got ${afterScrolled}`);
+
+    const servicesTrigger = motionPage.getByRole('button', { name: /Toggle Services menu/i });
+    await servicesTrigger.click();
+    const dropdownOpen = await motionPage.locator('.wpc-dropdown-panel').getAttribute('data-open');
+    assert(dropdownOpen === 'true', `Expected mega-menu data-open="true" after click`);
+    await motionPage.keyboard.press('Escape');
+    const dropdownClosed = await motionPage.locator('.wpc-dropdown-panel').getAttribute('data-open');
+    assert(dropdownClosed === 'false', `Expected mega-menu data-open="false" after Escape`);
+
+    // Scroll to footer and click Back to top
+    await motionPage.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await motionPage.waitForTimeout(200);
+    await motionPage.getByRole('button', { name: /Back to top/i }).click();
+    await motionPage.waitForFunction(() => window.scrollY < 40, undefined, { timeout: 3000 });
+
+    // Direct load at lower hash (#faq) must immediately reveal FAQ section
+    await motionPage.goto(`${BASE_URL}/#faq`, { waitUntil: 'load' });
+    await motionPage.waitForTimeout(650);
+    const faqOpacity = await motionPage.evaluate(() => {
+      const faqReveal = document.querySelector('#faq .wpc-reveal');
+      return faqReveal ? parseFloat(getComputedStyle(faqReveal).opacity) : 1;
+    });
+    assert(faqOpacity >= 0.99, `Direct /#faq load left .wpc-reveal opacity=${faqOpacity}`);
+    await motionCtx.close();
+
+    // Reduced-motion verification: ambient loops & reveals report opacity=1 and no ambient animation
+    const reducedCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'reduce',
+    });
+    const reducedPage = await reducedCtx.newPage();
+    await reducedPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const reducedCheck = await reducedPage.evaluate(() => {
+      const floatEl = document.querySelector('.wpc-float-ambient');
+      const floatAnim = floatEl ? getComputedStyle(floatEl).animationName : 'none';
+      const revealsOpaque = [...document.querySelectorAll('.wpc-reveal')].every(
+        (el) => parseFloat(getComputedStyle(el).opacity) >= 0.99
+      );
+      return { floatAnim, revealsOpaque };
+    });
+    assert(
+      reducedCheck.floatAnim === 'none',
+      `Expected wpc-float-ambient animationName=none under reduced-motion, got ${reducedCheck.floatAnim}`
+    );
+    assert(reducedCheck.revealsOpaque, 'Expected all .wpc-reveal elements at opacity 1 under reduced-motion');
+    await reducedCtx.close();
+
     // Mobile drawer regression check (390px)
     const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobilePage = await mobileCtx.newPage();
@@ -421,7 +521,7 @@ async function main() {
     );
     await runPlaywrightChecks();
     console.log(
-      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, reduced-motion, and mobile nav.`
+      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, Task 2.17 motion/scroll/mega-menu/Back-to-top/CLS/reduced-motion, and mobile nav.`
     );
   } catch (err) {
     console.error('❌ Local QA FAILED:', err instanceof Error ? err.message : err);

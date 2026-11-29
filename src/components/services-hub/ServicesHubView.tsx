@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -14,7 +14,7 @@ import {
 import { SERVICES_HUB_DATA } from '../../data/servicesHubData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
-import { FadeInUpOnScroll, Reveal } from '../MotionPrimitives';
+import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
@@ -49,11 +49,16 @@ export function ServicesHubView({
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          document.getElementById(activeHash)?.scrollIntoView({ behavior: 'smooth' });
+          document
+            .getElementById(activeHash)
+            ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         });
       });
     } else {
@@ -133,14 +138,24 @@ export function ServicesHubView({
   }, []);
 
   const jumpToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
   };
 
   return (
     <article>
       {/* Section 1: Studio Services Hero */}
-      <section className="bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+        <div
+          aria-hidden="true"
+          className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
+        />
+
+        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
@@ -162,8 +177,11 @@ export function ServicesHubView({
           </nav>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6 wpc-route-enter">
-              <div className="inline-flex items-center gap-3">
+            <div className="lg:col-span-6">
+              <div
+                style={{ '--wpc-hero-delay': '0ms' } as CSSProperties}
+                className="wpc-hero-stagger inline-flex items-center gap-3"
+              >
                 <span aria-hidden="true" className="h-px w-6 bg-[#b9ccd6]" />
                 <p className="text-xs font-mono font-semibold tracking-[0.12em] uppercase text-[#00749c]">
                   {SERVICES_HUB_DATA.eyebrow}
@@ -171,7 +189,7 @@ export function ServicesHubView({
               </div>
 
               <h1
-                className="font-semibold tracking-[-0.03em] text-[#003b4f] mt-3.5 text-balance"
+                className="wpc-hero-h1 font-semibold tracking-[-0.03em] text-[#003b4f] mt-3.5 text-balance"
                 style={{
                   fontSize: 'clamp(2.15rem, 4vw, 3.45rem)',
                   lineHeight: 1.07,
@@ -180,11 +198,17 @@ export function ServicesHubView({
                 {SERVICES_HUB_DATA.headline}
               </h1>
 
-              <p className="text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl">
+              <p
+                style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
+                className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
+              >
                 {SERVICES_HUB_DATA.description}
               </p>
 
-              <div className="mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4">
+              <div
+                style={{ '--wpc-hero-delay': '130ms' } as CSSProperties}
+                className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
+              >
                 <Button
                   href="/contact/"
                   onClick={(e) => {
@@ -198,7 +222,7 @@ export function ServicesHubView({
                   <span>Book a Consultation</span>
                   <span
                     aria-hidden="true"
-                    className="h-8 w-8 rounded-full bg-white text-[#003b4f] inline-flex items-center justify-center transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="h-8 w-8 rounded-full bg-white text-[#003b4f] inline-flex items-center justify-center transition-transform duration-200 ease-out group-hover:translate-x-1 group-hover:scale-105 group-focus-visible:translate-x-1"
                   >
                     <ArrowRight className="h-4 w-4" />
                   </span>
@@ -218,7 +242,10 @@ export function ServicesHubView({
               </div>
             </div>
 
-            <div className="lg:col-span-6">
+            <div
+              style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
+              className="wpc-hero-visual lg:col-span-6"
+            >
               <figure className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]">
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
@@ -239,7 +266,7 @@ export function ServicesHubView({
                       fetchPriority="high"
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                     />
                   )}
                 </div>
@@ -251,8 +278,12 @@ export function ServicesHubView({
           </div>
 
           <dl className="mt-12 pt-8 border-t border-[#dde6eb] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-            {SERVICES_HUB_DATA.standards.map((item) => (
-              <div key={item.label}>
+            {SERVICES_HUB_DATA.standards.map((item, idx) => (
+              <div
+                key={item.label}
+                style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
+                className="wpc-hero-stagger pb-3 border-b border-transparent hover:border-[#00749c]/35 transition-colors"
+              >
                 <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
                   {item.label}
                 </dt>
@@ -273,7 +304,7 @@ export function ServicesHubView({
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <Reveal className="lg:col-span-5">
             <div className="inline-flex items-center gap-3">
-              <span aria-hidden="true" className="h-px w-6 bg-[#b9ccd6]" />
+              <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
                 {SERVICES_HUB_DATA.overview.eyebrow}
               </p>
@@ -298,19 +329,29 @@ export function ServicesHubView({
                 href={FIVERR_PROOF_LINKS.portfolioUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors"
+                className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
               >
                 <span>Inspect Fiverr Portfolio (@hdhiren)</span>
-                <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
               </a>
               <a
                 href={FIVERR_PROOF_LINKS.profileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors"
+                className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
               >
                 <span>Read Client Reviews on Fiverr</span>
-                <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
               </a>
             </div>
           </Reveal>
@@ -329,16 +370,16 @@ export function ServicesHubView({
             description={SERVICES_HUB_DATA.coreTracksSection.description}
           />
 
-          <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {SERVICES_HUB_DATA.coreTracksSection.tracks.map((track, idx) => {
               const Icon = getTrackIcon(track.id);
               const spanClass =
                 idx < 2 ? 'lg:col-span-6' : 'lg:col-span-4';
 
               return (
-                <FadeInUpOnScroll
+                <StaggerItem
                   key={track.id}
-                  delay={idx * 0.04}
+                  index={idx}
                   className={`flex ${spanClass}`}
                 >
                   <article className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-8 flex flex-col justify-between">
@@ -355,7 +396,7 @@ export function ServicesHubView({
                             {track.subtitle}
                           </span>
                         </div>
-                        <span className="h-10 w-10 rounded-xl bg-white border border-[#dde6eb] group-hover:border-[#00749c]/40 text-[#00749c] inline-flex items-center justify-center shrink-0 transition-colors">
+                        <span className="h-10 w-10 rounded-xl bg-white border border-[#dde6eb] group-hover:border-[#00749c]/40 group-hover:scale-105 text-[#00749c] inline-flex items-center justify-center shrink-0 transition-all duration-200">
                           <Icon className="h-4 w-4" aria-hidden="true" />
                         </span>
                       </div>
@@ -400,16 +441,16 @@ export function ServicesHubView({
                       >
                         <span>Explore {track.title.split(' ')[0]} Service</span>
                         <ArrowRight
-                          className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                          className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
                           aria-hidden="true"
                         />
                       </a>
                     </div>
                   </article>
-                </FadeInUpOnScroll>
+                </StaggerItem>
               );
             })}
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -425,17 +466,17 @@ export function ServicesHubView({
             description={SERVICES_HUB_DATA.supportingExpertiseSection.description}
           />
 
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {SERVICES_HUB_DATA.supportingExpertiseSection.items.map((item, idx) => {
               const isLeadCard = idx === 0;
               return (
-                <FadeInUpOnScroll
+                <StaggerItem
                   key={item.title}
-                  delay={idx * 0.03}
+                  index={idx}
                   className={`flex ${isLeadCard ? 'md:col-span-2 lg:col-span-3' : ''}`}
                 >
                   <article
-                    className={`wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 ${
+                    className={`group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 ${
                       isLeadCard
                         ? 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6'
                         : 'flex flex-col justify-between'
@@ -452,7 +493,7 @@ export function ServicesHubView({
                         <span className="text-[#6c757d]">{item.category}</span>
                       </div>
 
-                      <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-2.5 leading-snug">
+                      <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-2.5 leading-snug group-hover:text-[#00749c] transition-colors">
                         {item.title}
                       </h3>
 
@@ -478,7 +519,10 @@ export function ServicesHubView({
                           className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                         >
                           <span>{item.ctaLabel}</span>
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ArrowRight
+                            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                            aria-hidden="true"
+                          />
                         </a>
                       </div>
                     ) : (
@@ -487,14 +531,14 @@ export function ServicesHubView({
                       </div>
                     )}
                   </article>
-                </FadeInUpOnScroll>
+                </StaggerItem>
               );
             })}
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
-      {/* Section 5: How We Work (Architectural Studio Cards) */}
+      {/* Section 5: How We Work (Architectural Studio Cards + Connecting Rail) */}
       <section
         id={SERVICES_HUB_DATA.processSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-b border-white/10"
@@ -508,34 +552,43 @@ export function ServicesHubView({
             tone="dark"
           />
 
-          <ol className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-            {SERVICES_HUB_DATA.processSection.steps.map((step) => (
-              <li
-                key={step.step}
-                className="group rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.07] hover:border-[#00b2d4]/60 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
-              >
-                <div>
-                  <p className="text-xs font-mono text-[#00b2d4]">
-                    {step.deliverable}
-                  </p>
-                  <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                    {step.summary}
-                  </p>
-                </div>
-                <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                    Stage
-                  </span>
-                  <span className="font-display text-3xl font-semibold text-[#00b2d4]/50 group-hover:text-[#00b2d4] transition-colors tabular-nums leading-none">
-                    .{step.step.replace('.', '')}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <FadeInUpOnScroll className="mt-12 relative">
+            <div aria-hidden="true" className="hidden lg:block mb-5 px-7">
+              <div className="relative h-px bg-white/10 overflow-hidden">
+                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              </div>
+            </div>
+
+            <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
+              {SERVICES_HUB_DATA.processSection.steps.map((step, idx) => (
+                <li
+                  key={step.step}
+                  style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                  className="wpc-stagger-child group rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
+                >
+                  <div>
+                    <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                      {step.deliverable}
+                    </p>
+                    <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                      {step.summary}
+                    </p>
+                  </div>
+                  <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                      Stage
+                    </span>
+                    <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 origin-bottom-right transition-all duration-200 tabular-nums leading-none">
+                      .{step.step.replace('.', '')}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -553,33 +606,32 @@ export function ServicesHubView({
             />
           </div>
 
-          <div className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
-            {SERVICES_HUB_DATA.principlesSection.items.map((item) => (
-              <article
-                key={item.index}
-                className="group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start"
-              >
-                <div className="sm:col-span-2">
-                  <span className="font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] transition-colors tabular-nums">
-                    {item.index}
-                  </span>
-                </div>
-                <div className="sm:col-span-10 space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] leading-snug">
-                      {item.title}
-                    </h3>
-                    <span className="text-xs font-mono text-[#6c757d]">
-                      {item.standard}
+          <FadeInUpOnScroll className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
+            {SERVICES_HUB_DATA.principlesSection.items.map((item, idx) => (
+              <StaggerItem key={item.index} index={idx}>
+                <article className="group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/75 px-2 -mx-2 rounded-xl">
+                  <div className="sm:col-span-2">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                      {item.index}
                     </span>
                   </div>
-                  <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                    {item.summary}
-                  </p>
-                </div>
-              </article>
+                  <div className="sm:col-span-10 space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
+                        {item.title}
+                      </h3>
+                      <span className="text-xs font-mono text-[#6c757d]">
+                        {item.standard}
+                      </span>
+                    </div>
+                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                      {item.summary}
+                    </p>
+                  </div>
+                </article>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -597,9 +649,9 @@ export function ServicesHubView({
             />
           </div>
 
-          <div className="lg:col-span-8">
+          <FadeInUpOnScroll className="lg:col-span-8">
             <FaqAccordion items={SERVICES_HUB_DATA.faqs} />
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
 

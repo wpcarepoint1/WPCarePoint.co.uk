@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { AlertCircle, ArrowRight, Check, Compass, ShieldCheck, Wrench } from 'lucide-react';
 import {
   type DedicatedServicePageConfig,
@@ -5,7 +6,7 @@ import {
   type ServiceSuitabilitySectionConfig,
 } from '../../data/dedicatedServicePagesData';
 import { BRAND_INFO } from '../../data/homepageData';
-import { FadeInUpOnScroll, Reveal } from '../MotionPrimitives';
+import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { SectionHeading } from '../ui/SectionHeading';
@@ -47,7 +48,7 @@ export function ServiceJumpNav({
                 e.preventDefault();
                 onJumpToSection(item.targetId);
               }}
-              className={`inline-flex items-center min-h-[44px] sm:min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1 ${
+              className={`wpc-nav-link inline-flex items-center min-h-[44px] sm:min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1 ${
                 item.targetId === 'contact'
                   ? 'text-[#00749c] hover:text-[#003b4f]'
                   : 'text-[#2e2e2e] hover:text-[#00749c]'
@@ -76,9 +77,12 @@ export function ServiceIntroSection({
     >
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         <Reveal className="lg:col-span-7 space-y-5">
-          <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#00749c]">
-            {intro.eyebrow}
-          </p>
+          <div className="inline-flex items-center gap-3">
+            <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
+            <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#00749c]">
+              {intro.eyebrow}
+            </p>
+          </div>
           <h2 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold tracking-tight text-[#003b4f] leading-tight text-balance">
             {intro.title}
           </h2>
@@ -96,7 +100,7 @@ export function ServiceIntroSection({
 
         <FadeInUpOnScroll delay={0.08} className="lg:col-span-5">
           <aside
-            className={`rounded-2xl border border-[#dde6eb] ${getCardSurfaceClasses(
+            className={`wpc-studio-card rounded-2xl border border-[#dde6eb] ${getCardSurfaceClasses(
               surface
             )} p-6 sm:p-8 space-y-5`}
           >
@@ -151,10 +155,10 @@ export function ServiceSuitabilitySection({
           description={suitability.description}
         />
 
-        <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <FadeInUpOnScroll delay={0.03} className="lg:col-span-7 flex">
+        <FadeInUpOnScroll className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <StaggerItem index={0} className="lg:col-span-7 flex">
             <div
-              className={`w-full rounded-2xl border border-[#dde6eb] ${cardBg} p-6 sm:p-8 flex flex-col justify-between`}
+              className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} p-6 sm:p-8 flex flex-col justify-between`}
             >
               <div>
                 <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
@@ -166,7 +170,7 @@ export function ServiceSuitabilitySection({
                   {suitability.goodFit.map((item) => (
                     <div
                       key={item.title}
-                      className="rounded-xl border border-[#e9eff2] bg-white/70 p-4 space-y-1.5"
+                      className="rounded-xl border border-[#e9eff2] bg-white/70 hover:border-[#00749c]/40 transition-colors p-4 space-y-1.5"
                     >
                       <dt className="text-sm font-bold text-[#003b4f] leading-snug">
                         {item.title}
@@ -179,11 +183,11 @@ export function ServiceSuitabilitySection({
                 </dl>
               </div>
             </div>
-          </FadeInUpOnScroll>
+          </StaggerItem>
 
-          <FadeInUpOnScroll delay={0.08} className="lg:col-span-5 flex">
+          <StaggerItem index={1} className="lg:col-span-5 flex">
             <aside
-              className={`w-full rounded-2xl border border-[#b9ccd6] ${cardBg} p-6 sm:p-8 flex flex-col justify-between`}
+              className={`w-full wpc-studio-card rounded-2xl border border-[#b9ccd6] ${cardBg} p-6 sm:p-8 flex flex-col justify-between`}
             >
               <div>
                 <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
@@ -200,14 +204,14 @@ export function ServiceSuitabilitySection({
                           e.preventDefault();
                           onNavigatePath(alt.routePath);
                         }}
-                        className="group block rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] transition-colors p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                        className="group block rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:-translate-y-0.5 transition-all duration-200 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                       >
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-sm font-bold text-[#003b4f] group-hover:text-[#00749c] transition-colors">
                             {alt.label}
                           </span>
                           <ArrowRight
-                            className="h-4 w-4 text-[#00749c] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                            className="h-4 w-4 text-[#00749c] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
                             aria-hidden="true"
                           />
                         </div>
@@ -220,8 +224,8 @@ export function ServiceSuitabilitySection({
                 </ul>
               </div>
             </aside>
-          </FadeInUpOnScroll>
-        </div>
+          </StaggerItem>
+        </FadeInUpOnScroll>
       </div>
     </section>
   );
@@ -249,11 +253,11 @@ export function ServiceProblemsSection({
         />
 
         {problems.layout === 'comparison-rows' ? (
-          <div className="mt-10 space-y-4">
+          <FadeInUpOnScroll className="mt-10 space-y-4">
             {problems.items.map((item, idx) => (
-              <FadeInUpOnScroll key={item.index} delay={idx * 0.04}>
+              <StaggerItem key={item.index} index={idx}>
                 <article
-                  className={`rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] transition-colors p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start`}
+                  className={`wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start`}
                 >
                   <div className="lg:col-span-4 space-y-1.5">
                     <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#00749c] tabular-nums">
@@ -291,15 +295,15 @@ export function ServiceProblemsSection({
                     )}
                   </div>
                 </article>
-              </FadeInUpOnScroll>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
         ) : problems.layout === 'guardrail-cards' ? (
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          <FadeInUpOnScroll className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {problems.items.map((item, idx) => (
-              <FadeInUpOnScroll key={item.index} delay={idx * 0.04} className="flex">
+              <StaggerItem key={item.index} index={idx} className="flex">
                 <article
-                  className={`w-full rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] transition-colors overflow-hidden flex flex-col justify-between`}
+                  className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] overflow-hidden flex flex-col justify-between`}
                 >
                   <div className="px-6 sm:px-7 py-4 bg-[#003b4f]/[0.04] border-b border-[#dde6eb] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#00749c] tabular-nums">
@@ -335,15 +339,15 @@ export function ServiceProblemsSection({
                     </div>
                   </div>
                 </article>
-              </FadeInUpOnScroll>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
         ) : (
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          <FadeInUpOnScroll className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {problems.items.map((item, idx) => (
-              <FadeInUpOnScroll key={item.index} delay={idx * 0.04} className="flex">
+              <StaggerItem key={item.index} index={idx} className="flex">
                 <article
-                  className={`w-full rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] transition-colors p-6 sm:p-7 flex flex-col justify-between`}
+                  className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between`}
                 >
                   <div>
                     <p className="text-xs font-mono font-semibold text-[#00749c] tabular-nums">
@@ -366,9 +370,9 @@ export function ServiceProblemsSection({
                     </p>
                   </div>
                 </article>
-              </FadeInUpOnScroll>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
         )}
       </div>
     </section>
@@ -399,7 +403,7 @@ export function ServiceCapabilitiesSection({
           description={capabilities.description}
         />
 
-        <div
+        <FadeInUpOnScroll
           className={`mt-10 grid gap-6 items-stretch ${
             useBento
               ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-6'
@@ -417,13 +421,13 @@ export function ServiceCapabilitiesSection({
               : 'md:col-span-1 lg:col-span-2';
 
             return (
-              <FadeInUpOnScroll
+              <StaggerItem
                 key={item.title}
-                delay={idx * 0.04}
+                index={idx}
                 className={`flex ${bentoSpan}`}
               >
                 <article
-                  className={`w-full rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] transition-colors duration-200 p-6 sm:p-7 ${
+                  className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] p-6 sm:p-7 ${
                     isHeroFeature
                       ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start'
                       : 'flex flex-col justify-between'
@@ -467,10 +471,10 @@ export function ServiceCapabilitiesSection({
                     ))}
                   </ul>
                 </article>
-              </FadeInUpOnScroll>
+              </StaggerItem>
             );
           })}
-        </div>
+        </FadeInUpOnScroll>
       </div>
     </section>
   );
@@ -495,9 +499,9 @@ export function ServiceCarePlansOverviewSection({
           description={carePlans.description}
         />
 
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+        <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
           {carePlans.plans.map((tier, idx) => (
-            <FadeInUpOnScroll key={tier.id} delay={idx * 0.04} className="flex">
+            <StaggerItem key={tier.id} index={idx} className="flex">
               <article
                 className={`wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
                   tier.highlighted
@@ -527,25 +531,25 @@ export function ServiceCarePlansOverviewSection({
                       {tier.pricingLabel}
                     </p>
 
-                  <p className="mt-4 text-sm text-[#2e2e2e] leading-relaxed">
-                    {tier.summary}
-                  </p>
+                    <p className="mt-4 text-sm text-[#2e2e2e] leading-relaxed">
+                      {tier.summary}
+                    </p>
 
-                  <ul className="mt-5 space-y-2.5">
-                    {tier.highlights.map((bullet) => (
-                      <li
-                        key={bullet}
-                        className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
-                      >
-                        <Check
-                          className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                    <ul className="mt-5 space-y-2.5">
+                      {tier.highlights.map((bullet) => (
+                        <li
+                          key={bullet}
+                          className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
+                        >
+                          <Check
+                            className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
 
                 <div className="px-7 sm:px-8 pb-7 sm:pb-8 pt-5 border-t border-[#e9eff2]">
@@ -555,52 +559,60 @@ export function ServiceCarePlansOverviewSection({
                     )}`}
                     variant={tier.highlighted ? 'primary' : 'secondary'}
                     size="md"
-                    className="w-full"
+                    className="group w-full"
                   >
                     <span>{tier.pricingLabel}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
               </article>
-            </FadeInUpOnScroll>
+            </StaggerItem>
           ))}
-        </div>
+        </FadeInUpOnScroll>
 
-        <aside
-          id="one-off-fixes"
-          className="scroll-mt-24 mt-8 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
-        >
-          <div className="flex items-start gap-4 max-w-2xl">
-            <div className="h-11 w-11 rounded-xl bg-[#00749c]/10 text-[#00749c] flex items-center justify-center shrink-0">
-              <Wrench className="h-5 w-5" aria-hidden="true" />
+        <FadeInUpOnScroll delay={0.08}>
+          <aside
+            id="one-off-fixes"
+            className="group scroll-mt-24 mt-8 wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+          >
+            <div className="flex items-start gap-4 max-w-2xl">
+              <div className="h-11 w-11 rounded-xl bg-[#00749c]/10 text-[#00749c] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-6">
+                <Wrench className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                  {carePlans.quickFixEyebrow}
+                </p>
+                <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-1">
+                  {carePlans.quickFixTitle}
+                </h3>
+                <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
+                  {carePlans.quickFixDescription}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                {carePlans.quickFixEyebrow}
-              </p>
-              <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-1">
-                {carePlans.quickFixTitle}
-              </h3>
-              <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
-                {carePlans.quickFixDescription}
-              </p>
-            </div>
-          </div>
 
-          <div className="shrink-0">
-            <Button
-              href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
-                carePlans.quickFixSubject
-              )}`}
-              variant="primary"
-              size="md"
-              className="w-full sm:w-auto"
-            >
-              <span>{carePlans.quickFixButtonLabel}</span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </Button>
-          </div>
-        </aside>
+            <div className="shrink-0">
+              <Button
+                href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                  carePlans.quickFixSubject
+                )}`}
+                variant="primary"
+                size="md"
+                className="group w-full sm:w-auto"
+              >
+                <span>{carePlans.quickFixButtonLabel}</span>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Button>
+            </div>
+          </aside>
+        </FadeInUpOnScroll>
       </div>
     </section>
   );
@@ -627,14 +639,14 @@ export function ServiceTechnicalGridSection({
           description={technical.description}
         />
 
-        <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <FadeInUpOnScroll className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           {technical.pillars.map((pillar, idx) => {
             const isEmergencyTriage = pillar.id === 'care-emergency';
             return (
-              <FadeInUpOnScroll key={pillar.id} delay={idx * 0.04} className="flex">
+              <StaggerItem key={pillar.id} index={idx} className="flex">
                 <article
                   id={pillar.id}
-                  className={`scroll-mt-24 w-full rounded-2xl border transition-colors duration-200 p-6 sm:p-7 flex flex-col justify-between ${
+                  className={`scroll-mt-24 w-full wpc-studio-card rounded-2xl border p-6 sm:p-7 flex flex-col justify-between ${
                     isEmergencyTriage
                       ? 'border-[#00749c] bg-[#f2f7f9] hover:border-[#003b4f]'
                       : `border-[#dde6eb] ${cardBg} hover:border-[#00749c]`
@@ -693,10 +705,10 @@ export function ServiceTechnicalGridSection({
                     </div>
                   )}
                 </article>
-              </FadeInUpOnScroll>
+              </StaggerItem>
             );
           })}
-        </div>
+        </FadeInUpOnScroll>
       </div>
     </section>
   );
@@ -724,34 +736,43 @@ export function ServiceProcessAndTrustSection({
             tone="dark"
           />
 
-          <ol className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-            {process.steps.map((step) => (
-              <li
-                key={step.step}
-                className="group rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.07] hover:border-[#00b2d4]/60 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
-              >
-                <div>
-                  <p className="text-xs font-mono text-[#00b2d4]">
-                    {step.deliverable}
-                  </p>
-                  <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                    {step.summary}
-                  </p>
-                </div>
-                <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                    Stage
-                  </span>
-                  <span className="font-display text-3xl font-semibold text-[#00b2d4]/50 group-hover:text-[#00b2d4] transition-colors tabular-nums leading-none">
-                    .{step.step.replace('.', '')}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <FadeInUpOnScroll className="mt-12 relative">
+            <div aria-hidden="true" className="hidden lg:block mb-5 px-7">
+              <div className="relative h-px bg-white/10 overflow-hidden">
+                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              </div>
+            </div>
+
+            <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
+              {process.steps.map((step, idx) => (
+                <li
+                  key={step.step}
+                  style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                  className="wpc-stagger-child group rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
+                >
+                  <div>
+                    <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                      {step.deliverable}
+                    </p>
+                    <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                      {step.summary}
+                    </p>
+                  </div>
+                  <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                      Stage
+                    </span>
+                    <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 origin-bottom-right transition-all duration-200 tabular-nums leading-none">
+                      .{step.step.replace('.', '')}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -768,33 +789,32 @@ export function ServiceProcessAndTrustSection({
             />
           </div>
 
-          <div className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
-            {whyChoose.items.map((item) => (
-              <article
-                key={item.title}
-                className="group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start"
-              >
-                <div className="sm:col-span-2">
-                  <span className="font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] transition-colors tabular-nums">
-                    {item.index}
-                  </span>
-                </div>
-                <div className="sm:col-span-10 space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] leading-snug">
-                      {item.title}
-                    </h3>
-                    <span className="text-xs font-mono text-[#6c757d]">
-                      {item.standard}
+          <FadeInUpOnScroll className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
+            {whyChoose.items.map((item, idx) => (
+              <StaggerItem key={item.title} index={idx}>
+                <article className="group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/75 px-2 -mx-2 rounded-xl">
+                  <div className="sm:col-span-2">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                      {item.index}
                     </span>
                   </div>
-                  <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                    {item.summary}
-                  </p>
-                </div>
-              </article>
+                  <div className="sm:col-span-10 space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
+                        {item.title}
+                      </h3>
+                      <span className="text-xs font-mono text-[#6c757d]">
+                        {item.standard}
+                      </span>
+                    </div>
+                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                      {item.summary}
+                    </p>
+                  </div>
+                </article>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
     </>
@@ -827,9 +847,9 @@ export function ServiceFaqAndRelatedSection({
             />
           </div>
 
-          <div className="lg:col-span-8">
+          <FadeInUpOnScroll className="lg:col-span-8">
             <FaqAccordion items={faqSection.faqs} />
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -853,43 +873,44 @@ export function ServiceFaqAndRelatedSection({
             }
           />
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-            {relatedSection.items.map((item) => (
-              <a
-                key={item.title}
-                href={item.targetType === 'route' ? item.href : `/${item.href}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (item.targetType === 'route') {
-                    onNavigatePath(item.href);
-                  } else {
-                    onNavigateHome(item.href);
-                  }
-                }}
-                className="group w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:-translate-y-0.5 transition-all duration-200 p-6 sm:p-7 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-              >
-                <div>
-                  <p className="text-xs font-mono font-semibold text-[#00749c] uppercase tracking-wider">
-                    {item.eyebrow}
-                  </p>
-                  <h3 className="text-lg font-bold text-[#003b4f] mt-2 group-hover:text-[#00749c] transition-colors leading-snug">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-[#2e2e2e] mt-2.5 leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
+          <FadeInUpOnScroll className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            {relatedSection.items.map((item, idx) => (
+              <StaggerItem key={item.title} index={idx} className="flex">
+                <a
+                  href={item.targetType === 'route' ? item.href : `/${item.href}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (item.targetType === 'route') {
+                      onNavigatePath(item.href);
+                    } else {
+                      onNavigateHome(item.href);
+                    }
+                  }}
+                  className="group w-full wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                >
+                  <div>
+                    <p className="text-xs font-mono font-semibold text-[#00749c] uppercase tracking-wider">
+                      {item.eyebrow}
+                    </p>
+                    <h3 className="text-lg font-bold text-[#003b4f] mt-2 group-hover:text-[#00749c] transition-colors leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-[#2e2e2e] mt-2.5 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
 
-                <span className="mt-5 pt-4 border-t border-[#e9eff2] inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#00749c]">
-                  <span>{item.ctaLabel}</span>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </span>
-              </a>
+                  <span className="mt-5 pt-4 border-t border-[#e9eff2] inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#00749c]">
+                    <span>{item.ctaLabel}</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </a>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
         </div>
       </section>
     </>

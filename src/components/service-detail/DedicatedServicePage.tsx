@@ -43,11 +43,16 @@ export function DedicatedServicePage({
 }: DedicatedServicePageProps) {
   // Sync page metadata, canonical links, and verified Service/Breadcrumb/FAQ JSON-LD
   useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          document.getElementById(activeHash)?.scrollIntoView({ behavior: 'smooth' });
+          document
+            .getElementById(activeHash)
+            ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         });
       });
     } else {
@@ -115,7 +120,12 @@ export function DedicatedServicePage({
 
   const jumpToSection = (targetId: string) => {
     const cleanId = targetId.replace(/^#/, '');
-    document.getElementById(cleanId)?.scrollIntoView({ behavior: 'smooth' });
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .getElementById(cleanId)
+      ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
   };
 
   const order = page.sectionOrder || DEFAULT_SECTION_ORDER;

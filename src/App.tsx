@@ -22,6 +22,12 @@ interface AppProps {
   initialRoute: ResolvedRouteBundle;
 }
 
+const getPreferredScrollBehavior = (): ScrollBehavior =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth';
+
 export default function App({ initialRoute }: AppProps) {
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
   const currentPath = routeState.path;
@@ -36,7 +42,9 @@ export default function App({ initialRoute }: AppProps) {
     pendingHashRef.current = null;
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth' });
+        document
+          .getElementById(hashId)
+          ?.scrollIntoView({ behavior: getPreferredScrollBehavior() });
       });
     });
   }, []);
@@ -96,10 +104,11 @@ export default function App({ initialRoute }: AppProps) {
       }
 
       if (normalizedNext === currentPath) {
+        const behavior = getPreferredScrollBehavior();
         if (hashPart) {
-          document.getElementById(hashPart)?.scrollIntoView({ behavior: 'smooth' });
+          document.getElementById(hashPart)?.scrollIntoView({ behavior });
         } else {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior });
         }
         return;
       }
@@ -155,11 +164,12 @@ export default function App({ initialRoute }: AppProps) {
         return;
       }
 
+      const behavior = getPreferredScrollBehavior();
       if (hash) {
         const id = hash.replace('#', '');
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(id)?.scrollIntoView({ behavior });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior });
       }
     },
     [commitRouteNavigation]

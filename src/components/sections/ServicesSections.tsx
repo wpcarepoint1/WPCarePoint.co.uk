@@ -5,6 +5,7 @@ import {
   CARE_PLAN_TIERS,
   CORE_SERVICE_TRACKS,
 } from '../../data/homepageData';
+import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { Button } from '../ui/Button';
 import { SectionHeading } from '../ui/SectionHeading';
 
@@ -67,61 +68,73 @@ export function ServicesSections({
           />
 
           {/* Interactive Tablist + Active Specification Panel */}
-          <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            <div
-              role="tablist"
-              aria-label="WPCarePoint Core Services"
+          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            <StaggerItem
+              index={0}
               className="lg:col-span-5 rounded-2xl border border-[#dde6eb] bg-white divide-y divide-[#e9eff2] overflow-hidden shadow-[0_8px_24px_-18px_rgba(0,59,79,0.12)]"
             >
-              {CORE_SERVICE_TRACKS.map((track, idx) => {
-                const isSelected = idx === activeTrackIndex;
-                return (
-                  <button
-                    key={track.id}
-                    id={`tab-${track.id}`}
-                    role="tab"
-                    type="button"
-                    aria-selected={isSelected}
-                    aria-controls={`panel-${track.id}`}
-                    tabIndex={isSelected ? 0 : -1}
-                    onClick={() => setActiveTrackIndex(idx)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className={`w-full text-left px-6 py-5 transition-colors flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c] ${
-                      isSelected ? 'bg-[#003b4f] text-white' : 'bg-white hover:bg-[#f2f7f9] text-[#003b4f]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span
-                        className={`text-xs font-mono font-semibold tabular-nums ${
-                          isSelected ? 'text-[#00b2d4]' : 'text-[#00749c]'
-                        }`}
-                      >
-                        {track.index} {track.subtitle}
-                      </span>
-                      <p className="text-base sm:text-[17px] font-semibold mt-1 leading-snug">
-                        {track.title}
-                      </p>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className={`h-8 w-8 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+              <div role="tablist" aria-label="WPCarePoint Core Services" className="divide-y divide-[#e9eff2]">
+                {CORE_SERVICE_TRACKS.map((track, idx) => {
+                  const isSelected = idx === activeTrackIndex;
+                  return (
+                    <button
+                      key={track.id}
+                      id={`tab-${track.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={isSelected}
+                      aria-controls={`panel-${track.id}`}
+                      tabIndex={isSelected ? 0 : -1}
+                      onClick={() => setActiveTrackIndex(idx)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      className={`group relative w-full text-left px-6 py-5 transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c] ${
                         isSelected
-                          ? 'bg-[#00749c] text-white'
-                          : 'bg-[#f7f9fa] text-[#6c757d]'
+                          ? 'bg-[#003b4f] text-white'
+                          : 'bg-white hover:bg-[#f2f7f9] text-[#003b4f]'
                       }`}
                     >
-                      <ArrowRight
-                        className={`h-4 w-4 transition-transform ${
-                          isSelected ? 'translate-x-0.5' : ''
+                      {/* Animated active-state indicator bar */}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-[#00b2d4] transition-transform duration-200 origin-center ${
+                          isSelected ? 'scale-y-100' : 'scale-y-0 group-hover:scale-y-50'
                         }`}
                       />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <div className="min-w-0 pl-1">
+                        <span
+                          className={`text-xs font-mono font-semibold tabular-nums transition-colors ${
+                            isSelected ? 'text-[#00b2d4]' : 'text-[#00749c]'
+                          }`}
+                        >
+                          {track.index} {track.subtitle}
+                        </span>
+                        <p className="text-base sm:text-[17px] font-semibold mt-1 leading-snug">
+                          {track.title}
+                        </p>
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={`h-8 w-8 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 ${
+                          isSelected
+                            ? 'bg-[#00749c] text-white scale-105'
+                            : 'bg-[#f7f9fa] text-[#6c757d] group-hover:bg-white group-hover:text-[#00749c]'
+                        }`}
+                      >
+                        <ArrowRight
+                          className={`h-4 w-4 transition-transform duration-200 ${
+                            isSelected
+                              ? 'translate-x-0.5'
+                              : 'group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </StaggerItem>
 
-            <div className="lg:col-span-7 space-y-5">
+            <StaggerItem index={1} className="lg:col-span-7 space-y-5">
               <div
                 key={activeTrack.id}
                 id={`panel-${activeTrack.id}`}
@@ -179,7 +192,7 @@ export function ServicesSections({
                   >
                     <span>Explore {activeTrack.title}</span>
                     <ArrowRight
-                      className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                      className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
                       aria-hidden="true"
                     />
                   </Button>
@@ -198,7 +211,7 @@ export function ServicesSections({
               </div>
 
               {/* Direct Crawlable Index Strip Across Core Routes */}
-              <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+              <div className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                 <div className="sm:col-span-5 aspect-[16/10] rounded-xl overflow-hidden bg-[#eef3f6] border border-[#e9eff2]">
                   {archFailed ? (
                     <div className="w-full h-full flex items-center justify-center p-4 text-xs text-[#6c757d]">
@@ -213,7 +226,7 @@ export function ServicesSections({
                       loading="lazy"
                       decoding="async"
                       onError={() => setArchFailed(true)}
-                      className="w-full h-full object-cover"
+                      className="wpc-media-reveal w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                     />
                   )}
                 </div>
@@ -244,8 +257,8 @@ export function ServicesSections({
                   </ul>
                 </div>
               </div>
-            </div>
-          </div>
+            </StaggerItem>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -277,125 +290,135 @@ export function ServicesSections({
             }
           />
 
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-            {CARE_PLAN_TIERS.map((tier) => (
-              <article
-                key={tier.id}
-                className={`wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
-                  tier.highlighted
-                    ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25'
-                    : 'bg-white border-[#dde6eb] hover:border-[#b9ccd6]'
-                }`}
-              >
-                <div>
-                  {tier.highlighted && (
-                    <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono">
-                      <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
-                        Most Requested Tier
-                      </span>
-                      <span className="text-white/80">Growth &amp; Speed</span>
+          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+            {CARE_PLAN_TIERS.map((tier, idx) => (
+              <StaggerItem key={tier.id} index={idx} className="flex">
+                <article
+                  className={`group wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
+                    tier.highlighted
+                      ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25'
+                      : 'bg-white border-[#dde6eb] hover:border-[#00749c]/50'
+                  }`}
+                >
+                  <div>
+                    {tier.highlighted && (
+                      <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono">
+                        <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
+                          Most Requested Tier
+                        </span>
+                        <span className="text-white/80">Growth &amp; Speed</span>
+                      </div>
+                    )}
+
+                    <div className="p-7 sm:p-8">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
+                          {tier.name}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-[#6c757d] mt-1">{tier.audience}</p>
+
+                      <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
+                        {tier.pricingLabel}
+                      </p>
+
+                      <p className="mt-5 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                        {tier.summary}
+                      </p>
+
+                      <ul className="mt-6 space-y-3">
+                        {tier.highlights.map((bullet) => (
+                          <li
+                            key={bullet}
+                            className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
+                          >
+                            <Check
+                              className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                  )}
-
-                  <div className="p-7 sm:p-8">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
-                        {tier.name}
-                      </h3>
-                    </div>
-                    <p className="text-xs text-[#6c757d] mt-1">{tier.audience}</p>
-
-                    <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
-                      {tier.pricingLabel}
-                    </p>
-
-                    <p className="mt-5 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                      {tier.summary}
-                    </p>
-
-                    <ul className="mt-6 space-y-3">
-                      {tier.highlights.map((bullet) => (
-                        <li
-                          key={bullet}
-                          className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
-                        >
-                          <Check
-                            className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span>{bullet}</span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-                </div>
 
-                <div className="px-7 sm:px-8 pb-7 sm:pb-8 pt-5 border-t border-[#e9eff2]">
-                  <Button
-                    href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
-                      `Website Care Enquiry — ${tier.name}`
-                    )}`}
-                    variant={tier.highlighted ? 'primary' : 'secondary'}
-                    size="md"
-                    className="w-full"
-                  >
-                    <span>{tier.pricingLabel}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  </Button>
-                </div>
-              </article>
+                  <div className="px-7 sm:px-8 pb-7 sm:pb-8 pt-5 border-t border-[#e9eff2]">
+                    <Button
+                      href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                        `Website Care Enquiry — ${tier.name}`
+                      )}`}
+                      variant={tier.highlighted ? 'primary' : 'secondary'}
+                      size="md"
+                      className="group/btn w-full"
+                    >
+                      <span>{tier.pricingLabel}</span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-focus-visible/btn:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </div>
+                </article>
+              </StaggerItem>
             ))}
-          </div>
+          </FadeInUpOnScroll>
 
           {/* Decision #16: Compact One-Off WordPress Quick Fix Pathway */}
-          <aside
-            id="quick-fix"
-            className="scroll-mt-24 mt-10 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
-          >
-            <div className="flex items-start gap-4 max-w-2xl">
-              <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#00b2d4] flex items-center justify-center shrink-0">
-                <Wrench className="h-5 w-5" aria-hidden="true" />
+          <FadeInUpOnScroll delay={0.08}>
+            <aside
+              id="quick-fix"
+              className="group wpc-studio-card scroll-mt-24 mt-10 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+            >
+              <div className="flex items-start gap-4 max-w-2xl">
+                <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#00b2d4] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+                  <Wrench className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                    One-Off Repairs &amp; Emergency Triage
+                  </p>
+                  <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] mt-1">
+                    Need a standalone WordPress fix or malware triage?
+                  </h3>
+                  <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
+                    Resolve plugin conflicts, fatal PHP errors, broken layouts, or suspected
+                    security incidents without locking into a monthly retainer.
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                  One-Off Repairs &amp; Emergency Triage
-                </p>
-                <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] mt-1">
-                  Need a standalone WordPress fix or malware triage?
-                </h3>
-                <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
-                  Resolve plugin conflicts, fatal PHP errors, broken layouts, or suspected
-                  security incidents without locking into a monthly retainer.
-                </p>
-              </div>
-            </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-              {onNavigatePath && (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+                {onNavigatePath && (
+                  <Button
+                    href="/services/website-care-support/#care-emergency"
+                    onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                      e.preventDefault();
+                      onNavigatePath('/services/website-care-support/#care-emergency');
+                    }}
+                    variant="secondary"
+                    size="md"
+                  >
+                    Emergency Triage Details
+                  </Button>
+                )}
                 <Button
-                  href="/services/website-care-support/#care-emergency"
-                  onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-                    e.preventDefault();
-                    onNavigatePath('/services/website-care-support/#care-emergency');
-                  }}
-                  variant="secondary"
+                  href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                    'WordPress Quick Fix Request'
+                  )}`}
+                  variant="primary"
                   size="md"
+                  className="group/btn"
                 >
-                  Emergency Triage Details
+                  <span>Request Quick Fix</span>
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-focus-visible/btn:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Button>
-              )}
-              <Button
-                href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
-                  'WordPress Quick Fix Request'
-                )}`}
-                variant="primary"
-                size="md"
-              >
-                <span>Request Quick Fix</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </Button>
-            </div>
-          </aside>
+              </div>
+            </aside>
+          </FadeInUpOnScroll>
         </div>
       </section>
 
@@ -405,10 +428,10 @@ export function ServicesSections({
         className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            <div className="lg:col-span-6 space-y-5">
+          <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <StaggerItem index={0} className="lg:col-span-6 space-y-5">
               <div className="inline-flex items-center gap-3">
-                <span aria-hidden="true" className="h-px w-6 bg-[#dde6eb]" />
+                <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#dde6eb]" />
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
                   Speed, Technical SEO &amp; AI Search
                 </p>
@@ -446,18 +469,25 @@ export function ServicesSections({
                   }}
                   variant="secondary"
                   size="md"
+                  className="group"
                 >
                   <span>SEO &amp; AI Search Details</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Button>
               </div>
-            </div>
+            </StaggerItem>
 
-            <div className="lg:col-span-6">
-              <aside className="wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white p-7 sm:p-9 space-y-6">
+            <StaggerItem index={1} className="lg:col-span-6">
+              <aside className="group wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white hover:border-[#00749c] p-7 sm:p-9 space-y-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-[#00749c]">
-                    <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Zap
+                      className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                      aria-hidden="true"
+                    />
                     <span className="text-xs font-mono font-semibold uppercase tracking-wider">
                       WordPress Speed Optimisation
                     </span>
@@ -504,11 +534,11 @@ export function ServicesSections({
                         onJumpToSection('#contact');
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors group"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors group/link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                   >
                     <span>Explore WordPress Speed</span>
                     <ArrowRight
-                      className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                      className="h-4 w-4 transition-transform duration-150 group-hover/link:translate-x-1 group-focus-visible/link:translate-x-1"
                       aria-hidden="true"
                     />
                   </a>
@@ -518,14 +548,14 @@ export function ServicesSections({
                       e.preventDefault();
                       onJumpToSection('#contact');
                     }}
-                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#6c757d] hover:text-[#003b4f]"
+                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#6c757d] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                   >
                     Book a Speed Consultation
                   </a>
                 </div>
               </aside>
-            </div>
-          </div>
+            </StaggerItem>
+          </FadeInUpOnScroll>
         </div>
       </section>
     </>

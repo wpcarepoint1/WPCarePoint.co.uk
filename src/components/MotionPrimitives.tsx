@@ -141,7 +141,7 @@ export function FadeInUpOnScroll({
 
     const revealNowIfInOrAboveViewport = () => {
       const rect = el.getBoundingClientRect();
-      if (rect.top <= window.innerHeight * 1.15) {
+      if (rect.top <= window.innerHeight + 80) {
         setVisible(true);
         return true;
       }
@@ -154,31 +154,41 @@ export function FadeInUpOnScroll({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight)) {
+        if (
+          entries.some(
+            (entry) => entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 80
+          )
+        ) {
           setVisible(true);
           observer.disconnect();
         }
       },
-      { rootMargin: '80px 0px -24px 0px', threshold: 0.01 }
+      { rootMargin: '120px 0px 80px 0px', threshold: 0 }
     );
 
     observer.observe(el);
 
-    const onHashOrJump = () => {
+    const onViewportJump = () => {
       if (revealNowIfInOrAboveViewport()) {
         observer.disconnect();
+        window.removeEventListener('scroll', onViewportJump);
+        window.removeEventListener('hashchange', onViewportJump);
       }
     };
 
-    window.addEventListener('hashchange', onHashOrJump, { passive: true });
+    window.addEventListener('scroll', onViewportJump, { passive: true });
+    window.addEventListener('hashchange', onViewportJump, { passive: true });
     const safetyTimer = window.setTimeout(() => {
       setVisible(true);
       observer.disconnect();
+      window.removeEventListener('scroll', onViewportJump);
+      window.removeEventListener('hashchange', onViewportJump);
     }, 1100);
 
     return () => {
       window.clearTimeout(safetyTimer);
-      window.removeEventListener('hashchange', onHashOrJump);
+      window.removeEventListener('scroll', onViewportJump);
+      window.removeEventListener('hashchange', onViewportJump);
       observer.disconnect();
     };
   }, []);
