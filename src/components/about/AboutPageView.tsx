@@ -21,6 +21,7 @@ export function AboutPageView({
   onNavigatePath,
 }: AboutPageViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [activeStage, setActiveStage] = useState(0);
 
   useEffect(() => {
     const prefersReduced =
@@ -250,10 +251,10 @@ export function AboutPageView({
       {/* Section 2: Our Story */}
       <section
         id={ABOUT_PAGE_DATA.storySection.id}
-        className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          <Reveal className="lg:col-span-7 space-y-5">
+          <Reveal variant="left" className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-3">
               <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
@@ -272,7 +273,7 @@ export function AboutPageView({
             </div>
           </Reveal>
 
-          <Reveal delay={0.05} className="lg:col-span-5">
+          <Reveal delay={0.05} variant="right" className="lg:col-span-5">
             <SpotlightCard
               as="aside"
               className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-5 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]"
@@ -531,55 +532,86 @@ export function AboutPageView({
 
           <FadeInUpOnScroll className="mt-12 relative">
             <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
-              <div className="relative h-px bg-white/10 overflow-hidden">
-                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              <div className="relative h-[2px] bg-white/10 overflow-hidden rounded-full">
+                <div className="wpc-process-line h-full w-full bg-white/25" />
+                <div
+                  className="wpc-process-progress absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[#00b2d4] via-[#4de1fa] to-[#00b2d4]"
+                  style={{
+                    transform: `scaleX(${(activeStage + 1) / Math.max(1, ABOUT_PAGE_DATA.processSection.steps.length)})`,
+                  }}
+                />
               </div>
-              <div className="grid grid-cols-4 gap-6 -mt-[5px]">
-                {ABOUT_PAGE_DATA.processSection.steps.map((step, idx) => (
-                  <div key={step.step} className="flex items-center">
-                    <span
-                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
-                    />
-                  </div>
-                ))}
+              <div className="grid grid-cols-4 gap-6 -mt-[6px]">
+                {ABOUT_PAGE_DATA.processSection.steps.map((step, idx) => {
+                  const isCurrentOrPast = idx <= activeStage;
+                  return (
+                    <div key={step.step} className="flex items-center">
+                      <span
+                        data-active={idx === activeStage ? 'true' : 'false'}
+                        style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                        className={`wpc-process-node h-2.5 w-2.5 rounded-full ring-4 ring-[#003b4f] ${
+                          isCurrentOrPast ? 'bg-[#00b2d4]' : 'bg-white/35'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-              {ABOUT_PAGE_DATA.processSection.steps.map((step, idx) => (
-                <SpotlightCard
-                  as="li"
-                  tone="dark"
-                  key={step.step}
-                  style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                  className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
-                  <div>
-                    <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                      {step.deliverable}
-                    </p>
-                    <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                      {step.summary}
-                    </p>
-                  </div>
-                  <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                      Stage
-                    </span>
-                    <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 origin-bottom-right transition-all duration-200 tabular-nums leading-none">
-                      .{step.step.replace('.', '')}
-                    </span>
-                  </div>
-                </SpotlightCard>
-              ))}
+              {ABOUT_PAGE_DATA.processSection.steps.map((step, idx) => {
+                const isSelected = activeStage === idx;
+                return (
+                  <SpotlightCard
+                    as="li"
+                    tone="dark"
+                    key={step.step}
+                    onMouseEnter={() => setActiveStage(idx)}
+                    onFocus={() => setActiveStage(idx)}
+                    onClick={() => setActiveStage(idx)}
+                    tabIndex={0}
+                    style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                      isSelected
+                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/80 to-transparent transition-opacity duration-300 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div>
+                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                        {step.deliverable}
+                      </p>
+                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        {step.summary}
+                      </p>
+                    </div>
+                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                        Stage
+                      </span>
+                      <span
+                        className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                          isSelected
+                            ? 'text-[#00b2d4] scale-105'
+                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
+                        }`}
+                      >
+                        .{step.step.replace('.', '')}
+                      </span>
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
             </ol>
           </FadeInUpOnScroll>
         </div>

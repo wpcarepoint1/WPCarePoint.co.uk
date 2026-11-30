@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   Mail,
   MapPin,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { CONTACT_PAGE_DATA } from '../../data/contactPageData';
 import { BRAND_INFO } from '../../data/homepageData';
@@ -17,6 +18,7 @@ import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
+import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -25,13 +27,58 @@ interface ContactPageViewProps {
   onNavigatePath: (path: string) => void;
 }
 
+const BRIEF_TRACK_OPTIONS = [
+  'Website Development',
+  'WooCommerce Store',
+  'Website Care & Security',
+  'Speed & SEO Optimisation',
+  'AI Workflow Automation',
+] as const;
+
+const BRIEF_PLATFORM_OPTIONS = [
+  'WordPress / Block Theme',
+  'WooCommerce',
+  'Next.js / React',
+  'Unsure — Advise Me',
+] as const;
+
+const BRIEF_URGENCY_OPTIONS = [
+  'Planned New Project (2–6 Weeks)',
+  'Ongoing Monthly Care',
+  'Urgent Issue / Bug Triage',
+] as const;
+
 export function ContactPageView({
   onNavigateHome,
   onNavigatePath,
 }: ContactPageViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [selectedTrack, setSelectedTrack] = useState<string>(BRIEF_TRACK_OPTIONS[0]);
+  const [selectedPlatform, setSelectedPlatform] = useState<string>(BRIEF_PLATFORM_OPTIONS[0]);
+  const [selectedUrgency, setSelectedUrgency] = useState<string>(BRIEF_URGENCY_OPTIONS[0]);
+  const [siteUrlInput, setSiteUrlInput] = useState('');
+  const [activeStage, setActiveStage] = useState(0);
+
   const emailRef = useRef<HTMLAnchorElement>(null);
   const templateRef = useRef<HTMLPreElement>(null);
+
+  const dynamicBrief = useMemo(() => {
+    const cleanUrl = siteUrlInput.trim() || 'https://';
+    return [
+      'Organisation / Name:',
+      `Current Website URL: ${cleanUrl}`,
+      `Primary Service Interest: ${selectedTrack}`,
+      `Platform / Current Stack: ${selectedPlatform}`,
+      `Priority / Timeline: ${selectedUrgency}`,
+      'Key Objectives or Issues:',
+      '',
+    ].join('\n');
+  }, [selectedTrack, selectedPlatform, selectedUrgency, siteUrlInput]);
+
+  const dynamicMailtoHref = useMemo(() => {
+    const subject = `${selectedTrack} Enquiry${siteUrlInput.trim() ? ` — ${siteUrlInput.trim()}` : ''}`;
+    return `mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(dynamicBrief)}`;
+  }, [selectedTrack, siteUrlInput, dynamicBrief]);
 
   useEffect(() => {
     const prefersReduced =
@@ -114,6 +161,10 @@ export function ContactPageView({
     <article id="contact">
       {/* Studio Contact Hero */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+        <div
+          aria-hidden="true"
+          className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[360px] w-[360px] rounded-full"
+        />
         <div
           aria-hidden="true"
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
@@ -227,7 +278,11 @@ export function ContactPageView({
               style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
               className="wpc-hero-visual lg:col-span-6"
             >
-              <figure className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]">
+              <InteractiveTiltFrame
+                as="figure"
+                className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
+              >
+                <BorderBeam durationSec={10} />
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
@@ -254,7 +309,7 @@ export function ContactPageView({
                 <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
                   {CONTACT_PAGE_DATA.imageCaption}
                 </figcaption>
-              </figure>
+              </InteractiveTiltFrame>
             </div>
           </div>
 
@@ -360,29 +415,149 @@ export function ContactPageView({
               </div>
             </SpotlightCard>
 
-            {/* Optional Copyable Brief Template */}
-            <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4">
-              <div className="flex items-center justify-between gap-3">
+            {/* Interactive Email Brief Configurator (Zero Forms — Client-side Mailto & Copy Composer) */}
+            <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[#003b4f]">
                   <FileText className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
-                  <h3 className="text-base font-semibold">Quick Email Brief Outline</h3>
+                  <h3 className="text-base font-semibold">Interactive Email Brief Composer</h3>
                 </div>
                 <AnimatedCopyButton
-                  textToCopy={CONTACT_PAGE_DATA.emailBriefTemplate}
-                  label="Copy Outline"
-                  copiedLabel="Outline Copied"
-                  manualLabel="Outline Selected — Press Ctrl+C"
+                  textToCopy={dynamicBrief}
+                  label="Copy Brief"
+                  copiedLabel="Brief Copied"
+                  manualLabel="Brief Selected — Press Ctrl+C"
                   variant="subtle"
                   size="sm"
                   fallbackRef={templateRef}
                 />
               </div>
+
+              <p className="text-xs text-[#6c757d] leading-relaxed">
+                Select your scope below to generate a pre-structured outline for your email client or clipboard.
+              </p>
+
+              <div className="space-y-4">
+                <div>
+                  <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#00749c] mb-2">
+                    1. Service Focus
+                  </p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select service focus">
+                    {BRIEF_TRACK_OPTIONS.map((opt) => {
+                      const active = selectedTrack === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setSelectedTrack(opt)}
+                          className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                            active
+                              ? 'bg-[#003b4f] border-[#003b4f] text-white shadow-xs'
+                              : 'bg-[#f7f9fa] border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#00749c] mb-2">
+                    2. Platform Stack
+                  </p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select platform stack">
+                    {BRIEF_PLATFORM_OPTIONS.map((opt) => {
+                      const active = selectedPlatform === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setSelectedPlatform(opt)}
+                          className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                            active
+                              ? 'bg-[#00749c] border-[#00749c] text-white shadow-xs'
+                              : 'bg-[#f7f9fa] border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#00749c] mb-2">
+                    3. Priority &amp; Timing
+                  </p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select priority or timeline">
+                    {BRIEF_URGENCY_OPTIONS.map((opt) => {
+                      const active = selectedUrgency === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setSelectedUrgency(opt)}
+                          className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                            active
+                              ? 'bg-[#003b4f] border-[#003b4f] text-white shadow-xs'
+                              : 'bg-[#f7f9fa] border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="wpc-brief-domain"
+                    className="block text-[11px] font-mono font-semibold uppercase tracking-wider text-[#00749c] mb-1.5"
+                  >
+                    4. Website Domain (Optional)
+                  </label>
+                  <input
+                    id="wpc-brief-domain"
+                    type="text"
+                    value={siteUrlInput}
+                    onChange={(e) => setSiteUrlInput(e.target.value)}
+                    placeholder="e.g. yourbusiness.co.uk"
+                    className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2 text-xs font-mono text-[#003b4f] placeholder:text-[#6c757d] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                  />
+                </div>
+              </div>
+
               <pre
                 ref={templateRef}
                 className="rounded-xl bg-[#f7f9fa] border border-[#e9eff2] p-4 text-xs font-mono text-[#2e2e2e] whitespace-pre-wrap leading-relaxed overflow-x-auto"
               >
-                {CONTACT_PAGE_DATA.emailBriefTemplate}
+                {dynamicBrief}
               </pre>
+
+              <Button
+                href={dynamicMailtoHref}
+                variant="primary"
+                size="md"
+                className="group w-full justify-between pr-3 pl-5"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Open Pre-Filled Email in Client</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="h-7 w-7 rounded-full bg-white text-[#003b4f] inline-flex items-center justify-center transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Button>
             </SpotlightCard>
           </Reveal>
 
@@ -472,52 +647,83 @@ export function ContactPageView({
 
           <FadeInUpOnScroll className="mt-12 relative">
             <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
-              <div className="relative h-px bg-white/10 overflow-hidden">
-                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              <div className="relative h-[2px] bg-white/10 overflow-hidden rounded-full">
+                <div className="wpc-process-line h-full w-full bg-white/25" />
+                <div
+                  className="wpc-process-progress absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[#00b2d4] via-[#4de1fa] to-[#00b2d4]"
+                  style={{
+                    transform: `scaleX(${(activeStage + 1) / Math.max(1, CONTACT_PAGE_DATA.processSteps.length)})`,
+                  }}
+                />
               </div>
-              <div className="grid grid-cols-3 gap-6 -mt-[5px]">
-                {CONTACT_PAGE_DATA.processSteps.map((step, idx) => (
-                  <div key={step.step} className="flex items-center">
-                    <span
-                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
-                    />
-                  </div>
-                ))}
+              <div className="grid grid-cols-3 gap-6 -mt-[6px]">
+                {CONTACT_PAGE_DATA.processSteps.map((step, idx) => {
+                  const isCurrentOrPast = idx <= activeStage;
+                  return (
+                    <div key={step.step} className="flex items-center">
+                      <span
+                        data-active={idx === activeStage ? 'true' : 'false'}
+                        style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                        className={`wpc-process-node h-2.5 w-2.5 rounded-full ring-4 ring-[#003b4f] ${
+                          isCurrentOrPast ? 'bg-[#00b2d4]' : 'bg-white/35'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <ol className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
-              {CONTACT_PAGE_DATA.processSteps.map((step, idx) => (
-                <SpotlightCard
-                  as="li"
-                  tone="dark"
-                  key={step.step}
-                  style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                  className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[210px]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
-                  <div>
-                    <h3 className="text-xl font-semibold text-white leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                      {step.summary}
-                    </p>
-                  </div>
-                  <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                      Step
-                    </span>
-                    <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 origin-bottom-right transition-all duration-200 tabular-nums leading-none">
-                      .{step.step.replace('.', '')}
-                    </span>
-                  </div>
-                </SpotlightCard>
-              ))}
+              {CONTACT_PAGE_DATA.processSteps.map((step, idx) => {
+                const isSelected = activeStage === idx;
+                return (
+                  <SpotlightCard
+                    as="li"
+                    tone="dark"
+                    key={step.step}
+                    onMouseEnter={() => setActiveStage(idx)}
+                    onFocus={() => setActiveStage(idx)}
+                    onClick={() => setActiveStage(idx)}
+                    tabIndex={0}
+                    style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[210px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                      isSelected
+                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/80 to-transparent transition-opacity duration-300 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div>
+                      <h3 className="text-xl font-semibold text-white leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        {step.summary}
+                      </p>
+                    </div>
+                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                        Step
+                      </span>
+                      <span
+                        className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                          isSelected
+                            ? 'text-[#00b2d4] scale-105'
+                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
+                        }`}
+                      >
+                        .{step.step.replace('.', '')}
+                      </span>
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
             </ol>
           </FadeInUpOnScroll>
         </div>
@@ -564,7 +770,8 @@ export function ContactPageView({
           <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {CONTACT_PAGE_DATA.relatedLinks.map((item, idx) => (
               <StaggerItem key={item.title} index={idx} className="flex">
-                <a
+                <SpotlightCard
+                  as="a"
                   href={item.href}
                   onClick={(e) => {
                     e.preventDefault();
@@ -584,14 +791,16 @@ export function ContactPageView({
                     </p>
                   </div>
 
-                  <span className="mt-5 pt-4 border-t border-[#e9eff2] inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#00749c]">
+                  <span className="mt-5 pt-4 border-t border-[#e9eff2] inline-flex items-center justify-between gap-2 min-h-[44px] text-xs font-semibold text-[#00749c]">
                     <span>{item.ctaLabel}</span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                    <span
                       aria-hidden="true"
-                    />
+                      className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
                   </span>
-                </a>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </FadeInUpOnScroll>

@@ -183,11 +183,17 @@
   transform: translate3d(120%, 0, 0);
 }
 
-/* Luminous compositor sheen on primary & onDark buttons */
+/* Luminous compositor sheen & optional subtle pointer magnetism on buttons */
 .wpc-btn-shine {
   position: relative;
   overflow: hidden;
   isolation: isolate;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wpc-btn-magnetic {
+    transform: translate3d(var(--btn-mx, 0px), var(--btn-my, 0px), 0);
+  }
 }
 
 .wpc-btn-shine::after {
@@ -551,6 +557,21 @@ html.wpc-motion-ready .wpc-reveal[data-visible="false"] {
   transform: translate3d(0, 22px, 0);
 }
 
+html.wpc-motion-ready .wpc-reveal[data-variant="left"][data-visible="false"] {
+  opacity: 0.14;
+  transform: translate3d(-22px, 10px, 0);
+}
+
+html.wpc-motion-ready .wpc-reveal[data-variant="right"][data-visible="false"] {
+  opacity: 0.14;
+  transform: translate3d(22px, 10px, 0);
+}
+
+html.wpc-motion-ready .wpc-reveal[data-variant="scale"][data-visible="false"] {
+  opacity: 0.14;
+  transform: scale(0.965) translate3d(0, 12px, 0);
+}
+
 html.wpc-motion-ready .wpc-reveal {
   transition:
     opacity var(--wpc-dur-reveal) var(--wpc-ease-out-expo),
@@ -559,7 +580,7 @@ html.wpc-motion-ready .wpc-reveal {
 
 html.wpc-motion-ready .wpc-reveal[data-visible="true"] {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 /* Staggered child entrances inside a revealed container */
@@ -615,8 +636,18 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-process-line {
   transition: transform 720ms var(--wpc-ease-out-expo) 120ms;
 }
 
+.wpc-process-progress {
+  transform-origin: left center;
+  transition: transform 420ms var(--wpc-ease-out-expo);
+}
+
 .wpc-process-node {
   transform: scale(1);
+  transition:
+    transform 320ms var(--wpc-ease-spring),
+    background-color 260ms var(--wpc-ease-standard),
+    box-shadow 320ms var(--wpc-ease-out-expo),
+    opacity 320ms var(--wpc-ease-standard);
 }
 
 html.wpc-motion-ready .wpc-reveal[data-visible="false"] .wpc-process-node {
@@ -627,10 +658,12 @@ html.wpc-motion-ready .wpc-reveal[data-visible="false"] .wpc-process-node {
 html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-process-node {
   transform: scale(1);
   opacity: 1;
-  transition:
-    transform 420ms var(--wpc-ease-spring),
-    opacity 320ms var(--wpc-ease-standard);
   transition-delay: calc(140ms + var(--wpc-stagger-index, 0) * 90ms);
+}
+
+.wpc-process-node[data-active="true"] {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 5px rgba(0, 178, 212, 0.28);
 }
 
 /* Lightweight compositor image reveal inside cards */
@@ -864,10 +897,12 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-stagger-child,
   .wpc-rule-draw,
   .wpc-process-line,
+  .wpc-process-progress,
   .wpc-process-node,
   .wpc-media-reveal,
   .wpc-studio-card,
   .wpc-btn-shine,
+  .wpc-btn-magnetic,
   .wpc-ledger-row,
   .wpc-marquee-track,
   .wpc-border-beam,

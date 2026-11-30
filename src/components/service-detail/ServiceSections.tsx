@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { AlertCircle, ArrowRight, Check, Compass, ShieldCheck, Wrench } from 'lucide-react';
 import {
   type DedicatedServicePageConfig,
@@ -6,7 +6,7 @@ import {
   type ServiceSuitabilitySectionConfig,
 } from '../../data/dedicatedServicePagesData';
 import { BRAND_INFO } from '../../data/homepageData';
-import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
+import { FadeInUpOnScroll, Reveal, StaggerItem, useScrollSpy } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
@@ -32,6 +32,9 @@ export function ServiceJumpNav({
   links: DedicatedServicePageConfig['jumpLinks'];
   onJumpToSection: (targetId: string) => void;
 }) {
+  const sectionIds = useMemo(() => links.map((l) => l.targetId), [links]);
+  const activeId = useScrollSpy(sectionIds, 210);
+
   return (
     <nav
       aria-label="Page Sections"
@@ -42,31 +45,37 @@ export function ServiceJumpNav({
           On This Page
         </span>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          {links.map((item) => (
-            <a
-              key={item.targetId}
-              href={`#${item.targetId}`}
-              onClick={(e) => {
-                e.preventDefault();
-                onJumpToSection(item.targetId);
-              }}
-              className={`group wpc-nav-link inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1 ${
-                item.targetId === 'contact'
-                  ? 'text-[#00749c] hover:text-[#003b4f]'
-                  : 'text-[#2e2e2e] hover:text-[#00749c]'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                  item.targetId === 'contact'
-                    ? 'bg-[#00b2d4]'
-                    : 'bg-[#b9ccd6] group-hover:bg-[#00749c]'
+          {links.map((item) => {
+            const isActive = activeId === item.targetId;
+            return (
+              <a
+                key={item.targetId}
+                href={`#${item.targetId}`}
+                data-active={isActive ? 'true' : 'false'}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onJumpToSection(item.targetId);
+                }}
+                className={`group wpc-nav-link inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1 ${
+                  isActive || item.targetId === 'contact'
+                    ? 'text-[#00749c] hover:text-[#003b4f]'
+                    : 'text-[#2e2e2e] hover:text-[#00749c]'
                 }`}
-              />
-              <span>{item.label}</span>
-            </a>
-          ))}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full transition-all duration-200 ${
+                    isActive
+                      ? 'bg-[#00b2d4] scale-125'
+                      : item.targetId === 'contact'
+                        ? 'bg-[#00b2d4]'
+                        : 'bg-[#b9ccd6] group-hover:bg-[#00749c]'
+                  }`}
+                />
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
         </div>
       </div>
     </nav>
@@ -83,10 +92,10 @@ export function ServiceIntroSection({
   return (
     <section
       id={intro.id}
-      className={`scroll-mt-20 py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 overflow-x-clip py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        <Reveal className="lg:col-span-7 space-y-5">
+        <Reveal variant="left" className="lg:col-span-7 space-y-5">
           <div className="inline-flex items-center gap-3">
             <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
             <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#00749c]">
@@ -108,7 +117,7 @@ export function ServiceIntroSection({
           </div>
         </Reveal>
 
-        <FadeInUpOnScroll delay={0.08} className="lg:col-span-5">
+        <FadeInUpOnScroll delay={0.08} variant="right" className="lg:col-span-5">
           <SpotlightCard
             as="aside"
             className={`wpc-studio-card rounded-2xl border border-[#dde6eb] ${getCardSurfaceClasses(
@@ -512,6 +521,8 @@ export function ServiceCarePlansOverviewSection({
   carePlans: NonNullable<DedicatedServicePageConfig['carePlansSection']>;
   surface?: SectionSurface;
 }) {
+  const [careViewMode, setCareViewMode] = useState<'cards' | 'compare'>('cards');
+
   return (
     <section
       id={carePlans.id}
@@ -524,85 +535,183 @@ export function ServiceCarePlansOverviewSection({
           description={carePlans.description}
         />
 
-        <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-          {carePlans.plans.map((tier, idx) => (
-            <StaggerItem key={tier.id} index={idx} className="flex">
-              <SpotlightCard
-                as="article"
-                className={`wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
-                  tier.highlighted
-                    ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25'
-                    : 'bg-white border-[#dde6eb] hover:border-[#00749c]/50'
-                }`}
-              >
-                {tier.highlighted && <BorderBeam durationSec={6} />}
-                <div>
-                  {tier.highlighted && (
-                    <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono relative">
-                      <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
-                        Recommended Tier
-                      </span>
-                      <span className="text-white/80">Growth &amp; Speed</span>
-                      <span
-                        aria-hidden="true"
-                        className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#00b2d4]/25"
-                      />
+        <div className="mt-8 flex justify-start">
+          <div
+            role="group"
+            aria-label="Care tier view mode"
+            className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-1.5 shadow-[0_6px_16px_-12px_rgba(0,59,79,0.12)]"
+          >
+            <button
+              type="button"
+              aria-pressed={careViewMode === 'cards'}
+              onClick={() => setCareViewMode('cards')}
+              className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                careViewMode === 'cards'
+                  ? 'bg-[#003b4f] text-white shadow-sm'
+                  : 'text-[#003b4f] hover:bg-white'
+              }`}
+            >
+              Plan Overview Cards
+            </button>
+            <button
+              type="button"
+              aria-pressed={careViewMode === 'compare'}
+              onClick={() => setCareViewMode('compare')}
+              className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                careViewMode === 'compare'
+                  ? 'bg-[#003b4f] text-white shadow-sm'
+                  : 'text-[#003b4f] hover:bg-white'
+              }`}
+            >
+              Compare Plan Coverage
+            </button>
+          </div>
+        </div>
+
+        {careViewMode === 'cards' ? (
+          <FadeInUpOnScroll className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+            {carePlans.plans.map((tier, idx) => (
+              <StaggerItem key={tier.id} index={idx} className="flex">
+                <SpotlightCard
+                  as="article"
+                  className={`wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
+                    tier.highlighted
+                      ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25'
+                      : 'bg-white border-[#dde6eb] hover:border-[#00749c]/50'
+                  }`}
+                >
+                  {tier.highlighted && <BorderBeam durationSec={6} />}
+                  <div>
+                    {tier.highlighted && (
+                      <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono relative">
+                        <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
+                          Recommended Tier
+                        </span>
+                        <span className="text-white/80">Growth &amp; Speed</span>
+                        <span
+                          aria-hidden="true"
+                          className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#00b2d4]/25"
+                        />
+                      </div>
+                    )}
+
+                    <div className="p-7 sm:p-8">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
+                          {tier.name}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-[#6c757d] mt-1">{tier.audience}</p>
+
+                      <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
+                        {tier.pricingLabel}
+                      </p>
+
+                      <p className="mt-4 text-sm text-[#2e2e2e] leading-relaxed">
+                        {tier.summary}
+                      </p>
+
+                      <ul className="mt-5 space-y-2.5">
+                        {tier.highlights.map((bullet) => (
+                          <li
+                            key={bullet}
+                            className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
+                          >
+                            <Check
+                              className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                  )}
-
-                  <div className="p-7 sm:p-8">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
-                        {tier.name}
-                      </h3>
-                    </div>
-                    <p className="text-xs text-[#6c757d] mt-1">{tier.audience}</p>
-
-                    <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
-                      {tier.pricingLabel}
-                    </p>
-
-                    <p className="mt-4 text-sm text-[#2e2e2e] leading-relaxed">
-                      {tier.summary}
-                    </p>
-
-                    <ul className="mt-5 space-y-2.5">
-                      {tier.highlights.map((bullet) => (
-                        <li
-                          key={bullet}
-                          className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
-                        >
-                          <Check
-                            className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span>{bullet}</span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-                </div>
 
-                <div className="px-7 sm:px-8 pb-7 sm:pb-8 pt-5 border-t border-[#e9eff2]">
-                  <Button
-                    href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
-                      `Website Care Enquiry — ${tier.name}`
-                    )}`}
-                    variant={tier.highlighted ? 'primary' : 'secondary'}
-                    size="md"
-                    className="group w-full"
-                  >
-                    <span>{tier.pricingLabel}</span>
-                    <ArrowRight
-                      className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </Button>
-                </div>
-              </SpotlightCard>
-            </StaggerItem>
-          ))}
-        </FadeInUpOnScroll>
+                  <div className="px-7 sm:px-8 pb-7 sm:pb-8 pt-5 border-t border-[#e9eff2]">
+                    <Button
+                      href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                        `Website Care Enquiry — ${tier.name}`
+                      )}`}
+                      variant={tier.highlighted ? 'primary' : 'secondary'}
+                      size="md"
+                      className="group w-full"
+                    >
+                      <span>{tier.pricingLabel}</span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </div>
+                </SpotlightCard>
+              </StaggerItem>
+            ))}
+          </FadeInUpOnScroll>
+        ) : (
+          <SpotlightCard className="wpc-panel-enter mt-8 rounded-2xl border border-[#dde6eb] bg-white overflow-hidden shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]">
+            <BorderBeam durationSec={9} />
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#003b4f] text-white">
+                    <th scope="col" className="px-6 py-4 font-mono text-xs uppercase tracking-wider text-white/80">
+                      Operational Dimension
+                    </th>
+                    {carePlans.plans.map((tier) => (
+                      <th key={tier.id} scope="col" className="px-6 py-4">
+                        <span className="block font-semibold text-base text-white">
+                          {tier.name}
+                        </span>
+                        <span className="block font-mono text-xs text-[#00b2d4] mt-0.5">
+                          {tier.pricingLabel}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e9eff2]">
+                  {[
+                    {
+                      label: 'Best Suited For',
+                      values: carePlans.plans.map((t) => t.audience),
+                    },
+                    {
+                      label: 'Core Focus',
+                      values: carePlans.plans.map((t) => t.highlights[0] ?? t.summary),
+                    },
+                    {
+                      label: 'Update & Verification',
+                      values: carePlans.plans.map((t) => t.highlights[1] ?? 'Staging verified'),
+                    },
+                    {
+                      label: 'Security & Performance',
+                      values: carePlans.plans.map((t) => t.highlights[2] ?? 'Proactive monitoring'),
+                    },
+                    {
+                      label: 'Additional Coverage',
+                      values: carePlans.plans.map((t) => t.highlights[3] ?? 'Direct UK support'),
+                    },
+                  ].map((row) => (
+                    <tr key={row.label} className="wpc-ledger-row hover:bg-[#f7f9fa] transition-colors">
+                      <th scope="row" className="px-6 py-4 font-semibold text-[#003b4f] align-top">
+                        {row.label}
+                      </th>
+                      {row.values.map((val, colIdx) => (
+                        <td key={`${row.label}-${colIdx}`} className="px-6 py-4 text-[#2e2e2e] align-top">
+                          <span className="inline-flex items-start gap-2">
+                            <Check className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{val}</span>
+                          </span>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </SpotlightCard>
+        )}
 
         <FadeInUpOnScroll delay={0.08}>
           <SpotlightCard
@@ -755,6 +864,8 @@ export function ServiceProcessAndTrustSection({
   process: DedicatedServicePageConfig['processSection'];
   whyChoose: DedicatedServicePageConfig['whyChooseSection'];
 }) {
+  const [activeStage, setActiveStage] = useState(0);
+
   return (
     <>
       <section
@@ -772,55 +883,86 @@ export function ServiceProcessAndTrustSection({
 
           <FadeInUpOnScroll className="mt-12 relative">
             <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
-              <div className="relative h-px bg-white/10 overflow-hidden">
-                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              <div className="relative h-[2px] bg-white/10 overflow-hidden rounded-full">
+                <div className="wpc-process-line h-full w-full bg-white/25" />
+                <div
+                  className="wpc-process-progress absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[#00b2d4] via-[#4de1fa] to-[#00b2d4]"
+                  style={{
+                    transform: `scaleX(${(activeStage + 1) / Math.max(1, process.steps.length)})`,
+                  }}
+                />
               </div>
-              <div className="grid grid-cols-4 gap-6 -mt-[5px]">
-                {process.steps.map((step, idx) => (
-                  <div key={step.step} className="flex items-center">
-                    <span
-                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
-                    />
-                  </div>
-                ))}
+              <div className="grid grid-cols-4 gap-6 -mt-[6px]">
+                {process.steps.map((step, idx) => {
+                  const isCurrentOrPast = idx <= activeStage;
+                  return (
+                    <div key={step.step} className="flex items-center">
+                      <span
+                        data-active={idx === activeStage ? 'true' : 'false'}
+                        style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                        className={`wpc-process-node h-2.5 w-2.5 rounded-full ring-4 ring-[#003b4f] ${
+                          isCurrentOrPast ? 'bg-[#00b2d4]' : 'bg-white/35'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-              {process.steps.map((step, idx) => (
-                <SpotlightCard
-                  as="li"
-                  tone="dark"
-                  key={step.step}
-                  style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                  className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
-                  <div>
-                    <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                      {step.deliverable}
-                    </p>
-                    <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                      {step.summary}
-                    </p>
-                  </div>
-                  <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                      Stage
-                    </span>
-                    <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 origin-bottom-right transition-all duration-200 tabular-nums leading-none">
-                      .{step.step.replace('.', '')}
-                    </span>
-                  </div>
-                </SpotlightCard>
-              ))}
+              {process.steps.map((step, idx) => {
+                const isSelected = activeStage === idx;
+                return (
+                  <SpotlightCard
+                    as="li"
+                    tone="dark"
+                    key={step.step}
+                    onMouseEnter={() => setActiveStage(idx)}
+                    onFocus={() => setActiveStage(idx)}
+                    onClick={() => setActiveStage(idx)}
+                    tabIndex={0}
+                    style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                      isSelected
+                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/80 to-transparent transition-opacity duration-300 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div>
+                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                        {step.deliverable}
+                      </p>
+                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        {step.summary}
+                      </p>
+                    </div>
+                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                        Stage
+                      </span>
+                      <span
+                        className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
+                          isSelected
+                            ? 'text-[#00b2d4] scale-105'
+                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
+                        }`}
+                      >
+                        .{step.step.replace('.', '')}
+                      </span>
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
             </ol>
           </FadeInUpOnScroll>
         </div>
@@ -828,18 +970,18 @@ export function ServiceProcessAndTrustSection({
 
       <section
         id={whyChoose.id}
-        className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-24">
+          <FadeInUpOnScroll variant="left" className="lg:col-span-5 lg:sticky lg:top-24">
             <SectionHeading
               eyebrow={whyChoose.eyebrow}
               title={whyChoose.title}
               description={whyChoose.description}
             />
-          </div>
+          </FadeInUpOnScroll>
 
-          <FadeInUpOnScroll className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
+          <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
             {whyChoose.items.map((item, idx) => (
               <StaggerItem key={item.title} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/80 px-3 -mx-3 rounded-xl">

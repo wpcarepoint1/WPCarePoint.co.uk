@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -6,10 +6,12 @@ import {
   Code2,
   Cpu,
   Layers,
+  Search,
   SearchCheck,
   ShieldCheck,
   ShoppingBag,
   Wrench,
+  X,
 } from 'lucide-react';
 import { SERVICES_HUB_DATA } from '../../data/servicesHubData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
@@ -26,6 +28,38 @@ import { SpotlightCard } from '../ui/SpotlightCard';
 interface ServicesHubViewProps {
   onNavigateHome: (hash?: string) => void;
   onNavigatePath: (path: string) => void;
+}
+
+type DisciplineFilterId = 'all' | 'builds' | 'ai' | 'care' | 'growth';
+
+const DISCIPLINE_FILTERS: ReadonlyArray<{
+  id: DisciplineFilterId;
+  label: string;
+}> = [
+  { id: 'all', label: 'All Disciplines' },
+  { id: 'builds', label: 'Websites & WooCommerce' },
+  { id: 'ai', label: 'AI & Automation' },
+  { id: 'care', label: 'Care & Speed' },
+  { id: 'growth', label: 'SEO & Growth' },
+];
+
+function matchesTrackDiscipline(trackId: string, filter: DisciplineFilterId): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'builds') {
+    return trackId === 'website-development' || trackId === 'ecommerce-development';
+  }
+  if (filter === 'ai') return trackId === 'ai-automation';
+  if (filter === 'care') return trackId === 'website-care';
+  return trackId === 'seo-ai-search';
+}
+
+function matchesSupportingDiscipline(category: string, title: string, filter: DisciplineFilterId): boolean {
+  if (filter === 'all') return true;
+  const hay = `${category} ${title}`.toLowerCase();
+  if (filter === 'builds') return hay.includes('architecture') || hay.includes('integrations') || hay.includes('brand');
+  if (filter === 'ai') return hay.includes('ai');
+  if (filter === 'care') return hay.includes('speed') || hay.includes('performance');
+  return hay.includes('seo') || hay.includes('marketing') || hay.includes('growth');
 }
 
 function getTrackIcon(id: string) {
@@ -50,6 +84,35 @@ export function ServicesHubView({
   onNavigatePath,
 }: ServicesHubViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [activeDiscipline, setActiveDiscipline] = useState<DisciplineFilterId>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeStage, setActiveStage] = useState(0);
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const filteredTracks = useMemo(() => {
+    return SERVICES_HUB_DATA.coreTracksSection.tracks.filter((track) => {
+      if (!matchesTrackDiscipline(track.id, activeDiscipline)) return false;
+      if (!normalizedSearch) return true;
+      return (
+        track.title.toLowerCase().includes(normalizedSearch) ||
+        track.description.toLowerCase().includes(normalizedSearch) ||
+        track.deliverables.some((d) => d.toLowerCase().includes(normalizedSearch))
+      );
+    });
+  }, [activeDiscipline, normalizedSearch]);
+
+  const filteredSupportingItems = useMemo(() => {
+    return SERVICES_HUB_DATA.supportingExpertiseSection.items.filter((item) => {
+      if (!matchesSupportingDiscipline(item.category, item.title, activeDiscipline)) return false;
+      if (!normalizedSearch) return true;
+      return (
+        item.title.toLowerCase().includes(normalizedSearch) ||
+        item.summary.toLowerCase().includes(normalizedSearch) ||
+        item.category.toLowerCase().includes(normalizedSearch)
+      );
+    });
+  }, [activeDiscipline, normalizedSearch]);
 
   useEffect(() => {
     const prefersReduced =
@@ -381,93 +444,189 @@ export function ServicesHubView({
             description={SERVICES_HUB_DATA.coreTracksSection.description}
           />
 
-          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {SERVICES_HUB_DATA.coreTracksSection.tracks.map((track, idx) => {
-              const Icon = getTrackIcon(track.id);
-              const spanClass =
-                idx < 2 ? 'lg:col-span-6' : 'lg:col-span-4';
+          {/* Interactive Discipline Filter & Live Directory Search */}
+          <div className="mt-8 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div
+                role="group"
+                aria-label="Filter services by discipline"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {DISCIPLINE_FILTERS.map((f) => {
+                  const isSelected = activeDiscipline === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setActiveDiscipline(f.id)}
+                      className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                        isSelected
+                          ? 'bg-[#003b4f] border-[#003b4f] text-white shadow-sm'
+                          : 'bg-white border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-              return (
-                <StaggerItem
-                  key={track.id}
-                  index={idx}
-                  className={`flex ${spanClass}`}
-                >
-                  <SpotlightCard
-                    as="article"
-                    className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-8 flex flex-col justify-between"
+              <div className="relative w-full lg:w-72 shrink-0">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6c757d]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search services or deliverables..."
+                  aria-label="Search core and supporting services"
+                  className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-9 py-1.5 text-xs sm:text-sm text-[#003b4f] placeholder:text-[#6c757d] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear services search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg inline-flex items-center justify-center text-[#6c757d] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer"
                   >
-                    {idx === 0 && <BorderBeam durationSec={9} />}
-                    <div>
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-center gap-2 text-xs font-mono">
-                          <span className="font-bold text-[#00749c] tabular-nums">
-                            {track.index}
-                          </span>
-                          <span aria-hidden="true" className="text-[#6c757d]">
-                            ·
-                          </span>
-                          <span className="font-medium text-[#6c757d]">
-                            {track.subtitle}
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#6c757d]">
+              <span>
+                Showing {filteredTracks.length} core tracks and {filteredSupportingItems.length} supporting capabilities
+              </span>
+              {(activeDiscipline !== 'all' || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveDiscipline('all');
+                    setSearchQuery('');
+                  }}
+                  className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredTracks.length === 0 ? (
+            <div className="wpc-panel-enter mt-10 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-8 text-center space-y-3">
+              <p className="text-base font-semibold text-[#003b4f]">
+                No core tracks matched your filter or query.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDiscipline('all');
+                  setSearchQuery('');
+                }}
+                className="inline-flex items-center justify-center min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Show All Core Services
+              </button>
+            </div>
+          ) : (
+            <FadeInUpOnScroll className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              {filteredTracks.map((track, idx) => {
+                const Icon = getTrackIcon(track.id);
+                const useTwoColBento = filteredTracks.length === 5 && idx < 2;
+                const spanClass =
+                  filteredTracks.length === 1
+                    ? 'lg:col-span-12'
+                    : filteredTracks.length === 2 || useTwoColBento
+                      ? 'lg:col-span-6'
+                      : 'lg:col-span-4';
+
+                return (
+                  <StaggerItem
+                    key={track.id}
+                    index={idx}
+                    className={`wpc-panel-enter flex ${spanClass}`}
+                  >
+                    <SpotlightCard
+                      as="article"
+                      className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-8 flex flex-col justify-between"
+                    >
+                      {idx === 0 && <BorderBeam durationSec={9} />}
+                      <div>
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-center gap-2 text-xs font-mono">
+                            <span className="font-bold text-[#00749c] tabular-nums">
+                              {track.index}
+                            </span>
+                            <span aria-hidden="true" className="text-[#6c757d]">
+                              ·
+                            </span>
+                            <span className="font-medium text-[#6c757d]">
+                              {track.subtitle}
+                            </span>
+                          </div>
+                          <span className="h-10 w-10 rounded-xl bg-white border border-[#dde6eb] group-hover:border-[#00749c]/40 group-hover:scale-105 text-[#00749c] inline-flex items-center justify-center shrink-0 transition-all duration-200">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                         </div>
-                        <span className="h-10 w-10 rounded-xl bg-white border border-[#dde6eb] group-hover:border-[#00749c]/40 group-hover:scale-105 text-[#00749c] inline-flex items-center justify-center shrink-0 transition-all duration-200">
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
+
+                        <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] mt-4 leading-snug group-hover:text-[#00749c] transition-colors">
+                          {track.title}
+                        </h3>
+
+                        <p className="text-sm sm:text-[15px] text-[#2e2e2e] mt-3 leading-relaxed">
+                          {track.description}
+                        </p>
+
+                        <ul className="mt-5 pt-5 border-t border-[#dde6eb] space-y-2.5">
+                          {track.deliverables.map((item) => (
+                            <li
+                              key={item}
+                              className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
+                            >
+                              <Check
+                                className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
 
-                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] mt-4 leading-snug group-hover:text-[#00749c] transition-colors">
-                        {track.title}
-                      </h3>
-
-                      <p className="text-sm sm:text-[15px] text-[#2e2e2e] mt-3 leading-relaxed">
-                        {track.description}
-                      </p>
-
-                      <ul className="mt-5 pt-5 border-t border-[#dde6eb] space-y-2.5">
-                        {track.deliverables.map((item) => (
-                          <li
-                            key={item}
-                            className="flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
-                          >
-                            <Check
-                              className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
-                              aria-hidden="true"
-                            />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="mt-6 pt-5 border-t border-[#dde6eb] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <span className="text-xs font-mono text-[#6c757d]">
-                        {track.standards}
-                      </span>
-                      <a
-                        href={track.routePath || '#'}
-                        onClick={(e) => {
-                          if (track.routePath) {
-                            e.preventDefault();
-                            onNavigatePath(track.routePath);
-                          }
-                        }}
-                        className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
-                      >
-                        <span>Explore {track.title.split(' ')[0]} Service</span>
-                        <span
-                          aria-hidden="true"
-                          className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
-                        >
-                          <ArrowRight className="h-3.5 w-3.5" />
+                      <div className="mt-6 pt-5 border-t border-[#dde6eb] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <span className="text-xs font-mono text-[#6c757d]">
+                          {track.standards}
                         </span>
-                      </a>
-                    </div>
-                  </SpotlightCard>
-                </StaggerItem>
-              );
-            })}
-          </FadeInUpOnScroll>
+                        <a
+                          href={track.routePath || '#'}
+                          onClick={(e) => {
+                            if (track.routePath) {
+                              e.preventDefault();
+                              onNavigatePath(track.routePath);
+                            }
+                          }}
+                          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                        >
+                          <span>Explore {track.title.split(' ')[0]} Service</span>
+                          <span
+                            aria-hidden="true"
+                            className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </a>
+                      </div>
+                    </SpotlightCard>
+                  </StaggerItem>
+                );
+              })}
+            </FadeInUpOnScroll>
+          )}
         </div>
       </section>
 
@@ -483,79 +642,87 @@ export function ServicesHubView({
             description={SERVICES_HUB_DATA.supportingExpertiseSection.description}
           />
 
-          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-            {SERVICES_HUB_DATA.supportingExpertiseSection.items.map((item, idx) => {
-              const isLeadCard = idx === 0;
-              return (
-                <StaggerItem
-                  key={item.title}
-                  index={idx}
-                  className={`flex ${isLeadCard ? 'md:col-span-2 lg:col-span-3' : ''}`}
-                >
-                  <SpotlightCard
-                    as="article"
-                    className={`group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 ${
-                      isLeadCard
-                        ? 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6'
-                        : 'flex flex-col justify-between'
-                    }`}
+          {filteredSupportingItems.length === 0 ? (
+            <div className="wpc-panel-enter mt-10 rounded-2xl border border-[#dde6eb] bg-white p-8 text-center">
+              <p className="text-sm text-[#6c757d]">
+                No supporting technical specialisms matched "{searchQuery}". Clear the filter above to view all seven supporting capabilities.
+              </p>
+            </div>
+          ) : (
+            <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+              {filteredSupportingItems.map((item, idx) => {
+                const isLeadCard = idx === 0 && filteredSupportingItems.length > 2;
+                return (
+                  <StaggerItem
+                    key={item.title}
+                    index={idx}
+                    className={`wpc-panel-enter flex ${isLeadCard ? 'md:col-span-2 lg:col-span-3' : ''}`}
                   >
-                    {isLeadCard && <BorderBeam durationSec={8} />}
-                    <div className={isLeadCard ? 'max-w-3xl' : ''}>
-                      <div className="flex items-center gap-2 text-xs font-mono">
-                        <span className="font-bold text-[#00749c] tabular-nums">
-                          {item.index}
-                        </span>
-                        <span aria-hidden="true" className="text-[#6c757d]">
-                          ·
-                        </span>
-                        <span className="text-[#6c757d]">{item.category}</span>
-                      </div>
-
-                      <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-2.5 leading-snug group-hover:text-[#00749c] transition-colors">
-                        {item.title}
-                      </h3>
-
-                      <p className="text-sm text-[#2e2e2e] mt-2.5 leading-relaxed">
-                        {item.summary}
-                      </p>
-                    </div>
-
-                    {item.href && item.ctaLabel ? (
-                      <div
-                        className={
-                          isLeadCard
-                            ? 'shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 lg:pl-6 lg:border-l border-[#e9eff2]'
-                            : 'mt-5 pt-4 border-t border-[#e9eff2]'
-                        }
-                      >
-                        <a
-                          href={item.href}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigatePath(item.href!);
-                          }}
-                          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
-                        >
-                          <span>{item.ctaLabel}</span>
-                          <span
-                            aria-hidden="true"
-                            className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
-                          >
-                            <ArrowRight className="h-3.5 w-3.5" />
+                    <SpotlightCard
+                      as="article"
+                      className={`group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 ${
+                        isLeadCard
+                          ? 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6'
+                          : 'flex flex-col justify-between'
+                      }`}
+                    >
+                      {isLeadCard && <BorderBeam durationSec={8} />}
+                      <div className={isLeadCard ? 'max-w-3xl' : ''}>
+                        <div className="flex items-center gap-2 text-xs font-mono">
+                          <span className="font-bold text-[#00749c] tabular-nums">
+                            {item.index}
                           </span>
-                        </a>
+                          <span aria-hidden="true" className="text-[#6c757d]">
+                            ·
+                          </span>
+                          <span className="text-[#6c757d]">{item.category}</span>
+                        </div>
+
+                        <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-2.5 leading-snug group-hover:text-[#00749c] transition-colors">
+                          {item.title}
+                        </h3>
+
+                        <p className="text-sm text-[#2e2e2e] mt-2.5 leading-relaxed">
+                          {item.summary}
+                        </p>
                       </div>
-                    ) : (
-                      <div className="mt-5 pt-4 border-t border-[#e9eff2] text-xs font-mono text-[#6c757d]">
-                        Scoped directly per website requirements
-                      </div>
-                    )}
-                  </SpotlightCard>
-                </StaggerItem>
-              );
-            })}
-          </FadeInUpOnScroll>
+
+                      {item.href && item.ctaLabel ? (
+                        <div
+                          className={
+                            isLeadCard
+                              ? 'shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 lg:pl-6 lg:border-l border-[#e9eff2]'
+                              : 'mt-5 pt-4 border-t border-[#e9eff2]'
+                          }
+                        >
+                          <a
+                            href={item.href}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigatePath(item.href!);
+                            }}
+                            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                          >
+                            <span>{item.ctaLabel}</span>
+                            <span
+                              aria-hidden="true"
+                              className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                            >
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </span>
+                          </a>
+                        </div>
+                      ) : (
+                        <div className="mt-5 pt-4 border-t border-[#e9eff2] text-xs font-mono text-[#6c757d]">
+                          Scoped directly per website requirements
+                        </div>
+                      )}
+                    </SpotlightCard>
+                  </StaggerItem>
+                );
+              })}
+            </FadeInUpOnScroll>
+          )}
         </div>
       </section>
 
@@ -575,55 +742,86 @@ export function ServicesHubView({
 
           <FadeInUpOnScroll className="mt-12 relative">
             <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
-              <div className="relative h-px bg-white/10 overflow-hidden">
-                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              <div className="relative h-[2px] bg-white/10 overflow-hidden rounded-full">
+                <div className="wpc-process-line h-full w-full bg-white/25" />
+                <div
+                  className="wpc-process-progress absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[#00b2d4] via-[#4de1fa] to-[#00b2d4]"
+                  style={{
+                    transform: `scaleX(${(activeStage + 1) / Math.max(1, SERVICES_HUB_DATA.processSection.steps.length)})`,
+                  }}
+                />
               </div>
-              <div className="grid grid-cols-4 gap-6 -mt-[5px]">
-                {SERVICES_HUB_DATA.processSection.steps.map((step, idx) => (
-                  <div key={step.step} className="flex items-center">
-                    <span
-                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
-                    />
-                  </div>
-                ))}
+              <div className="grid grid-cols-4 gap-6 -mt-[6px]">
+                {SERVICES_HUB_DATA.processSection.steps.map((step, idx) => {
+                  const isCurrentOrPast = idx <= activeStage;
+                  return (
+                    <div key={step.step} className="flex items-center">
+                      <span
+                        data-active={idx === activeStage ? 'true' : 'false'}
+                        style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                        className={`wpc-process-node h-2.5 w-2.5 rounded-full ring-4 ring-[#003b4f] ${
+                          isCurrentOrPast ? 'bg-[#00b2d4]' : 'bg-white/35'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-              {SERVICES_HUB_DATA.processSection.steps.map((step, idx) => (
-                <SpotlightCard
-                  as="li"
-                  tone="dark"
-                  key={step.step}
-                  style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                  className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
-                  <div>
-                    <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                      {step.deliverable}
-                    </p>
-                    <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                      {step.summary}
-                    </p>
-                  </div>
-                  <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                      Stage
-                    </span>
-                    <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 origin-bottom-right transition-all duration-200 tabular-nums leading-none">
-                      .{step.step.replace('.', '')}
-                    </span>
-                  </div>
-                </SpotlightCard>
-              ))}
+              {SERVICES_HUB_DATA.processSection.steps.map((step, idx) => {
+                const isSelected = activeStage === idx;
+                return (
+                  <SpotlightCard
+                    as="li"
+                    tone="dark"
+                    key={step.step}
+                    onMouseEnter={() => setActiveStage(idx)}
+                    onFocus={() => setActiveStage(idx)}
+                    onClick={() => setActiveStage(idx)}
+                    tabIndex={0}
+                    style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                      isSelected
+                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/80 to-transparent transition-opacity duration-300 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div>
+                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                        {step.deliverable}
+                      </p>
+                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        {step.summary}
+                      </p>
+                    </div>
+                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                        Stage
+                      </span>
+                      <span
+                        className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                          isSelected
+                            ? 'text-[#00b2d4] scale-105'
+                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
+                        }`}
+                      >
+                        .{step.step.replace('.', '')}
+                      </span>
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
             </ol>
           </FadeInUpOnScroll>
         </div>

@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent } from 'react';
+import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowUpRight, Mail, ShieldCheck } from 'lucide-react';
 import {
   BRAND_INFO,
@@ -23,23 +23,25 @@ interface TrustAndProcessSectionsProps {
 export function TrustAndProcessSections({
   onNavigatePath,
 }: TrustAndProcessSectionsProps) {
+  const [activeStage, setActiveStage] = useState(0);
+
   return (
     <>
       {/* Section 6: Why Choose WPCarePoint (Editorial Ledger Layout) */}
       <section
         id="why-wpcarepoint"
-        className="scroll-mt-24 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
+        className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-24">
+          <FadeInUpOnScroll variant="left" className="lg:col-span-5 lg:sticky lg:top-24">
             <SectionHeading
               eyebrow="Why Choose WPCarePoint"
               title="Direct engineering without page-builder bloat or agency lock-in."
               description="Work directly with senior UK engineers so your site stays fast and under your ownership."
             />
-          </div>
+          </FadeInUpOnScroll>
 
-          <FadeInUpOnScroll className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
+          <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
             {WHY_CHOOSE_POINTS.map((point, idx) => (
               <StaggerItem key={point.index} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
@@ -68,7 +70,7 @@ export function TrustAndProcessSections({
         </div>
       </section>
 
-      {/* Section 7: Our Working Process (Animated .01 to .04 Panels + Connecting Line) */}
+      {/* Section 7: Our Working Process (Interactive .01 to .04 Panels + Animated Connecting Rail) */}
       <section
         id="our-process"
         className="scroll-mt-24 py-18 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-b border-white/10"
@@ -83,34 +85,59 @@ export function TrustAndProcessSections({
           />
 
           <FadeInUpOnScroll className="mt-12 relative">
-            {/* Subtle desktop connecting progress rail with sequential node joints */}
+            {/* Subtle desktop connecting progress rail synced to active/hovered stage */}
             <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
-              <div className="relative h-px bg-white/10 overflow-hidden">
-                <div className="wpc-process-line h-full w-full bg-gradient-to-r from-[#00b2d4] via-[#00b2d4]/60 to-[#00b2d4]" />
+              <div className="relative h-[2px] bg-white/10 overflow-hidden rounded-full">
+                <div className="wpc-process-line h-full w-full bg-white/25" />
+                <div
+                  className="wpc-process-progress absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[#00b2d4] via-[#4de1fa] to-[#00b2d4]"
+                  style={{
+                    transform: `scaleX(${(activeStage + 1) / WORKING_PROCESS_STEPS.length})`,
+                  }}
+                />
               </div>
-              <div className="grid grid-cols-4 gap-6 -mt-[5px]">
-                {WORKING_PROCESS_STEPS.map((item, idx) => (
-                  <div key={item.step} className="flex items-center">
-                    <span
-                      style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                      className="wpc-process-node h-2.5 w-2.5 rounded-full bg-[#00b2d4] ring-4 ring-[#003b4f]"
-                    />
-                  </div>
-                ))}
+              <div className="grid grid-cols-4 gap-6 -mt-[6px]">
+                {WORKING_PROCESS_STEPS.map((item, idx) => {
+                  const isCurrentOrPast = idx <= activeStage;
+                  return (
+                    <div key={item.step} className="flex items-center">
+                      <span
+                        data-active={idx === activeStage ? 'true' : 'false'}
+                        style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                        className={`wpc-process-node h-2.5 w-2.5 rounded-full ring-4 ring-[#003b4f] ${
+                          isCurrentOrPast ? 'bg-[#00b2d4]' : 'bg-white/35'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-              {WORKING_PROCESS_STEPS.map((item, idx) => (
-                <StaggerItem key={item.step} index={idx} className="flex">
+              {WORKING_PROCESS_STEPS.map((item, idx) => {
+                const isSelected = activeStage === idx;
+                return (
                   <SpotlightCard
                     as="li"
                     tone="dark"
-                    className="group relative overflow-hidden w-full rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[250px]"
+                    key={item.step}
+                    onMouseEnter={() => setActiveStage(idx)}
+                    onFocus={() => setActiveStage(idx)}
+                    onClick={() => setActiveStage(idx)}
+                    tabIndex={0}
+                    style={{ '--wpc-stagger-index': idx } as CSSProperties}
+                    className={`wpc-stagger-child group relative overflow-hidden w-full rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[250px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                      isSelected
+                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                    }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/80 to-transparent transition-opacity duration-300 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
                     />
                     <div>
                       <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
@@ -127,13 +154,19 @@ export function TrustAndProcessSections({
                       <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
                         Stage
                       </span>
-                      <span className="font-display text-3xl font-semibold text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105 transition-all duration-200 origin-bottom-right tabular-nums leading-none">
+                      <span
+                        className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
+                          isSelected
+                            ? 'text-[#00b2d4] scale-105'
+                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
+                        }`}
+                      >
                         .{item.step.replace('.', '')}
                       </span>
                     </div>
                   </SpotlightCard>
-                </StaggerItem>
-              ))}
+                );
+              })}
             </ol>
           </FadeInUpOnScroll>
         </div>

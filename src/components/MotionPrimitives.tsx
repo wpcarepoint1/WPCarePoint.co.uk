@@ -211,6 +211,52 @@ function registerRevealTarget(el: Element, trigger: () => void): () => void {
   };
 }
 
+export function useScrollSpy(sectionIds: readonly string[], offsetPx = 180): string {
+  const [activeId, setActiveId] = useState<string>(sectionIds[0] ?? '');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || sectionIds.length === 0) return;
+
+    let rafId = 0;
+
+    const updateActive = () => {
+      rafId = 0;
+      let current = sectionIds[0] ?? '';
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= offsetPx) {
+          current = id;
+        }
+      }
+      setActiveId((prev) => (prev === current ? prev : current));
+    };
+
+    const scheduleUpdate = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActive);
+      }
+    };
+
+    updateActive();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('hashchange', scheduleUpdate, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('hashchange', scheduleUpdate);
+    };
+  }, [sectionIds, offsetPx]);
+
+  return activeId;
+}
+
+export type RevealVariant = 'up' | 'left' | 'right' | 'scale';
+
 /**
  * Progressive scroll-triggered section reveal using a shared IntersectionObserver + CSS transitions.
  * Never blocks readability when JS is disabled, reduced-motion is set, or the page loads mid-scroll.
@@ -218,11 +264,13 @@ function registerRevealTarget(el: Element, trigger: () => void): () => void {
 export function FadeInUpOnScroll({
   children,
   delay = 0,
+  variant = 'up',
   className = '',
 }: {
   children: ReactNode;
   delay?: number;
   distance?: number;
+  variant?: RevealVariant;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -274,6 +322,7 @@ export function FadeInUpOnScroll({
     <div
       ref={ref}
       data-visible={visible ? 'true' : 'false'}
+      data-variant={variant}
       style={
         delay > 0 && visible ? { transitionDelay: `${Math.round(delay * 1000)}ms` } : undefined
       }
@@ -287,15 +336,17 @@ export function FadeInUpOnScroll({
 export function Reveal({
   children,
   delay = 0,
+  variant = 'up',
   className = '',
 }: {
   children: ReactNode;
   delay?: number;
   y?: number;
+  variant?: RevealVariant;
   className?: string;
 }) {
   return (
-    <FadeInUpOnScroll delay={delay} className={className}>
+    <FadeInUpOnScroll delay={delay} variant={variant} className={className}>
       {children}
     </FadeInUpOnScroll>
   );
