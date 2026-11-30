@@ -4,9 +4,12 @@ import { ABOUT_PAGE_DATA } from '../../data/aboutPageData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
+import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SectionHeading } from '../ui/SectionHeading';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface AboutPageViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -90,6 +93,10 @@ export function AboutPageView({
     <article>
       {/* Section 1: Studio About Hero */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+        <div
+          aria-hidden="true"
+          className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[360px] w-[360px] rounded-full"
+        />
         <div
           aria-hidden="true"
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
@@ -186,7 +193,11 @@ export function AboutPageView({
               style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
               className="wpc-hero-visual lg:col-span-6"
             >
-              <figure className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]">
+              <InteractiveTiltFrame
+                as="figure"
+                className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
+              >
+                <BorderBeam durationSec={10} />
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
@@ -213,7 +224,7 @@ export function AboutPageView({
                 <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
                   {ABOUT_PAGE_DATA.heroImageCaption}
                 </figcaption>
-              </figure>
+              </InteractiveTiltFrame>
             </div>
           </div>
 
@@ -262,7 +273,11 @@ export function AboutPageView({
           </Reveal>
 
           <Reveal delay={0.05} className="lg:col-span-5">
-            <aside className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-5">
+            <SpotlightCard
+              as="aside"
+              className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-5 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]"
+            >
+              <BorderBeam durationSec={8} />
               <div>
                 <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
                   {ABOUT_PAGE_DATA.storySection.summaryCard.eyebrow}
@@ -286,7 +301,7 @@ export function AboutPageView({
                   </li>
                 ))}
               </ul>
-            </aside>
+            </SpotlightCard>
           </Reveal>
         </div>
       </section>
@@ -323,7 +338,8 @@ export function AboutPageView({
                 index={idx}
                 className={`flex ${idx === 0 ? 'lg:col-span-2' : ''}`}
               >
-                <a
+                <SpotlightCard
+                  as="a"
                   href={track.routePath || '/services/'}
                   onClick={(e) => {
                     e.preventDefault();
@@ -331,6 +347,7 @@ export function AboutPageView({
                   }}
                   className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                 >
+                  {idx === 0 && <BorderBeam durationSec={9} />}
                   <div>
                     <div className="flex items-center gap-2 text-xs font-mono">
                       <span className="font-bold text-[#00749c] tabular-nums">
@@ -351,14 +368,16 @@ export function AboutPageView({
                     </p>
                   </div>
 
-                  <span className="mt-5 pt-4 border-t border-[#dde6eb] inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c]">
+                  <span className="mt-5 pt-4 border-t border-[#dde6eb] inline-flex items-center justify-between gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c]">
                     <span>Explore {track.title}</span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                    <span
                       aria-hidden="true"
-                    />
+                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
                   </span>
-                </a>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </FadeInUpOnScroll>
@@ -380,11 +399,20 @@ export function AboutPageView({
           <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 items-stretch">
             {ABOUT_PAGE_DATA.approachSection.steps.map((step, idx) => (
               <StaggerItem key={step.step} index={idx} className="flex">
-                <article className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 flex flex-col justify-between">
+                <SpotlightCard
+                  as="article"
+                  className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 flex flex-col justify-between"
+                >
                   <div>
-                    <p className="font-display text-lg font-semibold text-[#00749c]/70 group-hover:text-[#00749c] transition-colors tabular-nums">
-                      {step.step}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-display text-lg font-semibold text-[#00749c]/75 group-hover:text-[#00749c] transition-colors tabular-nums">
+                        {step.step}
+                      </p>
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full bg-[#b9ccd6] group-hover:bg-[#00b2d4] transition-colors"
+                      />
+                    </div>
                     <h3 className="text-base font-semibold text-[#003b4f] mt-2 leading-snug">
                       {step.title}
                     </h3>
@@ -392,7 +420,7 @@ export function AboutPageView({
                       {step.summary}
                     </p>
                   </div>
-                </article>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </FadeInUpOnScroll>
@@ -414,7 +442,10 @@ export function AboutPageView({
           <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {ABOUT_PAGE_DATA.valuesSection.items.map((val, idx) => (
               <StaggerItem key={val.index} index={idx} className="flex">
-                <article className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between">
+                <SpotlightCard
+                  as="article"
+                  className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between"
+                >
                   <div>
                     <p className="text-xs font-mono font-bold text-[#00749c] tabular-nums">
                       {val.index}
@@ -429,7 +460,7 @@ export function AboutPageView({
                   <p className="mt-5 pt-4 border-t border-[#dde6eb] text-xs font-mono text-[#6c757d]">
                     {val.standard}
                   </p>
-                </article>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </FadeInUpOnScroll>
@@ -455,7 +486,11 @@ export function AboutPageView({
                 index={idx}
                 className={`flex ${idx === 6 ? 'md:col-span-2 lg:col-span-3' : ''}`}
               >
-                <article className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between">
+                <SpotlightCard
+                  as="article"
+                  className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between"
+                >
+                  {idx === 6 && <BorderBeam durationSec={8} />}
                   <div>
                     <div className="flex items-center gap-2 text-xs font-mono">
                       <span className="font-bold text-[#00749c] tabular-nums">
@@ -473,7 +508,7 @@ export function AboutPageView({
                       {tech.summary}
                     </p>
                   </div>
-                </article>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </FadeInUpOnScroll>
@@ -513,7 +548,9 @@ export function AboutPageView({
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
               {ABOUT_PAGE_DATA.processSection.steps.map((step, idx) => (
-                <li
+                <SpotlightCard
+                  as="li"
+                  tone="dark"
                   key={step.step}
                   style={{ '--wpc-stagger-index': idx } as CSSProperties}
                   className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
@@ -541,7 +578,7 @@ export function AboutPageView({
                       .{step.step.replace('.', '')}
                     </span>
                   </div>
-                </li>
+                </SpotlightCard>
               ))}
             </ol>
           </FadeInUpOnScroll>
@@ -562,7 +599,8 @@ export function AboutPageView({
             />
 
             <FadeInUpOnScroll delay={0.08}>
-              <div className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-6 space-y-3">
+              <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-6 space-y-3">
+                <BorderBeam durationSec={8} />
                 <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
                   Official Fiverr Portfolio &amp; Reviews
                 </p>
@@ -600,7 +638,7 @@ export function AboutPageView({
                     </span>
                   </a>
                 </div>
-              </div>
+              </SpotlightCard>
             </FadeInUpOnScroll>
           </div>
 

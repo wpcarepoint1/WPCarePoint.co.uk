@@ -1,7 +1,9 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowLeft, ArrowRight, Layers } from 'lucide-react';
 import type { DedicatedServicePageConfig } from '../../data/dedicatedServicePagesData';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
+import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 
 interface ServicePageHeroProps {
   page: DedicatedServicePageConfig;
@@ -20,6 +22,10 @@ export function ServicePageHero({
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+      <div
+        aria-hidden="true"
+        className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[360px] w-[360px] rounded-full"
+      />
       <div
         aria-hidden="true"
         className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
@@ -156,7 +162,11 @@ export function ServicePageHero({
             style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-6"
           >
-            <figure className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]">
+            <InteractiveTiltFrame
+              as="figure"
+              className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
+            >
+              <BorderBeam durationSec={10} />
               <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                 {imgFailed ? (
                   <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
@@ -181,7 +191,7 @@ export function ServicePageHero({
               <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
                 {page.hero.imageCaption}
               </figcaption>
-            </figure>
+            </InteractiveTiltFrame>
           </div>
         </div>
 

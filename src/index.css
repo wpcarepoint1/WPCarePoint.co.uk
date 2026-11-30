@@ -167,7 +167,7 @@
   z-index: 0;
 }
 
-.wpc-studio-card > * {
+.wpc-studio-card > *:not(.wpc-border-beam) {
   position: relative;
   z-index: 1;
 }
@@ -676,6 +676,173 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   transform: translate3d(0, 0, 0);
 }
 
+/* Lightswind-inspired Border Beam (CSS @property rotating masked conic highlight) */
+@property --wpc-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes wpc-beam-spin {
+  to {
+    --wpc-beam-angle: 360deg;
+  }
+}
+
+.wpc-border-beam {
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--wpc-beam-angle),
+    transparent 0deg,
+    transparent 265deg,
+    rgba(0, 178, 212, 0.25) 295deg,
+    var(--wpc-hover) 325deg,
+    var(--wpc-primary) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: wpc-beam-spin var(--wpc-beam-duration, 7s) linear infinite;
+  opacity: 0.85;
+  z-index: 2;
+}
+
+.wpc-border-beam[data-tone="dark"] {
+  background: conic-gradient(
+    from var(--wpc-beam-angle),
+    transparent 0deg,
+    transparent 260deg,
+    rgba(0, 178, 212, 0.28) 290deg,
+    rgba(0, 178, 212, 0.95) 330deg,
+    rgba(255, 255, 255, 0.65) 350deg,
+    transparent 360deg
+  );
+  opacity: 0.9;
+}
+
+/* Lightswind-inspired Interactive Spotlight Surface (zero re-render cursor glow) */
+.wpc-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.wpc-spotlight-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(0, 178, 212, 0.12),
+    rgba(0, 116, 156, 0.045) 45%,
+    transparent 75%
+  );
+  transition: opacity 240ms var(--wpc-ease-standard);
+  z-index: 0;
+}
+
+.wpc-spotlight-card[data-spotlight-tone="dark"]::after {
+  background: radial-gradient(
+    380px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(0, 178, 212, 0.22),
+    rgba(0, 178, 212, 0.06) 45%,
+    transparent 75%
+  );
+}
+
+.wpc-spotlight-card > *:not(.wpc-border-beam):not(.wpc-tilt-glare) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wpc-spotlight-card:hover::after,
+  .wpc-spotlight-card:focus-within::after {
+    opacity: 1;
+  }
+}
+
+/* Lightswind-inspired 3D Perspective Tilt & Glare Frame */
+.wpc-tilt-frame {
+  position: relative;
+  transform: perspective(1100px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transition: transform 320ms var(--wpc-ease-out-expo), box-shadow 320ms var(--wpc-ease-out-expo);
+  transform-style: preserve-3d;
+}
+
+.wpc-tilt-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--tilt-gx, 50%) var(--tilt-gy, 50%),
+    rgba(255, 255, 255, 0.24),
+    rgba(0, 178, 212, 0.08) 42%,
+    transparent 72%
+  );
+  transition: opacity 260ms var(--wpc-ease-standard);
+  z-index: 3;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wpc-tilt-frame:hover .wpc-tilt-glare {
+    opacity: 1;
+  }
+}
+
+/* Subtle atmospheric hero bloom */
+.wpc-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    rgba(0, 178, 212, 0.14),
+    rgba(0, 116, 156, 0.04) 55%,
+    transparent 100%
+  );
+}
+
+/* Lightswind-inspired Shimmer Hairline Accent */
+@keyframes wpc-shimmer-sweep {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(200%, 0, 0);
+  }
+}
+
+.wpc-shimmer-line {
+  position: relative;
+  overflow: hidden;
+}
+
+.wpc-shimmer-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 178, 212, 0.65) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: wpc-shimmer-sweep 2.8s var(--wpc-ease-out-expo) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -702,12 +869,19 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-studio-card,
   .wpc-btn-shine,
   .wpc-ledger-row,
-  .wpc-marquee-track {
+  .wpc-marquee-track,
+  .wpc-border-beam,
+  .wpc-tilt-frame {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
     will-change: auto !important;
+  }
+
+  .wpc-border-beam,
+  .wpc-tilt-glare {
+    display: none !important;
   }
 
   .wpc-marquee-wrap {
@@ -726,7 +900,9 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   }
 
   .wpc-studio-card::before,
-  .wpc-btn-shine::after {
+  .wpc-btn-shine::after,
+  .wpc-spotlight-card::after,
+  .wpc-shimmer-line::after {
     display: none !important;
   }
 

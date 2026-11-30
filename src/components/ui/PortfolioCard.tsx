@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check, Layers } from 'lucide-react';
 import type { PortfolioShowcaseItem } from '../../data/homepageData';
+import { SpotlightCard } from './SpotlightCard';
 
 interface PortfolioCardProps {
   item: PortfolioShowcaseItem;
@@ -10,7 +11,10 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <article className="group wpc-studio-card h-full rounded-2xl border border-[#dde6eb] bg-white overflow-hidden flex flex-col justify-between hover:border-[#00749c]">
+    <SpotlightCard
+      as="article"
+      className="group wpc-studio-card h-full rounded-2xl border border-[#dde6eb] bg-white overflow-hidden flex flex-col justify-between hover:border-[#00749c]"
+    >
       <div>
         <div className="aspect-[16/10] bg-[#eef3f6] overflow-hidden border-b border-[#e9eff2]">
           {imgFailed ? (
@@ -84,6 +88,6 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
         </a>
         <span className="text-xs font-mono text-[#6c757d]">Opens official Fiverr portfolio</span>
       </div>
-    </article>
+    </SpotlightCard>
   );
 }

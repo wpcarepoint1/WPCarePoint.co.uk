@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Copy,
   FileText,
   Layers,
   Mail,
@@ -14,9 +13,12 @@ import { CONTACT_PAGE_DATA } from '../../data/contactPageData';
 import { BRAND_INFO } from '../../data/homepageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
+import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { SectionHeading } from '../ui/SectionHeading';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface ContactPageViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -28,8 +30,6 @@ export function ContactPageView({
   onNavigatePath,
 }: ContactPageViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const [emailCopied, setEmailCopied] = useState<'idle' | 'copied' | 'manual'>('idle');
-  const [templateCopied, setTemplateCopied] = useState<'idle' | 'copied' | 'manual'>('idle');
   const emailRef = useRef<HTMLAnchorElement>(null);
   const templateRef = useRef<HTMLPreElement>(null);
 
@@ -109,70 +109,6 @@ export function ContactPageView({
       },
     });
   }, []);
-
-  const copyText = async (text: string): Promise<boolean> => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch {
-      // Fallback below
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.top = '0';
-      ta.style.left = '0';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.focus({ preventScroll: true });
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    } catch {
-      return false;
-    }
-  };
-
-  const handleCopyEmail = async () => {
-    const ok = await copyText(BRAND_INFO.email);
-    if (ok) {
-      setEmailCopied('copied');
-      setTimeout(() => setEmailCopied('idle'), 2800);
-      return;
-    }
-    if (emailRef.current && window.getSelection) {
-      const sel = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(emailRef.current);
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-    }
-    setEmailCopied('manual');
-    setTimeout(() => setEmailCopied('idle'), 4000);
-  };
-
-  const handleCopyTemplate = async () => {
-    const ok = await copyText(CONTACT_PAGE_DATA.emailBriefTemplate);
-    if (ok) {
-      setTemplateCopied('copied');
-      setTimeout(() => setTemplateCopied('idle'), 2800);
-      return;
-    }
-    if (templateRef.current && window.getSelection) {
-      const sel = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(templateRef.current);
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-    }
-    setTemplateCopied('manual');
-    setTimeout(() => setTemplateCopied('idle'), 4000);
-  };
 
   return (
     <article id="contact">
@@ -255,33 +191,15 @@ export function ContactPageView({
                   </span>
                 </Button>
 
-                <Button
-                  type="button"
-                  onClick={handleCopyEmail}
+                <AnimatedCopyButton
+                  textToCopy={BRAND_INFO.email}
+                  label="Copy Email Address"
+                  copiedLabel="Email Address Copied"
+                  manualLabel="Email Selected — Press Ctrl+C"
                   variant="secondary"
                   size="lg"
-                  aria-live="polite"
-                >
-                  {emailCopied === 'copied' ? (
-                    <>
-                      <Check
-                        className="wpc-icon-pop h-4 w-4 shrink-0 text-[#00749c]"
-                        aria-hidden="true"
-                      />
-                      <span>Email Address Copied</span>
-                    </>
-                  ) : emailCopied === 'manual' ? (
-                    <>
-                      <Copy className="h-4 w-4 shrink-0 text-[#00749c]" aria-hidden="true" />
-                      <span>Email Selected — Press Ctrl+C</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Copy Email Address</span>
-                    </>
-                  )}
-                </Button>
+                  fallbackRef={emailRef}
+                />
               </div>
 
               <div
@@ -364,7 +282,8 @@ export function ContactPageView({
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Primary Contact Information */}
           <Reveal className="lg:col-span-5 space-y-6">
-            <div className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-6">
+            <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-6">
+              <BorderBeam durationSec={9} />
               <div>
                 <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
                   Direct Email Correspondence
@@ -383,15 +302,26 @@ export function ContactPageView({
                   <p className="text-xs font-mono uppercase tracking-wider text-[#6c757d]">
                     Email Address
                   </p>
-                  <a
-                    ref={emailRef}
-                    href={`mailto:${BRAND_INFO.email}`}
-                    className="mt-1 inline-flex min-h-[44px] items-center gap-2 text-lg font-bold text-[#00749c] hover:text-[#003b4f] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
-                  >
-                    <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{BRAND_INFO.email}</span>
-                  </a>
-                  <p className="text-xs text-[#6c757d] leading-relaxed">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                    <a
+                      ref={emailRef}
+                      href={`mailto:${BRAND_INFO.email}`}
+                      className="inline-flex min-h-[44px] items-center gap-2 text-lg font-bold text-[#00749c] hover:text-[#003b4f] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                    >
+                      <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{BRAND_INFO.email}</span>
+                    </a>
+                    <AnimatedCopyButton
+                      textToCopy={BRAND_INFO.email}
+                      label="Copy"
+                      copiedLabel="Copied"
+                      variant="subtle"
+                      size="sm"
+                      fallbackRef={emailRef}
+                      ariaLabel="Copy contact email address"
+                    />
+                  </div>
+                  <p className="text-xs text-[#6c757d] leading-relaxed mt-1">
                     {BRAND_INFO.channelNote}
                   </p>
                 </div>
@@ -428,41 +358,24 @@ export function ContactPageView({
                   </span>
                 </div>
               </div>
-            </div>
+            </SpotlightCard>
 
             {/* Optional Copyable Brief Template */}
-            <div className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4">
+            <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[#003b4f]">
                   <FileText className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
                   <h3 className="text-base font-semibold">Quick Email Brief Outline</h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopyTemplate}
-                  aria-live="polite"
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[#dde6eb] hover:border-[#00749c] text-xs font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-                >
-                  {templateCopied === 'copied' ? (
-                    <>
-                      <Check
-                        className="wpc-icon-pop h-3.5 w-3.5 text-[#00749c]"
-                        aria-hidden="true"
-                      />
-                      <span>Outline Copied</span>
-                    </>
-                  ) : templateCopied === 'manual' ? (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                      <span>Outline Selected — Press Ctrl+C</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy Outline</span>
-                    </>
-                  )}
-                </button>
+                <AnimatedCopyButton
+                  textToCopy={CONTACT_PAGE_DATA.emailBriefTemplate}
+                  label="Copy Outline"
+                  copiedLabel="Outline Copied"
+                  manualLabel="Outline Selected — Press Ctrl+C"
+                  variant="subtle"
+                  size="sm"
+                  fallbackRef={templateRef}
+                />
               </div>
               <pre
                 ref={templateRef}
@@ -470,7 +383,7 @@ export function ContactPageView({
               >
                 {CONTACT_PAGE_DATA.emailBriefTemplate}
               </pre>
-            </div>
+            </SpotlightCard>
           </Reveal>
 
           {/* What to Send by Topic */}
@@ -494,7 +407,10 @@ export function ContactPageView({
             <FadeInUpOnScroll className="space-y-5">
               {CONTACT_PAGE_DATA.enquiryGuides.map((guide, idx) => (
                 <StaggerItem key={guide.index} index={idx}>
-                  <article className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7">
+                  <SpotlightCard
+                    as="article"
+                    className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7"
+                  >
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                       <div>
                         <p className="text-xs font-mono font-semibold text-[#00749c] tabular-nums">
@@ -535,7 +451,7 @@ export function ContactPageView({
                         </li>
                       ))}
                     </ul>
-                  </article>
+                  </SpotlightCard>
                 </StaggerItem>
               ))}
             </FadeInUpOnScroll>
@@ -573,7 +489,9 @@ export function ContactPageView({
 
             <ol className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
               {CONTACT_PAGE_DATA.processSteps.map((step, idx) => (
-                <li
+                <SpotlightCard
+                  as="li"
+                  tone="dark"
                   key={step.step}
                   style={{ '--wpc-stagger-index': idx } as CSSProperties}
                   className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[210px]"
@@ -598,7 +516,7 @@ export function ContactPageView({
                       .{step.step.replace('.', '')}
                     </span>
                   </div>
-                </li>
+                </SpotlightCard>
               ))}
             </ol>
           </FadeInUpOnScroll>

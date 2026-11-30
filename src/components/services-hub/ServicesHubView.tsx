@@ -15,10 +15,13 @@ import { SERVICES_HUB_DATA } from '../../data/servicesHubData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
+import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SectionHeading } from '../ui/SectionHeading';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface ServicesHubViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -152,6 +155,10 @@ export function ServicesHubView({
       <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
         <div
           aria-hidden="true"
+          className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[360px] w-[360px] rounded-full"
+        />
+        <div
+          aria-hidden="true"
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
         />
 
@@ -246,7 +253,11 @@ export function ServicesHubView({
               style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
               className="wpc-hero-visual lg:col-span-6"
             >
-              <figure className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]">
+              <InteractiveTiltFrame
+                as="figure"
+                className="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
+              >
+                <BorderBeam durationSec={10} />
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
@@ -270,12 +281,12 @@ export function ServicesHubView({
                     />
                   )}
                 </div>
-              <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
-                {SERVICES_HUB_DATA.heroImageCaption}
-              </figcaption>
-            </figure>
+                <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
+                  {SERVICES_HUB_DATA.heroImageCaption}
+                </figcaption>
+              </InteractiveTiltFrame>
+            </div>
           </div>
-        </div>
 
         <dl className="mt-12 pt-8 border-t border-[#dde6eb] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
           {SERVICES_HUB_DATA.standards.map((item, idx) => (
@@ -382,7 +393,11 @@ export function ServicesHubView({
                   index={idx}
                   className={`flex ${spanClass}`}
                 >
-                  <article className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-8 flex flex-col justify-between">
+                  <SpotlightCard
+                    as="article"
+                    className="group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c] p-6 sm:p-8 flex flex-col justify-between"
+                  >
+                    {idx === 0 && <BorderBeam durationSec={9} />}
                     <div>
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-2 text-xs font-mono">
@@ -437,16 +452,18 @@ export function ServicesHubView({
                             onNavigatePath(track.routePath);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                        className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                       >
                         <span>Explore {track.title.split(' ')[0]} Service</span>
-                        <ArrowRight
-                          className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                        <span
                           aria-hidden="true"
-                        />
+                          className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
                       </a>
                     </div>
-                  </article>
+                  </SpotlightCard>
                 </StaggerItem>
               );
             })}
@@ -475,13 +492,15 @@ export function ServicesHubView({
                   index={idx}
                   className={`flex ${isLeadCard ? 'md:col-span-2 lg:col-span-3' : ''}`}
                 >
-                  <article
+                  <SpotlightCard
+                    as="article"
                     className={`group wpc-studio-card w-full rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 ${
                       isLeadCard
                         ? 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6'
                         : 'flex flex-col justify-between'
                     }`}
                   >
+                    {isLeadCard && <BorderBeam durationSec={8} />}
                     <div className={isLeadCard ? 'max-w-3xl' : ''}>
                       <div className="flex items-center gap-2 text-xs font-mono">
                         <span className="font-bold text-[#00749c] tabular-nums">
@@ -516,13 +535,15 @@ export function ServicesHubView({
                             e.preventDefault();
                             onNavigatePath(item.href!);
                           }}
-                          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                         >
                           <span>{item.ctaLabel}</span>
-                          <ArrowRight
-                            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                          <span
                             aria-hidden="true"
-                          />
+                            className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
                         </a>
                       </div>
                     ) : (
@@ -530,7 +551,7 @@ export function ServicesHubView({
                         Scoped directly per website requirements
                       </div>
                     )}
-                  </article>
+                  </SpotlightCard>
                 </StaggerItem>
               );
             })}
@@ -571,7 +592,9 @@ export function ServicesHubView({
 
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
               {SERVICES_HUB_DATA.processSection.steps.map((step, idx) => (
-                <li
+                <SpotlightCard
+                  as="li"
+                  tone="dark"
                   key={step.step}
                   style={{ '--wpc-stagger-index': idx } as CSSProperties}
                   className="wpc-stagger-child group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px]"
@@ -599,7 +622,7 @@ export function ServicesHubView({
                       .{step.step.replace('.', '')}
                     </span>
                   </div>
-                </li>
+                </SpotlightCard>
               ))}
             </ol>
           </FadeInUpOnScroll>

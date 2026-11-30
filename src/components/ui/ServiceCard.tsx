@@ -1,5 +1,7 @@
 import { ArrowRight, Check } from 'lucide-react';
 import type { CoreServiceTrack } from '../../data/homepageData';
+import { BorderBeam } from './BorderBeam';
+import { SpotlightCard } from './SpotlightCard';
 
 interface ServiceCardProps {
   track: CoreServiceTrack;
@@ -19,14 +21,16 @@ export function ServiceCard({
   const isFeatured = variant === 'featured';
 
   return (
-    <article
+    <SpotlightCard
+      as="article"
       id={track.anchorId}
-      className={`scroll-mt-24 h-full rounded-2xl border transition-all duration-200 flex flex-col justify-between p-6 sm:p-7 ${
+      className={`scroll-mt-24 wpc-studio-card h-full rounded-2xl border transition-all duration-200 flex flex-col justify-between p-6 sm:p-7 ${
         isFeatured
           ? 'bg-white border-[#b9ccd6] shadow-xs hover:border-[#00749c]'
           : 'bg-white border-[#dde6eb] hover:border-[#00749c]'
       }`}
     >
+      {isFeatured && <BorderBeam durationSec={8} />}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-mono font-semibold text-[#00749c] tabular-nums">
@@ -69,13 +73,15 @@ export function ServiceCard({
               e.preventDefault();
               onNavigatePath(track.routePath!);
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -mx-2 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] whitespace-nowrap shrink-0 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+            className="inline-flex items-center gap-2 min-h-[44px] px-2 -mx-2 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] whitespace-nowrap shrink-0 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
           >
             <span>Explore Details</span>
-            <ArrowRight
-              className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            <span
               aria-hidden="true"
-            />
+              className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
           </a>
         ) : track.serviceSlug && onExploreService ? (
           <a
@@ -84,13 +90,15 @@ export function ServiceCard({
               e.preventDefault();
               onExploreService(track.serviceSlug!);
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -mx-2 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] whitespace-nowrap shrink-0 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+            className="inline-flex items-center gap-2 min-h-[44px] px-2 -mx-2 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] whitespace-nowrap shrink-0 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
           >
             <span>Explore Details</span>
-            <ArrowRight
-              className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            <span
               aria-hidden="true"
-            />
+              className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
           </a>
         ) : onJumpToAnchor ? (
           <a
@@ -99,16 +107,18 @@ export function ServiceCard({
               e.preventDefault();
               onJumpToAnchor(track.anchorId);
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -mx-2 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] whitespace-nowrap shrink-0 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+            className="inline-flex items-center gap-2 min-h-[44px] px-2 -mx-2 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] whitespace-nowrap shrink-0 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
           >
             <span>View Plans</span>
-            <ArrowRight
-              className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            <span
               aria-hidden="true"
-            />
+              className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
           </a>
         ) : null}
       </div>
-    </article>
+    </SpotlightCard>
   );
 }

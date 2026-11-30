@@ -5,6 +5,7 @@ import {
   StaggerItem,
   usePrefersReducedMotion,
 } from '../MotionPrimitives';
+import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
 
 interface SiteFooterProps {
   onNavigateHome: (hash?: string) => void;
@@ -74,7 +75,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                 />
                 <span>{BRAND_INFO.address}</span>
               </p>
-              <p>
+              <div className="flex flex-wrap items-center gap-2.5">
                 <a
                   href={`mailto:${BRAND_INFO.email}`}
                   className="wpc-footer-link inline-flex min-h-[44px] md:min-h-0 py-1 md:py-0.5 items-center gap-2 text-[#00b2d4] hover:text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
@@ -82,7 +83,15 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{BRAND_INFO.email}</span>
                 </a>
-              </p>
+                <AnimatedCopyButton
+                  textToCopy={BRAND_INFO.email}
+                  label="Copy"
+                  copiedLabel="Copied"
+                  variant="subtleOnDark"
+                  size="sm"
+                  ariaLabel="Copy WPCarePoint email address"
+                />
+              </div>
               <p className="text-white/60">Email enquiries only · United Kingdom</p>
             </div>
           </StaggerItem>

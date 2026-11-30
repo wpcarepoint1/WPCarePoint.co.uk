@@ -1,12 +1,14 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowRight, Compass, FolderTree, Mail } from 'lucide-react';
 import { BRAND_INFO } from '../../data/homepageData';
 import { SITE_MAP_PAGE_DATA } from '../../data/siteMapPageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { SectionHeading } from '../ui/SectionHeading';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface SiteMapPageViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -17,6 +19,7 @@ export function SiteMapPageView({
   onNavigateHome,
   onNavigatePath,
 }: SiteMapPageViewProps) {
+  const [activeCategoryId, setActiveCategoryId] = useState<string>('all');
 
   useEffect(() => {
     const prefersReduced =
@@ -97,10 +100,19 @@ export function SiteMapPageView({
     });
   };
 
+  const visibleCategories =
+    activeCategoryId === 'all'
+      ? SITE_MAP_PAGE_DATA.categories
+      : SITE_MAP_PAGE_DATA.categories.filter((cat) => cat.id === activeCategoryId);
+
   return (
     <article>
       {/* Studio Hero Band */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+        <div
+          aria-hidden="true"
+          className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[360px] w-[360px] rounded-full"
+        />
         <div
           aria-hidden="true"
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
@@ -194,10 +206,12 @@ export function SiteMapPageView({
               </div>
             </div>
 
-            <aside
+            <SpotlightCard
+              as="aside"
               style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
               className="wpc-hero-visual wpc-studio-card lg:col-span-4 rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.18)]"
             >
+              <BorderBeam durationSec={9} />
               <div className="flex items-center gap-2.5 text-[#003b4f]">
                 <FolderTree className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
                 <p className="text-xs font-mono font-semibold uppercase tracking-wider">
@@ -216,6 +230,7 @@ export function SiteMapPageView({
                         href={`#${jump.targetId}`}
                         onClick={(e) => {
                           e.preventDefault();
+                          setActiveCategoryId('all');
                           handleJump(jump.targetId);
                         }}
                         className="group flex items-center justify-between min-h-[44px] text-sm font-medium text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
@@ -230,7 +245,7 @@ export function SiteMapPageView({
                   ))}
                 </ul>
               </nav>
-            </aside>
+            </SpotlightCard>
           </div>
 
           {/* Factual Standards Strip */}
@@ -253,8 +268,52 @@ export function SiteMapPageView({
         </div>
       </section>
 
+      {/* Interactive Directory Group Filter Strip */}
+      <nav
+        aria-label="Filter site directory by group"
+        className="bg-white/95 backdrop-blur-sm border-b border-[#dde6eb]"
+      >
+        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#6c757d]">
+            Filter Directory
+          </span>
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#dde6eb] bg-[#f7f9fa] p-1">
+            <button
+              type="button"
+              onClick={() => setActiveCategoryId('all')}
+              aria-pressed={activeCategoryId === 'all'}
+              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                activeCategoryId === 'all'
+                  ? 'bg-[#003b4f] text-white shadow-xs'
+                  : 'text-[#003b4f] hover:bg-white hover:text-[#00749c]'
+              }`}
+            >
+              All Pages ({SITE_MAP_PAGE_DATA.categories.reduce((acc, c) => acc + c.entries.length, 0)})
+            </button>
+            {SITE_MAP_PAGE_DATA.categories.map((cat) => {
+              const isActive = activeCategoryId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveCategoryId(cat.id)}
+                  aria-pressed={isActive}
+                  className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                    isActive
+                      ? 'bg-[#003b4f] text-white shadow-xs'
+                      : 'text-[#003b4f] hover:bg-white hover:text-[#00749c]'
+                  }`}
+                >
+                  {cat.title} ({cat.entries.length})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+
       {/* Four Grouped Directory Sections */}
-      {SITE_MAP_PAGE_DATA.categories.map((category, categoryIdx) => {
+      {visibleCategories.map((category, categoryIdx) => {
         const isAltSurface = categoryIdx % 2 === 0;
         const sectionBg = isAltSurface ? 'bg-[#f7f9fa]' : 'bg-white';
         const cardBg = isAltSurface ? 'bg-white' : 'bg-[#f7f9fa]';
@@ -263,7 +322,7 @@ export function SiteMapPageView({
           <section
             key={category.id}
             id={category.id}
-            className={`scroll-mt-24 py-16 lg:py-22 ${sectionBg} border-b border-[#dde6eb]`}
+            className={`wpc-panel-enter scroll-mt-24 py-16 lg:py-22 ${sectionBg} border-b border-[#dde6eb]`}
           >
             <div className="max-w-7xl mx-auto px-6">
               <SectionHeading
@@ -275,9 +334,10 @@ export function SiteMapPageView({
               <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {category.entries.map((entry, idx) => (
                   <StaggerItem key={entry.routePath} index={idx} className="flex">
-                    <div
+                    <SpotlightCard
                       className={`group w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} p-6 sm:p-7 flex flex-col justify-between hover:border-[#00749c]`}
                     >
+                      {entry.isCurrentPage && <BorderBeam durationSec={8} />}
                       <div>
                         <div className="flex items-center justify-between gap-3">
                           <span className="font-mono text-xs font-semibold text-[#00749c] tabular-nums">
@@ -318,16 +378,18 @@ export function SiteMapPageView({
                             e.preventDefault();
                             onNavigatePath(entry.routePath);
                           }}
-                          className="inline-flex items-center gap-1.5 min-h-[44px] shrink-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                          className="inline-flex items-center gap-2 min-h-[44px] shrink-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                         >
                           <span>{entry.isCurrentPage ? 'Top of Directory' : 'View Page'}</span>
-                          <ArrowRight
-                            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                          <span
                             aria-hidden="true"
-                          />
+                            className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
                         </a>
                       </div>
-                    </div>
+                    </SpotlightCard>
                   </StaggerItem>
                 ))}
               </FadeInUpOnScroll>
@@ -340,7 +402,8 @@ export function SiteMapPageView({
       <section className="py-14 lg:py-18 bg-[#f7f9fa] border-b border-[#dde6eb]">
         <div className="max-w-7xl mx-auto px-6">
           <FadeInUpOnScroll>
-            <div className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <BorderBeam durationSec={9} />
               <div className="space-y-2 max-w-3xl">
                 <div className="inline-flex items-center gap-2 text-[#00749c]">
                   <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -374,7 +437,7 @@ export function SiteMapPageView({
                   />
                 </Button>
               </div>
-            </div>
+            </SpotlightCard>
           </FadeInUpOnScroll>
         </div>
       </section>

@@ -1,5 +1,7 @@
 import { ArrowRight, Compass, Home, Layers, Mail } from 'lucide-react';
+import { BorderBeam } from './BorderBeam';
 import { Button } from './Button';
+import { SpotlightCard } from './SpotlightCard';
 
 interface NotFoundPageViewProps {
   requestedPath: string;
@@ -13,9 +15,14 @@ export function NotFoundPageView({
   onNavigatePath,
 }: NotFoundPageViewProps) {
   return (
-    <section className="py-20 lg:py-28 bg-gradient-to-b from-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
-      <div className="max-w-4xl mx-auto px-6">
-        <div className="wpc-route-enter rounded-3xl border border-[#dde6eb] bg-white p-8 sm:p-12 shadow-[0_18px_40px_-24px_rgba(0,59,79,0.16)]">
+    <section className="relative overflow-hidden py-20 lg:py-28 bg-gradient-to-b from-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
+      <div
+        aria-hidden="true"
+        className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-24 right-12 h-80 w-80 rounded-full"
+      />
+      <div className="relative max-w-4xl mx-auto px-6">
+        <SpotlightCard className="wpc-route-enter rounded-3xl border border-[#dde6eb] bg-white/95 backdrop-blur-sm p-8 sm:p-12 shadow-[0_18px_40px_-24px_rgba(0,59,79,0.16)]">
+          <BorderBeam durationSec={9} />
           <div className="inline-flex items-center gap-2.5 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c] mb-5">
             <Compass className="h-4 w-4" aria-hidden="true" />
             <span>HTTP 404 · Page Not Found</span>
@@ -69,7 +76,8 @@ export function NotFoundPageView({
           </div>
 
           <div className="mt-10 pt-7 border-t border-[#e9eff2] grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-            <a
+            <SpotlightCard
+              as="a"
               href="/services/website-development/"
               onClick={(e) => {
                 e.preventDefault();
@@ -79,8 +87,9 @@ export function NotFoundPageView({
             >
               <span>Website Design &amp; Development</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
-            <a
+            </SpotlightCard>
+            <SpotlightCard
+              as="a"
               href="/wordpress-speed-optimisation/"
               onClick={(e) => {
                 e.preventDefault();
@@ -90,8 +99,9 @@ export function NotFoundPageView({
             >
               <span>WordPress Speed Optimisation</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
-            <a
+            </SpotlightCard>
+            <SpotlightCard
+              as="a"
               href="/services/website-care-support/"
               onClick={(e) => {
                 e.preventDefault();
@@ -101,9 +111,9 @@ export function NotFoundPageView({
             >
               <span>Website Care &amp; Support</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
+            </SpotlightCard>
           </div>
-        </div>
+        </SpotlightCard>
       </div>
     </section>
   );

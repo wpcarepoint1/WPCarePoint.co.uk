@@ -1,8 +1,11 @@
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { ArrowRight, Check, Copy, Mail, MapPin } from 'lucide-react';
+import { useRef, type MouseEvent as ReactMouseEvent } from 'react';
+import { ArrowRight, Mail, MapPin } from 'lucide-react';
 import { BRAND_INFO } from '../../data/homepageData';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
+import { AnimatedCopyButton } from './AnimatedCopyButton';
+import { BorderBeam } from './BorderBeam';
 import { Button } from './Button';
+import { SpotlightCard } from './SpotlightCard';
 
 interface CtaSectionProps {
   id?: string;
@@ -27,56 +30,7 @@ export function CtaSection({
   contactRouteLabel,
   onNavigatePath,
 }: CtaSectionProps) {
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle');
   const emailLinkRef = useRef<HTMLAnchorElement>(null);
-
-  const handleCopyEmail = async () => {
-    let success = false;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(BRAND_INFO.email);
-        success = true;
-      }
-    } catch {
-      success = false;
-    }
-
-    if (!success) {
-      try {
-        const tempInput = document.createElement('textarea');
-        tempInput.value = BRAND_INFO.email;
-        tempInput.setAttribute('readonly', '');
-        tempInput.style.position = 'fixed';
-        tempInput.style.opacity = '0';
-        tempInput.style.top = '0';
-        tempInput.style.left = '0';
-        document.body.appendChild(tempInput);
-        tempInput.focus();
-        tempInput.select();
-        tempInput.setSelectionRange(0, BRAND_INFO.email.length);
-        success = document.execCommand('copy');
-        document.body.removeChild(tempInput);
-      } catch {
-        success = false;
-      }
-    }
-
-    if (success) {
-      setCopyState('copied');
-      setTimeout(() => setCopyState('idle'), 2800);
-      return;
-    }
-
-    if (emailLinkRef.current && window.getSelection) {
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(emailLinkRef.current);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    }
-    setCopyState('manual');
-    setTimeout(() => setCopyState('idle'), 4000);
-  };
 
   return (
     <section
@@ -145,38 +99,25 @@ export function CtaSection({
                 )}
               </Button>
 
-              <Button
-                type="button"
-                onClick={handleCopyEmail}
+              <AnimatedCopyButton
+                textToCopy={BRAND_INFO.email}
+                label="Copy Email Address"
+                copiedLabel="Email Address Copied"
+                manualLabel="Email Selected — Press Ctrl+C"
                 variant="ghostOnDark"
                 size="lg"
-                aria-live="polite"
-              >
-                {copyState === 'copied' ? (
-                  <>
-                    <Check
-                      className="wpc-icon-pop h-4 w-4 shrink-0 text-[#00b2d4]"
-                      aria-hidden="true"
-                    />
-                    <span>Email Address Copied</span>
-                  </>
-                ) : copyState === 'manual' ? (
-                  <>
-                    <Copy className="h-4 w-4 shrink-0 text-[#00b2d4]" aria-hidden="true" />
-                    <span>Email Selected — Press Ctrl+C</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Copy Email Address</span>
-                  </>
-                )}
-              </Button>
+                fallbackRef={emailLinkRef}
+              />
             </div>
           </StaggerItem>
 
           <StaggerItem index={1} className="lg:col-span-5">
-            <aside className="rounded-2xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] hover:border-[#00b2d4]/45 hover:-translate-y-0.5 transition-all duration-200 backdrop-blur-md p-7 sm:p-8 space-y-6 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.45)]">
+            <SpotlightCard
+              as="aside"
+              tone="dark"
+              className="rounded-2xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] hover:border-[#00b2d4]/45 hover:-translate-y-0.5 transition-all duration-200 backdrop-blur-md p-7 sm:p-8 space-y-6 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.45)]"
+            >
+              <BorderBeam tone="dark" durationSec={8} />
               <div>
                 <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#00b2d4]">
                   Official Contact Channel
@@ -206,7 +147,7 @@ export function CtaSection({
                   <span>{BRAND_INFO.address}</span>
                 </p>
               </div>
-            </aside>
+            </SpotlightCard>
           </StaggerItem>
         </FadeInUpOnScroll>
       </div>

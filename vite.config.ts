@@ -924,7 +924,11 @@ export default defineConfig(({command}) => {
             if (
               id.includes('src/components/ui/SectionHeading') ||
               id.includes('src/components/ui/FaqAccordion') ||
-              id.includes('src/components/ui/CtaSection')
+              id.includes('src/components/ui/CtaSection') ||
+              id.includes('src/components/ui/BorderBeam') ||
+              id.includes('src/components/ui/SpotlightCard') ||
+              id.includes('src/components/ui/InteractiveTiltFrame') ||
+              id.includes('src/components/ui/AnimatedCopyButton')
             ) {
               return 'ui-shared';
             }

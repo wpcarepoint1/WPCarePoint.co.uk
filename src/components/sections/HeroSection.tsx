@@ -1,7 +1,10 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
+import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface HeroSectionProps {
   onJumpToSection: (hash: string) => void;
@@ -25,7 +28,11 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
-      {/* Selected subtle decorative accent frame (pure compositor float, disabled on reduced motion) */}
+      {/* Selected subtle decorative accent frame & radial ambient bloom (desktop only, disabled on reduced motion) */}
+      <div
+        aria-hidden="true"
+        className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[380px] w-[380px] rounded-full"
+      />
       <div
         aria-hidden="true"
         className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-14 right-[max(2rem,calc(50%-39rem))] h-44 w-44 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
@@ -119,7 +126,8 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             style={{ '--wpc-hero-delay': '110ms' } as CSSProperties}
             className="wpc-hero-stagger lg:col-span-5"
           >
-            <div className="rounded-2xl border border-[#dde6eb]/90 bg-white/85 backdrop-blur-sm p-6 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
+            <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/90 backdrop-blur-sm p-6 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
+              <BorderBeam durationSec={9} />
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
                 {HERO_COMMITMENTS.map((item, idx) => (
                   <div
@@ -136,7 +144,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </div>
                 ))}
               </dl>
-            </div>
+            </SpotlightCard>
           </div>
         </div>
 
@@ -146,7 +154,8 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-7"
           >
-            <div className="group relative w-full h-full aspect-[16/10] lg:aspect-auto lg:min-h-[280px] rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.22)]">
+            <InteractiveTiltFrame className="group relative w-full h-full aspect-[16/10] lg:aspect-auto lg:min-h-[280px] rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.24)]">
+              <BorderBeam durationSec={10} />
               {imgFailed ? (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
                   <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
@@ -176,14 +185,15 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   Nutfield, Surrey · Serving UK organisations
                 </p>
               </div>
-            </div>
+            </InteractiveTiltFrame>
           </div>
 
           <div
             style={{ '--wpc-hero-delay': '160ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-5"
           >
-            <a
+            <SpotlightCard
+              as="a"
               href="/services/"
               onClick={(e) => {
                 if (onNavigatePath) {
@@ -233,9 +243,10 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   Five core engineering and support tracks.
                 </p>
               </div>
-            </a>
+            </SpotlightCard>
 
-            <a
+            <SpotlightCard
+              as="a"
               href="/#portfolio-preview"
               onClick={(e) => {
                 e.preventDefault();
@@ -280,7 +291,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   Inspect delivered work and reviews on Fiverr.
                 </p>
               </div>
-            </a>
+            </SpotlightCard>
           </div>
         </div>
 

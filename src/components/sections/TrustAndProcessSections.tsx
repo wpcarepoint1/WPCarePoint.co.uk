@@ -9,10 +9,12 @@ import {
   WORKING_PROCESS_STEPS,
 } from '../../data/homepageData';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { PortfolioCard } from '../ui/PortfolioCard';
 import { SectionHeading } from '../ui/SectionHeading';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface TrustAndProcessSectionsProps {
   onNavigatePath?: (path: string) => void;
@@ -101,7 +103,11 @@ export function TrustAndProcessSections({
             <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
               {WORKING_PROCESS_STEPS.map((item, idx) => (
                 <StaggerItem key={item.step} index={idx} className="flex">
-                  <li className="group relative overflow-hidden w-full rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[250px]">
+                  <SpotlightCard
+                    as="li"
+                    tone="dark"
+                    className="group relative overflow-hidden w-full rounded-2xl border border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1 transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[250px]"
+                  >
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00b2d4]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
@@ -125,7 +131,7 @@ export function TrustAndProcessSections({
                         .{item.step.replace('.', '')}
                       </span>
                     </div>
-                  </li>
+                  </SpotlightCard>
                 </StaggerItem>
               ))}
             </ol>
@@ -152,10 +158,12 @@ export function TrustAndProcessSections({
             </StaggerItem>
 
             <StaggerItem index={1} className="lg:col-span-5 flex">
-              <aside
+              <SpotlightCard
+                as="aside"
                 id="testimonials"
                 className="w-full scroll-mt-24 wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c]/50 p-7 sm:p-8 flex flex-col justify-between gap-6"
               >
+                <BorderBeam durationSec={8} />
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                     <ShieldCheck className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
@@ -209,7 +217,7 @@ export function TrustAndProcessSections({
                     <span>Book a Consultation</span>
                   </Button>
                 </div>
-              </aside>
+              </SpotlightCard>
             </StaggerItem>
           </FadeInUpOnScroll>
         </div>

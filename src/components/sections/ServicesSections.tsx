@@ -6,8 +6,10 @@ import {
   CORE_SERVICE_TRACKS,
 } from '../../data/homepageData';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
+import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { SectionHeading } from '../ui/SectionHeading';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface ServicesSectionsProps {
   onExploreService: (slug: string) => void;
@@ -134,18 +136,27 @@ export function ServicesSections({
             </StaggerItem>
 
             <StaggerItem index={1} className="lg:col-span-7 space-y-5">
-              <div
+              <SpotlightCard
                 key={activeTrack.id}
                 id={`panel-${activeTrack.id}`}
                 role="tabpanel"
                 aria-labelledby={`tab-${activeTrack.id}`}
-                className="wpc-panel-enter rounded-2xl border border-[#dde6eb] bg-white p-7 sm:p-9 space-y-6 shadow-[0_12px_32px_-20px_rgba(0,59,79,0.14)]"
+                className="wpc-panel-enter rounded-2xl border border-[#dde6eb] bg-white p-7 sm:p-9 space-y-6 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
               >
+                <BorderBeam durationSec={8} />
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e9eff2] pb-5">
                   <div>
-                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                      {activeTrack.index} {activeTrack.subtitle}
-                    </p>
+                    <div className="flex items-center gap-2.5 text-xs font-mono">
+                      <span className="font-semibold uppercase tracking-wider text-[#00749c]">
+                        {activeTrack.index} {activeTrack.subtitle}
+                      </span>
+                      <span aria-hidden="true" className="text-[#b9ccd6]">
+                        /
+                      </span>
+                      <span className="text-[#6c757d] tabular-nums">
+                        Track {String(activeTrackIndex + 1).padStart(2, '0')} of 05
+                      </span>
+                    </div>
                     <h3 className="text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#003b4f] mt-1.5">
                       {activeTrack.title}
                     </h3>
@@ -159,12 +170,12 @@ export function ServicesSections({
                   {activeTrack.description}
                 </p>
 
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                   {activeTrack.deliverables.map((item, itemIdx) => (
                     <li
                       key={item}
                       style={{ '--wpc-item-index': itemIdx } as CSSProperties}
-                      className="wpc-panel-item flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-snug"
+                      className="wpc-panel-item flex items-start gap-2.5 rounded-xl border border-[#e9eff2] bg-[#f7f9fa]/70 hover:bg-white hover:border-[#00749c]/45 transition-colors px-4 py-3 text-sm text-[#2e2e2e] leading-snug"
                     >
                       <Check
                         className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
@@ -208,7 +219,7 @@ export function ServicesSections({
                     Book a consultation on this service →
                   </a>
                 </div>
-              </div>
+              </SpotlightCard>
 
             </StaggerItem>
           </FadeInUpOnScroll>
@@ -246,20 +257,26 @@ export function ServicesSections({
           <FadeInUpOnScroll className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
             {CARE_PLAN_TIERS.map((tier, idx) => (
               <StaggerItem key={tier.id} index={idx} className="flex">
-                <article
+                <SpotlightCard
+                  as="article"
                   className={`group wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
                     tier.highlighted
                       ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25'
                       : 'bg-white border-[#dde6eb] hover:border-[#00749c]/50'
                   }`}
                 >
+                  {tier.highlighted && <BorderBeam durationSec={6} />}
                   <div>
                     {tier.highlighted && (
-                      <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono">
+                      <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono relative">
                         <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
                           Most Requested Tier
                         </span>
                         <span className="text-white/80">Growth &amp; Speed</span>
+                        <span
+                          aria-hidden="true"
+                          className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#00b2d4]/25"
+                        />
                       </div>
                     )}
 
@@ -312,14 +329,15 @@ export function ServicesSections({
                       />
                     </Button>
                   </div>
-                </article>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </FadeInUpOnScroll>
 
           {/* Decision #16: Compact One-Off WordPress Quick Fix Pathway */}
           <FadeInUpOnScroll delay={0.08}>
-            <aside
+            <SpotlightCard
+              as="aside"
               id="quick-fix"
               className="group wpc-studio-card scroll-mt-24 mt-10 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
             >
@@ -369,7 +387,7 @@ export function ServicesSections({
                   />
                 </Button>
               </div>
-            </aside>
+            </SpotlightCard>
           </FadeInUpOnScroll>
         </div>
       </section>
@@ -433,7 +451,11 @@ export function ServicesSections({
             </StaggerItem>
 
             <StaggerItem index={1} className="lg:col-span-6">
-              <aside className="group wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white hover:border-[#00749c] p-7 sm:p-9 space-y-6">
+              <SpotlightCard
+                as="aside"
+                className="group wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white hover:border-[#00749c] p-7 sm:p-9 space-y-6 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.16)]"
+              >
+                <BorderBeam durationSec={9} />
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-[#00749c]">
                     <Zap
@@ -504,7 +526,7 @@ export function ServicesSections({
                     Book a Speed Consultation
                   </a>
                 </div>
-              </aside>
+              </SpotlightCard>
             </StaggerItem>
           </FadeInUpOnScroll>
         </div>
