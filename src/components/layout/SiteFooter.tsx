@@ -13,7 +13,7 @@ interface SiteFooterProps {
 }
 
 const FOOTER_LINK_CLASS =
-  'wpc-footer-link inline-flex min-h-[44px] md:min-h-0 py-1 md:py-0.5 items-center hover:text-[#00b2d4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md';
+  'wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center hover:text-[#00b2d4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md';
 
 export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -67,7 +67,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               {BRAND_INFO.positioning}. {BRAND_INFO.tagline}
             </p>
 
-            <div className="pt-2 space-y-2 text-xs text-white/75">
+            <div className="pt-2 space-y-2 text-xs text-white/80">
               <p className="flex items-start gap-2 leading-relaxed">
                 <MapPin
                   className="h-3.5 w-3.5 text-[#00b2d4] shrink-0 mt-0.5"
@@ -78,7 +78,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <div className="flex flex-wrap items-center gap-2.5">
                 <a
                   href={`mailto:${BRAND_INFO.email}`}
-                  className="wpc-footer-link inline-flex min-h-[44px] md:min-h-0 py-1 md:py-0.5 items-center gap-2 text-[#00b2d4] hover:text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
+                  className="wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center gap-2 text-[#00b2d4] hover:text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
                 >
                   <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{BRAND_INFO.email}</span>
@@ -92,7 +92,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   ariaLabel="Copy WPCarePoint email address"
                 />
               </div>
-              <p className="text-white/60">Email enquiries only · United Kingdom</p>
+              <p className="text-white/80">Email enquiries only · United Kingdom</p>
             </div>
           </StaggerItem>
 
@@ -312,13 +312,13 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   Site Map
                 </a>
               </li>
-              <li className="text-xs text-white/65 pt-2">UK GDPR &amp; PECR Ready</li>
-              <li className="text-xs text-white/65">WCAG 2.2 AA Focus</li>
+              <li className="text-xs text-white/80 pt-2">UK GDPR &amp; PECR Ready</li>
+              <li className="text-xs text-white/80">WCAG 2.2 AA Focus</li>
             </ul>
           </StaggerItem>
         </FadeInUpOnScroll>
 
-        <div className="pt-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-xs text-white/70">
+        <div className="pt-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-xs text-white/80">
           <p>© {new Date().getFullYear()} WPCarePoint · wpcarepoint.co.uk</p>
           <div className="flex flex-wrap items-center justify-between sm:justify-end gap-5">
             <p>{BRAND_INFO.tagline}</p>

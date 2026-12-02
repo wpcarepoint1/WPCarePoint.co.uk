@@ -35,7 +35,7 @@ export function ServicePageHero({
         {/* Accessible Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
+          className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
         >
           <a
             href="/"
@@ -43,7 +43,7 @@ export function ServicePageHero({
               e.preventDefault();
               onNavigateHome();
             }}
-            className="inline-flex items-center min-h-[44px] text-[#6c757d] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+            className="inline-flex items-center min-h-[44px] text-[#57626c] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
           >
             Home
           </a>
@@ -58,7 +58,7 @@ export function ServicePageHero({
                 onNavigateHome('#services-overview');
               }
             }}
-            className="inline-flex items-center min-h-[44px] text-[#6c757d] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+            className="inline-flex items-center min-h-[44px] text-[#57626c] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
           >
             Services
           </a>
@@ -147,7 +147,7 @@ export function ServicePageHero({
                     onNavigateHome('#services-overview');
                   }
                 }}
-                className="group inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#6c757d] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                className="group inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
               >
                 <ArrowLeft
                   className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
@@ -169,7 +169,7 @@ export function ServicePageHero({
               <BorderBeam durationSec={10} />
               <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                 {imgFailed ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
+                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
                     <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
                     <p className="text-xs font-medium text-center">{page.hero.imageAlt}</p>
                   </div>
@@ -203,7 +203,7 @@ export function ServicePageHero({
               style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
               className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
             >
-              <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
+              <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#57626c]">
                 {item.label}
               </dt>
               <dd className="text-base sm:text-[17px] font-semibold text-[#003b4f] mt-1.5">

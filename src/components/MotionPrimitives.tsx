@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 
 let motionClassApplied = false;
 
-function ensureMotionReadyClass() {
+export function ensureMotionReadyClass() {
   if (!motionClassApplied && typeof document !== 'undefined') {
     document.documentElement.classList.add('wpc-motion-ready');
     motionClassApplied = true;
@@ -64,7 +64,7 @@ export function ScrollProgressBar() {
   useEffect(() => {
     if (
       typeof window === 'undefined' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     ) {
       return;
     }
@@ -172,7 +172,7 @@ function scheduleViewportFlush() {
   }
 }
 
-function registerRevealTarget(el: Element, trigger: () => void): () => void {
+export function registerRevealTarget(el: Element, trigger: () => void): () => void {
   if (!sharedObserver) {
     sharedObserver = new IntersectionObserver(
       (entries) => {
@@ -257,6 +257,21 @@ export function useScrollSpy(sectionIds: readonly string[], offsetPx = 180): str
 
 export type RevealVariant = 'up' | 'left' | 'right' | 'scale';
 
+export function isWithinActiveHash(el: Element): boolean {
+  if (typeof window === 'undefined' || !window.location.hash) {
+    return false;
+  }
+  const hashId = window.location.hash.replace(/^#/, '');
+  if (!hashId) {
+    return false;
+  }
+  const target = document.getElementById(hashId);
+  if (!target) {
+    return false;
+  }
+  return target === el || target.contains(el) || el.contains(target);
+}
+
 /**
  * Progressive scroll-triggered section reveal using a shared IntersectionObserver + CSS transitions.
  * Never blocks readability when JS is disabled, reduced-motion is set, or the page loads mid-scroll.
@@ -279,7 +294,7 @@ export function FadeInUpOnScroll({
   useEffect(() => {
     if (
       typeof window === 'undefined' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
       typeof IntersectionObserver === 'undefined'
     ) {
       setVisible(true);
@@ -294,7 +309,7 @@ export function FadeInUpOnScroll({
       return;
     }
 
-    if (el.getBoundingClientRect().top <= window.innerHeight + 80) {
+    if (el.getBoundingClientRect().top <= window.innerHeight + 80 || isWithinActiveHash(el)) {
       setVisible(true);
       return;
     }

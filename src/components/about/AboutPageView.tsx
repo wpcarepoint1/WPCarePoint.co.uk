@@ -8,6 +8,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -26,7 +27,7 @@ export function AboutPageView({
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
@@ -106,7 +107,7 @@ export function AboutPageView({
         <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
+            className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
           >
             <a
               href="/"
@@ -114,7 +115,7 @@ export function AboutPageView({
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="inline-flex items-center min-h-[44px] text-[#6c757d] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+              className="inline-flex items-center min-h-[44px] text-[#57626c] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
             >
               Home
             </a>
@@ -201,7 +202,7 @@ export function AboutPageView({
                 <BorderBeam durationSec={10} />
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
                       <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
                       <p className="text-xs font-medium text-center">
                         {ABOUT_PAGE_DATA.heroImageAlt}
@@ -236,7 +237,7 @@ export function AboutPageView({
                 style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
                 className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
               >
-                <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
+                <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#57626c]">
                   {item.label}
                 </dt>
                 <dd className="text-base sm:text-[17px] font-semibold text-[#003b4f] mt-1.5">
@@ -254,7 +255,13 @@ export function AboutPageView({
         className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          <Reveal variant="left" className="lg:col-span-7 space-y-5">
+          <ScrollReveal
+            enableBlur
+            blurStrength={2}
+            baseOpacity={0.24}
+            baseRotation={1}
+            className="lg:col-span-7 space-y-5"
+          >
             <div className="inline-flex items-center gap-3">
               <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
@@ -271,7 +278,7 @@ export function AboutPageView({
                 </p>
               ))}
             </div>
-          </Reveal>
+          </ScrollReveal>
 
           <Reveal delay={0.05} variant="right" className="lg:col-span-5">
             <SpotlightCard
@@ -354,10 +361,10 @@ export function AboutPageView({
                       <span className="font-bold text-[#00749c] tabular-nums">
                         {track.index}
                       </span>
-                      <span aria-hidden="true" className="text-[#6c757d]">
+                      <span aria-hidden="true" className="text-[#57626c]">
                         ·
                       </span>
-                      <span className="text-[#6c757d]">{track.subtitle}</span>
+                      <span className="text-[#57626c]">{track.subtitle}</span>
                     </div>
 
                     <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-2.5 group-hover:text-[#00749c] transition-colors leading-snug">
@@ -369,7 +376,7 @@ export function AboutPageView({
                     </p>
                   </div>
 
-                  <span className="mt-5 pt-4 border-t border-[#dde6eb] inline-flex items-center justify-between gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c]">
+                  <span className="mt-5 pt-4 border-t border-[#dde6eb] inline-flex items-center justify-between gap-2 min-h-[44px] sm:min-h-[26px] text-xs font-semibold text-[#00749c]">
                     <span>Explore {track.title}</span>
                     <span
                       aria-hidden="true"
@@ -406,7 +413,7 @@ export function AboutPageView({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-display text-lg font-semibold text-[#00749c]/75 group-hover:text-[#00749c] transition-colors tabular-nums">
+                      <p className="font-display text-lg font-semibold text-[#00749c] group-hover:text-[#003b4f] transition-colors tabular-nums">
                         {step.step}
                       </p>
                       <span
@@ -458,7 +465,7 @@ export function AboutPageView({
                       {val.summary}
                     </p>
                   </div>
-                  <p className="mt-5 pt-4 border-t border-[#dde6eb] text-xs font-mono text-[#6c757d]">
+                  <p className="mt-5 pt-4 border-t border-[#dde6eb] text-xs font-mono text-[#57626c]">
                     {val.standard}
                   </p>
                 </SpotlightCard>
@@ -497,10 +504,10 @@ export function AboutPageView({
                       <span className="font-bold text-[#00749c] tabular-nums">
                         {tech.index}
                       </span>
-                      <span aria-hidden="true" className="text-[#6c757d]">
+                      <span aria-hidden="true" className="text-[#57626c]">
                         ·
                       </span>
-                      <span className="text-[#6c757d]">{tech.role}</span>
+                      <span className="text-[#57626c]">{tech.role}</span>
                     </div>
                     <h3 className="text-lg font-semibold text-[#003b4f] mt-2 group-hover:text-[#00749c] transition-colors">
                       {tech.name}
@@ -568,11 +575,8 @@ export function AboutPageView({
                     tone="dark"
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
-                    onFocus={() => setActiveStage(idx)}
-                    onClick={() => setActiveStage(idx)}
-                    tabIndex={0}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[240px] ${
                       isSelected
                         ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
                         : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
@@ -584,31 +588,39 @@ export function AboutPageView({
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
-                    <div>
-                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                        {step.deliverable}
-                      </p>
-                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                        {step.title}
-                      </h3>
-                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                        {step.summary}
-                      </p>
-                    </div>
-                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                        Stage
-                      </span>
-                      <span
-                        className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
-                          isSelected
-                            ? 'text-[#00b2d4] scale-105'
-                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
-                        }`}
-                      >
-                        .{step.step.replace('.', '')}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onFocus={() => setActiveStage(idx)}
+                      onClick={() => setActiveStage(idx)}
+                      className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
+                    >
+                      <div>
+                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                          {step.deliverable}
+                        </p>
+                        <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                          {step.title}
+                        </h3>
+                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                          {step.summary}
+                        </p>
+                      </div>
+                      <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                          Stage
+                        </span>
+                        <span
+                          className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                            isSelected
+                              ? 'text-[#00b2d4] scale-105'
+                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                          }`}
+                        >
+                          .{step.step.replace('.', '')}
+                        </span>
+                      </div>
+                    </button>
                   </SpotlightCard>
                 );
               })}
@@ -645,7 +657,7 @@ export function AboutPageView({
                     href={FIVERR_PROOF_LINKS.portfolioUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                    className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                   >
                     <span>View Fiverr Portfolio</span>
                     <span
@@ -659,7 +671,7 @@ export function AboutPageView({
                     href={FIVERR_PROOF_LINKS.profileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                    className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-sm font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                   >
                     <span>Read Client Reviews</span>
                     <span
@@ -679,7 +691,7 @@ export function AboutPageView({
               <StaggerItem key={pt.index} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {pt.index}
                     </span>
                   </div>

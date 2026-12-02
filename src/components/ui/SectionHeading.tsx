@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { FadeInUpOnScroll } from '../MotionPrimitives';
+import { ScrollReveal } from './ScrollReveal';
 
 interface SectionHeadingProps {
   eyebrow: string;
@@ -7,6 +8,7 @@ interface SectionHeadingProps {
   description?: string;
   align?: 'left' | 'center';
   tone?: 'light' | 'dark';
+  revealMode?: 'fade' | 'scroll-reveal' | 'none';
   actions?: ReactNode;
   className?: string;
 }
@@ -17,6 +19,7 @@ export function SectionHeading({
   description,
   align = 'left',
   tone = 'light',
+  revealMode = 'fade',
   actions,
   className = '',
 }: SectionHeadingProps) {
@@ -24,14 +27,14 @@ export function SectionHeading({
   const eyebrowColor = tone === 'dark' ? 'text-[#00b2d4]' : 'text-[#00749c]';
   const ruleColor = tone === 'dark' ? 'bg-white/20' : 'bg-[#dde6eb]';
   const titleColor = tone === 'dark' ? 'text-white' : 'text-[#003b4f]';
-  const descColor = tone === 'dark' ? 'text-white/80' : 'text-[#6c757d]';
+  const descColor = tone === 'dark' ? 'text-white/80' : 'text-[#57626c]';
 
-  return (
-    <FadeInUpOnScroll
-      className={`flex flex-col ${
-        actions ? 'lg:flex-row lg:items-end lg:justify-between gap-6' : 'gap-3'
-      } ${isCentered ? 'text-center items-center mx-auto max-w-3xl' : ''} ${className}`.trim()}
-    >
+  const layoutClasses = `flex flex-col ${
+    actions ? 'lg:flex-row lg:items-end lg:justify-between gap-6' : 'gap-3'
+  } ${isCentered ? 'text-center items-center mx-auto max-w-3xl' : ''} ${className}`.trim();
+
+  const innerContent = (
+    <>
       <div className={isCentered ? 'max-w-2xl flex flex-col items-center' : 'max-w-2xl'}>
         {isCentered ? (
           <div className="inline-flex items-center gap-3.5">
@@ -62,6 +65,26 @@ export function SectionHeading({
         )}
       </div>
       {actions && <div className="shrink-0">{actions}</div>}
-    </FadeInUpOnScroll>
+    </>
   );
+
+  if (revealMode === 'none') {
+    return <div className={layoutClasses}>{innerContent}</div>;
+  }
+
+  if (revealMode === 'scroll-reveal') {
+    return (
+      <ScrollReveal
+        enableBlur
+        blurStrength={2}
+        baseOpacity={0.22}
+        baseRotation={1.2}
+        className={layoutClasses}
+      >
+        {innerContent}
+      </ScrollReveal>
+    );
+  }
+
+  return <FadeInUpOnScroll className={layoutClasses}>{innerContent}</FadeInUpOnScroll>;
 }

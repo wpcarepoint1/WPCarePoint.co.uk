@@ -16,12 +16,13 @@ import {
 import { SERVICES_HUB_DATA } from '../../data/servicesHubData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
-import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
+import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -117,7 +118,7 @@ export function ServicesHubView({
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
@@ -206,7 +207,7 @@ export function ServicesHubView({
   const jumpToSection = (id: string) => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     document.getElementById(id)?.scrollIntoView({
       behavior: prefersReduced ? 'auto' : 'smooth',
     });
@@ -228,7 +229,7 @@ export function ServicesHubView({
         <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
+            className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
           >
             <a
               href="/"
@@ -236,7 +237,7 @@ export function ServicesHubView({
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="inline-flex items-center min-h-[44px] text-[#6c757d] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+              className="inline-flex items-center min-h-[44px] text-[#57626c] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
             >
               Home
             </a>
@@ -323,7 +324,7 @@ export function ServicesHubView({
                 <BorderBeam durationSec={10} />
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
                       <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
                       <p className="text-xs font-medium text-center">
                         {SERVICES_HUB_DATA.heroImageAlt}
@@ -358,7 +359,7 @@ export function ServicesHubView({
               style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
               className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
             >
-                <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
+                <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#57626c]">
                   {item.label}
                 </dt>
                 <dd className="text-base sm:text-[17px] font-semibold text-[#003b4f] mt-1.5">
@@ -376,7 +377,13 @@ export function ServicesHubView({
         className="scroll-mt-24 py-16 lg:py-20 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          <Reveal className="lg:col-span-5">
+          <ScrollReveal
+            enableBlur
+            blurStrength={2}
+            baseOpacity={0.24}
+            baseRotation={1}
+            className="lg:col-span-5"
+          >
             <div className="inline-flex items-center gap-3">
               <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
@@ -386,9 +393,15 @@ export function ServicesHubView({
             <h2 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-semibold tracking-[-0.025em] text-[#003b4f] mt-3 leading-[1.15] text-balance">
               {SERVICES_HUB_DATA.overview.title}
             </h2>
-          </Reveal>
+          </ScrollReveal>
 
-          <Reveal delay={0.05} className="lg:col-span-7 space-y-4">
+          <ScrollReveal
+            enableBlur={false}
+            baseOpacity={0.28}
+            baseRotation={0.8}
+            delay={0.05}
+            className="lg:col-span-7 space-y-4"
+          >
             {SERVICES_HUB_DATA.overview.paragraphs.map((p) => (
               <p
                 key={p}
@@ -403,7 +416,7 @@ export function ServicesHubView({
                 href={FIVERR_PROOF_LINKS.portfolioUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
               >
                 <span>Inspect Fiverr Portfolio (@hdhiren)</span>
                 <span
@@ -417,7 +430,7 @@ export function ServicesHubView({
                 href={FIVERR_PROOF_LINKS.profileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
               >
                 <span>Read Client Reviews on Fiverr</span>
                 <span
@@ -428,7 +441,7 @@ export function ServicesHubView({
                 </span>
               </a>
             </div>
-          </Reveal>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -439,6 +452,7 @@ export function ServicesHubView({
       >
         <div className="max-w-7xl mx-auto px-6">
           <SectionHeading
+            revealMode="scroll-reveal"
             eyebrow={SERVICES_HUB_DATA.coreTracksSection.eyebrow}
             title={SERVICES_HUB_DATA.coreTracksSection.title}
             description={SERVICES_HUB_DATA.coreTracksSection.description}
@@ -474,23 +488,24 @@ export function ServicesHubView({
 
               <div className="relative w-full lg:w-72 shrink-0">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6c757d]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#57626c]"
                   aria-hidden="true"
                 />
                 <input
                   type="search"
                   value={searchQuery}
+                  maxLength={120}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search services or deliverables..."
                   aria-label="Search core and supporting services"
-                  className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-9 py-1.5 text-xs sm:text-sm text-[#003b4f] placeholder:text-[#6c757d] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                  className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-9 py-1.5 text-xs sm:text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear services search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg inline-flex items-center justify-center text-[#6c757d] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -498,8 +513,8 @@ export function ServicesHubView({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#6c757d]">
-              <span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#57626c]">
+              <span aria-live="polite">
                 Showing {filteredTracks.length} core tracks and {filteredSupportingItems.length} supporting capabilities
               </span>
               {(activeDiscipline !== 'all' || searchQuery) && (
@@ -509,7 +524,7 @@ export function ServicesHubView({
                     setActiveDiscipline('all');
                     setSearchQuery('');
                   }}
-                  className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline cursor-pointer"
+                  className="min-h-[28px] px-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                 >
                   Reset filters
                 </button>
@@ -528,7 +543,7 @@ export function ServicesHubView({
                   setActiveDiscipline('all');
                   setSearchQuery('');
                 }}
-                className="inline-flex items-center justify-center min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-5 py-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2"
               >
                 Show All Core Services
               </button>
@@ -562,10 +577,10 @@ export function ServicesHubView({
                             <span className="font-bold text-[#00749c] tabular-nums">
                               {track.index}
                             </span>
-                            <span aria-hidden="true" className="text-[#6c757d]">
+                            <span aria-hidden="true" className="text-[#57626c]">
                               ·
                             </span>
-                            <span className="font-medium text-[#6c757d]">
+                            <span className="font-medium text-[#57626c]">
                               {track.subtitle}
                             </span>
                           </div>
@@ -599,7 +614,7 @@ export function ServicesHubView({
                       </div>
 
                       <div className="mt-6 pt-5 border-t border-[#dde6eb] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <span className="text-xs font-mono text-[#6c757d]">
+                        <span className="text-xs font-mono text-[#57626c]">
                           {track.standards}
                         </span>
                         <a
@@ -610,7 +625,7 @@ export function ServicesHubView({
                               onNavigatePath(track.routePath);
                             }
                           }}
-                          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                         >
                           <span>Explore {track.title.split(' ')[0]} Service</span>
                           <span
@@ -644,7 +659,7 @@ export function ServicesHubView({
 
           {filteredSupportingItems.length === 0 ? (
             <div className="wpc-panel-enter mt-10 rounded-2xl border border-[#dde6eb] bg-white p-8 text-center">
-              <p className="text-sm text-[#6c757d]">
+              <p className="text-sm text-[#57626c]">
                 No supporting technical specialisms matched "{searchQuery}". Clear the filter above to view all seven supporting capabilities.
               </p>
             </div>
@@ -672,10 +687,10 @@ export function ServicesHubView({
                           <span className="font-bold text-[#00749c] tabular-nums">
                             {item.index}
                           </span>
-                          <span aria-hidden="true" className="text-[#6c757d]">
+                          <span aria-hidden="true" className="text-[#57626c]">
                             ·
                           </span>
-                          <span className="text-[#6c757d]">{item.category}</span>
+                          <span className="text-[#57626c]">{item.category}</span>
                         </div>
 
                         <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-2.5 leading-snug group-hover:text-[#00749c] transition-colors">
@@ -701,7 +716,7 @@ export function ServicesHubView({
                               e.preventDefault();
                               onNavigatePath(item.href!);
                             }}
-                            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                           >
                             <span>{item.ctaLabel}</span>
                             <span
@@ -713,7 +728,7 @@ export function ServicesHubView({
                           </a>
                         </div>
                       ) : (
-                        <div className="mt-5 pt-4 border-t border-[#e9eff2] text-xs font-mono text-[#6c757d]">
+                        <div className="mt-5 pt-4 border-t border-[#e9eff2] text-xs font-mono text-[#57626c]">
                           Scoped directly per website requirements
                         </div>
                       )}
@@ -733,6 +748,7 @@ export function ServicesHubView({
       >
         <div className="max-w-7xl mx-auto px-6">
           <SectionHeading
+            revealMode="scroll-reveal"
             align="center"
             eyebrow={SERVICES_HUB_DATA.processSection.eyebrow}
             title={SERVICES_HUB_DATA.processSection.title}
@@ -778,11 +794,8 @@ export function ServicesHubView({
                     tone="dark"
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
-                    onFocus={() => setActiveStage(idx)}
-                    onClick={() => setActiveStage(idx)}
-                    tabIndex={0}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[240px] ${
                       isSelected
                         ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
                         : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
@@ -794,31 +807,39 @@ export function ServicesHubView({
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
-                    <div>
-                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                        {step.deliverable}
-                      </p>
-                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                        {step.title}
-                      </h3>
-                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                        {step.summary}
-                      </p>
-                    </div>
-                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                        Stage
-                      </span>
-                      <span
-                        className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
-                          isSelected
-                            ? 'text-[#00b2d4] scale-105'
-                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
-                        }`}
-                      >
-                        .{step.step.replace('.', '')}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onFocus={() => setActiveStage(idx)}
+                      onClick={() => setActiveStage(idx)}
+                      className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
+                    >
+                      <div>
+                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                          {step.deliverable}
+                        </p>
+                        <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                          {step.title}
+                        </h3>
+                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                          {step.summary}
+                        </p>
+                      </div>
+                      <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                          Stage
+                        </span>
+                        <span
+                          className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                            isSelected
+                              ? 'text-[#00b2d4] scale-105'
+                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                          }`}
+                        >
+                          .{step.step.replace('.', '')}
+                        </span>
+                      </div>
+                    </button>
                   </SpotlightCard>
                 );
               })}
@@ -846,7 +867,7 @@ export function ServicesHubView({
               <StaggerItem key={item.index} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/80 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {item.index}
                     </span>
                   </div>
@@ -855,7 +876,7 @@ export function ServicesHubView({
                       <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
                         {item.title}
                       </h3>
-                      <span className="text-xs font-mono text-[#6c757d]">
+                      <span className="text-xs font-mono text-[#57626c]">
                         {item.standard}
                       </span>
                     </div>

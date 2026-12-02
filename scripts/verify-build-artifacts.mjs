@@ -39,6 +39,7 @@ const FORBIDDEN_DIST_PATTERNS = [
   { label: 'Internal GSC CSV ref', regex: /gsc_performance_pages_reconstructed_56/i },
   { label: 'Internal evidence paste ref', regex: /Paste_November_23/i },
   { label: 'Analytics script ref', regex: /googletagmanager\.com|gtag\(|posthog|plausible\.io|cloudflareinsights/i },
+  { label: 'External Google Fonts ref', regex: /fonts\.googleapis\.com|fonts\.gstatic\.com/i },
 ];
 
 const errors = [];
@@ -99,7 +100,9 @@ if (!fs.existsSync(DIST_DIR)) {
     }
   }
 
-  // Verify all 16 canonical routes exist with matching canonical & non-empty #root
+  // Verify all 16 canonical routes exist with matching canonical, unique title/description, & non-empty #root
+  const seenTitles = new Map();
+  const seenDescriptions = new Map();
   for (const route of APPROVED_ROUTES) {
     const relHtml =
       route === '/' ? 'index.html' : path.join(route.replace(/^\/|\/$/g, ''), 'index.html');
@@ -109,6 +112,24 @@ if (!fs.existsSync(DIST_DIR)) {
       continue;
     }
     const html = fs.readFileSync(htmlPath, 'utf-8');
+    const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+    const titleText = (titleMatch?.[1] || '').trim();
+    if (!titleText) {
+      fail(`dist/${relHtml} has empty <title>.`);
+    } else if (seenTitles.has(titleText)) {
+      fail(`Duplicate <title> between ${seenTitles.get(titleText)} and ${route}: "${titleText}"`);
+    } else {
+      seenTitles.set(titleText, route);
+    }
+    const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i);
+    const descText = (descMatch?.[1] || '').trim();
+    if (!descText) {
+      fail(`dist/${relHtml} has empty meta description.`);
+    } else if (seenDescriptions.has(descText)) {
+      fail(`Duplicate meta description between ${seenDescriptions.get(descText)} and ${route}`);
+    } else {
+      seenDescriptions.set(descText, route);
+    }
     const expectedCanonical = `https://wpcarepoint.co.uk${route}`;
     if (!html.includes(`href="${expectedCanonical}"`)) {
       fail(`dist/${relHtml} missing canonical ${expectedCanonical}`);
@@ -119,13 +140,34 @@ if (!fs.existsSync(DIST_DIR)) {
     if (html.includes('<div id="root"></div>')) {
       fail(`dist/${relHtml} has empty <div id="root"></div>.`);
     }
-    const jsonLdCount = (html.match(/<script[^>]*type="application\/ld\+json"/gi) || []).length;
-    if (jsonLdCount !== 1) {
-      fail(`dist/${relHtml} expected 1 JSON-LD script block, found ${jsonLdCount}.`);
+    const jsonLdMatches = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    if (jsonLdMatches.length !== 1) {
+      fail(`dist/${relHtml} expected 1 JSON-LD script block, found ${jsonLdMatches.length}.`);
+    } else {
+      try {
+        JSON.parse(jsonLdMatches[0][1]);
+      } catch {
+        fail(`dist/${relHtml} contains malformed JSON-LD script payload.`);
+      }
+      if (/<\/?script/i.test(jsonLdMatches[0][1])) {
+        fail(`dist/${relHtml} JSON-LD contains unescaped <script tag sequence.`);
+      }
     }
     if (route === '/contact/' && /<form[\s>]/i.test(html)) {
       fail('dist/contact/index.html contains a <form> element (violates Decision #54 email-only mode).');
     }
+  }
+
+  // Verify self-hosted local WOFF2 fonts exist cleanly in dist/assets/ without unhashed duplicates
+  const distAssetsDir = path.join(DIST_DIR, 'assets');
+  const distAssetFiles = fs.existsSync(distAssetsDir) ? fs.readdirSync(distAssetsDir) : [];
+  for (const fontPrefix of ['dm-sans-latin', 'plus-jakarta-sans-latin', 'jetbrains-mono-latin']) {
+    if (!distAssetFiles.some((f) => f.startsWith(fontPrefix) && f.endsWith('.woff2'))) {
+      fail(`dist/assets/ is missing bundled self-hosted font matching ${fontPrefix}-*.woff2`);
+    }
+  }
+  if (fs.existsSync(path.join(DIST_DIR, 'src', 'assets', 'fonts'))) {
+    fail('dist/src/assets/fonts should not exist alongside bundled dist/assets/*.woff2 fonts.');
   }
 
   // Verify sitemap.xml integrity

@@ -138,6 +138,69 @@ async function runHttpChecks() {
     const r = await fetch(`${BASE_URL}${staticFile}`);
     assert(r.status === 200, `Expected 200 on ${staticFile}, got ${r.status}`);
   }
+
+  // Task 2.22 HTTP Security Header & Server Input/SSRF Boundary Verification
+  const homeSecRes = await fetch(`${BASE_URL}/`);
+  assert(
+    homeSecRes.headers.get('x-powered-by') === null,
+    `Expected X-Powered-By header disabled, got ${homeSecRes.headers.get('x-powered-by')}`
+  );
+  assert(
+    homeSecRes.headers.get('x-content-type-options') === 'nosniff',
+    `Missing X-Content-Type-Options: nosniff header`
+  );
+  assert(
+    homeSecRes.headers.get('referrer-policy') === 'strict-origin-when-cross-origin',
+    `Missing Referrer-Policy: strict-origin-when-cross-origin header`
+  );
+  assert(
+    (homeSecRes.headers.get('permissions-policy') || '').includes('camera=()'),
+    `Missing Permissions-Policy header`
+  );
+  const cspHeader = homeSecRes.headers.get('content-security-policy') || '';
+  assert(
+    cspHeader.includes("default-src 'self'") && cspHeader.includes("script-src 'self'"),
+    `Missing or incomplete production Content-Security-Policy: "${cspHeader}"`
+  );
+  assert(
+    !cspHeader.includes('frame-ancestors') && homeSecRes.headers.get('x-frame-options') === null,
+    'Preview iframe embedding must remain unblocked (no X-Frame-Options or frame-ancestors restriction)'
+  );
+
+  const malformedUriRes = await fetch(`${BASE_URL}/%c0%af`, { redirect: 'manual' });
+  assert(malformedUriRes.status === 400, `Expected HTTP 400 for malformed URI, got ${malformedUriRes.status}`);
+
+  const badJsonRes = await fetch(`${BASE_URL}/api/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{bad-json',
+  });
+  assert(badJsonRes.status === 400, `Expected HTTP 400 for malformed JSON body, got ${badJsonRes.status}`);
+  const badJsonText = await badJsonRes.text();
+  assert(!/SyntaxError|at\s+\//i.test(badJsonText), 'Malformed JSON response leaked internal error stack');
+
+  const badUrlContactRes = await fetch(`${BASE_URL}/api/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'QA Audit',
+      email: 'qa@example.com',
+      websiteUrl: 'javascript:alert(1)',
+      message: 'Verification test.',
+    }),
+  });
+  assert(
+    badUrlContactRes.status === 400,
+    `Expected HTTP 400 for invalid URL scheme in /api/contact, got ${badUrlContactRes.status}`
+  );
+
+  const ssrfDiagnoseRes = await fetch(`${BASE_URL}/api/diagnose?domain=127.0.0.1`);
+  assert(ssrfDiagnoseRes.status === 400, `Expected SSRF loopback block on /api/diagnose, got ${ssrfDiagnoseRes.status}`);
+
+  const ssrfWaybackRes = await fetch(
+    `${BASE_URL}/api/wayback-extract?url=${encodeURIComponent('http://169.254.169.254/latest/meta-data/')}`
+  );
+  assert(ssrfWaybackRes.status === 400, `Expected SSRF metadata block on /api/wayback-extract, got ${ssrfWaybackRes.status}`);
 }
 
 async function runPlaywrightChecks() {
@@ -299,8 +362,14 @@ async function runPlaywrightChecks() {
     assert(clsScore < 0.05, `Elevated layout shift detected on /: CLS=${clsScore}`);
 
     await page.keyboard.press('Tab');
-    const firstFocusedTag = await page.evaluate(() => document.activeElement?.tagName || '');
-    assert(firstFocusedTag === 'A' || firstFocusedTag === 'BUTTON', `Expected keyboard Tab focusable control, got ${firstFocusedTag}`);
+    const firstFocused = await page.evaluate(() => ({
+      tag: document.activeElement?.tagName || '',
+      href: document.activeElement?.getAttribute('href') || '',
+    }));
+    assert(
+      firstFocused.tag === 'A' && firstFocused.href === '#main-content',
+      `Expected first keyboard Tab to focus Skip to main content link, got ${JSON.stringify(firstFocused)}`
+    );
 
     const notFoundResp = await page.goto(`${BASE_URL}/non-existent-route-qa/`, {
       waitUntil: 'load',
@@ -333,14 +402,35 @@ async function runPlaywrightChecks() {
     );
     assert(homeRobots?.includes('index, follow'), `Expected restored index, follow on home, got ${homeRobots}`);
 
-    // Navigate via Services Hub and test FAQ accordion + Contact page email-only lock
+    // Navigate via Services Hub and test FAQ accordion ARIA controls + region + Contact page email-only lock
     await page.goto(`${BASE_URL}/services/`, { waitUntil: 'load' });
     await page.waitForSelector('#main-content button[aria-expanded]');
-    const faqButton = page.locator('button[aria-expanded]').first();
+    const faqButton = page.locator('#main-content button[aria-expanded]').first();
+    const faqControlsId = await faqButton.getAttribute('aria-controls');
+    const faqButtonId = await faqButton.getAttribute('id');
+    assert(Boolean(faqControlsId && faqButtonId), 'FAQ accordion trigger missing id or aria-controls');
+    const controlledRegion = page.locator(`#${faqControlsId}`);
+    assert(
+      (await controlledRegion.getAttribute('role')) === 'region' &&
+        (await controlledRegion.getAttribute('aria-labelledby')) === faqButtonId,
+      'FAQ controlled panel missing role="region" or matching aria-labelledby'
+    );
     const initialExpanded = await faqButton.getAttribute('aria-expanded');
     await faqButton.click();
     const nextExpanded = await faqButton.getAttribute('aria-expanded');
     assert(initialExpanded !== nextExpanded, 'FAQ accordion failed to toggle aria-expanded');
+
+    // Verify process stages use semantic <button aria-pressed> rather than non-interactive <li tabindex>
+    for (const processRoute of ['/', '/services/', '/about/', '/contact/']) {
+      await page.goto(`${BASE_URL}${processRoute}`, { waitUntil: 'load' });
+      await page.waitForSelector('ol li button[aria-pressed]');
+      const processCheck = await page.evaluate(() => ({
+        liTabindex: document.querySelectorAll('li[tabindex]').length,
+        pressedButtons: document.querySelectorAll('ol li button[aria-pressed]').length,
+      }));
+      assert(processCheck.liTabindex === 0, `Found non-semantic li[tabindex] on ${processRoute}`);
+      assert(processCheck.pressedButtons >= 3, `Expected semantic process stage buttons on ${processRoute}, found ${processCheck.pressedButtons}`);
+    }
 
     await page.goto(`${BASE_URL}/contact/`, { waitUntil: 'load' });
     await page.waitForSelector('#main-content h1');
@@ -397,10 +487,18 @@ async function runPlaywrightChecks() {
       });
       assert(h1Opacity >= 0.99, `H1 opacity not immediately 1 on ${clsRoute}: ${h1Opacity}`);
 
+      // Verify ScrollReveal never nests inside .wpc-reveal or another ScrollReveal
+      const nestedReveals = await motionPage.evaluate(() =>
+        document.querySelectorAll(
+          '.wpc-reveal .wpc-scroll-reveal, .wpc-scroll-reveal .wpc-reveal, .wpc-scroll-reveal .wpc-scroll-reveal'
+        ).length
+      );
+      assert(nestedReveals === 0, `Detected nested reveal wrappers on ${clsRoute}: ${nestedReveals}`);
+
       await motionPage.evaluate(() => window.scrollTo({ top: 1800, behavior: 'instant' }));
       await motionPage.waitForTimeout(850);
       const hiddenVisibleBlocks = await motionPage.evaluate(() => {
-        const blocks = [...document.querySelectorAll('.wpc-reveal, .wpc-stagger-child')];
+        const blocks = [...document.querySelectorAll('.wpc-reveal, .wpc-scroll-reveal, .wpc-stagger-child')];
         return blocks
           .filter((el) => {
             const rect = el.getBoundingClientRect();
@@ -417,8 +515,50 @@ async function runPlaywrightChecks() {
       assert(routeCls < 0.05, `Elevated CLS (${routeCls}) on ${clsRoute} with motion enabled`);
     }
 
-    // Header scroll elevation + Services mega-menu Escape close + Back to top
+    // Header scroll elevation + AuroraTextEffect + TextScrollMarquee verification + mega-menu Escape + Back to top
     await motionPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const homeComponentAudit = await motionPage.evaluate(() => {
+      const h1 = document.querySelector('#main-content h1');
+      const auroraText = document.querySelector('.wpc-aurora-text');
+      const marqueeBands = document.querySelectorAll('.wpc-text-marquee-band');
+      const servicesEl = document.querySelector('#services-overview');
+      const marqueeEl = marqueeBands[0];
+      const processEl = document.querySelector('#our-process');
+      const marqueeTrack = document.querySelector('.wpc-text-marquee-track');
+      const auroraStyle = auroraText ? getComputedStyle(auroraText) : null;
+      return {
+        h1Text: h1?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        auroraText: auroraText?.textContent?.trim() || '',
+        auroraVisible: auroraText
+          ? auroraText.getBoundingClientRect().width > 0 && parseFloat(auroraStyle?.opacity || '0') >= 0.99
+          : false,
+        auroraBlur: auroraStyle?.filter || 'none',
+        marqueeCount: marqueeBands.length,
+        marqueeTabIndex: marqueeTrack?.getAttribute('tabindex') || '',
+        servicesTop: servicesEl?.getBoundingClientRect().top ?? 0,
+        marqueeTop: marqueeEl?.getBoundingClientRect().top ?? 0,
+        processTop: processEl?.getBoundingClientRect().top ?? 0,
+        marqueeText: document.querySelector('.wpc-text-marquee-primary')?.textContent || '',
+      };
+    });
+    assert(
+      homeComponentAudit.h1Text === 'Websites, WooCommerce & AI engineered for UK businesses.',
+      `Unexpected Hero H1 intact string: "${homeComponentAudit.h1Text}"`
+    );
+    assert(homeComponentAudit.auroraText === 'UK businesses.', `Unexpected Aurora text: "${homeComponentAudit.auroraText}"`);
+    assert(homeComponentAudit.auroraVisible, 'AuroraTextEffect is not visible at opacity 1');
+    assert(homeComponentAudit.auroraBlur === 'none', `Aurora text should stay crisp (filter: none), got ${homeComponentAudit.auroraBlur}`);
+    assert(homeComponentAudit.marqueeCount === 1, `Expected single homepage marquee, got ${homeComponentAudit.marqueeCount}`);
+    assert(homeComponentAudit.marqueeTabIndex === '0', `Marquee track must be keyboard focusable`);
+    assert(
+      homeComponentAudit.marqueeTop > homeComponentAudit.servicesTop &&
+        homeComponentAudit.marqueeTop < homeComponentAudit.processTop,
+      `Expected TextScrollMarquee between Services and Process (${homeComponentAudit.servicesTop} < ${homeComponentAudit.marqueeTop} < ${homeComponentAudit.processTop})`
+    );
+    for (const label of ['WordPress Design', 'WooCommerce', 'Website Redesign', 'Website Care', 'SEO & Performance']) {
+      assert(homeComponentAudit.marqueeText.includes(label), `Marquee missing "${label}"`);
+    }
+
     const initialScrolled = await motionPage.locator('.wpc-header-rail').getAttribute('data-scrolled');
     assert(initialScrolled === 'false', `Expected data-scrolled="false" at y=0, got ${initialScrolled}`);
     await motionPage.evaluate(() => window.scrollTo({ top: 240, behavior: 'instant' }));
@@ -427,12 +567,16 @@ async function runPlaywrightChecks() {
     assert(afterScrolled === 'true', `Expected data-scrolled="true" after scroll, got ${afterScrolled}`);
 
     const servicesTrigger = motionPage.getByRole('button', { name: /Toggle Services menu/i });
+    const servicesControls = await servicesTrigger.getAttribute('aria-controls');
+    assert(servicesControls === 'desktop-services-menu', `Expected aria-controls="desktop-services-menu", got ${servicesControls}`);
     await servicesTrigger.click();
-    const dropdownOpen = await motionPage.locator('.wpc-dropdown-panel').getAttribute('data-open');
+    const dropdownOpen = await motionPage.locator('#desktop-services-menu').getAttribute('data-open');
     assert(dropdownOpen === 'true', `Expected mega-menu data-open="true" after click`);
     await motionPage.keyboard.press('Escape');
-    const dropdownClosed = await motionPage.locator('.wpc-dropdown-panel').getAttribute('data-open');
+    const dropdownClosed = await motionPage.locator('#desktop-services-menu').getAttribute('data-open');
     assert(dropdownClosed === 'false', `Expected mega-menu data-open="false" after Escape`);
+    const focusedAfterEsc = await motionPage.evaluate(() => document.activeElement?.getAttribute('aria-controls'));
+    assert(focusedAfterEsc === 'desktop-services-menu', 'Escape from mega-menu did not restore focus to trigger');
 
     // Scroll to footer and click Back to top
     await motionPage.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
@@ -440,7 +584,26 @@ async function runPlaywrightChecks() {
     await motionPage.getByRole('button', { name: /Back to top/i }).click();
     await motionPage.waitForFunction(() => window.scrollY < 40, undefined, { timeout: 3000 });
 
-    // Direct load at lower hash (#faq) must immediately reveal FAQ section
+    // Direct load at lower hashes (#our-process and #faq) must reveal ScrollReveal + .wpc-reveal
+    await motionPage.goto(`${BASE_URL}/#our-process`, { waitUntil: 'load' });
+    await motionPage.waitForTimeout(650);
+    const processHeadingOpacity = await motionPage.evaluate(() => {
+      const sr = document.querySelector('#our-process .wpc-scroll-reveal');
+      return sr ? parseFloat(getComputedStyle(sr).opacity) : 0;
+    });
+    assert(processHeadingOpacity >= 0.99, `Direct /#our-process load left .wpc-scroll-reveal opacity=${processHeadingOpacity}`);
+
+    await motionPage.goto(`${BASE_URL}/services/website-development/`, { waitUntil: 'load' });
+    await motionPage.evaluate(() => window.scrollTo({ top: 1400, behavior: 'instant' }));
+    await motionPage.waitForTimeout(700);
+    const serviceScrollRevealsOk = await motionPage.evaluate(() =>
+      [...document.querySelectorAll('.wpc-scroll-reveal')].every((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.top > window.innerHeight || parseFloat(getComputedStyle(el).opacity) >= 0.99;
+      })
+    );
+    assert(serviceScrollRevealsOk, 'ScrollReveal stuck on /services/website-development/');
+
     await motionPage.goto(`${BASE_URL}/#faq`, { waitUntil: 'load' });
     await motionPage.waitForTimeout(650);
     const faqOpacity = await motionPage.evaluate(() => {
@@ -450,7 +613,7 @@ async function runPlaywrightChecks() {
     assert(faqOpacity >= 0.99, `Direct /#faq load left .wpc-reveal opacity=${faqOpacity}`);
     await motionCtx.close();
 
-    // Reduced-motion verification: ambient loops & reveals report opacity=1 and no ambient animation
+    // Reduced-motion verification: Aurora, ScrollReveal, TextScrollMarquee & ambient loops
     const reducedCtx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       reducedMotion: 'reduce',
@@ -460,34 +623,59 @@ async function runPlaywrightChecks() {
     const reducedCheck = await reducedPage.evaluate(() => {
       const floatEl = document.querySelector('.wpc-float-ambient');
       const floatAnim = floatEl ? getComputedStyle(floatEl).animationName : 'none';
-      const revealsOpaque = [...document.querySelectorAll('.wpc-reveal')].every(
+      const auroraEl = document.querySelector('.wpc-aurora-text');
+      const auroraAnim = auroraEl ? getComputedStyle(auroraEl).animationName : 'none';
+      const auroraColor = auroraEl ? getComputedStyle(auroraEl).color : '';
+      const marqueeEl = document.querySelector('.wpc-text-marquee-track');
+      const marqueeAnim = marqueeEl ? getComputedStyle(marqueeEl).animationName : 'none';
+      const marqueeCloneEl = document.querySelector('.wpc-text-marquee-clone');
+      const marqueeCloneDisplay = marqueeCloneEl ? getComputedStyle(marqueeCloneEl).display : 'none';
+      const revealsOpaque = [...document.querySelectorAll('.wpc-reveal, .wpc-scroll-reveal')].every(
         (el) => parseFloat(getComputedStyle(el).opacity) >= 0.99
       );
-      return { floatAnim, revealsOpaque };
+      return {
+        floatAnim,
+        auroraAnim,
+        auroraColor,
+        marqueeAnim,
+        marqueeCloneDisplay,
+        revealsOpaque,
+      };
     });
     assert(
       reducedCheck.floatAnim === 'none',
       `Expected wpc-float-ambient animationName=none under reduced-motion, got ${reducedCheck.floatAnim}`
     );
-    assert(reducedCheck.revealsOpaque, 'Expected all .wpc-reveal elements at opacity 1 under reduced-motion');
+    assert(
+      reducedCheck.auroraAnim === 'none',
+      `Expected wpc-aurora-text animationName=none under reduced-motion, got ${reducedCheck.auroraAnim}`
+    );
+    assert(
+      reducedCheck.marqueeAnim === 'none' && reducedCheck.marqueeCloneDisplay === 'none',
+      `Expected TextScrollMarquee stopped and clone hidden under reduced-motion, got ${JSON.stringify(reducedCheck)}`
+    );
+    assert(reducedCheck.revealsOpaque, 'Expected all .wpc-reveal and .wpc-scroll-reveal elements at opacity 1 under reduced-motion');
     await reducedCtx.close();
 
-    // Mobile drawer & mobile ambient animation gating check (390px)
+    // Mobile drawer, mobile ambient gating, and small-viewport static marquee fallback (390px)
     const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobilePage = await mobileCtx.newPage();
     await mobilePage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
     const mobileAmbient = await mobilePage.evaluate(() => {
       const floatEl = document.querySelector('.wpc-float-ambient');
       const ctaEl = document.querySelector('.wpc-cta-ambient');
+      const marqueeTrack = document.querySelector('.wpc-text-marquee-track');
       return {
         floatDisplay: floatEl ? getComputedStyle(floatEl).display : 'none',
         ctaDisplay: ctaEl ? getComputedStyle(ctaEl).display : 'none',
-        ctaAnim: ctaEl ? getComputedStyle(ctaEl).animationName : 'none',
+        marqueeAnim: marqueeTrack ? getComputedStyle(marqueeTrack).animationName : 'none',
       };
     });
     assert(
-      mobileAmbient.floatDisplay === 'none' && mobileAmbient.ctaDisplay === 'none',
-      `Expected ambient decorative loops hidden on mobile 390px, got ${JSON.stringify(mobileAmbient)}`
+      mobileAmbient.floatDisplay === 'none' &&
+        mobileAmbient.ctaDisplay === 'none' &&
+        mobileAmbient.marqueeAnim === 'none',
+      `Expected ambient loops & continuous marquee disabled on mobile 390px, got ${JSON.stringify(mobileAmbient)}`
     );
     const menuBtn = mobilePage.getByRole('button', { name: /Open navigation menu/i });
     await menuBtn.click();
@@ -495,7 +683,7 @@ async function runPlaywrightChecks() {
     await mobilePage.getByRole('link', { name: /About/i }).first().waitFor({ state: 'visible' });
     await mobileCtx.close();
 
-    // 4. Task 2.18 Route Chunk Isolation, Zero Micro-Chunks & Font Request Checks
+    // 4. Task 2.18/2.19 Route Chunk Isolation, Zero Micro-Chunks & Font Request Checks
     const perfCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const perfPage = await perfCtx.newPage();
     await perfPage.goto(`${BASE_URL}/contact/`, { waitUntil: 'load' });
@@ -510,24 +698,53 @@ async function runPlaywrightChecks() {
       contactChunks.some((c) => c.name.includes('ContactPageView')),
       `Expected ContactPageView chunk on /contact/, got ${JSON.stringify(contactChunks)}`
     );
-    for (const forbiddenChunk of ['HomePageView', 'ServicesHubView', 'AboutPageView', 'dedicatedServicePagesData', 'supportingServicePagesData']) {
+    for (const forbiddenChunk of ['HomePageView', 'AuroraTextEffect', 'TextScrollMarquee', 'ServicesHubView', 'AboutPageView', 'dedicatedServicePagesData', 'supportingServicePagesData']) {
       assert(
         !contactChunks.some((c) => c.name.includes(forbiddenChunk)),
         `Direct /contact/ load unexpectedly fetched ${forbiddenChunk}`
       );
     }
+    const contactMarqueeCount = await perfPage.locator('.wpc-text-marquee-band').count();
+    assert(contactMarqueeCount === 0, `Unexpected marquee rendered on /contact/`);
     const microChunks = contactChunks.filter((c) => c.size > 0 && c.size < 1000);
     assert(
       microChunks.length === 0,
       `Detected sub-1KB micro-chunk waterfall on /contact/: ${JSON.stringify(microChunks)}`
     );
 
-    const fontLinksCount = await perfPage.evaluate(() =>
-      performance
-        .getEntriesByType('resource')
-        .filter((r) => r.name.includes('fonts.googleapis.com')).length
+    const fontAudit = await perfPage.evaluate(async () => {
+      await document.fonts.ready;
+      const resources = performance.getEntriesByType('resource');
+      const externalFontReqs = resources
+        .filter((r) => r.name.includes('fonts.googleapis.com') || r.name.includes('fonts.gstatic.com'))
+        .map((r) => r.name);
+      const localWoff2Reqs = resources
+        .filter((r) => r.name.startsWith(location.origin) && r.name.endsWith('.woff2'))
+        .map((r) => r.name.replace(location.origin, ''));
+      const loadedFamilies = [...document.fonts]
+        .filter((f) => f.status === 'loaded')
+        .map((f) => f.family.replace(/^"|"$/g, ''));
+      return {
+        externalFontReqs,
+        localWoff2Reqs,
+        loadedFamilies: [...new Set(loadedFamilies)],
+      };
+    });
+    assert(
+      fontAudit.externalFontReqs.length === 0,
+      `Expected 0 external Google Fonts requests, got: ${JSON.stringify(fontAudit.externalFontReqs)}`
     );
-    assert(fontLinksCount <= 1, `Expected <=1 Google Fonts stylesheet request, got ${fontLinksCount}`);
+    assert(
+      fontAudit.localWoff2Reqs.length >= 2 &&
+        new Set(fontAudit.localWoff2Reqs).size === fontAudit.localWoff2Reqs.length,
+      `Expected clean unique local WOFF2 font requests without duplicates, got: ${JSON.stringify(fontAudit.localWoff2Reqs)}`
+    );
+    for (const expectedFamily of ['DM Sans', 'Plus Jakarta Sans', 'JetBrains Mono']) {
+      assert(
+        fontAudit.loadedFamilies.includes(expectedFamily),
+        `Expected local font family "${expectedFamily}" loaded, got: ${JSON.stringify(fontAudit.loadedFamilies)}`
+      );
+    }
 
     // Confirm on-demand route chunk loads when navigating client-side from /contact/ -> /about/ -> / (Home nav link)
     await perfPage.locator('header a[href="/about/"]').first().click();
@@ -547,6 +764,24 @@ async function runPlaywrightChecks() {
     await perfPage.waitForURL(`${BASE_URL}/`);
     await perfPage.waitForSelector('#main-content h1');
     await perfCtx.close();
+
+    // 5. Task 2.22 SPA Route-Chunk Failure Resilience Check
+    const resilienceCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const resiliencePage = await resilienceCtx.newPage();
+    await resiliencePage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    await resiliencePage.route('**/assets/ServicesHubView-*.js', (route) => route.abort('failed'));
+    await resiliencePage.locator('header a[href="/services/"]').first().click();
+    await resiliencePage.waitForSelector('#wpc-route-load-error-heading', { timeout: 5000 });
+    const fallbackState = await resiliencePage.evaluate(() => ({
+      heading: document.querySelector('#wpc-route-load-error-heading')?.textContent?.trim() || '',
+      hasRetry: Boolean(Array.from(document.querySelectorAll('button')).find((b) => /Retry Loading Page/i.test(b.textContent || ''))),
+      hasHome: Boolean(Array.from(document.querySelectorAll('a,button')).find((el) => /Return to Homepage/i.test(el.textContent || ''))),
+    }));
+    assert(
+      fallbackState.heading === 'Unable to load /services/ right now.' && fallbackState.hasRetry && fallbackState.hasHome,
+      `Route chunk failure recovery UI incomplete: ${JSON.stringify(fallbackState)}`
+    );
+    await resilienceCtx.close();
 
     await interactiveCtx.close();
   } finally {

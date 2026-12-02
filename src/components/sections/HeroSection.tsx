@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
+import { AuroraTextEffect } from '../home/AuroraTextEffect';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
@@ -59,7 +60,17 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 lineHeight: 1.06,
               }}
             >
-              {BRAND_INFO.heroHeadline}
+              Websites, WooCommerce &amp; AI engineered for{' '}
+              <AuroraTextEffect
+                text="UK businesses."
+                blurAmount="sm"
+                durationSec={10}
+                colors={{
+                  first: '#003b4f',
+                  second: '#00749c',
+                  third: '#008cb5',
+                }}
+              />
             </h1>
 
             <p
@@ -108,7 +119,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
             <p
               style={{ '--wpc-hero-delay': '180ms' } as CSSProperties}
-              className="wpc-hero-stagger mt-5 text-sm text-[#6c757d]"
+              className="wpc-hero-stagger mt-5 text-sm text-[#57626c]"
             >
               Direct enquiries:{' '}
               <a
@@ -135,7 +146,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
                     className="wpc-hero-stagger wpc-ledger-row pb-4 border-b border-[#e9eff2] transition-colors"
                   >
-                    <dt className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#6c757d]">
+                    <dt className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#57626c]">
                       {item.label}
                     </dt>
                     <dd className="text-base sm:text-[17px] font-semibold text-[#003b4f] mt-1.5 leading-snug">
@@ -157,7 +168,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             <InteractiveTiltFrame className="group relative w-full h-full aspect-[16/10] lg:aspect-auto lg:min-h-[280px] rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.24)]">
               <BorderBeam durationSec={10} />
               {imgFailed ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
+                <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
                   <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
                   <p className="text-xs font-medium text-center">
                     {BRAND_INFO.heroImageAlt}
@@ -178,9 +189,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               )}
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#003b4f]/85 via-[#003b4f]/25 to-transparent"
+                className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#002837]/90 via-[#003b4f]/35 to-transparent"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-[#003b4f]/72 backdrop-blur-md border-t border-white/15 px-6 py-3.5 flex items-center justify-between gap-3">
+              <div className="absolute inset-x-0 bottom-0 bg-[#002837]/88 backdrop-blur-md border-t border-white/15 px-6 py-3.5 flex items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm font-medium text-white">
                   Nutfield, Surrey · Serving UK organisations
                 </p>
@@ -231,7 +242,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </span>
                   <span
                     aria-hidden="true"
-                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#6c757d] transition-all duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
+                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#57626c] transition-all duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>
@@ -239,7 +250,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 <p className="text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
                   Websites, WooCommerce &amp; Care
                 </p>
-                <p className="text-xs text-[#6c757d] leading-relaxed">
+                <p className="text-xs text-[#57626c] leading-relaxed">
                   Five core engineering and support tracks.
                 </p>
               </div>
@@ -279,7 +290,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </span>
                   <span
                     aria-hidden="true"
-                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#6c757d] transition-all duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
+                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#57626c] transition-all duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>
@@ -287,7 +298,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 <p className="text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
                   Verified Fiverr Portfolio &amp; Reviews
                 </p>
-                <p className="text-xs text-[#6c757d] leading-relaxed">
+                <p className="text-xs text-[#57626c] leading-relaxed">
                   Inspect delivered work and reviews on Fiverr.
                 </p>
               </div>
@@ -295,38 +306,26 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
           </div>
         </div>
 
-        {/* Tier 3: Kinetic Engineering Capabilities Ribbon */}
+        {/* Tier 3: Static Architectural Capabilities Strip */}
         <div
           style={{ '--wpc-hero-delay': '210ms' } as CSSProperties}
           className="wpc-hero-stagger mt-10 pt-6 border-t border-[#dde6eb]/80"
         >
-          <div className="wpc-marquee-wrap" aria-label="Core engineering capabilities">
-            <div className="wpc-marquee-track text-xs sm:text-sm font-mono text-[#003b4f]/85">
-              <ul className="flex items-center shrink-0 flex-wrap sm:flex-nowrap">
-                {HERO_CAPABILITIES.map((cap) => (
-                  <li key={cap} className="inline-flex items-center whitespace-nowrap">
-                    <span className="font-medium tracking-tight">{cap}</span>
-                    <span aria-hidden="true" className="mx-4 sm:mx-6 text-[#00b2d4]">
-                      ·
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <ul
-                aria-hidden="true"
-                className="wpc-marquee-clone flex items-center shrink-0"
-              >
-                {HERO_CAPABILITIES.map((cap) => (
-                  <li key={`${cap}-clone`} className="inline-flex items-center whitespace-nowrap">
-                    <span className="font-medium tracking-tight">{cap}</span>
-                    <span aria-hidden="true" className="mx-4 sm:mx-6 text-[#00b2d4]">
-                      ·
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          <ul
+            aria-label="Core engineering capabilities"
+            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs sm:text-sm font-mono text-[#003b4f]/85"
+          >
+            {HERO_CAPABILITIES.map((cap, idx) => (
+              <li key={cap} className="inline-flex items-center gap-3">
+                {idx > 0 && (
+                  <span aria-hidden="true" className="text-[#00749c]/50">
+                    ·
+                  </span>
+                )}
+                <span className="font-medium tracking-tight">{cap}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

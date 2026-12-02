@@ -105,6 +105,15 @@ function setMetaProperty(property: string, content: string): void {
   el.setAttribute('content', content);
 }
 
+function serializeSafeJsonLd(payload: unknown): string {
+  return JSON.stringify(payload)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 export function applyRouteSeo(config: RouteSeoConfig): void {
   document.title = config.title;
 
@@ -133,7 +142,7 @@ export function applyRouteSeo(config: RouteSeoConfig): void {
       }
     });
 
-  routeScript.textContent = JSON.stringify(config.jsonLd);
+  routeScript.textContent = serializeSafeJsonLd(config.jsonLd);
 }
 
 export function applyHomeSeo(): void {
@@ -166,7 +175,7 @@ export function applyNotFoundSeo(_requestedPath: string): void {
         node.remove();
       }
     });
-  routeScript.textContent = JSON.stringify({
+  routeScript.textContent = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: title,

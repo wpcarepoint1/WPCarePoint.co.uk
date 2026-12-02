@@ -4,9 +4,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Home, Mail, RotateCcw } from 'lucide-react';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { ScrollProgressBar } from './components/MotionPrimitives';
+import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
+import { BRAND_INFO } from './data/homepageData';
 import {
   cleanRawPathname,
   resolveRouteBundle,
@@ -26,11 +29,12 @@ const getPreferredScrollBehavior = (): ScrollBehavior =>
 
 export default function App({ initialRoute }: AppProps) {
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
+  const [routeError, setRouteError] = useState<{ targetPath: string } | null>(null);
   const currentPath = routeState.path;
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
 
-  const flushPendingHashScroll = useCallback(() => {
+  const flushPendingHashScroll = useCallback((instant = false) => {
     const hashId = pendingHashRef.current;
     if (!hashId) {
       return;
@@ -40,7 +44,7 @@ export default function App({ initialRoute }: AppProps) {
       window.requestAnimationFrame(() => {
         document
           .getElementById(hashId)
-          ?.scrollIntoView({ behavior: getPreferredScrollBehavior() });
+          ?.scrollIntoView({ behavior: instant ? 'auto' : getPreferredScrollBehavior() });
       });
     });
   }, []);
@@ -49,12 +53,21 @@ export default function App({ initialRoute }: AppProps) {
     async (rawPathname: string, hashId: string | null) => {
       const seq = ++navigationSeqRef.current;
       pendingHashRef.current = hashId;
-      const nextBundle = await resolveRouteBundle(rawPathname);
-      if (seq !== navigationSeqRef.current) {
-        return;
-      }
-      setRouteState(nextBundle);
-      if (!hashId) {
+      try {
+        const nextBundle = await resolveRouteBundle(rawPathname);
+        if (seq !== navigationSeqRef.current) {
+          return;
+        }
+        setRouteError(null);
+        setRouteState(nextBundle);
+        if (!hashId) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+      } catch {
+        if (seq !== navigationSeqRef.current) {
+          return;
+        }
+        setRouteError({ targetPath: cleanRawPathname(rawPathname) });
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
     },
@@ -75,11 +88,12 @@ export default function App({ initialRoute }: AppProps) {
   useEffect(() => {
     if (routeState.kind === 'home') {
       applyHomeSeo();
+      const fromUrlHash = !pendingHashRef.current && Boolean(window.location.hash);
       const activeHash =
         pendingHashRef.current || window.location.hash.replace(/^#/, '');
       if (activeHash) {
         pendingHashRef.current = activeHash;
-        flushPendingHashScroll();
+        flushPendingHashScroll(fromUrlHash);
       }
     } else if (routeState.kind === 'not-found') {
       applyNotFoundSeo(routeState.path);
@@ -172,6 +186,78 @@ export default function App({ initialRoute }: AppProps) {
   );
 
   const renderMainContent = () => {
+    if (routeError) {
+      return (
+        <section
+          aria-labelledby="wpc-route-load-error-heading"
+          className="py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        >
+          <div className="max-w-3xl mx-auto px-6">
+            <div className="rounded-3xl border border-[#dde6eb] bg-white p-8 sm:p-10 shadow-[0_18px_42px_-26px_rgba(0,59,79,0.18)] space-y-6">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f2f7f9] border border-[#dde6eb] text-[#00749c]">
+                <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+                  Route Interrupted
+                </p>
+                <h1
+                  id="wpc-route-load-error-heading"
+                  className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#003b4f]"
+                >
+                  Unable to load {routeError.targetPath} right now.
+                </h1>
+                <p className="text-sm sm:text-base text-[#2e2e2e] leading-relaxed">
+                  A network interruption prevented this page module from loading.
+                  Retry loading the route, return to the homepage, or write directly to{' '}
+                  <a
+                    href={`mailto:${BRAND_INFO.email}`}
+                    className="font-semibold text-[#00749c] underline underline-offset-4 hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                  >
+                    {BRAND_INFO.email}
+                  </a>
+                  .
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void commitRouteNavigation(routeError.targetPath, null);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-5.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Retry Loading Page</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigateHome()}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-full bg-white text-[#003b4f] border border-[#b9ccd6] hover:border-[#00749c] hover:bg-[#f7f9fa] px-5.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2"
+                >
+                  <Home className="h-4 w-4" aria-hidden="true" />
+                  <span>Return to Homepage</span>
+                </button>
+
+                <a
+                  href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                    'Website Enquiry'
+                  )}`}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-3 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                >
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{BRAND_INFO.email}</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     switch (routeState.kind) {
       case 'contact': {
         const ContactView = routeState.Component;
@@ -268,7 +354,7 @@ export default function App({ initialRoute }: AppProps) {
 
       {/* Section 1: Header & Navigation */}
       <SiteHeader
-        currentPath={currentPath}
+        currentPath={routeError ? routeError.targetPath : currentPath}
         onNavigateHome={navigateHome}
         onNavigateService={navigateToService}
         onNavigatePath={navigateToPath}
@@ -276,7 +362,12 @@ export default function App({ initialRoute }: AppProps) {
       />
 
       <main id="main-content" className="flex-1">
-        {renderMainContent()}
+        <RouteErrorBoundary
+          resetKey={routeError ? routeError.targetPath : currentPath}
+          onNavigateHome={() => navigateHome()}
+        >
+          {renderMainContent()}
+        </RouteErrorBoundary>
       </main>
 
       {/* Professional Footer */}

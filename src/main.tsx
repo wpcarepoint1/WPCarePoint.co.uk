@@ -1,13 +1,89 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary.tsx';
 import './index.css';
 import { resolveRouteBundle } from './routeLoader.ts';
 
-async function bootstrap() {
-  const initialRoute = await resolveRouteBundle(window.location.pathname);
-  createRoot(document.getElementById('root')!).render(
-    <App initialRoute={initialRoute} />
+function renderBootstrapFallback(rootEl: HTMLElement) {
+  rootEl.textContent = '';
+
+  const section = document.createElement('section');
+  section.setAttribute(
+    'style',
+    'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f7f9fa;color:#2e2e2e;font-family:system-ui,-apple-system,sans-serif;'
   );
+
+  const card = document.createElement('div');
+  card.setAttribute(
+    'style',
+    'max-width:560px;width:100%;background:#ffffff;border:1px solid #dde6eb;border-radius:20px;padding:32px;'
+  );
+
+  const heading = document.createElement('h1');
+  heading.textContent = 'Unable to load the requested view right now.';
+  heading.setAttribute(
+    'style',
+    'margin:0 0 12px 0;font-size:24px;line-height:1.25;color:#003b4f;'
+  );
+
+  const message = document.createElement('p');
+  message.textContent =
+    'A temporary network interruption prevented page scripts from loading. Reload to retry or email contact@wpcarepoint.co.uk for direct assistance.';
+  message.setAttribute(
+    'style',
+    'margin:0 0 20px 0;font-size:15px;line-height:1.6;color:#2e2e2e;'
+  );
+
+  const actions = document.createElement('div');
+  actions.setAttribute('style', 'display:flex;flex-wrap:wrap;gap:12px;align-items:center;');
+
+  const retryBtn = document.createElement('button');
+  retryBtn.type = 'button';
+  retryBtn.textContent = 'Reload Page';
+  retryBtn.setAttribute(
+    'style',
+    'min-height:44px;padding:10px 20px;border-radius:999px;border:none;background:#00749c;color:#ffffff;font-weight:600;font-size:14px;cursor:pointer;'
+  );
+  retryBtn.addEventListener('click', () => window.location.reload());
+
+  const homeLink = document.createElement('a');
+  homeLink.href = '/';
+  homeLink.textContent = 'Return to Homepage';
+  homeLink.setAttribute(
+    'style',
+    'min-height:44px;display:inline-flex;align-items:center;padding:10px 18px;border-radius:999px;border:1px solid #b9ccd6;background:#ffffff;color:#003b4f;font-weight:600;font-size:14px;text-decoration:none;'
+  );
+
+  const emailLink = document.createElement('a');
+  emailLink.href = 'mailto:contact@wpcarepoint.co.uk';
+  emailLink.textContent = 'contact@wpcarepoint.co.uk';
+  emailLink.setAttribute(
+    'style',
+    'color:#00749c;font-weight:600;font-size:14px;text-decoration:underline;'
+  );
+
+  actions.append(retryBtn, homeLink, emailLink);
+  card.append(heading, message, actions);
+  section.append(card);
+  rootEl.append(section);
+}
+
+async function bootstrap() {
+  const rootEl = document.getElementById('root');
+  if (!rootEl) {
+    return;
+  }
+
+  try {
+    const initialRoute = await resolveRouteBundle(window.location.pathname);
+    createRoot(rootEl).render(
+      <RouteErrorBoundary>
+        <App initialRoute={initialRoute} />
+      </RouteErrorBoundary>
+    );
+  } catch {
+    renderBootstrapFallback(rootEl);
+  }
 }
 
 void bootstrap();

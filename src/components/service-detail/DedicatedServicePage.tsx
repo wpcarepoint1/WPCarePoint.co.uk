@@ -45,7 +45,7 @@ export function DedicatedServicePage({
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
@@ -122,7 +122,7 @@ export function DedicatedServicePage({
     const cleanId = targetId.replace(/^#/, '');
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     document
       .getElementById(cleanId)
       ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });

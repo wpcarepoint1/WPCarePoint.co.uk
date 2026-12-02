@@ -2,6 +2,33 @@
 @source "../index.html";
 
 @font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/dm-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("./assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
   font-family: "DM Sans Fallback";
   src: local("Segoe UI"), local("Roboto"), local("Helvetica Neue"), local("Arial");
   size-adjust: 100.5%;
@@ -44,7 +71,7 @@
   --wpc-surface-alt: #f7f9fa;
   --wpc-surface-white: #ffffff;
   --wpc-text-main: #2e2e2e;
-  --wpc-text-secondary: #6c757d;
+  --wpc-text-secondary: #57626c;
 
   /* Semantic Surface & Text Tokens */
   --bg-page: #ffffff;
@@ -63,7 +90,7 @@
   --text-heading: #003b4f;
   --text-primary: #2e2e2e;
   --text-body: #2e2e2e;
-  --text-muted: #6c757d;
+  --text-muted: #57626c;
   --text-accent: #00749c;
   --text-accent-hover: #003b4f;
 
@@ -249,7 +276,7 @@
   transform: scaleX(1);
 }
 
-/* Kinetic architectural capabilities ticker */
+/* Selective Service TextScrollMarquee (static wrap <768px, smooth loop >=768px) */
 @keyframes wpc-marquee {
   from {
     transform: translate3d(0, 0, 0);
@@ -259,37 +286,142 @@
   }
 }
 
-.wpc-marquee-wrap {
+.wpc-text-marquee-wrap {
   position: relative;
   overflow: hidden;
   max-width: 100%;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 5%,
-    #000 95%,
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 5%,
-    #000 95%,
-    transparent
-  );
 }
 
-.wpc-marquee-track {
+.wpc-text-marquee-track {
   display: flex;
   align-items: center;
-  width: max-content;
-  will-change: transform;
-  animation: wpc-marquee 34s linear infinite;
+  width: 100%;
 }
 
-.wpc-marquee-wrap:hover .wpc-marquee-track,
-.wpc-marquee-wrap:focus-within .wpc-marquee-track {
-  animation-play-state: paused;
+.wpc-text-marquee-track:focus-visible {
+  outline: 2px solid #00b2d4;
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+}
+
+.wpc-text-marquee-primary {
+  width: 100%;
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+.wpc-text-marquee-last-dot {
+  display: none !important;
+}
+
+.wpc-text-marquee-clone {
+  display: none !important;
+}
+
+@media (min-width: 768px) {
+  .wpc-text-marquee-wrap {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 5%,
+      #000 95%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 5%,
+      #000 95%,
+      transparent
+    );
+  }
+
+  .wpc-text-marquee-track {
+    width: max-content;
+    will-change: transform;
+    animation: wpc-marquee var(--wpc-marquee-duration, 36s) linear infinite;
+  }
+
+  .wpc-text-marquee-primary {
+    width: auto;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    row-gap: 0;
+  }
+
+  .wpc-text-marquee-last-dot {
+    display: inline-block !important;
+  }
+
+  .wpc-text-marquee-clone {
+    display: flex !important;
+  }
+
+  .wpc-text-marquee-band:hover .wpc-text-marquee-track,
+  .wpc-text-marquee-band:focus-within .wpc-text-marquee-track {
+    animation-play-state: paused;
+  }
+}
+
+/* Selective AuroraTextEffect (high-contrast teal gradient + soft restrained aura) */
+@keyframes wpc-aurora-shift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes wpc-aurora-aura {
+  0%, 100% {
+    opacity: 0.14;
+    transform: translate3d(-3%, 0, 0) scale(0.98);
+  }
+  50% {
+    opacity: 0.24;
+    transform: translate3d(3%, -2px, 0) scale(1.03);
+  }
+}
+
+.wpc-aurora-wrap {
+  position: relative;
+  display: inline;
+  isolation: isolate;
+}
+
+.wpc-aurora-glow {
+  position: absolute;
+  inset: 14% -2% 4% -2%;
+  z-index: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(0, 178, 212, 0.34),
+    rgba(0, 116, 156, 0.16) 55%,
+    transparent 85%
+  );
+  animation: wpc-aurora-aura var(--wpc-aurora-duration, 10s) ease-in-out infinite;
+}
+
+.wpc-aurora-text {
+  position: relative;
+  z-index: 1;
+  background-image: linear-gradient(
+    112deg,
+    var(--wpc-aurora-1, #003b4f) 0%,
+    var(--wpc-aurora-2, #00749c) 34%,
+    var(--wpc-aurora-3, #008cb5) 54%,
+    var(--wpc-aurora-2, #00749c) 76%,
+    var(--wpc-aurora-1, #003b4f) 100%
+  );
+  background-size: 220% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: wpc-aurora-shift var(--wpc-aurora-duration, 10s) ease-in-out infinite;
 }
 
 /* Header floating rail & scroll state */
@@ -609,6 +741,36 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-stagger-child {
   transform: translate3d(0, 0, 0);
 }
 
+/* Selective ScrollReveal (modest opacity, subtle rotation & optional light blur; JS-off safe) */
+.wpc-scroll-reveal {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+html.wpc-motion-ready .wpc-scroll-reveal[data-visible="false"] {
+  opacity: var(--wpc-sr-opacity, 0.22);
+  transform: translate3d(0, 14px, 0) rotate(var(--wpc-sr-rotate, 1.2deg));
+  transform-origin: left center;
+}
+
+html.wpc-motion-ready .wpc-scroll-reveal[data-blur="true"][data-visible="false"] {
+  filter: blur(var(--wpc-sr-blur, 2px));
+}
+
+html.wpc-motion-ready .wpc-scroll-reveal {
+  transition:
+    opacity var(--wpc-dur-reveal) var(--wpc-ease-out-expo),
+    transform 540ms var(--wpc-ease-out-expo),
+    filter var(--wpc-dur-reveal) var(--wpc-ease-out-expo);
+}
+
+html.wpc-motion-ready .wpc-scroll-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  filter: blur(0px);
+}
+
 /* Eyebrow rule & process connecting line + node markers */
 .wpc-rule-draw {
   transform-origin: left center;
@@ -697,16 +859,23 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
 
 .wpc-accordion-inner {
   overflow: hidden;
+  visibility: hidden;
   opacity: 0;
   transform: translate3d(0, -4px, 0);
   transition:
     opacity var(--wpc-dur-fast) var(--wpc-ease-standard),
-    transform var(--wpc-dur-base) var(--wpc-ease-out-expo);
+    transform var(--wpc-dur-base) var(--wpc-ease-out-expo),
+    visibility 0s linear var(--wpc-dur-base);
 }
 
 .wpc-accordion-grid[data-open="true"] .wpc-accordion-inner {
+  visibility: visible;
   opacity: 1;
   transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--wpc-dur-fast) var(--wpc-ease-standard),
+    transform var(--wpc-dur-base) var(--wpc-ease-out-expo),
+    visibility 0s linear 0s;
 }
 
 /* Lightswind-inspired Border Beam (CSS @property rotating masked conic highlight) */
@@ -894,6 +1063,7 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-cta-ambient,
   .wpc-icon-pop,
   .wpc-reveal,
+  .wpc-scroll-reveal,
   .wpc-stagger-child,
   .wpc-rule-draw,
   .wpc-process-line,
@@ -904,14 +1074,27 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-btn-shine,
   .wpc-btn-magnetic,
   .wpc-ledger-row,
-  .wpc-marquee-track,
+  .wpc-text-marquee-track,
+  .wpc-aurora-text,
+  .wpc-aurora-glow,
   .wpc-border-beam,
   .wpc-tilt-frame {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
     will-change: auto !important;
+  }
+
+  .wpc-aurora-text {
+    background-image: none !important;
+    -webkit-text-fill-color: #00749c !important;
+    color: #00749c !important;
+  }
+
+  .wpc-aurora-glow {
+    opacity: 0.12 !important;
   }
 
   .wpc-border-beam,
@@ -919,19 +1102,32 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
     display: none !important;
   }
 
-  .wpc-marquee-wrap {
-    -webkit-mask-image: none;
-    mask-image: none;
+  .wpc-text-marquee-wrap {
+    max-width: 80rem;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
   }
 
-  .wpc-marquee-track {
-    width: 100%;
-    flex-wrap: wrap;
-    row-gap: 0.5rem;
+  .wpc-text-marquee-track {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    row-gap: 0.625rem !important;
   }
 
-  .wpc-marquee-clone {
-    display: none;
+  .wpc-text-marquee-primary {
+    width: 100% !important;
+    flex-shrink: 1 !important;
+    flex-wrap: wrap !important;
+    row-gap: 0.5rem !important;
+  }
+
+  .wpc-text-marquee-last-dot,
+  .wpc-text-marquee-clone {
+    display: none !important;
   }
 
   .wpc-studio-card::before,

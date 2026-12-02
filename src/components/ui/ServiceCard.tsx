@@ -36,7 +36,7 @@ export function ServiceCard({
           <span className="font-mono font-semibold text-[#00749c] tabular-nums">
             {track.index}
           </span>
-          <span className="font-mono text-[#6c757d]">{track.subtitle}</span>
+          <span className="font-mono text-[#57626c]">{track.subtitle}</span>
         </div>
 
         <h3 className="text-xl font-bold text-[#003b4f] mt-2.5 leading-snug">
@@ -64,7 +64,7 @@ export function ServiceCard({
       </div>
 
       <div className="mt-5 pt-3 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-mono text-[#6c757d]">{track.standards}</span>
+        <span className="text-xs font-mono text-[#57626c]">{track.standards}</span>
 
         {track.routePath && onNavigatePath ? (
           <a

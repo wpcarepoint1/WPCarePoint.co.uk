@@ -38,6 +38,15 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function serializeSafeJsonLd(payload: unknown): string {
+  return JSON.stringify(payload)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 function buildHomePrerenderBody(): string {
   const dedicatedLinksHtml = [
     WEBSITE_DEVELOPMENT_PAGE_DATA,
@@ -97,7 +106,7 @@ function buildDedicatedServicePrerenderHtml(
   templateHtml: string,
   page: DedicatedServicePageConfig
 ): string {
-  const jsonLd = JSON.stringify({
+  const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -260,7 +269,7 @@ function buildDedicatedServicePrerenderHtml(
 }
 
 function buildContactPrerenderHtml(templateHtml: string): string {
-  const jsonLd = JSON.stringify({
+  const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -386,7 +395,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
 }
 
 function buildServicesHubPrerenderHtml(templateHtml: string): string {
-  const jsonLd = JSON.stringify({
+  const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -545,7 +554,7 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
 }
 
 function buildAboutPrerenderHtml(templateHtml: string): string {
-  const jsonLd = JSON.stringify({
+  const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -678,7 +687,7 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
 
 function buildSiteMapPrerenderHtml(templateHtml: string): string {
   const allEntries = SITE_MAP_PAGE_DATA.categories.flatMap((cat) => cat.entries);
-  const jsonLd = JSON.stringify({
+  const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -846,7 +855,7 @@ function buildNotFoundPrerenderHtml(templateHtml: string): string {
 function buildCanonicalSitemapXml(
   serviceConfigs: DedicatedServicePageConfig[]
 ): string {
-  const lastmod = '2026-11-27';
+  const lastmod = '2026-12-02';
   const urls: Array<{loc: string; changefreq: string; priority: string}> = [
     {loc: 'https://wpcarepoint.co.uk/', changefreq: 'weekly', priority: '1.0'},
     {loc: SERVICES_HUB_DATA.canonicalUrl, changefreq: 'weekly', priority: '0.9'},
@@ -923,6 +932,7 @@ export default defineConfig(({command}) => {
             }
             if (
               id.includes('src/components/ui/SectionHeading') ||
+              id.includes('src/components/ui/ScrollReveal') ||
               id.includes('src/components/ui/FaqAccordion') ||
               id.includes('src/components/ui/CtaSection') ||
               id.includes('src/components/ui/BorderBeam') ||
@@ -956,10 +966,10 @@ export default defineConfig(({command}) => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          const srcImages = path.resolve(__dirname, 'src/assets/images');
+          const distImages = path.resolve(distDir, 'src/assets/images');
+          if (fs.existsSync(distDir) && fs.existsSync(srcImages)) {
+            fs.cpSync(srcImages, distImages, {recursive: true, force: true});
           }
 
           const indexHtmlPath = path.join(distDir, 'index.html');

@@ -49,6 +49,7 @@ export function ServicesSections({
       >
         <div className="max-w-7xl mx-auto px-6">
           <SectionHeading
+            revealMode="scroll-reveal"
             eyebrow="Capabilities"
             title="Five focused disciplines engineered cleanly together."
             description="Select a track to inspect deliverables or open its full specification."
@@ -85,7 +86,7 @@ export function ServicesSections({
                       role="tab"
                       type="button"
                       aria-selected={isSelected}
-                      aria-controls={`panel-${track.id}`}
+                      aria-controls={isSelected ? `panel-${track.id}` : undefined}
                       tabIndex={isSelected ? 0 : -1}
                       onClick={() => setActiveTrackIndex(idx)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
@@ -119,7 +120,7 @@ export function ServicesSections({
                         className={`h-8 w-8 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 ${
                           isSelected
                             ? 'bg-[#00749c] text-white scale-105'
-                            : 'bg-[#f7f9fa] text-[#6c757d] group-hover:bg-white group-hover:text-[#00749c]'
+                            : 'bg-[#f7f9fa] text-[#57626c] group-hover:bg-white group-hover:text-[#00749c]'
                         }`}
                       >
                         <ArrowRight
@@ -160,10 +161,10 @@ export function ServicesSections({
                         <span className="font-semibold uppercase tracking-wider text-[#00749c]">
                           {activeTrack.index} {activeTrack.subtitle}
                         </span>
-                        <span aria-hidden="true" className="text-[#b9ccd6]">
+                        <span aria-hidden="true" className="text-[#57626c]">
                           /
                         </span>
-                        <span className="text-[#6c757d] tabular-nums">
+                        <span className="text-[#57626c] tabular-nums">
                           Track {String(activeTrackIndex + 1).padStart(2, '0')} of 05
                         </span>
                       </div>
@@ -171,7 +172,7 @@ export function ServicesSections({
                         {activeTrack.title}
                       </h3>
                     </div>
-                    <span className="text-xs font-mono text-[#6c757d]">
+                    <span className="text-xs font-mono text-[#57626c]">
                       {activeTrack.standards}
                     </span>
                   </div>
@@ -224,7 +225,7 @@ export function ServicesSections({
                         e.preventDefault();
                         onJumpToSection('#contact');
                       }}
-                      className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#6c757d] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-2"
+                      className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-2"
                     >
                       Book a consultation on this service →
                     </a>
@@ -332,7 +333,7 @@ export function ServicesSections({
                             {tier.name}
                           </h3>
                         </div>
-                        <p className="text-xs text-[#6c757d] mt-1">{tier.audience}</p>
+                        <p className="text-xs text-[#57626c] mt-1">{tier.audience}</p>
 
                         <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
                           {tier.pricingLabel}
@@ -442,7 +443,7 @@ export function ServicesSections({
                 </table>
               </div>
               <div className="px-6 py-4 bg-[#f7f9fa] border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
-                <p className="text-xs text-[#6c757d]">
+                <p className="text-xs text-[#57626c]">
                   All plans operate strictly under your own UK hosting and domain ownership.
                 </p>
                 <div className="flex flex-wrap gap-3">
@@ -452,7 +453,7 @@ export function ServicesSections({
                       href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
                         `Website Care Enquiry — ${tier.name}`
                       )}`}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors"
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                     >
                       <span>Enquire: {tier.name}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -595,7 +596,7 @@ export function ServicesSections({
                       WordPress Speed Optimisation
                     </span>
                   </div>
-                  <span className="text-xs font-mono text-[#6c757d]">CWV · Staging Tested</span>
+                  <span className="text-xs font-mono text-[#57626c]">CWV · Staging Tested</span>
                 </div>
 
                 <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
@@ -611,7 +612,7 @@ export function ServicesSections({
                     <dt className="font-semibold text-[#003b4f]">
                       LCP, INP &amp; CLS Engineering
                     </dt>
-                    <dd className="text-[#6c757d] mt-1">
+                    <dd className="text-[#57626c] mt-1">
                       WebP media, font preloads, and zero mobile layout shift.
                     </dd>
                   </div>
@@ -619,7 +620,7 @@ export function ServicesSections({
                     <dt className="font-semibold text-[#003b4f]">
                       WooCommerce-Safe Caching
                     </dt>
-                    <dd className="text-[#6c757d] mt-1">
+                    <dd className="text-[#57626c] mt-1">
                       Dynamic baskets, forms, and nonces kept safely excluded.
                     </dd>
                   </div>
@@ -650,7 +651,7 @@ export function ServicesSections({
                       e.preventDefault();
                       onJumpToSection('#contact');
                     }}
-                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#6c757d] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                   >
                     Book a Speed Consultation
                   </a>

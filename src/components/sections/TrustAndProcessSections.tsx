@@ -13,6 +13,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { PortfolioCard } from '../ui/PortfolioCard';
+import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -33,20 +34,27 @@ export function TrustAndProcessSections({
         className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <FadeInUpOnScroll variant="left" className="lg:col-span-5 lg:sticky lg:top-24">
+          <ScrollReveal
+            enableBlur
+            blurStrength={2}
+            baseOpacity={0.24}
+            baseRotation={1}
+            className="lg:col-span-5 lg:sticky lg:top-24"
+          >
             <SectionHeading
+              revealMode="none"
               eyebrow="Why Choose WPCarePoint"
               title="Direct engineering without page-builder bloat or agency lock-in."
               description="Work directly with senior UK engineers so your site stays fast and under your ownership."
             />
-          </FadeInUpOnScroll>
+          </ScrollReveal>
 
           <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
             {WHY_CHOOSE_POINTS.map((point, idx) => (
               <StaggerItem key={point.index} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2 flex items-center justify-between sm:block">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {point.index}
                     </span>
                   </div>
@@ -55,7 +63,7 @@ export function TrustAndProcessSections({
                       <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
                         {point.title}
                       </h3>
-                      <span className="text-xs font-mono text-[#6c757d]">
+                      <span className="text-xs font-mono text-[#57626c]">
                         {point.standard}
                       </span>
                     </div>
@@ -77,6 +85,7 @@ export function TrustAndProcessSections({
       >
         <div className="max-w-7xl mx-auto px-6">
           <SectionHeading
+            revealMode="scroll-reveal"
             align="center"
             eyebrow="Working Process"
             title="Staging-first delivery from audit to live UK release."
@@ -122,12 +131,8 @@ export function TrustAndProcessSections({
                     as="li"
                     tone="dark"
                     key={item.step}
-                    onMouseEnter={() => setActiveStage(idx)}
-                    onFocus={() => setActiveStage(idx)}
-                    onClick={() => setActiveStage(idx)}
-                    tabIndex={0}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden w-full rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[250px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                    className={`wpc-stagger-child group relative overflow-hidden w-full rounded-2xl border transition-all duration-200 backdrop-blur-xs flex ${
                       isSelected
                         ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
                         : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
@@ -139,31 +144,40 @@ export function TrustAndProcessSections({
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
-                    <div>
-                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                        {item.deliverable}
-                      </p>
-                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                        {item.title}
-                      </h3>
-                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                        {item.summary}
-                      </p>
-                    </div>
-                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                        Stage
-                      </span>
-                      <span
-                        className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
-                          isSelected
-                            ? 'text-[#00b2d4] scale-105'
-                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
-                        }`}
-                      >
-                        .{item.step.replace('.', '')}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onMouseEnter={() => setActiveStage(idx)}
+                      onFocus={() => setActiveStage(idx)}
+                      onClick={() => setActiveStage(idx)}
+                      className="w-full h-full min-h-[250px] p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
+                    >
+                      <div>
+                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                          {item.deliverable}
+                        </p>
+                        <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                          {item.title}
+                        </h3>
+                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                          {item.summary}
+                        </p>
+                      </div>
+                      <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                          Stage
+                        </span>
+                        <span
+                          className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
+                            isSelected
+                              ? 'text-[#00b2d4] scale-105'
+                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                          }`}
+                        >
+                          .{item.step.replace('.', '')}
+                        </span>
+                      </div>
+                    </button>
                   </SpotlightCard>
                 );
               })}
@@ -201,10 +215,10 @@ export function TrustAndProcessSections({
                   <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                     <ShieldCheck className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
                     <span className="font-semibold text-[#00749c]">Verified Fiverr Account</span>
-                    <span className="text-[#6c757d]" aria-hidden="true">
+                    <span className="text-[#57626c]" aria-hidden="true">
                       ·
                     </span>
-                    <span className="text-[#6c757d]">@hdhiren</span>
+                    <span className="text-[#57626c]">@hdhiren</span>
                   </div>
 
                   <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">

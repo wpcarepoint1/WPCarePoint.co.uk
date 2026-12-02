@@ -18,30 +18,30 @@ const VARIANT_CLASSES: Record<
   { idle: string; copied: string; iconWrapIdle: string; iconWrapCopied: string }
 > = {
   secondary: {
-    idle: 'bg-white text-[#003b4f] border border-[#c9d7df] hover:border-[#00749c] hover:text-[#00749c] hover:bg-[#f2f7f9] shadow-[0_1px_2px_rgba(0,59,79,0.06)] focus-visible:ring-[#00749c]',
+    idle: 'bg-white text-[#003b4f] border border-[#c9d7df] hover:border-[#00749c] hover:text-[#00749c] hover:bg-[#f2f7f9] shadow-[0_1px_2px_rgba(0,59,79,0.06)] focus-visible:ring-[#00749c] focus-visible:ring-offset-white',
     copied:
-      'bg-[#eff8fb] text-[#003b4f] border border-[#00749c] shadow-[0_6px_18px_-10px_rgba(0,116,156,0.35)] focus-visible:ring-[#00749c]',
+      'bg-[#eff8fb] text-[#003b4f] border border-[#00749c] shadow-[0_6px_18px_-10px_rgba(0,116,156,0.35)] focus-visible:ring-[#00749c] focus-visible:ring-offset-white',
     iconWrapIdle: 'text-[#00749c]',
     iconWrapCopied: 'text-[#00749c]',
   },
   ghostOnDark: {
-    idle: 'bg-white/[0.06] text-white border border-white/25 hover:bg-white/[0.14] hover:border-white/50 focus-visible:ring-[#00b2d4]',
+    idle: 'bg-white/[0.06] text-white border border-white/25 hover:bg-white/[0.14] hover:border-white/50 focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
     copied:
-      'bg-[#00b2d4]/20 text-white border border-[#00b2d4]/80 shadow-[0_8px_22px_-12px_rgba(0,178,212,0.45)] focus-visible:ring-[#00b2d4]',
+      'bg-[#00b2d4]/20 text-white border border-[#00b2d4]/80 shadow-[0_8px_22px_-12px_rgba(0,178,212,0.45)] focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
     iconWrapIdle: 'text-[#00b2d4]',
     iconWrapCopied: 'text-[#00b2d4]',
   },
   subtle: {
-    idle: 'bg-[#f7f9fa] text-[#003b4f] border border-[#dde6eb] hover:border-[#00749c] hover:text-[#00749c] hover:bg-[#f2f7f9] focus-visible:ring-[#00749c]',
+    idle: 'bg-[#f7f9fa] text-[#003b4f] border border-[#dde6eb] hover:border-[#00749c] hover:text-[#00749c] hover:bg-[#f2f7f9] focus-visible:ring-[#00749c] focus-visible:ring-offset-white',
     copied:
-      'bg-[#eff8fb] text-[#00749c] border border-[#00749c] focus-visible:ring-[#00749c]',
+      'bg-[#eff8fb] text-[#00749c] border border-[#00749c] focus-visible:ring-[#00749c] focus-visible:ring-offset-white',
     iconWrapIdle: 'text-[#00749c]',
     iconWrapCopied: 'text-[#00749c]',
   },
   subtleOnDark: {
-    idle: 'bg-white/[0.06] text-white/85 border border-white/20 hover:bg-white/15 hover:border-[#00b2d4] hover:text-white focus-visible:ring-[#00b2d4]',
+    idle: 'bg-white/[0.06] text-white/85 border border-white/20 hover:bg-white/15 hover:border-[#00b2d4] hover:text-white focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
     copied:
-      'bg-[#00b2d4]/20 text-white border border-[#00b2d4] focus-visible:ring-[#00b2d4]',
+      'bg-[#00b2d4]/20 text-white border border-[#00b2d4] focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
     iconWrapIdle: 'text-[#00b2d4]',
     iconWrapCopied: 'text-[#00b2d4]',
   },
@@ -116,11 +116,15 @@ export function AnimatedCopyButton({
     }
 
     if (fallbackRef?.current && window.getSelection) {
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(fallbackRef.current);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      try {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(fallbackRef.current);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      } catch {
+        // Ignore selection errors in restricted environments
+      }
     }
     setStatus('manual');
     scheduleReset(4000);
@@ -129,12 +133,16 @@ export function AnimatedCopyButton({
   const styles = VARIANT_CLASSES[variant];
   const isCopied = status === 'copied';
   const isManual = status === 'manual';
+  const srStatus = isCopied
+    ? `${copiedLabel}: ${textToCopy}`
+    : isManual
+      ? manualLabel
+      : '';
 
   return (
     <button
       type="button"
       onClick={handleCopy}
-      aria-live="polite"
       aria-label={ariaLabel}
       data-copied={isCopied ? 'true' : 'false'}
       className={`group relative inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap transition-all duration-200 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer ${
@@ -162,6 +170,9 @@ export function AnimatedCopyButton({
       </span>
       <span className="transition-opacity duration-150">
         {isCopied ? copiedLabel : isManual ? manualLabel : label}
+      </span>
+      <span className="sr-only" role="status" aria-live="polite">
+        {srStatus}
       </span>
     </button>
   );

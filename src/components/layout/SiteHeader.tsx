@@ -38,6 +38,8 @@ export function SiteHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const scrolled = useScrolled(24);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const desktopToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const openedViaHoverRef = useRef<boolean>(false);
 
   const isHomeActive = isSameRoute(currentPath, '/');
@@ -60,9 +62,21 @@ export function SiteHeader({
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        const activeEl = document.activeElement;
+        const wasInsideDesktopDropdown = Boolean(
+          dropdownRef.current && activeEl && dropdownRef.current.contains(activeEl)
+        );
+        const wasMobileOpen = mobileOpen;
+
         openedViaHoverRef.current = false;
         setServicesOpen(false);
         setMobileOpen(false);
+
+        if (wasInsideDesktopDropdown && desktopToggleRef.current) {
+          desktopToggleRef.current.focus();
+        } else if (wasMobileOpen && mobileToggleRef.current) {
+          mobileToggleRef.current.focus();
+        }
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -71,7 +85,7 @@ export function SiteHeader({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEscape);
     };
-  }, []);
+  }, [mobileOpen]);
 
   const handleAnchorClick = (hash: string) => {
     openedViaHoverRef.current = false;
@@ -104,7 +118,7 @@ export function SiteHeader({
       if (contactEl) {
         const prefersReduced =
           typeof window !== 'undefined' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
         contactEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         return;
       }
@@ -195,6 +209,12 @@ export function SiteHeader({
                       openedViaHoverRef.current = false;
                       setServicesOpen(false);
                     }}
+                    onBlur={(e) => {
+                      if (!dropdownRef.current?.contains(e.relatedTarget as Node)) {
+                        openedViaHoverRef.current = false;
+                        setServicesOpen(false);
+                      }
+                    }}
                   >
                     <a
                       href={item.routePath || '/services/'}
@@ -215,8 +235,10 @@ export function SiteHeader({
                       {item.label}
                     </a>
                     <button
+                      ref={desktopToggleRef}
                       type="button"
                       aria-expanded={servicesOpen}
+                      aria-controls="desktop-services-menu"
                       aria-haspopup="true"
                       aria-label="Toggle Services menu"
                       onClick={() => {
@@ -229,7 +251,7 @@ export function SiteHeader({
                           return !prev;
                         });
                       }}
-                      className="inline-flex items-center justify-center p-1 text-[#6c757d] hover:text-[#00749c] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                      className="inline-flex items-center justify-center min-h-[28px] min-w-[28px] p-1.5 text-[#57626c] hover:text-[#00749c] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                     >
                       <ChevronDown
                         className={`h-4 w-4 transition-transform duration-200 ease-out ${
@@ -240,6 +262,7 @@ export function SiteHeader({
                     </button>
 
                     <div
+                      id="desktop-services-menu"
                       aria-hidden={!servicesOpen}
                       data-open={servicesOpen ? 'true' : 'false'}
                       className="wpc-dropdown-panel absolute -left-8 top-full pt-3 w-[40rem] z-50"
@@ -264,7 +287,7 @@ export function SiteHeader({
                               aria-hidden="true"
                             />
                           </a>
-                          <span className="text-[11px] font-mono text-[#6c757d]">
+                          <span className="text-[11px] font-mono text-[#57626c]">
                             WordPress · WooCommerce · AI
                           </span>
                         </div>
@@ -302,7 +325,7 @@ export function SiteHeader({
                                       aria-hidden="true"
                                     />
                                   </div>
-                                  <p className="text-xs text-[#6c757d] mt-1 leading-snug">
+                                  <p className="text-xs text-[#57626c] mt-1 leading-snug">
                                     {svc.description}
                                   </p>
                                 </a>
@@ -386,8 +409,10 @@ export function SiteHeader({
             </div>
 
             <button
+              ref={mobileToggleRef}
               type="button"
               aria-expanded={mobileOpen}
+              aria-controls={mobileOpen ? 'mobile-navigation-drawer' : undefined}
               aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
               onClick={() => setMobileOpen((prev) => !prev)}
               className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] transition-all duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
@@ -403,7 +428,10 @@ export function SiteHeader({
 
         {/* Mobile Navigation Drawer with Staggered Navigation Items */}
         {mobileOpen && (
-          <div className="wpc-drawer-panel lg:hidden bg-white/95 backdrop-blur-xl border-t border-[#e9eff2] rounded-b-2xl px-5 py-5 space-y-4">
+          <div
+            id="mobile-navigation-drawer"
+            className="wpc-drawer-panel lg:hidden bg-white/95 backdrop-blur-xl border-t border-[#e9eff2] rounded-b-2xl px-5 py-5 space-y-4"
+          >
             <nav aria-label="Mobile Navigation" className="space-y-1">
               <a
                 href="/"

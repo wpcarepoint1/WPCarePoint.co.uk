@@ -31,7 +31,7 @@ export function InteractiveTiltFrame({
     if (
       el &&
       e.pointerType !== 'touch' &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     ) {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {

@@ -83,7 +83,7 @@ export function ContactPageView({
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash && activeHash !== 'contact') {
       window.requestAnimationFrame(() => {
@@ -173,7 +173,7 @@ export function ContactPageView({
         <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
+            className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
           >
             <a
               href="/"
@@ -181,7 +181,7 @@ export function ContactPageView({
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="inline-flex items-center min-h-[44px] text-[#6c757d] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+              className="inline-flex items-center min-h-[44px] text-[#57626c] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
             >
               Home
             </a>
@@ -263,7 +263,7 @@ export function ContactPageView({
                     e.preventDefault();
                     onNavigateHome();
                   }}
-                  className="group inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#6c757d] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                  className="group inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                 >
                   <ArrowLeft
                     className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
@@ -285,7 +285,7 @@ export function ContactPageView({
                 <BorderBeam durationSec={10} />
                 <div className="aspect-[16/10] overflow-hidden bg-[#eef3f6]">
                   {imgFailed ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#6c757d]">
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
                       <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
                       <p className="text-xs font-medium text-center">
                         {CONTACT_PAGE_DATA.imageAlt}
@@ -320,7 +320,7 @@ export function ContactPageView({
                 style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
                 className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
               >
-                <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#6c757d]">
+                <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#57626c]">
                   {item.label}
                 </dt>
                 <dd className="text-base sm:text-[17px] font-semibold text-[#003b4f] mt-1.5 break-words">
@@ -354,7 +354,7 @@ export function ContactPageView({
 
               <div className="pt-5 border-t border-[#e9eff2] space-y-4">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-wider text-[#6c757d]">
+                  <p className="text-xs font-mono uppercase tracking-wider text-[#57626c]">
                     Email Address
                   </p>
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
@@ -376,13 +376,13 @@ export function ContactPageView({
                       ariaLabel="Copy contact email address"
                     />
                   </div>
-                  <p className="text-xs text-[#6c757d] leading-relaxed mt-1">
+                  <p className="text-xs text-[#57626c] leading-relaxed mt-1">
                     {BRAND_INFO.channelNote}
                   </p>
                 </div>
 
                 <div className="pt-4 border-t border-[#e9eff2]">
-                  <p className="text-xs font-mono uppercase tracking-wider text-[#6c757d]">
+                  <p className="text-xs font-mono uppercase tracking-wider text-[#57626c]">
                     United Kingdom Business Address
                   </p>
                   <address className="not-italic mt-2 flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-relaxed">
@@ -402,7 +402,7 @@ export function ContactPageView({
                   </address>
                 </div>
 
-                <div className="pt-4 border-t border-[#e9eff2] flex items-start gap-2.5 text-xs text-[#6c757d] leading-relaxed">
+                <div className="pt-4 border-t border-[#e9eff2] flex items-start gap-2.5 text-xs text-[#57626c] leading-relaxed">
                   <ShieldCheck
                     className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
                     aria-hidden="true"
@@ -433,7 +433,7 @@ export function ContactPageView({
                 />
               </div>
 
-              <p className="text-xs text-[#6c757d] leading-relaxed">
+              <p className="text-xs text-[#57626c] leading-relaxed">
                 Select your scope below to generate a pre-structured outline for your email client or clipboard.
               </p>
 
@@ -526,10 +526,11 @@ export function ContactPageView({
                   <input
                     id="wpc-brief-domain"
                     type="text"
+                    maxLength={120}
                     value={siteUrlInput}
                     onChange={(e) => setSiteUrlInput(e.target.value)}
                     placeholder="e.g. yourbusiness.co.uk"
-                    className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2 text-xs font-mono text-[#003b4f] placeholder:text-[#6c757d] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                    className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2 text-xs font-mono text-[#003b4f] placeholder:text-[#57626c] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
                   />
                 </div>
               </div>
@@ -683,11 +684,8 @@ export function ContactPageView({
                     tone="dark"
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
-                    onFocus={() => setActiveStage(idx)}
-                    onClick={() => setActiveStage(idx)}
-                    tabIndex={0}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[210px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[210px] ${
                       isSelected
                         ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
                         : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
@@ -699,28 +697,36 @@ export function ContactPageView({
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
-                    <div>
-                      <h3 className="text-xl font-semibold text-white leading-snug">
-                        {step.title}
-                      </h3>
-                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                        {step.summary}
-                      </p>
-                    </div>
-                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                        Step
-                      </span>
-                      <span
-                        className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
-                          isSelected
-                            ? 'text-[#00b2d4] scale-105'
-                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
-                        }`}
-                      >
-                        .{step.step.replace('.', '')}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onFocus={() => setActiveStage(idx)}
+                      onClick={() => setActiveStage(idx)}
+                      className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
+                    >
+                      <div>
+                        <h3 className="text-xl font-semibold text-white leading-snug">
+                          {step.title}
+                        </h3>
+                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                          {step.summary}
+                        </p>
+                      </div>
+                      <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                          Step
+                        </span>
+                        <span
+                          className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                            isSelected
+                              ? 'text-[#00b2d4] scale-105'
+                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                          }`}
+                        >
+                          .{step.step.replace('.', '')}
+                        </span>
+                      </div>
+                    </button>
                   </SpotlightCard>
                 );
               })}

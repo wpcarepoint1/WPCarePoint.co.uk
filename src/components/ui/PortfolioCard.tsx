@@ -18,7 +18,7 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
       <div>
         <div className="aspect-[16/10] bg-[#eef3f6] overflow-hidden border-b border-[#e9eff2]">
           {imgFailed ? (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-[#6c757d]">
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-[#57626c]">
               <Layers className="h-7 w-7 mb-2 text-[#00749c]" aria-hidden="true" />
               <p className="text-xs font-medium text-center">{item.scope}</p>
             </div>
@@ -40,10 +40,10 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
             <span className="font-semibold text-[#00749c]">{item.eyebrow}</span>
-            <span className="text-[#6c757d]" aria-hidden="true">
+            <span className="text-[#57626c]" aria-hidden="true">
               ·
             </span>
-            <span className="text-[#6c757d]">{item.scope}</span>
+            <span className="text-[#57626c]">{item.scope}</span>
           </div>
 
           <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] mt-3 leading-snug">
@@ -86,7 +86,7 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
         </a>
-        <span className="text-xs font-mono text-[#6c757d]">Opens official Fiverr portfolio</span>
+        <span className="text-xs font-mono text-[#57626c]">Opens official Fiverr portfolio</span>
       </div>
     </SpotlightCard>
   );

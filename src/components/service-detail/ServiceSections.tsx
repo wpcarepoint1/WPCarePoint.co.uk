@@ -6,10 +6,11 @@ import {
   type ServiceSuitabilitySectionConfig,
 } from '../../data/dedicatedServicePagesData';
 import { BRAND_INFO } from '../../data/homepageData';
-import { FadeInUpOnScroll, Reveal, StaggerItem, useScrollSpy } from '../MotionPrimitives';
+import { FadeInUpOnScroll, StaggerItem, useScrollSpy } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
+import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -41,7 +42,7 @@ export function ServiceJumpNav({
       className="bg-white/95 backdrop-blur-sm border-b border-[#dde6eb] shadow-[0_6px_20px_-16px_rgba(0,59,79,0.12)]"
     >
       <div className="max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#6c757d]">
+        <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
           On This Page
         </span>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -95,7 +96,13 @@ export function ServiceIntroSection({
       className={`scroll-mt-20 overflow-x-clip py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        <Reveal variant="left" className="lg:col-span-7 space-y-5">
+        <ScrollReveal
+          enableBlur
+          blurStrength={2}
+          baseOpacity={0.22}
+          baseRotation={1}
+          className="lg:col-span-7 space-y-5"
+        >
           <div className="inline-flex items-center gap-3">
             <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
             <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#00749c]">
@@ -115,7 +122,7 @@ export function ServiceIntroSection({
               </p>
             ))}
           </div>
-        </Reveal>
+        </ScrollReveal>
 
         <FadeInUpOnScroll delay={0.08} variant="right" className="lg:col-span-5">
           <SpotlightCard
@@ -288,10 +295,10 @@ export function ServiceProblemsSection({
                   <div className="lg:col-span-4 space-y-1.5">
                     <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#00749c] tabular-nums">
                       <span>{item.index}</span>
-                      <span aria-hidden="true" className="text-[#6c757d]">
+                      <span aria-hidden="true" className="text-[#57626c]">
                         ·
                       </span>
-                      <span className="uppercase tracking-wider text-[#6c757d]">
+                      <span className="uppercase tracking-wider text-[#57626c]">
                         Challenge
                       </span>
                     </div>
@@ -301,7 +308,7 @@ export function ServiceProblemsSection({
                   </div>
 
                   <div className="lg:col-span-4 space-y-1">
-                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#6c757d]">
+                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
                       Practical Impact
                     </p>
                     <p className="text-sm text-[#2e2e2e] leading-relaxed">{item.impact}</p>
@@ -315,7 +322,7 @@ export function ServiceProblemsSection({
                       {item.solution}
                     </p>
                     {item.boundaryNote && (
-                      <p className="text-xs font-mono text-[#6c757d] pt-1">
+                      <p className="text-xs font-mono text-[#57626c] pt-1">
                         {item.boundaryNote}
                       </p>
                     )}
@@ -340,7 +347,7 @@ export function ServiceProblemsSection({
                       </span>
                     </div>
                     {item.boundaryNote && (
-                      <span className="text-xs font-mono text-[#6c757d]">
+                      <span className="text-xs font-mono text-[#57626c]">
                         {item.boundaryNote}
                       </span>
                     )}
@@ -430,6 +437,7 @@ export function ServiceCapabilitiesSection({
     >
       <div className="max-w-7xl mx-auto px-6">
         <SectionHeading
+          revealMode="scroll-reveal"
           eyebrow={capabilities.eyebrow}
           title={capabilities.title}
           description={capabilities.description}
@@ -472,7 +480,7 @@ export function ServiceCapabilitiesSection({
                       <span className="font-mono font-semibold text-[#00749c] tabular-nums">
                         {item.index}
                       </span>
-                      <span className="font-mono text-[#6c757d]">{item.subtitle}</span>
+                      <span className="font-mono text-[#57626c]">{item.subtitle}</span>
                     </div>
 
                     <h3 className="text-xl font-bold text-[#003b4f] mt-2.5 leading-snug">
@@ -601,7 +609,7 @@ export function ServiceCarePlansOverviewSection({
                           {tier.name}
                         </h3>
                       </div>
-                      <p className="text-xs text-[#6c757d] mt-1">{tier.audience}</p>
+                      <p className="text-xs text-[#57626c] mt-1">{tier.audience}</p>
 
                       <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
                         {tier.pricingLabel}
@@ -801,10 +809,10 @@ export function ServiceTechnicalGridSection({
                         <span className="font-semibold text-[#00749c] tabular-nums">
                           {pillar.index}
                         </span>
-                        <span aria-hidden="true" className="text-[#6c757d]">
+                        <span aria-hidden="true" className="text-[#57626c]">
                           ·
                         </span>
-                        <span className="font-semibold uppercase tracking-wider text-[#6c757d]">
+                        <span className="font-semibold uppercase tracking-wider text-[#57626c]">
                           {pillar.eyebrow}
                         </span>
                       </div>
@@ -874,6 +882,7 @@ export function ServiceProcessAndTrustSection({
       >
         <div className="max-w-7xl mx-auto px-6">
           <SectionHeading
+            revealMode="scroll-reveal"
             align="center"
             eyebrow={process.eyebrow}
             title={process.title}
@@ -919,11 +928,8 @@ export function ServiceProcessAndTrustSection({
                     tone="dark"
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
-                    onFocus={() => setActiveStage(idx)}
-                    onClick={() => setActiveStage(idx)}
-                    tabIndex={0}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs p-6 sm:p-7 flex flex-col justify-between min-h-[240px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[240px] ${
                       isSelected
                         ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
                         : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
@@ -935,31 +941,39 @@ export function ServiceProcessAndTrustSection({
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
-                    <div>
-                      <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
-                        {step.deliverable}
-                      </p>
-                      <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
-                        {step.title}
-                      </h3>
-                      <p className="text-sm text-white/80 mt-3 leading-relaxed">
-                        {step.summary}
-                      </p>
-                    </div>
-                    <div className="pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60">
-                        Stage
-                      </span>
-                      <span
-                        className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
-                          isSelected
-                            ? 'text-[#00b2d4] scale-105'
-                            : 'text-[#00b2d4]/55 group-hover:text-[#00b2d4] group-hover:scale-105'
-                        }`}
-                      >
-                        .{step.step.replace('.', '')}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onFocus={() => setActiveStage(idx)}
+                      onClick={() => setActiveStage(idx)}
+                      className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
+                    >
+                      <div>
+                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                          {step.deliverable}
+                        </p>
+                        <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
+                          {step.title}
+                        </h3>
+                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                          {step.summary}
+                        </p>
+                      </div>
+                      <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                          Stage
+                        </span>
+                        <span
+                          className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
+                            isSelected
+                              ? 'text-[#00b2d4] scale-105'
+                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                          }`}
+                        >
+                          .{step.step.replace('.', '')}
+                        </span>
+                      </div>
+                    </button>
                   </SpotlightCard>
                 );
               })}
@@ -973,20 +987,27 @@ export function ServiceProcessAndTrustSection({
         className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <FadeInUpOnScroll variant="left" className="lg:col-span-5 lg:sticky lg:top-24">
+          <ScrollReveal
+            enableBlur
+            blurStrength={2}
+            baseOpacity={0.24}
+            baseRotation={1}
+            className="lg:col-span-5 lg:sticky lg:top-24"
+          >
             <SectionHeading
+              revealMode="none"
               eyebrow={whyChoose.eyebrow}
               title={whyChoose.title}
               description={whyChoose.description}
             />
-          </FadeInUpOnScroll>
+          </ScrollReveal>
 
           <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
             {whyChoose.items.map((item, idx) => (
               <StaggerItem key={item.title} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/80 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c]/45 group-hover:text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {item.index}
                     </span>
                   </div>
@@ -995,7 +1016,7 @@ export function ServiceProcessAndTrustSection({
                       <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
                         {item.title}
                       </h3>
-                      <span className="text-xs font-mono text-[#6c757d]">
+                      <span className="text-xs font-mono text-[#57626c]">
                         {item.standard}
                       </span>
                     </div>

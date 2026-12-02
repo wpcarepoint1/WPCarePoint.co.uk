@@ -24,7 +24,7 @@ export function SiteMapPageView({
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const activeHash = window.location.hash.replace(/^#/, '');
     if (activeHash) {
       window.requestAnimationFrame(() => {
@@ -94,7 +94,7 @@ export function SiteMapPageView({
   const handleJump = (targetId: string) => {
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     document.getElementById(targetId)?.scrollIntoView({
       behavior: prefersReduced ? 'auto' : 'smooth',
     });
@@ -121,7 +121,7 @@ export function SiteMapPageView({
         <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-xs text-[#6c757d] mb-6 sm:mb-8"
+            className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
           >
             <a
               href="/"
@@ -129,7 +129,7 @@ export function SiteMapPageView({
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="inline-flex items-center min-h-[44px] text-[#6c757d] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+              className="inline-flex items-center min-h-[44px] text-[#57626c] hover:text-[#00749c] hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
             >
               Home
             </a>
@@ -274,7 +274,7 @@ export function SiteMapPageView({
         className="bg-white/95 backdrop-blur-sm border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#6c757d]">
+          <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
             Filter Directory
           </span>
           <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#dde6eb] bg-[#f7f9fa] p-1">

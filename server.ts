@@ -1,6 +1,7 @@
-import express from 'express';
+import express, { type NextFunction, type Request, type Response as ExpressResponse } from 'express';
 import dns from 'node:dns';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -56,6 +57,80 @@ function formatWaybackTimestamp(ts: string): string {
   const month = ts.slice(4, 6);
   const day = ts.slice(6, 8);
   return `${year}-${month}-${day}`;
+}
+
+function ipv4ToInt(ip: string): number {
+  const parts = ip.split('.').map((part) => Number.parseInt(part, 10));
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+    return 0;
+  }
+  return (
+    ((parts[0] << 24) >>> 0) +
+    ((parts[1] << 16) >>> 0) +
+    ((parts[2] << 8) >>> 0) +
+    (parts[3] >>> 0)
+  ) >>> 0;
+}
+
+function isPrivateOrReservedIp(rawIp: string): boolean {
+  const ip = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const version = net.isIP(ip);
+  if (!version) return true;
+
+  if (version === 4) {
+    const num = ipv4ToInt(ip);
+    const inCidr = (base: string, maskBits: number) => {
+      const mask = maskBits === 0 ? 0 : (~0 << (32 - maskBits)) >>> 0;
+      return (num & mask) === (ipv4ToInt(base) & mask);
+    };
+    return (
+      inCidr('0.0.0.0', 8) ||
+      inCidr('10.0.0.0', 8) ||
+      inCidr('100.64.0.0', 10) ||
+      inCidr('127.0.0.0', 8) ||
+      inCidr('169.254.0.0', 16) ||
+      inCidr('172.16.0.0', 12) ||
+      inCidr('192.0.0.0', 24) ||
+      inCidr('192.0.2.0', 24) ||
+      inCidr('192.168.0.0', 16) ||
+      inCidr('198.18.0.0', 15) ||
+      inCidr('198.51.100.0', 24) ||
+      inCidr('203.0.113.0', 24) ||
+      inCidr('224.0.0.0', 4) ||
+      inCidr('240.0.0.0', 4)
+    );
+  }
+
+  // IPv6 checks including mapped IPv4 (::ffff:a.b.c.d)
+  if (ip.startsWith('::ffff:')) {
+    const mapped = ip.slice('::ffff:'.length);
+    if (net.isIP(mapped) === 4) {
+      return isPrivateOrReservedIp(mapped);
+    }
+  }
+  const bare = ip.split('%')[0];
+  if (bare === '::' || bare === '::1') return true;
+  if (bare.startsWith('fc') || bare.startsWith('fd')) return true;
+  if (bare.startsWith('fe8') || bare.startsWith('fe9') || bare.startsWith('fea') || bare.startsWith('feb')) {
+    return true;
+  }
+  if (bare.startsWith('ff') || bare.startsWith('2001:db8:')) return true;
+  return false;
+}
+
+async function assertPublicHostname(hostname: string): Promise<void> {
+  if (net.isIP(hostname) !== 0) {
+    throw new Error('IP literal destinations are not permitted.');
+  }
+  const records = await dns.promises.lookup(hostname, { all: true, verbatim: true });
+  if (!records.length) {
+    throw new Error('Hostname could not be resolved to a public IP address.');
+  }
+  for (const record of records) {
+    if (isPrivateOrReservedIp(record.address)) {
+      throw new Error('Target domain resolves to a restricted or non-public IP address.');
+    }
+  }
 }
 
 async function fetchWithTimeout(
@@ -230,11 +305,42 @@ async function checkRdap(domain: string): Promise<RdapDiagnostics> {
 
 async function checkHttp(domain: string): Promise<HttpDiagnostics> {
   const start = Date.now();
-  const targetUrl = `https://${domain}`;
+  let currentUrl = `https://${domain}`;
   try {
-    const response = await fetchWithTimeout(targetUrl, 7000, {
-      redirect: 'follow',
-    });
+    let response: Response | null = null;
+    for (let hop = 0; hop <= 3; hop++) {
+      const parsedHop = new URL(currentUrl);
+      if (parsedHop.protocol !== 'http:' && parsedHop.protocol !== 'https:') {
+        throw new Error('Unsupported redirect protocol.');
+      }
+      const hopDomain = normalizeDomain(parsedHop.hostname);
+      if (!hopDomain) {
+        throw new Error('Invalid or restricted destination hostname.');
+      }
+      await assertPublicHostname(hopDomain);
+
+      const res = await fetchWithTimeout(parsedHop.href, 7000, {
+        redirect: 'manual',
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location || hop === 3) {
+          response = res;
+          break;
+        }
+        currentUrl = new URL(location, parsedHop.href).href;
+        continue;
+      }
+
+      response = res;
+      break;
+    }
+
+    if (!response) {
+      throw new Error('No HTTP response received.');
+    }
+
     const elapsed = Date.now() - start;
     const contentType = response.headers.get('content-type') || undefined;
     const serverHeader = response.headers.get('server') || undefined;
@@ -256,7 +362,7 @@ async function checkHttp(domain: string): Promise<HttpDiagnostics> {
     return {
       status: response.ok ? 'reachable' : 'http-error',
       httpCode: response.status,
-      finalUrl: response.url,
+      finalUrl: response.url || currentUrl,
       serverHeader,
       contentType,
       title,
@@ -439,7 +545,30 @@ function deriveRecommendation(
 
 async function startServer() {
   const app = express();
-  app.use(express.json());
+  app.disable('x-powered-by');
+
+  const isProd = process.env.NODE_ENV === 'production';
+  const cspHeader = isProd
+    ? "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
+    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Content-Security-Policy', cspHeader);
+
+    try {
+      decodeURIComponent(req.path);
+    } catch {
+      res.status(400).type('text/plain').send('Bad Request');
+      return;
+    }
+
+    next();
+  });
+
+  app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/diagnose', async (req, res) => {
     const rawDomain = typeof req.query.domain === 'string' ? req.query.domain : '';
@@ -488,8 +617,12 @@ async function startServer() {
     }
 
     if (
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port ||
       parsed.hostname !== 'web.archive.org' ||
-      !parsed.pathname.startsWith('/web/')
+      !/^\/web\/\d{14}(?:id_)?\/https?:\/\/.+/.test(parsed.pathname)
     ) {
       res
         .status(400)
@@ -497,17 +630,45 @@ async function startServer() {
       return;
     }
 
-    // Use id_ flag on Wayback URL so Archive.org serves original HTML without toolbar injection
-    const rawArchiveUrl = rawUrl.replace(
-      /^(https?:\/\/web\.archive\.org\/web\/\d+)(\/)/,
+    const normalizedPath = parsed.pathname.replace(
+      /^(\/web\/\d{14})(?:id_)?(\/)/,
       '$1id_$2'
     );
+    const targetHref = `https://web.archive.org${normalizedPath}${parsed.search}`;
 
     try {
-      const response = await fetchWithTimeout(rawArchiveUrl, 12000);
-      if (!response.ok) {
+      let currentUrl = targetHref;
+      let response: Response | null = null;
+      for (let hop = 0; hop <= 3; hop++) {
+        const hopParsed = new URL(currentUrl);
+        if (
+          hopParsed.protocol !== 'https:' ||
+          (hopParsed.hostname !== 'web.archive.org' &&
+            !hopParsed.hostname.endsWith('.archive.org'))
+        ) {
+          res.status(400).json({ error: 'Blocked redirect outside archive.org.' });
+          return;
+        }
+        await assertPublicHostname(hopParsed.hostname);
+        const resHop = await fetchWithTimeout(hopParsed.href, 12000, {
+          redirect: 'manual',
+        });
+        if (resHop.status >= 300 && resHop.status < 400) {
+          const location = resHop.headers.get('location');
+          if (!location || hop === 3) {
+            response = resHop;
+            break;
+          }
+          currentUrl = new URL(location, hopParsed.href).href;
+          continue;
+        }
+        response = resHop;
+        break;
+      }
+
+      if (!response || !response.ok) {
         res.status(502).json({
-          error: `Wayback Machine returned HTTP ${response.status} for this snapshot.`,
+          error: `Wayback Machine returned HTTP ${response?.status ?? 'error'} for this snapshot.`,
         });
         return;
       }
@@ -574,7 +735,7 @@ async function startServer() {
       }
 
       const payload: ExtractedWaybackContent = {
-        archiveUrl: rawUrl,
+        archiveUrl: `https://web.archive.org${parsed.pathname}${parsed.search}`,
         title,
         metaDescription,
         headings,
@@ -598,16 +759,41 @@ async function startServer() {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const email = typeof body.email === 'string' ? body.email.trim() : '';
     const websiteUrl =
-      typeof body.websiteUrl === 'string' ? body.websiteUrl.trim() : '';
+      typeof body.websiteUrl === 'string'
+        ? body.websiteUrl.trim()
+        : typeof body.website === 'string'
+        ? body.website.trim()
+        : '';
     const servicePlan =
       typeof body.servicePlan === 'string' ? body.servicePlan.trim() : '';
     const message = typeof body.message === 'string' ? body.message.trim() : '';
 
-    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (
+      name.length < 2 ||
+      name.length > 120 ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      websiteUrl.length > 250 ||
+      servicePlan.length > 120 ||
+      message.length > 4000
+    ) {
       res.status(400).json({
-        error: 'Please provide your name and a valid business email address.',
+        error: 'Please provide valid contact details within expected length limits.',
       });
       return;
+    }
+
+    if (websiteUrl) {
+      try {
+        const parsedSite = new URL(websiteUrl);
+        if (parsedSite.protocol !== 'http:' && parsedSite.protocol !== 'https:') {
+          res.status(400).json({ error: 'Website URL must use http or https.' });
+          return;
+        }
+      } catch {
+        res.status(400).json({ error: 'Please provide a valid website URL.' });
+        return;
+      }
     }
 
     const reference = `WPC-${Date.now().toString(36).toUpperCase()}`;
@@ -783,6 +969,25 @@ async function startServer() {
       res.type('html').send(fs.readFileSync(targetFile, 'utf-8'));
     });
   }
+
+  app.use(
+    (
+      err: unknown,
+      req: Request,
+      res: ExpressResponse,
+      _next: NextFunction
+    ) => {
+      if (err instanceof SyntaxError && 'body' in err) {
+        res.status(400).json({ error: 'Malformed JSON request body.' });
+        return;
+      }
+      if (req.path.startsWith('/api/')) {
+        res.status(500).json({ error: 'Internal server error.' });
+        return;
+      }
+      res.status(400).type('text/plain').send('Bad Request');
+    }
+  );
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`SiteRecover server running on http://0.0.0.0:${PORT}`);
