@@ -572,6 +572,23 @@ async function runPlaywrightChecks() {
     await servicesTrigger.click();
     const dropdownOpen = await motionPage.locator('#desktop-services-menu').getAttribute('data-open');
     assert(dropdownOpen === 'true', `Expected mega-menu data-open="true" after click`);
+
+    // Keyboard focus must keep the Services menu open when the pointer leaves its wrapper.
+    await motionPage.locator('#desktop-services-menu a').first().focus();
+    await motionPage.mouse.move(8, 500);
+    const menuOpenWhileFocused = await motionPage.locator('#desktop-services-menu').getAttribute('data-open');
+    assert(
+      menuOpenWhileFocused === 'true',
+      'Services mega-menu closed while keyboard focus remained inside it'
+    );
+    await motionPage.locator('header a[href="/"]').first().focus();
+    const menuClosedAfterBlur = await motionPage.locator('#desktop-services-menu').getAttribute('data-open');
+    assert(
+      menuClosedAfterBlur === 'false',
+      'Services mega-menu should close after keyboard focus leaves its wrapper'
+    );
+
+    await servicesTrigger.click();
     await motionPage.keyboard.press('Escape');
     const dropdownClosed = await motionPage.locator('#desktop-services-menu').getAttribute('data-open');
     assert(dropdownClosed === 'false', `Expected mega-menu data-open="false" after Escape`);
