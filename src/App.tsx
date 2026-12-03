@@ -30,6 +30,7 @@ const getPreferredScrollBehavior = (): ScrollBehavior =>
 export default function App({ initialRoute }: AppProps) {
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
   const [routeError, setRouteError] = useState<{ targetPath: string } | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const currentPath = routeState.path;
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
@@ -359,9 +360,15 @@ export default function App({ initialRoute }: AppProps) {
         onNavigateService={navigateToService}
         onNavigatePath={navigateToPath}
         hasLocalContact={true}
+        onMobileMenuOpenChange={setMobileNavOpen}
       />
 
-      <main id="main-content" className="flex-1">
+      <main
+        id="main-content"
+        className="flex-1"
+        inert={mobileNavOpen || undefined}
+        aria-hidden={mobileNavOpen || undefined}
+      >
         <RouteErrorBoundary
           resetKey={routeError ? routeError.targetPath : currentPath}
           onNavigateHome={() => navigateHome()}
@@ -371,10 +378,15 @@ export default function App({ initialRoute }: AppProps) {
       </main>
 
       {/* Professional Footer */}
-      <SiteFooter
-        onNavigateHome={navigateHome}
-        onNavigatePath={navigateToPath}
-      />
+      <div
+        inert={mobileNavOpen || undefined}
+        aria-hidden={mobileNavOpen || undefined}
+      >
+        <SiteFooter
+          onNavigateHome={navigateHome}
+          onNavigatePath={navigateToPath}
+        />
+      </div>
     </div>
   );
 }

@@ -82,14 +82,14 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter questions (e.g. WooCommerce, backups, staging)..."
               aria-label="Filter frequently asked questions"
-              className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-9 py-1.5 text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+              className="w-full min-h-[44px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-10 py-2 text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear FAQ search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -108,7 +108,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
               aria-pressed={allVisibleOpen}
               onClick={handleToggleAll}
               disabled={filteredItems.length === 0}
-              className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:text-[#00749c] px-3.5 py-1.5 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:text-[#00749c] px-3.5 py-2 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{allVisibleOpen ? 'Collapse All' : 'Expand All'}</span>
@@ -166,7 +166,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                   aria-controls={panelId}
                   onClick={() => toggleItem(item.id)}
                   onKeyDown={(e) => handleTriggerKeyDown(e, idx)}
-                  className="group w-full min-h-[60px] px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-[#f7f9fa] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c]"
+                  className="group w-full min-h-[60px] px-4 sm:px-6 py-4 sm:py-5 text-left flex items-center justify-between gap-4 hover:bg-[#f7f9fa] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c]"
                 >
                   <span className="flex items-baseline gap-3.5 min-w-0">
                     <span
@@ -204,7 +204,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                   data-open={isOpen ? 'true' : 'false'}
                 >
                   <div className="wpc-accordion-inner">
-                    <div className="pl-6 sm:pl-[3.25rem] pr-6 pb-6 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed max-w-2xl">
+                    <div className="pl-4 sm:pl-[3.25rem] pr-4 sm:pr-6 pb-5 sm:pb-6 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed max-w-2xl">
                       {item.answer}
                     </div>
                   </div>

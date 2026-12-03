@@ -39,9 +39,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
         className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-14 right-[max(2rem,calc(50%-39rem))] h-44 w-44 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
       />
 
-      <div className="relative max-w-7xl mx-auto px-6 pt-10 pb-16 sm:pt-12 sm:pb-20 lg:pt-16 lg:pb-24">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-12 sm:pb-20 lg:pt-16 lg:pb-24">
         {/* Tier 1: Asymmetric Editorial Statement & Hairlined Standards Ledger */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-end">
           <div className="lg:col-span-7">
             <div
               style={{ '--wpc-hero-delay': '0ms' } as CSSProperties}
@@ -56,7 +56,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             <h1
               className="wpc-hero-h1 font-semibold tracking-[-0.03em] text-[#003b4f] mt-4 text-balance"
               style={{
-                fontSize: 'clamp(2.35rem, 4.4vw, 3.8rem)',
+                fontSize: 'clamp(2rem, 1.35rem + 2.7vw, 3.8rem)',
                 lineHeight: 1.06,
               }}
             >
@@ -137,9 +137,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             style={{ '--wpc-hero-delay': '110ms' } as CSSProperties}
             className="wpc-hero-stagger lg:col-span-5"
           >
-            <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/90 backdrop-blur-sm p-6 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
+            <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/90 backdrop-blur-sm p-5 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
               <BorderBeam durationSec={9} />
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 sm:gap-y-5">
                 {HERO_COMMITMENTS.map((item, idx) => (
                   <div
                     key={item.label}
@@ -191,7 +191,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 aria-hidden="true"
                 className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#002837]/90 via-[#003b4f]/35 to-transparent"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-[#002837]/88 backdrop-blur-md border-t border-white/15 px-6 py-3.5 flex items-center justify-between gap-3">
+              <div className="absolute inset-x-0 bottom-0 bg-[#002837]/88 backdrop-blur-md border-t border-white/15 px-4 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm font-medium text-white">
                   Nutfield, Surrey · Serving UK organisations
                 </p>
@@ -215,9 +215,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   onJumpToSection('#services-overview');
                 }
               }}
-              className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 grid grid-cols-12 gap-4 items-center hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+              className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-3.5 sm:p-5 grid grid-cols-12 gap-3 sm:gap-4 items-center hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
-              <div className="col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-[#eef3f6] border border-[#e9eff2]">
+              <div className="col-span-4 sm:col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-[#eef3f6] border border-[#e9eff2]">
                 {archFailed ? (
                   <div className="w-full h-full flex items-center justify-center text-[#00749c]">
                     <Layers className="h-5 w-5" aria-hidden="true" />
@@ -235,7 +235,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   />
                 )}
               </div>
-              <div className="col-span-7 space-y-1.5">
+              <div className="col-span-8 sm:col-span-7 space-y-1 sm:space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-semibold text-[#00749c]">
                     01 · Capabilities
@@ -247,7 +247,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
-                <p className="text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
+                <p className="text-sm sm:text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
                   Websites, WooCommerce &amp; Care
                 </p>
                 <p className="text-xs text-[#57626c] leading-relaxed">
@@ -263,9 +263,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 e.preventDefault();
                 onJumpToSection('#portfolio-preview');
               }}
-              className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 grid grid-cols-12 gap-4 items-center hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+              className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-3.5 sm:p-5 grid grid-cols-12 gap-3 sm:gap-4 items-center hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
-              <div className="col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-[#eef3f6] border border-[#e9eff2]">
+              <div className="col-span-4 sm:col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-[#eef3f6] border border-[#e9eff2]">
                 {workFailed ? (
                   <div className="w-full h-full flex items-center justify-center text-[#00749c]">
                     <Layers className="h-5 w-5" aria-hidden="true" />
@@ -283,7 +283,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   />
                 )}
               </div>
-              <div className="col-span-7 space-y-1.5">
+              <div className="col-span-8 sm:col-span-7 space-y-1 sm:space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-semibold text-[#00749c]">
                     02 · Official Proof
@@ -295,7 +295,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
-                <p className="text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
+                <p className="text-sm sm:text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
                   Verified Fiverr Portfolio &amp; Reviews
                 </p>
                 <p className="text-xs text-[#57626c] leading-relaxed">

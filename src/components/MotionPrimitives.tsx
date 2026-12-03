@@ -201,6 +201,7 @@ export function registerRevealTarget(el: Element, trigger: () => void): () => vo
     window.addEventListener('hashchange', scheduleViewportFlush, { passive: true });
     viewportListenersAttached = true;
   }
+  scheduleViewportFlush();
 
   return () => {
     if (pendingReveals.has(el)) {

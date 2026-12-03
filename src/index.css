@@ -540,6 +540,41 @@
   animation-delay: calc(var(--wpc-stagger-index, 0) * 26ms);
 }
 
+/* Mobile drawer collapsible Services submenu */
+.wpc-mobile-submenu {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--wpc-dur-base) var(--wpc-ease-out-expo);
+}
+
+.wpc-mobile-submenu[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.wpc-mobile-submenu-inner {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition:
+    opacity var(--wpc-dur-fast) var(--wpc-ease-standard),
+    transform var(--wpc-dur-base) var(--wpc-ease-out-expo),
+    visibility 0s linear var(--wpc-dur-base);
+}
+
+.wpc-mobile-submenu[data-open="true"] .wpc-mobile-submenu-inner {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--wpc-dur-fast) var(--wpc-ease-standard),
+    transform var(--wpc-dur-base) var(--wpc-ease-out-expo),
+    visibility 0s linear 0s;
+}
+
 /* Compositor-only route, tab, hero, and media animations */
 @keyframes wpc-fade-in {
   from {
@@ -1059,6 +1094,8 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-hero-visual,
   .wpc-drawer-panel,
   .wpc-drawer-item,
+  .wpc-mobile-submenu,
+  .wpc-mobile-submenu-inner,
   .wpc-float-ambient,
   .wpc-cta-ambient,
   .wpc-icon-pop,
@@ -1085,6 +1122,16 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
     transform: none !important;
     filter: none !important;
     will-change: auto !important;
+  }
+
+  .wpc-mobile-submenu[data-open="false"] .wpc-mobile-submenu-inner {
+    opacity: 0 !important;
+    visibility: hidden !important;
+  }
+
+  .wpc-mobile-submenu[data-open="true"] .wpc-mobile-submenu-inner {
+    opacity: 1 !important;
+    visibility: visible !important;
   }
 
   .wpc-aurora-text {

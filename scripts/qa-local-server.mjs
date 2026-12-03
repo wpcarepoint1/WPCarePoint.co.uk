@@ -60,8 +60,10 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1024, height: 768 },
   { width: 768, height: 1024 },
+  { width: 414, height: 896 },
   { width: 390, height: 844 },
   { width: 375, height: 812 },
+  { width: 360, height: 800 },
   { width: 320, height: 640 },
 ];
 
@@ -212,7 +214,7 @@ async function runPlaywrightChecks() {
   });
 
   try {
-    // 1. Matrix check: 16 routes x 7 viewports (112 pairs)
+    // 1. Matrix check: 16 routes x 9 viewports (144 pairs)
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({ viewport: vp });
       const page = await context.newPage();
@@ -495,8 +497,9 @@ async function runPlaywrightChecks() {
       );
       assert(nestedReveals === 0, `Detected nested reveal wrappers on ${clsRoute}: ${nestedReveals}`);
 
+      await motionPage.waitForLoadState('networkidle');
       await motionPage.evaluate(() => window.scrollTo({ top: 1800, behavior: 'instant' }));
-      await motionPage.waitForTimeout(850);
+      await motionPage.waitForTimeout(1000);
       const hiddenVisibleBlocks = await motionPage.evaluate(() => {
         const blocks = [...document.querySelectorAll('.wpc-reveal, .wpc-scroll-reveal, .wpc-stagger-child')];
         return blocks
@@ -586,31 +589,37 @@ async function runPlaywrightChecks() {
 
     // Direct load at lower hashes (#our-process and #faq) must reveal ScrollReveal + .wpc-reveal
     await motionPage.goto(`${BASE_URL}/#our-process`, { waitUntil: 'load' });
-    await motionPage.waitForTimeout(650);
-    const processHeadingOpacity = await motionPage.evaluate(() => {
-      const sr = document.querySelector('#our-process .wpc-scroll-reveal');
-      return sr ? parseFloat(getComputedStyle(sr).opacity) : 0;
-    });
-    assert(processHeadingOpacity >= 0.99, `Direct /#our-process load left .wpc-scroll-reveal opacity=${processHeadingOpacity}`);
+    await motionPage.waitForFunction(
+      () => {
+        const sr = document.querySelector('#our-process .wpc-scroll-reveal');
+        return Boolean(sr && parseFloat(getComputedStyle(sr).opacity) >= 0.99);
+      },
+      undefined,
+      { timeout: 3000 }
+    );
 
     await motionPage.goto(`${BASE_URL}/services/website-development/`, { waitUntil: 'load' });
+    await motionPage.waitForLoadState('networkidle');
     await motionPage.evaluate(() => window.scrollTo({ top: 1400, behavior: 'instant' }));
-    await motionPage.waitForTimeout(700);
-    const serviceScrollRevealsOk = await motionPage.evaluate(() =>
-      [...document.querySelectorAll('.wpc-scroll-reveal')].every((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.top > window.innerHeight || parseFloat(getComputedStyle(el).opacity) >= 0.99;
-      })
+    await motionPage.waitForFunction(
+      () =>
+        [...document.querySelectorAll('.wpc-scroll-reveal')].every((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.top > window.innerHeight || parseFloat(getComputedStyle(el).opacity) >= 0.99;
+        }),
+      undefined,
+      { timeout: 3000 }
     );
-    assert(serviceScrollRevealsOk, 'ScrollReveal stuck on /services/website-development/');
 
     await motionPage.goto(`${BASE_URL}/#faq`, { waitUntil: 'load' });
-    await motionPage.waitForTimeout(650);
-    const faqOpacity = await motionPage.evaluate(() => {
-      const faqReveal = document.querySelector('#faq .wpc-reveal');
-      return faqReveal ? parseFloat(getComputedStyle(faqReveal).opacity) : 1;
-    });
-    assert(faqOpacity >= 0.99, `Direct /#faq load left .wpc-reveal opacity=${faqOpacity}`);
+    await motionPage.waitForFunction(
+      () => {
+        const faqReveal = document.querySelector('#faq .wpc-reveal');
+        return !faqReveal || parseFloat(getComputedStyle(faqReveal).opacity) >= 0.99;
+      },
+      undefined,
+      { timeout: 3000 }
+    );
     await motionCtx.close();
 
     // Reduced-motion verification: Aurora, ScrollReveal, TextScrollMarquee & ambient loops
@@ -657,7 +666,47 @@ async function runPlaywrightChecks() {
     assert(reducedCheck.revealsOpaque, 'Expected all .wpc-reveal and .wpc-scroll-reveal elements at opacity 1 under reduced-motion');
     await reducedCtx.close();
 
-    // Mobile drawer, mobile ambient gating, and small-viewport static marquee fallback (390px)
+    // Reduced-motion verification for mobile drawer & Services submenu (375x812)
+    const reducedMobileCtx = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      reducedMotion: 'reduce',
+    });
+    const reducedMobilePage = await reducedMobileCtx.newPage();
+    await reducedMobilePage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    await reducedMobilePage.getByRole('button', { name: /Open navigation menu/i }).click();
+    await reducedMobilePage.locator('#mobile-navigation-drawer').waitFor({ state: 'visible' });
+    const mobileSubBtnReduced = reducedMobilePage.locator('button[aria-controls="mobile-services-submenu"]');
+    await mobileSubBtnReduced.click();
+    await reducedMobilePage.locator('#mobile-services-submenu a[href="/services/"]').waitFor({ state: 'visible' });
+    const reducedDrawerMotion = await reducedMobilePage.evaluate(() => {
+      const drawer = document.querySelector('#mobile-navigation-drawer');
+      const item = document.querySelector('.wpc-drawer-item');
+      const submenu = document.querySelector('#mobile-services-submenu');
+      const submenuInner = document.querySelector('.wpc-mobile-submenu-inner');
+      const isZeroDur = (dur) => {
+        if (!dur || dur === '0s') return true;
+        const ms = dur.endsWith('ms') ? parseFloat(dur) : parseFloat(dur) * 1000;
+        return ms <= 1;
+      };
+      return {
+        drawerAnim: drawer ? getComputedStyle(drawer).animationName : 'missing',
+        itemAnim: item ? getComputedStyle(item).animationName : 'missing',
+        submenuZeroTransition: submenu ? isZeroDur(getComputedStyle(submenu).transitionDuration) : false,
+        submenuInnerZeroTransition: submenuInner
+          ? isZeroDur(getComputedStyle(submenuInner).transitionDuration)
+          : false,
+      };
+    });
+    assert(
+      reducedDrawerMotion.drawerAnim === 'none' &&
+        reducedDrawerMotion.itemAnim === 'none' &&
+        reducedDrawerMotion.submenuZeroTransition &&
+        reducedDrawerMotion.submenuInnerZeroTransition,
+      `Expected mobile drawer & submenu animations/transitions disabled under reduced-motion, got ${JSON.stringify(reducedDrawerMotion)}`
+    );
+    await reducedMobileCtx.close();
+
+    // Mobile navigation, collapsible Services submenu, focus management, backdrop close, 320x640 fit & route nav
     const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobilePage = await mobileCtx.newPage();
     await mobilePage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
@@ -677,11 +726,225 @@ async function runPlaywrightChecks() {
         mobileAmbient.marqueeAnim === 'none',
       `Expected ambient loops & continuous marquee disabled on mobile 390px, got ${JSON.stringify(mobileAmbient)}`
     );
-    const menuBtn = mobilePage.getByRole('button', { name: /Open navigation menu/i });
-    await menuBtn.click();
+
+    const mainTopBeforeOpen = await mobilePage.evaluate(
+      () => document.querySelector('#main-content')?.getBoundingClientRect().top ?? 0
+    );
+    const mobileTrigger = mobilePage.locator('button[aria-controls="mobile-navigation-drawer"]');
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
+      'Expected mobile menu trigger aria-expanded="false" initially'
+    );
+    await mobileTrigger.click();
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'true',
+      'Expected mobile menu trigger aria-expanded="true" after open'
+    );
     await mobilePage.locator('nav[aria-label="Mobile Navigation"] a[href="/"]').waitFor({ state: 'visible' });
     await mobilePage.getByRole('link', { name: /About/i }).first().waitFor({ state: 'visible' });
+
+    // Confirm overlay drawer causes zero main-content shift and isolates background via inert + aria-hidden
+    const openStateAudit = await mobilePage.evaluate(() => {
+      const main = document.querySelector('#main-content');
+      const footerWrap = main?.nextElementSibling;
+      const activeHref = document.activeElement?.getAttribute('href') || '';
+      const activeInsideDrawer = Boolean(
+        document.querySelector('#mobile-navigation-drawer')?.contains(document.activeElement)
+      );
+      return {
+        mainTopAfter: main?.getBoundingClientRect().top ?? 0,
+        mainInert: Boolean(main?.hasAttribute('inert')),
+        mainHidden: main?.getAttribute('aria-hidden') === 'true',
+        footerInert: Boolean(footerWrap?.hasAttribute('inert')),
+        footerHidden: footerWrap?.getAttribute('aria-hidden') === 'true',
+        activeHref,
+        activeInsideDrawer,
+      };
+    });
+    assert(
+      Math.abs(openStateAudit.mainTopAfter - mainTopBeforeOpen) < 1,
+      `Opening mobile drawer shifted #main-content vertically: before=${mainTopBeforeOpen}, after=${openStateAudit.mainTopAfter}`
+    );
+    assert(
+      openStateAudit.mainInert &&
+        openStateAudit.mainHidden &&
+        openStateAudit.footerInert &&
+        openStateAudit.footerHidden,
+      `Expected background main & footer isolated with inert/aria-hidden while drawer open: ${JSON.stringify(openStateAudit)}`
+    );
+    assert(
+      openStateAudit.activeInsideDrawer && openStateAudit.activeHref === '/',
+      `Expected focus to move predictably into mobile drawer on open, got ${JSON.stringify(openStateAudit)}`
+    );
+
+    // Collapsible Services submenu test: collapsed by default, expands & collapses cleanly
+    const mobileServicesBtn = mobilePage.locator('button[aria-controls="mobile-services-submenu"]');
+    assert(
+      (await mobileServicesBtn.getAttribute('aria-expanded')) === 'false',
+      'Expected mobile Services submenu collapsed initially'
+    );
+    assert(
+      !(await mobilePage.locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]').isVisible()),
+      'Closed mobile Services submenu link must not be visible'
+    );
+    await mobileServicesBtn.click();
+    assert(
+      (await mobileServicesBtn.getAttribute('aria-expanded')) === 'true',
+      'Expected mobile Services submenu aria-expanded="true" after click'
+    );
+    await mobilePage
+      .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+      .waitFor({ state: 'visible' });
+    await mobileServicesBtn.click();
+    assert(
+      (await mobileServicesBtn.getAttribute('aria-expanded')) === 'false',
+      'Expected mobile Services submenu aria-expanded="false" after second click'
+    );
+    await mobilePage
+      .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+      .waitFor({ state: 'hidden', timeout: 1500 });
+
+    // Tab containment check while drawer open
+    for (let i = 0; i < 12; i += 1) {
+      await mobilePage.keyboard.press('Tab');
+      const stillInHeader = await mobilePage.evaluate(() =>
+        Boolean(document.querySelector('header .wpc-header-rail')?.contains(document.activeElement))
+      );
+      assert(stillInHeader, `Keyboard Tab escaped mobile menu header at step ${i + 1}`);
+    }
+
+    // Escape closes mobile drawer and restores focus to mobile trigger
+    await mobilePage.keyboard.press('Escape');
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
+      'Expected Escape to close mobile menu drawer'
+    );
+    const mobileFocusAfterEsc = await mobilePage.evaluate(() => ({
+      controls: document.activeElement?.getAttribute('aria-controls') || '',
+      mainInert: Boolean(document.querySelector('#main-content')?.hasAttribute('inert')),
+    }));
+    assert(
+      mobileFocusAfterEsc.controls === 'mobile-navigation-drawer' && !mobileFocusAfterEsc.mainInert,
+      `Escape from mobile menu did not restore focus or clear background inert: ${JSON.stringify(mobileFocusAfterEsc)}`
+    );
+
+    // Toggle button close + backdrop/outside click close
+    await mobileTrigger.click();
+    await mobilePage.locator('#mobile-navigation-drawer').waitFor({ state: 'visible' });
+    await mobileTrigger.click();
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
+      'Expected clicking mobile toggle button again to close drawer'
+    );
+
+    await mobileTrigger.click();
+    await mobilePage.locator('[data-testid="mobile-nav-backdrop"]').waitFor({ state: 'visible' });
+    await mobilePage.mouse.click(12, 760);
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
+      'Expected outside backdrop click to close mobile drawer'
+    );
+
+    // Navigation from expanded mobile Services submenu -> service page + active highlight verification
+    await mobileTrigger.click();
+    await mobileServicesBtn.click();
+    await mobilePage
+      .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+      .click();
+    await mobilePage.waitForURL('**/services/ecommerce-development/');
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
+      'Expected mobile drawer to close after navigating via submenu link'
+    );
+    await mobileTrigger.click();
+    assert(
+      (await mobileServicesBtn.getAttribute('data-active')) === 'true',
+      'Expected Services button active highlight on /services/ecommerce-development/'
+    );
+    await mobileServicesBtn.click();
+    assert(
+      (await mobilePage
+        .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+        .getAttribute('aria-current')) === 'page',
+      'Expected active submenu link aria-current="page" on /services/ecommerce-development/'
+    );
+    await mobilePage.locator('nav[aria-label="Mobile Navigation"] a[href="/about/"]').click();
+    await mobilePage.waitForURL('**/about/');
+    assert(
+      (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
+      'Expected mobile drawer to close after navigating to /about/'
+    );
     await mobileCtx.close();
+
+    // Narrow & short mobile drawer containment check (320x640 & 320x420) + resize breakpoint auto-close (1280px)
+    const narrowCtx = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const narrowPage = await narrowCtx.newPage();
+    await narrowPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const narrowTrigger = narrowPage.locator('button[aria-controls="mobile-navigation-drawer"]');
+    await narrowTrigger.click();
+    await narrowPage.locator('button[aria-controls="mobile-services-submenu"]').click();
+    await narrowPage
+      .locator('#mobile-services-submenu a[href="/services/ai-search-optimisation/"]')
+      .waitFor({ state: 'visible' });
+    await narrowPage.waitForTimeout(320);
+    const narrowDrawerMetrics = await narrowPage.evaluate(() => {
+      const drawer = document.querySelector('#mobile-navigation-drawer');
+      const rect = drawer?.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        drawerBottom: rect?.bottom ?? 9999,
+        scrollHeight: drawer?.scrollHeight ?? 0,
+        clientHeight: drawer?.clientHeight ?? 0,
+      };
+    });
+    assert(
+      !narrowDrawerMetrics.docOverflow &&
+        narrowDrawerMetrics.drawerBottom <= 640 &&
+        narrowDrawerMetrics.scrollHeight >= narrowDrawerMetrics.clientHeight,
+      `Mobile drawer overflowed on 320x640: ${JSON.stringify(narrowDrawerMetrics)}`
+    );
+
+    // Explicitly verify scroll containment on short landscape/compact screens (320x420)
+    await narrowPage.setViewportSize({ width: 320, height: 420 });
+    await narrowPage.waitForTimeout(100);
+    const shortScreenMetrics = await narrowPage.evaluate(() => {
+      const drawer = document.querySelector('#mobile-navigation-drawer');
+      const rect = drawer?.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        drawerBottom: rect?.bottom ?? 9999,
+        scrollHeight: drawer?.scrollHeight ?? 0,
+        clientHeight: drawer?.clientHeight ?? 0,
+      };
+    });
+    assert(
+      !shortScreenMetrics.docOverflow &&
+        shortScreenMetrics.drawerBottom <= 420 &&
+        shortScreenMetrics.scrollHeight > shortScreenMetrics.clientHeight,
+      `Mobile drawer failed scroll containment on 320x420: ${JSON.stringify(shortScreenMetrics)}`
+    );
+    const mobileGetInTouch = narrowPage.locator('#mobile-navigation-drawer a[href="/contact/"]');
+    await mobileGetInTouch.scrollIntoViewIfNeeded();
+    assert(
+      await mobileGetInTouch.isVisible(),
+      'Expected bottom Get in Touch CTA reachable inside scrollable mobile drawer on short screen'
+    );
+
+    await narrowPage.setViewportSize({ width: 1280, height: 800 });
+    await narrowPage.waitForTimeout(150);
+    const desktopResizeAudit = await narrowPage.evaluate(() => ({
+      expanded: document.querySelector('button[aria-controls="mobile-navigation-drawer"]')?.getAttribute('aria-expanded'),
+      mainInert: Boolean(document.querySelector('#main-content')?.hasAttribute('inert')),
+      desktopNavVisible:
+        getComputedStyle(document.querySelector('nav[aria-label="Primary Navigation"]')).display !== 'none',
+    }));
+    assert(
+      desktopResizeAudit.expanded === 'false' &&
+        !desktopResizeAudit.mainInert &&
+        desktopResizeAudit.desktopNavVisible,
+      `Expected mobile drawer auto-close & desktop nav active on resize >=1024px: ${JSON.stringify(desktopResizeAudit)}`
+    );
+    await narrowCtx.close();
 
     // 4. Task 2.18/2.19 Route Chunk Isolation, Zero Micro-Chunks & Font Request Checks
     const perfCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -823,7 +1086,7 @@ async function main() {
     );
     await runPlaywrightChecks();
     console.log(
-      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, Task 2.17 motion/reduced-motion, Task 2.18 chunk isolation/mobile-ambient/font checks.`
+      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, mobile drawer + Services submenu + Escape focus/inert isolation + 320px/short scroll containment, Task 2.17 motion/reduced-motion, Task 2.18 chunk isolation/mobile-ambient/font checks.`
     );
   } catch (err) {
     console.error('❌ Local QA FAILED:', err instanceof Error ? err.message : err);

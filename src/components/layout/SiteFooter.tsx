@@ -39,7 +39,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
 
   return (
     <footer className="bg-[#003b4f] text-white border-t border-white/10">
-      <div className="max-w-7xl mx-auto px-6 py-14 lg:py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 lg:py-16">
         {/* 4 Concise Agency Footer Groups with Staggered Reveal */}
         <FadeInUpOnScroll className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12 pb-10 border-b border-white/15">
           {/* Group 1: Brand & Official Contact */}
@@ -320,7 +320,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
 
         <div className="pt-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-xs text-white/80">
           <p>© {new Date().getFullYear()} WPCarePoint · wpcarepoint.co.uk</p>
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-5">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3.5 sm:gap-5">
             <p>{BRAND_INFO.tagline}</p>
             <button
               type="button"

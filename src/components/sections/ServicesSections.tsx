@@ -47,7 +47,7 @@ export function ServicesSections({
         id="services-overview"
         className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             revealMode="scroll-reveal"
             eyebrow="Capabilities"
@@ -90,7 +90,7 @@ export function ServicesSections({
                       tabIndex={isSelected ? 0 : -1}
                       onClick={() => setActiveTrackIndex(idx)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={`group relative w-full text-left px-6 py-5 transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c] ${
+                      className={`group relative w-full text-left px-4 sm:px-6 py-4 sm:py-5 transition-all duration-200 flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c] ${
                         isSelected
                           ? 'bg-[#003b4f] text-white'
                           : 'bg-white hover:bg-[#f2f7f9] text-[#003b4f]'
@@ -142,7 +142,7 @@ export function ServicesSections({
                 id={`panel-${activeTrack.id}`}
                 role="tabpanel"
                 aria-labelledby={`tab-${activeTrack.id}`}
-                className="relative rounded-2xl border border-[#dde6eb] bg-white p-7 sm:p-9 space-y-6 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
+                className="relative rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-8 lg:p-9 space-y-6 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
               >
                 <BorderBeam durationSec={8} />
                 {/* Animated Track Blueprint Progress Bar */}
@@ -243,7 +243,7 @@ export function ServicesSections({
         id="website-care"
         className="scroll-mt-24 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             align="center"
             eyebrow="Website Care & Support"
@@ -271,13 +271,13 @@ export function ServicesSections({
             <div
               role="group"
               aria-label="Care plan display view"
-              className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-1.5 shadow-[0_6px_16px_-12px_rgba(0,59,79,0.12)]"
+              className="inline-flex flex-wrap justify-center items-center gap-1.5 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-1.5 shadow-[0_6px_16px_-12px_rgba(0,59,79,0.12)]"
             >
               <button
                 type="button"
                 aria-pressed={careViewMode === 'cards'}
                 onClick={() => setCareViewMode('cards')}
-                className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                className={`min-h-[44px] rounded-xl px-3.5 sm:px-4 py-2 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                   careViewMode === 'cards'
                     ? 'bg-[#003b4f] text-white shadow-sm'
                     : 'text-[#003b4f] hover:bg-white'
@@ -289,7 +289,7 @@ export function ServicesSections({
                 type="button"
                 aria-pressed={careViewMode === 'compare'}
                 onClick={() => setCareViewMode('compare')}
-                className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                className={`min-h-[44px] rounded-xl px-3.5 sm:px-4 py-2 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                   careViewMode === 'compare'
                     ? 'bg-[#003b4f] text-white shadow-sm'
                     : 'text-[#003b4f] hover:bg-white'
@@ -327,7 +327,7 @@ export function ServicesSections({
                         </div>
                       )}
 
-                      <div className="p-7 sm:p-8">
+                      <div className="p-5 sm:p-8">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
                             {tier.name}
@@ -360,7 +360,7 @@ export function ServicesSections({
                       </div>
                     </div>
 
-                    <div className="px-7 sm:px-8 pb-7 sm:pb-8 pt-5 border-t border-[#e9eff2]">
+                    <div className="px-5 sm:px-8 pb-5 sm:pb-8 pt-4 sm:pt-5 border-t border-[#e9eff2]">
                       <Button
                         href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
                           `Website Care Enquiry — ${tier.name}`
@@ -469,7 +469,7 @@ export function ServicesSections({
             <SpotlightCard
               as="aside"
               id="quick-fix"
-              className="group wpc-studio-card scroll-mt-24 mt-10 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+              className="group wpc-studio-card scroll-mt-24 mt-10 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-5 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
             >
               <div className="flex items-start gap-4 max-w-2xl">
                 <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#00b2d4] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
@@ -527,7 +527,7 @@ export function ServicesSections({
         id="seo-ai-search"
         className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             <StaggerItem index={0} className="lg:col-span-6 space-y-5">
               <div className="inline-flex items-center gap-3">
@@ -583,10 +583,10 @@ export function ServicesSections({
             <StaggerItem index={1} className="lg:col-span-6">
               <SpotlightCard
                 as="aside"
-                className="group wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white hover:border-[#00749c] p-7 sm:p-9 space-y-6 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.16)]"
+                className="group wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white hover:border-[#00749c] p-5 sm:p-8 lg:p-9 space-y-6 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.16)]"
               >
                 <BorderBeam durationSec={9} />
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                   <div className="flex items-center gap-2 text-[#00749c]">
                     <Zap
                       className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"

@@ -43,7 +43,7 @@ export function CtaSection({
         className="wpc-cta-ambient pointer-events-none hidden md:block absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(0,178,212,0.18)_0%,rgba(0,178,212,0)_70%)]"
       />
 
-      <div className="relative max-w-7xl mx-auto px-6">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
         <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <StaggerItem index={0} className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-3">
@@ -115,7 +115,7 @@ export function CtaSection({
             <SpotlightCard
               as="aside"
               tone="dark"
-              className="rounded-2xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] hover:border-[#00b2d4]/45 hover:-translate-y-0.5 transition-all duration-200 backdrop-blur-md p-7 sm:p-8 space-y-6 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.45)]"
+              className="rounded-2xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] hover:border-[#00b2d4]/45 hover:-translate-y-0.5 transition-all duration-200 backdrop-blur-md p-5 sm:p-8 space-y-6 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.45)]"
             >
               <BorderBeam tone="dark" durationSec={8} />
               <div>
@@ -125,7 +125,7 @@ export function CtaSection({
                 <a
                   ref={emailLinkRef}
                   href={`mailto:${BRAND_INFO.email}`}
-                  className="wpc-footer-link mt-2 inline-flex min-h-[44px] items-center gap-2.5 text-lg sm:text-xl font-semibold text-white hover:text-[#00b2d4] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
+                  className="wpc-footer-link mt-2 inline-flex min-h-[44px] items-center gap-2.5 text-base sm:text-xl font-semibold text-white hover:text-[#00b2d4] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-[#00b2d4]" aria-hidden="true" />
                   <span>{BRAND_INFO.email}</span>

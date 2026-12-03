@@ -33,7 +33,7 @@ export function TrustAndProcessSections({
         id="why-wpcarepoint"
         className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <ScrollReveal
             enableBlur
             blurStrength={2}
@@ -52,7 +52,7 @@ export function TrustAndProcessSections({
           <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
             {WHY_CHOOSE_POINTS.map((point, idx) => (
               <StaggerItem key={point.index} index={idx}>
-                <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
+                <article className="wpc-ledger-row group py-6 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-2 sm:px-3 -mx-2 sm:-mx-3 rounded-xl">
                   <div className="sm:col-span-2 flex items-center justify-between sm:block">
                     <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
                       {point.index}
@@ -83,7 +83,7 @@ export function TrustAndProcessSections({
         id="our-process"
         className="scroll-mt-24 py-18 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-b border-white/10"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             revealMode="scroll-reveal"
             align="center"
@@ -150,7 +150,7 @@ export function TrustAndProcessSections({
                       onMouseEnter={() => setActiveStage(idx)}
                       onFocus={() => setActiveStage(idx)}
                       onClick={() => setActiveStage(idx)}
-                      className="w-full h-full min-h-[250px] p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
+                      className="w-full h-full min-h-[210px] sm:min-h-[250px] p-5 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
                     >
                       <div>
                         <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
@@ -191,7 +191,7 @@ export function TrustAndProcessSections({
         id="portfolio-preview"
         className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 space-y-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <SectionHeading
             align="center"
             eyebrow="Portfolio & Client Reviews"
@@ -208,7 +208,7 @@ export function TrustAndProcessSections({
               <SpotlightCard
                 as="aside"
                 id="testimonials"
-                className="w-full scroll-mt-24 wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c]/50 p-7 sm:p-8 flex flex-col justify-between gap-6"
+                className="w-full scroll-mt-24 wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c]/50 p-5 sm:p-8 flex flex-col justify-between gap-6"
               >
                 <BorderBeam durationSec={8} />
                 <div className="space-y-4">
@@ -272,7 +272,7 @@ export function TrustAndProcessSections({
 
       {/* Section 9: FAQ Section */}
       <section id="faq" className="scroll-mt-24 py-18 lg:py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-4 lg:sticky lg:top-24">
             <SectionHeading
               eyebrow="Frequently Asked Questions"
