@@ -206,6 +206,11 @@ export function SiteHeader({
                       });
                     }}
                     onMouseLeave={() => {
+                      // Keep the panel available while keyboard focus is still inside it.
+                      // The onBlur handler closes it when focus actually leaves the menu.
+                      if (dropdownRef.current?.contains(document.activeElement)) {
+                        return;
+                      }
                       openedViaHoverRef.current = false;
                       setServicesOpen(false);
                     }}
