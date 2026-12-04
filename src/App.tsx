@@ -9,6 +9,7 @@ import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { ScrollProgressBar } from './components/MotionPrimitives';
 import { CareBotWidget } from './components/carebot/CareBotWidget';
+import { AgencyCursorEffect } from './components/ui/AgencyCursorEffect';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { BRAND_INFO } from './data/homepageData';
 import {
@@ -398,6 +399,8 @@ export default function App({ initialRoute }: AppProps) {
           onNavigatePath={navigateToPath}
         />
       </div>
+
+      <AgencyCursorEffect />
     </div>
   );
 }
