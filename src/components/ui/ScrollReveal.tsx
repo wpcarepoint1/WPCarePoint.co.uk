@@ -50,7 +50,7 @@ export function ScrollReveal({
       return;
     }
 
-    if (el.getBoundingClientRect().top <= window.innerHeight + 80 || isWithinActiveHash(el)) {
+    if (isWithinActiveHash(el)) {
       setVisible(true);
       return;
     }
@@ -63,15 +63,7 @@ export function ScrollReveal({
     };
 
     const unregister = registerRevealTarget(el, reveal);
-    const safetyTimer = window.setTimeout(() => {
-      unregister();
-      reveal();
-    }, 1100);
-
-    return () => {
-      window.clearTimeout(safetyTimer);
-      unregister();
-    };
+    return unregister;
   }, []);
 
   const clampedOpacity = Math.min(0.85, Math.max(0.15, baseOpacity));

@@ -363,24 +363,15 @@
   }
 }
 
-/* Selective AuroraTextEffect (high-contrast teal gradient + soft restrained aura) */
-@keyframes wpc-aurora-shift {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
+/* Selective AuroraTextEffect (high-contrast teal gradient + soft restrained aura, compositor-safe) */
 @keyframes wpc-aurora-aura {
   0%, 100% {
     opacity: 0.14;
     transform: translate3d(-3%, 0, 0) scale(0.98);
   }
   50% {
-    opacity: 0.24;
-    transform: translate3d(3%, -2px, 0) scale(1.03);
+    opacity: 0.22;
+    transform: translate3d(3%, -2px, 0) scale(1.02);
   }
 }
 
@@ -395,13 +386,19 @@
   inset: 14% -2% 4% -2%;
   z-index: 0;
   border-radius: 9999px;
+  opacity: 0.16;
   background: radial-gradient(
     ellipse at 50% 60%,
     rgba(0, 178, 212, 0.34),
     rgba(0, 116, 156, 0.16) 55%,
     transparent 85%
   );
-  animation: wpc-aurora-aura var(--wpc-aurora-duration, 10s) ease-in-out infinite;
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .wpc-aurora-glow {
+    animation: wpc-aurora-aura var(--wpc-aurora-duration, 10s) ease-in-out infinite;
+  }
 }
 
 .wpc-aurora-text {
@@ -410,18 +407,14 @@
   background-image: linear-gradient(
     112deg,
     var(--wpc-aurora-1, #003b4f) 0%,
-    var(--wpc-aurora-2, #00749c) 34%,
-    var(--wpc-aurora-3, #008cb5) 54%,
-    var(--wpc-aurora-2, #00749c) 76%,
-    var(--wpc-aurora-1, #003b4f) 100%
+    var(--wpc-aurora-2, #00749c) 38%,
+    var(--wpc-aurora-3, #008cb5) 62%,
+    var(--wpc-aurora-2, #00749c) 100%
   );
-  background-size: 220% 100%;
-  background-position: 0% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: wpc-aurora-shift var(--wpc-aurora-duration, 10s) ease-in-out infinite;
 }
 
 /* Header floating rail & scroll state */
@@ -774,11 +767,10 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-stagger-child {
   transform: translate3d(0, 0, 0);
 }
 
-/* Selective ScrollReveal (modest opacity, subtle rotation & optional light blur; JS-off safe) */
+/* Selective ScrollReveal (compositor-only opacity + transform; zero non-composited blur repaint) */
 .wpc-scroll-reveal {
   opacity: 1;
   transform: none;
-  filter: none;
 }
 
 html.wpc-motion-ready .wpc-scroll-reveal[data-visible="false"] {
@@ -787,21 +779,15 @@ html.wpc-motion-ready .wpc-scroll-reveal[data-visible="false"] {
   transform-origin: left center;
 }
 
-html.wpc-motion-ready .wpc-scroll-reveal[data-blur="true"][data-visible="false"] {
-  filter: blur(var(--wpc-sr-blur, 2px));
-}
-
 html.wpc-motion-ready .wpc-scroll-reveal {
   transition:
     opacity var(--wpc-dur-reveal) var(--wpc-ease-out-expo),
-    transform 540ms var(--wpc-ease-out-expo),
-    filter var(--wpc-dur-reveal) var(--wpc-ease-out-expo);
+    transform 540ms var(--wpc-ease-out-expo);
 }
 
 html.wpc-motion-ready .wpc-scroll-reveal[data-visible="true"] {
   opacity: 1;
   transform: translate3d(0, 0, 0) rotate(0deg);
-  filter: blur(0px);
 }
 
 /* Eyebrow rule & process connecting line + node markers */
@@ -911,31 +897,17 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
     visibility 0s linear 0s;
 }
 
-/* Lightswind-inspired Border Beam (CSS @property rotating masked conic highlight) */
-@property --wpc-beam-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes wpc-beam-spin {
-  to {
-    --wpc-beam-angle: 360deg;
-  }
-}
-
+/* Subtle masked gradient border accent (zero @property main-thread repaint loop) */
 .wpc-border-beam {
   position: absolute;
   inset: 0;
   padding: 1.5px;
-  background: conic-gradient(
-    from var(--wpc-beam-angle),
-    transparent 0deg,
-    transparent 265deg,
-    rgba(0, 178, 212, 0.25) 295deg,
-    var(--wpc-hover) 325deg,
-    var(--wpc-primary) 350deg,
-    transparent 360deg
+  background: linear-gradient(
+    135deg,
+    rgba(0, 178, 212, 0.55) 0%,
+    rgba(0, 116, 156, 0.14) 36%,
+    transparent 62%,
+    rgba(0, 178, 212, 0.35) 100%
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -945,22 +917,24 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: wpc-beam-spin var(--wpc-beam-duration, 7s) linear infinite;
-  opacity: 0.85;
+  opacity: 0.7;
+  transition: opacity 260ms var(--wpc-ease-standard);
   z-index: 2;
 }
 
+.group:hover > .wpc-border-beam {
+  opacity: 1;
+}
+
 .wpc-border-beam[data-tone="dark"] {
-  background: conic-gradient(
-    from var(--wpc-beam-angle),
-    transparent 0deg,
-    transparent 260deg,
-    rgba(0, 178, 212, 0.28) 290deg,
-    rgba(0, 178, 212, 0.95) 330deg,
-    rgba(255, 255, 255, 0.65) 350deg,
-    transparent 360deg
+  background: linear-gradient(
+    135deg,
+    rgba(0, 178, 212, 0.72) 0%,
+    rgba(255, 255, 255, 0.22) 34%,
+    transparent 64%,
+    rgba(0, 178, 212, 0.45) 100%
   );
-  opacity: 0.9;
+  opacity: 0.8;
 }
 
 /* Lightswind-inspired Interactive Spotlight Surface (zero re-render cursor glow) */
@@ -1071,11 +1045,17 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 178, 212, 0.65) 50%,
+    rgba(0, 178, 212, 0.55) 50%,
     transparent 100%
   );
-  transform: translate3d(-100%, 0, 0);
-  animation: wpc-shimmer-sweep 2.8s var(--wpc-ease-out-expo) infinite;
+  transform: translate3d(55%, 0, 0);
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .wpc-shimmer-line::after {
+    transform: translate3d(-100%, 0, 0);
+    animation: wpc-shimmer-sweep 3.2s var(--wpc-ease-out-expo) infinite;
+  }
 }
 
 /* Minimal blinking dot cursor & click pulse (normal non-clickable areas only) */

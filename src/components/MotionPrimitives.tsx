@@ -72,10 +72,7 @@ export function ScrollProgressBar() {
     ensureMotionReadyClass();
 
     let rafId = 0;
-    let cachedMaxScroll = Math.max(
-      0,
-      document.documentElement.scrollHeight - window.innerHeight
-    );
+    let cachedMaxScroll = 0;
 
     const drawProgress = () => {
       rafId = 0;
@@ -156,12 +153,16 @@ function checkPendingRevealsInViewport() {
   viewportCheckRaf = 0;
   if (typeof window === 'undefined' || pendingReveals.size === 0) return;
   const thresholdBottom = window.innerHeight + 80;
-  for (const [el, trigger] of Array.from(pendingReveals.entries())) {
-    if (el.getBoundingClientRect().top <= thresholdBottom) {
-      pendingReveals.delete(el);
-      sharedObserver?.unobserve(el);
-      trigger();
+  const toReveal: Array<[Element, () => void]> = [];
+  for (const entry of pendingReveals.entries()) {
+    if (entry[0].getBoundingClientRect().top <= thresholdBottom) {
+      toReveal.push(entry);
     }
+  }
+  for (const [el, trigger] of toReveal) {
+    pendingReveals.delete(el);
+    sharedObserver?.unobserve(el);
+    trigger();
   }
   detachViewportListenersIfEmpty();
 }
@@ -201,7 +202,6 @@ export function registerRevealTarget(el: Element, trigger: () => void): () => vo
     window.addEventListener('hashchange', scheduleViewportFlush, { passive: true });
     viewportListenersAttached = true;
   }
-  scheduleViewportFlush();
 
   return () => {
     if (pendingReveals.has(el)) {
@@ -240,7 +240,7 @@ export function useScrollSpy(sectionIds: readonly string[], offsetPx = 180): str
       }
     };
 
-    updateActive();
+    scheduleUpdate();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate, { passive: true });
     window.addEventListener('hashchange', scheduleUpdate, { passive: true });
@@ -310,7 +310,7 @@ export function FadeInUpOnScroll({
       return;
     }
 
-    if (el.getBoundingClientRect().top <= window.innerHeight + 80 || isWithinActiveHash(el)) {
+    if (isWithinActiveHash(el)) {
       setVisible(true);
       return;
     }
@@ -323,15 +323,7 @@ export function FadeInUpOnScroll({
     };
 
     const unregister = registerRevealTarget(el, reveal);
-    const safetyTimer = window.setTimeout(() => {
-      unregister();
-      reveal();
-    }, 1100);
-
-    return () => {
-      window.clearTimeout(safetyTimer);
-      unregister();
-    };
+    return unregister;
   }, []);
 
   return (
