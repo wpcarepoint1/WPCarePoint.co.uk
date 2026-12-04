@@ -382,11 +382,12 @@ export function SiteHeader({
                       <div
                         id="desktop-services-menu"
                         aria-hidden={!servicesOpen}
+                        inert={!servicesOpen}
                         data-open={servicesOpen ? 'true' : 'false'}
                         className="wpc-dropdown-panel absolute -left-8 top-full pt-3 w-[40rem] z-50"
                       >
                         <div className="rounded-2xl bg-white/96 backdrop-blur-xl text-[#2e2e2e] border border-[#dde6eb] shadow-[0_28px_56px_-18px_rgba(0,59,79,0.24)] p-4">
-                          <div className="flex items-center justify-between px-3 py-2 border-b border-[#e9eff2] mb-2.5">
+                          <div className="flex items-center justify-between px-3 py-1 border-b border-[#e9eff2] mb-2.5">
                             <a
                               href="/services/"
                               tabIndex={servicesOpen ? 0 : -1}
@@ -397,7 +398,7 @@ export function SiteHeader({
                                 e.preventDefault();
                                 handleRouteClick('/services/', '#services-overview');
                               }}
-                              className="group/dir text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c] hover:text-[#003b4f] inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                              className="group/dir min-h-[32px] py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c] hover:text-[#003b4f] inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                             >
                               <span>All Services Directory</span>
                               <ArrowRight
