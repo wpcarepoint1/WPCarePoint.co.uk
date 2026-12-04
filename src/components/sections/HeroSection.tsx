@@ -6,6 +6,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SpotlightCard } from '../ui/SpotlightCard';
+import { HeroMascot } from '../home/HeroMascot';
 
 interface HeroSectionProps {
   onJumpToSection: (hash: string) => void;
@@ -135,8 +136,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
           <div
             style={{ '--wpc-hero-delay': '110ms' } as CSSProperties}
-            className="wpc-hero-stagger lg:col-span-5"
+            className="wpc-hero-stagger lg:col-span-5 space-y-5"
           >
+            <HeroMascot />
             <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/90 backdrop-blur-sm p-5 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
               <BorderBeam durationSec={9} />
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 sm:gap-y-5">
