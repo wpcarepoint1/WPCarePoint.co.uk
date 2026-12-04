@@ -8,6 +8,7 @@ import { AlertTriangle, Home, Mail, RotateCcw } from 'lucide-react';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { ScrollProgressBar } from './components/MotionPrimitives';
+import { CareBotWidget } from './components/carebot/CareBotWidget';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { BRAND_INFO } from './data/homepageData';
 import {
@@ -384,6 +385,16 @@ export default function App({ initialRoute }: AppProps) {
       >
         <SiteFooter
           onNavigateHome={navigateHome}
+          onNavigatePath={navigateToPath}
+        />
+      </div>
+
+      <div
+        inert={mobileNavOpen || undefined}
+        aria-hidden={mobileNavOpen || undefined}
+      >
+        <CareBotWidget
+          currentPath={currentPath}
           onNavigatePath={navigateToPath}
         />
       </div>

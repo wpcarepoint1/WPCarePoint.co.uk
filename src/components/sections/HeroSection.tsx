@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
 import { AuroraTextEffect } from '../home/AuroraTextEffect';
+import { HeroMascot3D } from '../home/HeroMascot3D';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
@@ -39,9 +40,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
         className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-14 right-[max(2rem,calc(50%-39rem))] h-44 w-44 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
       />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-12 sm:pb-20 lg:pt-16 lg:pb-24">
-        {/* Tier 1: Asymmetric Editorial Statement & Hairlined Standards Ledger */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-end">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-12 sm:pb-20 lg:pt-14 lg:pb-24">
+        {/* Tier 1: Editorial Statement + Interactive 3D Companion Showcase */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-10 items-center">
           <div className="lg:col-span-7">
             <div
               style={{ '--wpc-hero-delay': '0ms' } as CSSProperties}
@@ -77,8 +78,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
               className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
             >
-              Fast WordPress, WooCommerce, and Next.js builds—engineered cleanly so
-              you own your code, hosting, and growth.
+              Professional WordPress design, development, speed optimisation, and
+              ongoing support—engineered cleanly so you own your code, hosting,
+              and growth.
             </p>
 
             <div
@@ -113,7 +115,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 variant="secondary"
                 size="lg"
               >
-                Explore Services
+                Explore Our Services
               </Button>
             </div>
 
@@ -134,33 +136,40 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
           </div>
 
           <div
-            style={{ '--wpc-hero-delay': '110ms' } as CSSProperties}
+            style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
             className="wpc-hero-stagger lg:col-span-5"
           >
-            <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/90 backdrop-blur-sm p-5 sm:p-7 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.16)]">
-              <BorderBeam durationSec={9} />
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 sm:gap-y-5">
-                {HERO_COMMITMENTS.map((item, idx) => (
-                  <div
-                    key={item.label}
-                    style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
-                    className="wpc-hero-stagger wpc-ledger-row pb-4 border-b border-[#e9eff2] transition-colors"
-                  >
-                    <dt className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#57626c]">
-                      {item.label}
-                    </dt>
-                    <dd className="text-base sm:text-[17px] font-semibold text-[#003b4f] mt-1.5 leading-snug">
-                      {item.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </SpotlightCard>
+            <HeroMascot3D />
           </div>
         </div>
 
+        {/* Full-Width 4-Column Engineering Commitments Strip */}
+        <div
+          style={{ '--wpc-hero-delay': '140ms' } as CSSProperties}
+          className="wpc-hero-stagger mt-8 lg:mt-10"
+        >
+          <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/95 p-5 sm:px-7 sm:py-5 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.14)]">
+            <BorderBeam durationSec={9} />
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-4">
+              {HERO_COMMITMENTS.map((item) => (
+                <div
+                  key={item.label}
+                  className="wpc-ledger-row pb-3 lg:pb-1 border-b lg:border-b-0 border-[#e9eff2] transition-colors"
+                >
+                  <dt className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#57626c]">
+                    {item.label}
+                  </dt>
+                  <dd className="text-base sm:text-[16px] font-semibold text-[#003b4f] mt-1 leading-snug">
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </SpotlightCard>
+        </div>
+
         {/* Tier 2: Multi-Plate Architectural Studio Showcase */}
-        <div className="mt-12 lg:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+        <div className="mt-8 lg:mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           <div
             style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-7"

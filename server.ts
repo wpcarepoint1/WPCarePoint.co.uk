@@ -14,6 +14,8 @@ import type {
   WaybackDiagnostics,
   WaybackSnapshot,
 } from './src/types/recovery.ts';
+import { initializeKnowledgeBase } from './server/carebot/knowledgeSync.ts';
+import { registerCareBotRoutes } from './server/carebot/routes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -811,6 +813,8 @@ async function startServer() {
     });
   });
 
+  registerCareBotRoutes(app);
+
   const APPROVED_CANONICAL_PATHS = new Set<string>([
     '/',
     '/services/',
@@ -991,6 +995,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`SiteRecover server running on http://0.0.0.0:${PORT}`);
+    void initializeKnowledgeBase();
   });
 }
 

@@ -1,0 +1,156 @@
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { CAREBOT_COPY } from './carebot.config';
+import { CareBotLauncher } from './CareBotLauncher';
+import type { CareBotPublicStatus } from './carebot.types';
+
+const loadChatDrawer = () => import('./CareBotChat');
+const CareBotChat = lazy(loadChatDrawer);
+const CareBotAdminPanel = lazy(() => import('./CareBotAdminPanel'));
+
+interface CareBotWidgetProps {
+  currentPath: string;
+  onNavigatePath: (path: string) => void;
+}
+
+const DEFAULT_STATUS: CareBotPublicStatus = {
+  service: 'CareBot AI',
+  online: true,
+  aiConfigured: false,
+  region: 'uk',
+  supportedRegions: ['uk'],
+  supportedLanguages: ['en'],
+  indexReady: true,
+  indexedPageCount: 0,
+  indexedChunkCount: 0,
+  embeddedChunkCount: 0,
+  lastSyncedAt: null,
+  scheduledSyncIntervalMs: 900_000,
+};
+
+export function CareBotWidget({
+  currentPath,
+  onNavigatePath,
+}: CareBotWidgetProps) {
+  const [open, setOpen] = useState(false);
+  const [minimised, setMinimised] = useState(false);
+  const [status, setStatus] = useState<CareBotPublicStatus>(DEFAULT_STATUS);
+  const [enable3dAvatar, setEnable3dAvatar] = useState(false);
+  const [adminHashOpen, setAdminHashOpen] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.location.hash === '#carebot-admin'
+  );
+
+  const prefetchedRef = useRef(false);
+
+  const prefetchChat = useCallback(() => {
+    if (prefetchedRef.current) return;
+    prefetchedRef.current = true;
+    void loadChatDrawer();
+  }, []);
+
+  // Poll /api/carebot/status gently after mount
+  useEffect(() => {
+    let active = true;
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch('/api/carebot/status');
+        if (!res.ok) return;
+        const data = (await res.json()) as CareBotPublicStatus;
+        if (active) setStatus(data);
+      } catch {
+        // Keep graceful offline/standby defaults
+      }
+    };
+    void fetchStatus();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Activate mini 3D Three.js avatar lazily on first pointer interaction or brief desktop idle
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const enable = () => setEnable3dAvatar(true);
+    window.addEventListener('pointermove', enable, { once: true, passive: true });
+    const idleTimer =
+      window.innerWidth >= 768 ? window.setTimeout(enable, 1800) : 0;
+    return () => {
+      window.removeEventListener('pointermove', enable);
+      if (idleTimer) window.clearTimeout(idleTimer);
+    };
+  }, []);
+
+  // Watch #carebot-admin URL hash for isolated admin console access
+  useEffect(() => {
+    const syncHash = () => {
+      setAdminHashOpen(window.location.hash === '#carebot-admin');
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
+
+  const handleToggleOpen = () => {
+    prefetchChat();
+    if (open && !minimised) {
+      setMinimised(true);
+      return;
+    }
+    setOpen(true);
+    setMinimised(false);
+  };
+
+  const handleClose = () => {
+    setOpen(false);
+    setMinimised(false);
+    window.requestAnimationFrame(() => {
+      document.getElementById('carebot-launcher-btn')?.focus();
+    });
+  };
+
+  const handleCloseAdmin = () => {
+    setAdminHashOpen(false);
+    if (window.location.hash === '#carebot-admin') {
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${window.location.search}`
+      );
+    }
+  };
+
+  return (
+    <>
+      {(!open || minimised) && (
+        <CareBotLauncher
+          open={open}
+          minimised={minimised}
+          enable3d={enable3dAvatar}
+          ariaLabel={CAREBOT_COPY.launcherAria}
+          onToggleOpen={handleToggleOpen}
+          onPrefetchChat={prefetchChat}
+        />
+      )}
+
+      {open && !minimised && (
+        <Suspense fallback={null}>
+          <CareBotChat
+            open={open}
+            minimised={minimised}
+            status={status}
+            currentPath={currentPath}
+            onNavigatePath={onNavigatePath}
+            onMinimise={() => setMinimised(true)}
+            onClose={handleClose}
+          />
+        </Suspense>
+      )}
+
+      {adminHashOpen && (
+        <Suspense fallback={null}>
+          <CareBotAdminPanel onClose={handleCloseAdmin} />
+        </Suspense>
+      )}
+    </>
+  );
+}
