@@ -13,6 +13,7 @@ import {
 import { CONTACT_PAGE_DATA } from '../../data/contactPageData';
 import { BRAND_INFO } from '../../data/homepageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
+import { buildWebpSrcSet } from '../../utils/responsiveImage';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -292,18 +293,25 @@ export function ContactPageView({
                       </p>
                     </div>
                   ) : (
-                    <img
-                      src={CONTACT_PAGE_DATA.imageUrl}
-                      alt={CONTACT_PAGE_DATA.imageAlt}
-                      width={1376}
-                      height={768}
-                      loading="eager"
-                      decoding="sync"
-                      fetchPriority="high"
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                    />
+                    <picture>
+                      <source
+                        type="image/webp"
+                        srcSet={buildWebpSrcSet(CONTACT_PAGE_DATA.imageUrl, 1376)}
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                      />
+                      <img
+                        src={CONTACT_PAGE_DATA.imageUrl}
+                        alt={CONTACT_PAGE_DATA.imageAlt}
+                        width={1376}
+                        height={768}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgFailed(true)}
+                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                      />
+                    </picture>
                   )}
                 </div>
                 <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">

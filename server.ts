@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import type {
   DnsDiagnostics,
   DomainDiagnosticReport,
@@ -559,6 +560,7 @@ async function startServer() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', cspHeader);
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 
     try {
       decodeURIComponent(req.path);
@@ -940,20 +942,130 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    const COMPRESSIBLE_EXTS = new Set([
+      '.html',
+      '.js',
+      '.mjs',
+      '.css',
+      '.svg',
+      '.json',
+      '.xml',
+      '.txt',
+      '.webmanifest',
+    ]);
+    const MIME_BY_EXT: Record<string, string> = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.svg': 'image/svg+xml',
+      '.json': 'application/json; charset=utf-8',
+      '.xml': 'application/xml; charset=utf-8',
+      '.txt': 'text/plain; charset=utf-8',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
+    };
+
+    const setAssetCacheHeader = (res: ExpressResponse, urlPath: string) => {
+      if (urlPath.startsWith('/assets/')) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (
+        urlPath.startsWith('/src/assets/images/') ||
+        urlPath === '/favicon.svg' ||
+        /\.(?:webp|jpe?g|png|gif|ico|avif|woff2?)$/i.test(urlPath)
+      ) {
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    };
+
+    const sendCompressed = (
+      req: Request,
+      res: ExpressResponse,
+      payload: Buffer,
+      contentType: string,
+      statusCode = 200
+    ) => {
+      res.status(statusCode);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Vary', 'Accept-Encoding');
+
+      const acceptEncoding = String(req.headers['accept-encoding'] || '');
+      if (payload.length >= 1024 && /\bbr\b/i.test(acceptEncoding)) {
+        const compressed = zlib.brotliCompressSync(payload, {
+          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+        });
+        res.setHeader('Content-Encoding', 'br');
+        res.setHeader('Content-Length', compressed.length);
+        res.end(compressed);
+        return;
+      }
+      if (payload.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+        const compressed = zlib.gzipSync(payload, { level: 6 });
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Length', compressed.length);
+        res.end(compressed);
+        return;
+      }
+      res.setHeader('Content-Length', payload.length);
+      res.end(payload);
+    };
+
+    // Serve compressible static assets with brotli/gzip + long-term cache headers
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      const ext = path.extname(req.path).toLowerCase();
+      if (!COMPRESSIBLE_EXTS.has(ext) || ext === '.html') {
+        next();
+        return;
+      }
+      const safeRel = path.normalize(req.path).replace(/^(\.\.[/\\])+/, '').replace(/^[/\\]+/, '');
+      const fullPath = path.resolve(distPath, safeRel);
+      if (!fullPath.startsWith(distPath + path.sep) || !fs.existsSync(fullPath)) {
+        next();
+        return;
+      }
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) {
+        next();
+        return;
+      }
+      setAssetCacheHeader(res, req.path);
+      if (req.method === 'HEAD') {
+        res.setHeader('Content-Type', MIME_BY_EXT[ext] || 'application/octet-stream');
+        res.status(200).end();
+        return;
+      }
+      sendCompressed(
+        req,
+        res,
+        fs.readFileSync(fullPath),
+        MIME_BY_EXT[ext] || 'application/octet-stream'
+      );
+    });
+
     app.use(
       express.static(distPath, {
         index: false,
+        setHeaders(res, filePath) {
+          const rel = '/' + path.relative(distPath, filePath).replace(/\\/g, '/');
+          setAssetCacheHeader(res, rel);
+        },
       })
     );
     app.get('*', (req, res) => {
       res.setHeader('Content-Language', 'en-GB');
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
 
       const canonicalRoute = toTrailingSlashRoute(req.path);
       if (!APPROVED_CANONICAL_PATHS.has(canonicalRoute)) {
         const notFoundFile = path.join(distPath, '404.html');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         if (fs.existsSync(notFoundFile)) {
-          res.status(404).type('html').send(fs.readFileSync(notFoundFile, 'utf-8'));
+          sendCompressed(req, res, fs.readFileSync(notFoundFile), 'text/html; charset=utf-8', 404);
           return;
         }
         res.status(404).send('Not found');
@@ -970,7 +1082,7 @@ async function startServer() {
         return;
       }
 
-      res.type('html').send(fs.readFileSync(targetFile, 'utf-8'));
+      sendCompressed(req, res, fs.readFileSync(targetFile), 'text/html; charset=utf-8', 200);
     });
   }
 

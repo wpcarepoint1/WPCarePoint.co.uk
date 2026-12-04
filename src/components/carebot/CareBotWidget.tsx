@@ -49,8 +49,11 @@ export function CareBotWidget({
     void loadChatDrawer();
   }, []);
 
-  // Poll /api/carebot/status gently after mount
+  // Fetch /api/carebot/status only once the visitor opens CareBot (avoids unnecessary initial request & 404 noise on static hosts)
+  const statusFetchedRef = useRef(false);
   useEffect(() => {
+    if (!open || statusFetchedRef.current) return;
+    statusFetchedRef.current = true;
     let active = true;
     const fetchStatus = async () => {
       try {
@@ -66,18 +69,21 @@ export function CareBotWidget({
     return () => {
       active = false;
     };
-  }, []);
+  }, [open]);
 
-  // Activate mini 3D Three.js avatar lazily on first pointer interaction or brief desktop idle
+  // Activate mini 3D Three.js avatar lazily on first genuine user interaction
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const enable = () => setEnable3dAvatar(true);
     window.addEventListener('pointermove', enable, { once: true, passive: true });
-    const idleTimer =
-      window.innerWidth >= 768 ? window.setTimeout(enable, 1800) : 0;
+    window.addEventListener('pointerdown', enable, { once: true, passive: true });
+    window.addEventListener('touchstart', enable, { once: true, passive: true });
+    window.addEventListener('keydown', enable, { once: true, passive: true });
     return () => {
       window.removeEventListener('pointermove', enable);
-      if (idleTimer) window.clearTimeout(idleTimer);
+      window.removeEventListener('pointerdown', enable);
+      window.removeEventListener('touchstart', enable);
+      window.removeEventListener('keydown', enable);
     };
   }, []);
 

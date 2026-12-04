@@ -46,18 +46,29 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
       setWebglReady(false);
     }
 
-    const mountTimer = window.setTimeout(() => {
-      setMountCanvas(true);
-    }, 350);
+    const enable3D = () => setMountCanvas(true);
+    window.addEventListener('pointermove', enable3D, { once: true, passive: true });
+    window.addEventListener('pointerdown', enable3D, { once: true, passive: true });
+    window.addEventListener('touchstart', enable3D, { once: true, passive: true });
+    window.addEventListener('keydown', enable3D, { once: true, passive: true });
+    window.addEventListener('scroll', enable3D, { once: true, passive: true });
+
+    const cleanupListeners = () => {
+      window.removeEventListener('pointermove', enable3D);
+      window.removeEventListener('pointerdown', enable3D);
+      window.removeEventListener('touchstart', enable3D);
+      window.removeEventListener('keydown', enable3D);
+      window.removeEventListener('scroll', enable3D);
+    };
 
     if (mediaQuery?.addEventListener) {
       mediaQuery.addEventListener('change', syncReduced);
       return () => {
-        window.clearTimeout(mountTimer);
+        cleanupListeners();
         mediaQuery.removeEventListener('change', syncReduced);
       };
     }
-    return () => window.clearTimeout(mountTimer);
+    return cleanupListeners;
   }, []);
 
   const canRender3D = mounted && !reducedMotion && webglReady;

@@ -4,6 +4,7 @@ import type { DedicatedServicePageConfig } from '../../data/dedicatedServicePage
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { buildWebpSrcSet } from '../../utils/responsiveImage';
 
 interface ServicePageHeroProps {
   page: DedicatedServicePageConfig;
@@ -174,18 +175,25 @@ export function ServicePageHero({
                     <p className="text-xs font-medium text-center">{page.hero.imageAlt}</p>
                   </div>
                 ) : (
-                  <img
-                    src={page.hero.imageUrl}
-                    alt={page.hero.imageAlt}
-                    width={1376}
-                    height={768}
-                    loading="eager"
-                    decoding="sync"
-                    fetchPriority="high"
-                    referrerPolicy="no-referrer"
-                    onError={() => setImgFailed(true)}
-                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  />
+                  <picture>
+                    <source
+                      type="image/webp"
+                      srcSet={buildWebpSrcSet(page.hero.imageUrl, 1376)}
+                      sizes="(max-width: 1024px) 100vw, 50vw"
+                    />
+                    <img
+                      src={page.hero.imageUrl}
+                      alt={page.hero.imageAlt}
+                      width={1376}
+                      height={768}
+                      loading="eager"
+                      decoding="async"
+                      fetchPriority="high"
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgFailed(true)}
+                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    />
+                  </picture>
                 )}
               </div>
               <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">

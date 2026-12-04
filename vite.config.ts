@@ -263,7 +263,7 @@ function buildDedicatedServicePrerenderHtml(
     )
     .replace(
       '</head>',
-      `    <link rel="preload" as="image" href="${escapeHtml(page.hero.imageUrl)}" fetchpriority="high" />\n  </head>`
+      `${buildWebpPreloadTag(page.hero.imageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
     )
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
@@ -389,7 +389,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
     )
     .replace(
       '</head>',
-      `    <link rel="preload" as="image" href="${escapeHtml(CONTACT_PAGE_DATA.imageUrl)}" fetchpriority="high" />\n  </head>`
+      `${buildWebpPreloadTag(CONTACT_PAGE_DATA.imageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
     )
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
@@ -548,7 +548,7 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
     )
     .replace(
       '</head>',
-      `    <link rel="preload" as="image" href="${escapeHtml(SERVICES_HUB_DATA.heroImageUrl)}" fetchpriority="high" />\n  </head>`
+      `${buildWebpPreloadTag(SERVICES_HUB_DATA.heroImageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
     )
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
@@ -680,7 +680,7 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
     )
     .replace(
       '</head>',
-      `    <link rel="preload" as="image" href="${escapeHtml(ABOUT_PAGE_DATA.heroImageUrl)}" fetchpriority="high" />\n  </head>`
+      `${buildWebpPreloadTag(ABOUT_PAGE_DATA.heroImageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
     )
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
@@ -895,6 +895,31 @@ ${entries}
 `;
 }
 
+function buildWebpPreloadTag(
+  imageUrl: string,
+  sizes: string,
+  fullWidth: number
+): string {
+  if (imageUrl.startsWith('/src/assets/images/') && imageUrl.endsWith('.jpg')) {
+    const base = escapeHtml(imageUrl.slice(0, -4));
+    const srcSet = `${base}-420.webp 420w, ${base}-800.webp 800w, ${base}.webp ${fullWidth}w`;
+    return `    <link rel="preload" as="image" type="image/webp" imagesrcset="${srcSet}" imagesizes="${escapeHtml(sizes)}" fetchpriority="high" />`;
+  }
+  return `    <link rel="preload" as="image" href="${escapeHtml(imageUrl)}" fetchpriority="high" />`;
+}
+
+function injectFontPreloads(html: string, fontHrefs: string[]): string {
+  const unique = [...new Set(fontHrefs.filter(Boolean))];
+  if (unique.length === 0) return html;
+  const tags = unique
+    .map(
+      (href) =>
+        `    <link rel="preload" as="font" type="font/woff2" crossorigin href="/${href}" />`
+    )
+    .join('\n');
+  return html.replace('</head>', `${tags}\n  </head>`);
+}
+
 function injectModulePreloads(html: string, hrefs: string[]): string {
   const unique = [...new Set(hrefs.filter(Boolean))];
   if (unique.length === 0) return html;
@@ -910,6 +935,7 @@ export default defineConfig(({command}) => {
   }
 
   const chunkByName = new Map<string, string>();
+  const primaryFontFiles: string[] = [];
 
   return {
     define:
@@ -938,7 +964,8 @@ export default defineConfig(({command}) => {
               id.includes('src/components/ui/BorderBeam') ||
               id.includes('src/components/ui/SpotlightCard') ||
               id.includes('src/components/ui/InteractiveTiltFrame') ||
-              id.includes('src/components/ui/AnimatedCopyButton')
+              id.includes('src/components/ui/AnimatedCopyButton') ||
+              id.includes('src/utils/responsiveImage')
             ) {
               return 'ui-shared';
             }
@@ -955,9 +982,17 @@ export default defineConfig(({command}) => {
         apply: 'build',
         generateBundle(_options, bundle) {
           chunkByName.clear();
+          primaryFontFiles.length = 0;
           for (const [fileName, output] of Object.entries(bundle)) {
             if (output.type === 'chunk') {
               chunkByName.set(output.name, fileName);
+            } else if (
+              fileName.endsWith('.woff2') &&
+              (fileName.includes('plus-jakarta-sans-latin-') ||
+                fileName.includes('dm-sans-latin-')) &&
+              !fileName.includes('latin-ext')
+            ) {
+              primaryFontFiles.push(fileName);
             }
           }
         },
@@ -976,7 +1011,10 @@ export default defineConfig(({command}) => {
           if (!fs.existsSync(indexHtmlPath)) {
             return;
           }
-          const rawTemplate = fs.readFileSync(indexHtmlPath, 'utf-8');
+          const rawTemplate = injectFontPreloads(
+            fs.readFileSync(indexHtmlPath, 'utf-8'),
+            primaryFontFiles
+          );
           const basePreloads = [
             chunkByName.get('react-vendor') || '',
             chunkByName.get('ui-icons') || '',
@@ -986,7 +1024,7 @@ export default defineConfig(({command}) => {
             chunkByName.get('ui-shared') || '',
           ];
 
-          // 1. Pre-render semantic HTML inside dist/index.html (with homepage-only WebP hero + route chunk preloads)
+          // 1. Pre-render semantic HTML inside dist/index.html (with homepage-only responsive WebP hero + route chunk preloads)
           const homePreloaded = injectModulePreloads(rawTemplate, [
             ...sharedPreloads,
             chunkByName.get('HomePageView') || '',
@@ -994,7 +1032,7 @@ export default defineConfig(({command}) => {
           const homeHtml = homePreloaded
             .replace(
               '</head>',
-              '    <link rel="preload" as="image" href="/src/assets/images/hero_wp_studio_1795994143557.jpg" fetchpriority="high" />\n    <link rel="preload" as="image" href="/src/assets/images/wp_architecture_ui_1795994147316.jpg" />\n    <link rel="preload" as="image" href="/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg" />\n  </head>'
+              `${buildWebpPreloadTag('/src/assets/images/hero_wp_studio_1795994143557.jpg', '(max-width: 1024px) 100vw, 58vw', 1376)}\n  </head>`
             )
             .replace(
               '<div id="root"></div>',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowUpRight, Check, Layers } from 'lucide-react';
 import type { PortfolioShowcaseItem } from '../../data/homepageData';
 import { SpotlightCard } from './SpotlightCard';
+import { buildWebpSrcSet } from '../../utils/responsiveImage';
 
 interface PortfolioCardProps {
   item: PortfolioShowcaseItem;
@@ -23,17 +24,24 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
               <p className="text-xs font-medium text-center">{item.scope}</p>
             </div>
           ) : (
-            <img
-              src={item.imageUrl}
-              alt={item.imageAlt}
-              width={1200}
-              height={900}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="wpc-media-reveal w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
-            />
+            <picture>
+              <source
+                type="image/webp"
+                srcSet={buildWebpSrcSet(item.imageUrl, 1200)}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+              <img
+                src={item.imageUrl}
+                alt={item.imageAlt}
+                width={1200}
+                height={896}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="wpc-media-reveal w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+              />
+            </picture>
           )}
         </div>
 

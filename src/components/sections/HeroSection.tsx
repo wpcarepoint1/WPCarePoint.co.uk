@@ -7,6 +7,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SpotlightCard } from '../ui/SpotlightCard';
+import { buildWebpSrcSet } from '../../utils/responsiveImage';
 
 interface HeroSectionProps {
   onJumpToSection: (hash: string) => void;
@@ -184,17 +185,24 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </p>
                 </div>
               ) : (
-                <img
-                  src={BRAND_INFO.heroImageUrl}
-                  alt={BRAND_INFO.heroImageAlt}
-                  width={1376}
-                  height={768}
-                  loading="eager"
-                  decoding="sync"
-                  fetchPriority="high"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                />
+                <picture>
+                  <source
+                    type="image/webp"
+                    srcSet={buildWebpSrcSet(BRAND_INFO.heroImageUrl, 1376)}
+                    sizes="(max-width: 1024px) 100vw, 58vw"
+                  />
+                  <img
+                    src={BRAND_INFO.heroImageUrl}
+                    alt={BRAND_INFO.heroImageAlt}
+                    width={1376}
+                    height={768}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority="high"
+                    onError={() => setImgFailed(true)}
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  />
+                </picture>
               )}
               <div
                 aria-hidden="true"
@@ -232,16 +240,23 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     <Layers className="h-5 w-5" aria-hidden="true" />
                   </div>
                 ) : (
-                  <img
-                    src={BRAND_INFO.architectureImageUrl}
-                    alt={BRAND_INFO.architectureImageAlt}
-                    width={1200}
-                    height={896}
-                    loading="eager"
-                    decoding="sync"
-                    onError={() => setArchFailed(true)}
-                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-                  />
+                  <picture>
+                    <source
+                      type="image/webp"
+                      srcSet={buildWebpSrcSet(BRAND_INFO.architectureImageUrl, 1200)}
+                      sizes="(max-width: 640px) 140px, 220px"
+                    />
+                    <img
+                      src={BRAND_INFO.architectureImageUrl}
+                      alt={BRAND_INFO.architectureImageAlt}
+                      width={1200}
+                      height={896}
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setArchFailed(true)}
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                    />
+                  </picture>
                 )}
               </div>
               <div className="col-span-8 sm:col-span-7 space-y-1 sm:space-y-1.5">
@@ -280,16 +295,23 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     <Layers className="h-5 w-5" aria-hidden="true" />
                   </div>
                 ) : (
-                  <img
-                    src={BRAND_INFO.portfolioImageUrl}
-                    alt={BRAND_INFO.portfolioImageAlt}
-                    width={1200}
-                    height={900}
-                    loading="eager"
-                    decoding="sync"
-                    onError={() => setWorkFailed(true)}
-                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-                  />
+                  <picture>
+                    <source
+                      type="image/webp"
+                      srcSet={buildWebpSrcSet(BRAND_INFO.portfolioImageUrl, 1200)}
+                      sizes="(max-width: 640px) 140px, 220px"
+                    />
+                    <img
+                      src={BRAND_INFO.portfolioImageUrl}
+                      alt={BRAND_INFO.portfolioImageAlt}
+                      width={1200}
+                      height={896}
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setWorkFailed(true)}
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                    />
+                  </picture>
                 )}
               </div>
               <div className="col-span-8 sm:col-span-7 space-y-1 sm:space-y-1.5">
