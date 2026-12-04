@@ -28,10 +28,17 @@ export function HeroMascot() {
 
     const onPointerMove = (event: PointerEvent) => {
       const rect = root.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) {
+        targetX = 0;
+        targetY = 0;
+        return;
+      }
       const centerX = rect.left + rect.width * 0.5;
       const centerY = rect.top + rect.height * 0.38;
-      targetX = clamp((event.clientX - centerX) / Math.max(window.innerWidth * 0.42, 1), -1, 1);
-      targetY = clamp((event.clientY - centerY) / Math.max(window.innerHeight * 0.48, 1), -1, 1);
+      targetX = clamp((event.clientX - centerX) / Math.max(rect.width * 0.9, 1), -1, 1);
+      targetY = clamp((event.clientY - centerY) / Math.max(rect.height * 1.1, 1), -1, 1);
     };
 
     const onPointerLeave = () => {
