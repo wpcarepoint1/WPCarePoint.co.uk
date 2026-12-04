@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   type User,
@@ -103,6 +107,11 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [access, setAccess] = useState<ResolvedAdminAccess | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [emailInput, setEmailInput] = useState(PRIMARY_ADMIN_EMAIL);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [verifying, setVerifying] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -167,6 +176,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
     setAuthError(null);
+    setAuthNotice(null);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
@@ -175,7 +185,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
         setAuthError('Sign-in popup was closed before completing.');
       } else if (code === 'auth/unauthorized-domain') {
         setAuthError(
-          `This domain (${window.location.hostname}) is not authorised for Google Sign-In yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+          `Use Email & Password above on ${window.location.hostname} (Google popup requires adding this domain under Firebase Authorized domains).`
         );
       } else {
         setAuthError(
@@ -184,6 +194,134 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       }
     } finally {
       setSigningIn(false);
+    }
+  };
+
+  const handleEmailAuth = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail || !passwordInput) {
+      setAuthError('Please enter both your email address and password.');
+      return;
+    }
+    if (authMode === 'register' && passwordInput.length < 8) {
+      setAuthError('Please choose a password of at least 8 characters.');
+      return;
+    }
+    setSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      if (authMode === 'register') {
+        const cred = await createUserWithEmailAndPassword(
+          auth,
+          cleanEmail,
+          passwordInput
+        );
+        try {
+          await sendEmailVerification(cred.user);
+          setAuthNotice(
+            `Verification email sent to ${cleanEmail}. Check your inbox, click the link, then click "I've verified".`
+          );
+        } catch {
+          // User can click resend on the verification gate
+        }
+      } else {
+        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
+      }
+      setPasswordInput('');
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Email/Password login is not turned on yet in Firebase. Turn it on once in Firebase Console → Authentication → Sign-in method → Email/Password → Enable → Save.'
+        );
+      } else if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setAuthError(
+          'Invalid email or password. If this is your first time using a password, switch to "First-time setup" below.'
+        );
+      } else if (code === 'auth/email-already-in-use') {
+        setAuthError(
+          'An account already exists for this email. Switch to "Sign in" or click "Forgot password?" to set a password.'
+        );
+      } else if (code === 'auth/too-many-requests') {
+        setAuthError('Too many attempts. Please wait a minute and try again.');
+      } else {
+        setAuthError(
+          err instanceof Error ? err.message : 'Sign-in failed. Please try again.'
+        );
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail) {
+      setAuthError('Enter your email address first to receive a password reset link.');
+      return;
+    }
+    setSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      setAuthNotice(`Password reset link sent to ${cleanEmail}. Check your inbox.`);
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Turn on Email/Password once in Firebase Console → Authentication → Sign-in method first.'
+        );
+      } else {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Could not send password reset email.'
+        );
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user) return;
+    setVerifying(true);
+    setAuthError(null);
+    try {
+      await sendEmailVerification(user);
+      setAuthNotice(`Verification email sent to ${user.email}. Check your inbox.`);
+    } catch {
+      setAuthError('Could not resend verification email right now. Try again shortly.');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleCheckVerified = async () => {
+    if (!user) return;
+    setVerifying(true);
+    setAuthError(null);
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      const refreshed = auth.currentUser;
+      if (refreshed) {
+        setUser(refreshed);
+        const resolved = await resolveAdminAccess(refreshed);
+        setAccess(resolved);
+        if (!refreshed.emailVerified) {
+          setAuthError('Email is still unverified. Click the link in your inbox first.');
+        }
+      }
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -242,12 +380,12 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   }
 
   /* ==========================================================================
-   * GATE 2: Google Sign-In screen
+   * GATE 2: Email/Password & Google Sign-In screen
    * ======================================================================== */
   if (!user) {
     return (
       <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4 overflow-y-auto">
-        <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-6">
+        <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2.5">
               <span className="h-9 w-9 rounded-xl bg-[#003b4f] text-white font-mono text-xs font-bold inline-flex items-center justify-center">
@@ -270,43 +408,199 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             </button>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <h1 className="text-2xl font-semibold tracking-tight text-[#003b4f]">
-              Sign in to manage wpcarepoint.co.uk
+              {authMode === 'signin'
+                ? 'Admin Sign In'
+                : 'Create Admin Password'}
             </h1>
             <p className="text-sm text-[#57626c] leading-relaxed">
-              Manage brand settings, services, Care Plans, FAQs, portfolio items, private client leads, and CareBot AI settings.
+              Sign in with your email and password to manage wpcarepoint.co.uk.
             </p>
           </div>
 
+          {authNotice && (
+            <div className="rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] p-3 text-xs text-[#0d653b] leading-relaxed">
+              {authNotice}
+            </div>
+          )}
+
           {authError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800 leading-relaxed">
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 leading-relaxed">
               {authError}
             </div>
           )}
+
+          <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3.5">
+            <label className="space-y-1 block">
+              <span className="text-xs font-semibold text-[#2e2e2e]">Email</span>
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="wpcarepoint@gmail.com"
+                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
+              />
+            </label>
+
+            <label className="space-y-1 block">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#2e2e2e]">
+                  Password
+                </span>
+                {authMode === 'signin' && (
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => void handlePasswordReset()}
+                    className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer"
+                  >
+                    Forgot / Set password?
+                  </button>
+                )}
+              </div>
+              <input
+                type="password"
+                required
+                minLength={authMode === 'register' ? 8 : 1}
+                autoComplete={
+                  authMode === 'register' ? 'new-password' : 'current-password'
+                }
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder={
+                  authMode === 'register'
+                    ? 'Choose a strong password (8+ chars)'
+                    : 'Enter your password'
+                }
+                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+            >
+              {signingIn && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>
+                {signingIn
+                  ? 'Please wait...'
+                  : authMode === 'signin'
+                  ? 'Sign In with Email & Password'
+                  : 'Create Password & Continue'}
+              </span>
+            </button>
+          </form>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode((m) => (m === 'signin' ? 'register' : 'signin'));
+                setAuthError(null);
+                setAuthNotice(null);
+              }}
+              className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
+            >
+              {authMode === 'signin'
+                ? 'First-time setup? Create your password'
+                : 'Already have a password? Sign in'}
+            </button>
+          </div>
+
+          <div className="relative flex items-center py-0.5">
+            <span className="flex-1 border-t border-[#e9eff2]" />
+            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#7c8a96]">
+              or
+            </span>
+            <span className="flex-1 border-t border-[#e9eff2]" />
+          </div>
 
           <button
             type="button"
             disabled={signingIn}
             onClick={() => void handleGoogleSignIn()}
-            className="w-full inline-flex items-center justify-center gap-3 min-h-[48px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-5 py-3 text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2.5 min-h-[44px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] hover:bg-[#f7f9fa] disabled:opacity-60 text-[#003b4f] px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
           >
-            {signingIn ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M21.35 11.1H12v2.98h5.38c-.23 1.5-1.69 4.4-5.38 4.4-3.24 0-5.88-2.68-5.88-5.98s2.64-5.98 5.88-5.98c1.84 0 3.08.79 3.78 1.47l2.58-2.49C16.71 3.96 14.57 3 12 3 6.97 3 2.9 7.03 2.9 12s4.07 9 9.1 9c5.25 0 8.74-3.69 8.74-8.89 0-.6-.06-1.01-.14-1.01Z"
-                />
-              </svg>
-            )}
-            <span>{signingIn ? 'Signing in...' : 'Continue with Google'}</span>
+            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M21.35 11.1H12v2.98h5.38c-.23 1.5-1.69 4.4-5.38 4.4-3.24 0-5.88-2.68-5.88-5.98s2.64-5.98 5.88-5.98c1.84 0 3.08.79 3.78 1.47l2.58-2.49C16.71 3.96 14.57 3 12 3 6.97 3 2.9 7.03 2.9 12s4.07 9 9.1 9c5.25 0 8.74-3.69 8.74-8.89 0-.6-.06-1.01-.14-1.01Z"
+              />
+            </svg>
+            <span>Continue with Google</span>
           </button>
 
           <p className="text-[11px] text-[#57626c] text-center">
             Restricted to verified owner ({PRIMARY_ADMIN_EMAIL}) and authorised team accounts.
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  /* ==========================================================================
+   * GATE 2B: Owner signed in with Email/Password but email not verified yet
+   * ======================================================================== */
+  if (
+    (user.email || '').toLowerCase() === PRIMARY_ADMIN_EMAIL &&
+    !user.emailVerified
+  ) {
+    return (
+      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4">
+        <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-8 shadow-xl space-y-5 text-center">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-[#e6f5fa] border border-[#b4dfee] text-[#00749c] inline-flex items-center justify-center">
+            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-semibold text-[#003b4f]">
+              Verify your email once
+            </h1>
+            <p className="text-sm text-[#57626c]">
+              Click the verification link sent to{' '}
+              <strong className="text-[#003b4f]">{user.email}</strong> to unlock full Admin access.
+            </p>
+          </div>
+          {authNotice && (
+            <div className="rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] p-3 text-xs text-[#0d653b]">
+              {authNotice}
+            </div>
+          )}
+          {authError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+              {authError}
+            </div>
+          )}
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={() => void handleCheckVerified()}
+              className="h-11 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {verifying ? 'Checking...' : "I've verified — Open Dashboard"}
+            </button>
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={() => void handleResendVerification()}
+              className="h-10 rounded-xl border border-[#ccd9e0] hover:border-[#00749c] px-4 text-xs font-semibold text-[#003b4f] cursor-pointer disabled:opacity-60"
+            >
+              Resend Verification Email
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="text-xs font-medium text-[#57626c] hover:text-[#003b4f] pt-1 cursor-pointer"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     );
