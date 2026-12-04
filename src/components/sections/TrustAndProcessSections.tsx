@@ -1,13 +1,11 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowUpRight, Mail, ShieldCheck } from 'lucide-react';
 import {
-  BRAND_INFO,
   FIVERR_PORTFOLIO_SHOWCASE,
-  FIVERR_PROOF_LINKS,
-  HOMEPAGE_FAQS,
   WHY_CHOOSE_POINTS,
   WORKING_PROCESS_STEPS,
 } from '../../data/homepageData';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
@@ -24,7 +22,9 @@ interface TrustAndProcessSectionsProps {
 export function TrustAndProcessSections({
   onNavigatePath,
 }: TrustAndProcessSectionsProps) {
+  const { brand, faqs, portfolio } = useSiteContent();
   const [activeStage, setActiveStage] = useState(0);
+  const primaryPortfolio = portfolio[0] ?? FIVERR_PORTFOLIO_SHOWCASE;
 
   return (
     <>
@@ -201,7 +201,7 @@ export function TrustAndProcessSections({
 
           <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
             <StaggerItem index={0} className="lg:col-span-7 flex">
-              <PortfolioCard item={FIVERR_PORTFOLIO_SHOWCASE} />
+              <PortfolioCard item={primaryPortfolio} />
             </StaggerItem>
 
             <StaggerItem index={1} className="lg:col-span-5 flex">
@@ -232,7 +232,7 @@ export function TrustAndProcessSections({
 
                 <div className="pt-4 border-t border-[#e9eff2] flex flex-col gap-3">
                   <Button
-                    href={FIVERR_PROOF_LINKS.profileUrl}
+                    href={brand.fiverrProfileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     variant="primary"
@@ -249,7 +249,7 @@ export function TrustAndProcessSections({
                   </Button>
 
                   <Button
-                    href={onNavigatePath ? '/contact/' : `mailto:${BRAND_INFO.email}`}
+                    href={onNavigatePath ? '/contact/' : `mailto:${brand.email}`}
                     onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                       if (onNavigatePath) {
                         e.preventDefault();
@@ -282,7 +282,7 @@ export function TrustAndProcessSections({
           </div>
 
           <FadeInUpOnScroll className="lg:col-span-8">
-            <FaqAccordion items={HOMEPAGE_FAQS} />
+            <FaqAccordion items={faqs} />
           </FadeInUpOnScroll>
         </div>
       </section>

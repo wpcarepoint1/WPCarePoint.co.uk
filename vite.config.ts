@@ -955,6 +955,12 @@ export default defineConfig(({command}) => {
             ) {
               return 'react-vendor';
             }
+            if (
+              id.includes('node_modules/firebase/') ||
+              id.includes('node_modules/@firebase/')
+            ) {
+              return 'firebase-vendor';
+            }
             if (id.includes('node_modules/lucide-react/')) {
               return 'ui-icons';
             }

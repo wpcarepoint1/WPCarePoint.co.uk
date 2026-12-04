@@ -1,0 +1,346 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Primitives (Zero-Trust RBAC & Path/Type/Size Guards)
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPrimaryOwner() {
+      return isSignedIn() &&
+        request.auth.token.email == 'wpcarepoint@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isPrimaryOwner() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isEditor() {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.role == 'editor'
+      );
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidStringArray(val, maxItems) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= 240));
+    }
+
+    function isValidUrl(val, maxLen) {
+      return val is string &&
+        val.size() <= maxLen &&
+        (val == '' || val.matches('^https://.*') || val.matches('^/.*'));
+    }
+
+    function isValidEmail(val, maxLen) {
+      return val is string &&
+        val.size() >= 5 &&
+        val.size() <= maxLen &&
+        val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    // ===============================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ===============================================================
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'name', 'heroHeadline', 'tagline', 'email', 'address',
+          'announcementEnabled', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'positioning', 'heroHeadline', 'tagline', 'email', 'address',
+          'channelNote', 'announcementEnabled', 'announcementText', 'announcementHref',
+          'fiverrProfileUrl', 'fiverrPortfolioUrl', 'updatedAt', 'updatedBy'
+        ]) &&
+        isNonEmptyStr(data.name, 80) &&
+        isOptStr(data, 'positioning', 160) &&
+        isNonEmptyStr(data.heroHeadline, 180) &&
+        isNonEmptyStr(data.tagline, 200) &&
+        isValidEmail(data.email, 120) &&
+        isNonEmptyStr(data.address, 240) &&
+        isOptStr(data, 'channelNote', 240) &&
+        data.announcementEnabled is bool &&
+        isOptStr(data, 'announcementText', 200) &&
+        (!('announcementHref' in data) || isValidUrl(data.announcementHref, 200)) &&
+        (!('fiverrProfileUrl' in data) || isValidUrl(data.fiverrProfileUrl, 240)) &&
+        (!('fiverrPortfolioUrl' in data) || isValidUrl(data.fiverrPortfolioUrl, 240)) &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidServiceTrack(data) {
+      return data.keys().hasAll([
+          'index', 'title', 'description', 'deliverables',
+          'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'index', 'title', 'subtitle', 'description', 'standards',
+          'deliverables', 'routePath', 'anchorId', 'visible', 'sortOrder',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        isNonEmptyStr(data.index, 10) &&
+        isNonEmptyStr(data.title, 120) &&
+        isOptStr(data, 'subtitle', 180) &&
+        isNonEmptyStr(data.description, 1000) &&
+        isOptStr(data, 'standards', 240) &&
+        isValidStringArray(data.deliverables, 12) &&
+        isOptStr(data, 'routePath', 120) &&
+        isOptStr(data, 'anchorId', 80) &&
+        data.visible is bool &&
+        data.sortOrder is number &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidCarePlan(data) {
+      return data.keys().hasAll([
+          'name', 'pricingLabel', 'summary', 'highlights',
+          'highlighted', 'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'audience', 'pricingLabel', 'summary', 'highlights',
+          'highlighted', 'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        isNonEmptyStr(data.name, 80) &&
+        isOptStr(data, 'audience', 180) &&
+        isNonEmptyStr(data.pricingLabel, 80) &&
+        isNonEmptyStr(data.summary, 600) &&
+        isValidStringArray(data.highlights, 12) &&
+        data.highlighted is bool &&
+        data.visible is bool &&
+        data.sortOrder is number &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidFaqItem(data) {
+      return data.keys().hasAll([
+          'question', 'answer', 'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'question', 'answer', 'category', 'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.question is string && data.question.size() >= 3 && data.question.size() <= 260 &&
+        data.answer is string && data.answer.size() >= 3 && data.answer.size() <= 1600 &&
+        isOptStr(data, 'category', 60) &&
+        data.visible is bool &&
+        data.sortOrder is number &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidPortfolioItem(data) {
+      return data.keys().hasAll([
+          'eyebrow', 'scope', 'title', 'summary', 'serviceTracks',
+          'externalUrl', 'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'eyebrow', 'scope', 'title', 'summary', 'serviceTracks',
+          'externalLabel', 'externalUrl', 'imageUrl', 'imageAlt',
+          'visible', 'sortOrder', 'updatedAt', 'updatedBy'
+        ]) &&
+        isNonEmptyStr(data.eyebrow, 80) &&
+        isNonEmptyStr(data.scope, 120) &&
+        isNonEmptyStr(data.title, 140) &&
+        isNonEmptyStr(data.summary, 800) &&
+        isValidStringArray(data.serviceTracks, 10) &&
+        isOptStr(data, 'externalLabel', 80) &&
+        isValidUrl(data.externalUrl, 300) &&
+        (!('imageUrl' in data) || isValidUrl(data.imageUrl, 300)) &&
+        isOptStr(data, 'imageAlt', 240) &&
+        data.visible is bool &&
+        data.sortOrder is number &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidClientLead(data) {
+      return data.keys().hasAll([
+          'clientName', 'clientEmail', 'status', 'createdAt', 'updatedAt', 'ownerUid'
+        ]) &&
+        data.keys().hasOnly([
+          'clientName', 'clientEmail', 'company', 'serviceInterest', 'budgetGbp',
+          'status', 'notes', 'createdAt', 'updatedAt', 'ownerUid'
+        ]) &&
+        isNonEmptyStr(data.clientName, 120) &&
+        isValidEmail(data.clientEmail, 160) &&
+        isOptStr(data, 'company', 140) &&
+        isOptStr(data, 'serviceInterest', 120) &&
+        isOptStr(data, 'budgetGbp', 60) &&
+        data.status in ['new', 'qualified', 'proposal', 'won', 'archived'] &&
+        isOptStr(data, 'notes', 2000) &&
+        isNonEmptyStr(data.createdAt, 40) &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.ownerUid is string &&
+        data.ownerUid == request.auth.uid;
+    }
+
+    function isValidCareBotConfig(data) {
+      return data.keys().hasAll([
+          'enabled', 'launcherLabel', 'launcherSubLabel', 'welcomeMessage',
+          'quickPrompts', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'enabled', 'launcherLabel', 'launcherSubLabel', 'welcomeMessage',
+          'quickPrompts', 'customNotes', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.enabled is bool &&
+        isNonEmptyStr(data.launcherLabel, 40) &&
+        isNonEmptyStr(data.launcherSubLabel, 40) &&
+        isNonEmptyStr(data.welcomeMessage, 800) &&
+        isValidStringArray(data.quickPrompts, 8) &&
+        isOptStr(data, 'customNotes', 3000) &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'addedAt', 'addedBy']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'addedAt', 'addedBy']) &&
+        isValidEmail(data.email, 160) &&
+        isOptStr(data, 'displayName', 120) &&
+        data.role in ['admin', 'editor'] &&
+        isNonEmptyStr(data.addedAt, 40) &&
+        data.addedBy is string &&
+        data.addedBy == request.auth.uid;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'entity', 'summary', 'actorUid', 'actorEmail', 'createdAt']) &&
+        data.keys().hasOnly(['action', 'entity', 'summary', 'actorUid', 'actorEmail', 'createdAt']) &&
+        isNonEmptyStr(data.action, 80) &&
+        isNonEmptyStr(data.entity, 80) &&
+        isNonEmptyStr(data.summary, 300) &&
+        data.actorUid is string &&
+        data.actorUid == request.auth.uid &&
+        isValidEmail(data.actorEmail, 160) &&
+        isNonEmptyStr(data.createdAt, 40);
+    }
+
+    // ===============================================================
+    // Public CMS Content Collections (Public Read, Admin/Editor Write)
+    // ===============================================================
+
+    match /siteSettings/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'brand' && isAdmin() && isValidSiteSettings(request.resource.data);
+      allow update: if isValidId(docId) && docId == 'brand' && isAdmin() && isValidSiteSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId) && isEditor() && isValidServiceTrack(request.resource.data);
+      allow update: if isValidId(serviceId) && isEditor() && isValidServiceTrack(request.resource.data);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    match /carePlans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create: if isValidId(planId) && isEditor() && isValidCarePlan(request.resource.data);
+      allow update: if isValidId(planId) && isEditor() && isValidCarePlan(request.resource.data);
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId);
+      allow list: if true;
+      allow create: if isValidId(faqId) && isEditor() && isValidFaqItem(request.resource.data);
+      allow update: if isValidId(faqId) && isEditor() && isValidFaqItem(request.resource.data);
+      allow delete: if isValidId(faqId) && isAdmin();
+    }
+
+    match /portfolio/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isValidId(itemId) && isEditor() && isValidPortfolioItem(request.resource.data);
+      allow update: if isValidId(itemId) && isEditor() && isValidPortfolioItem(request.resource.data);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    match /carebotConfig/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'uk' && isAdmin() && isValidCareBotConfig(request.resource.data);
+      allow update: if isValidId(docId) && docId == 'uk' && isAdmin() && isValidCareBotConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Private Admin Collections (Strict PII Isolation & RBAC)
+    // ===============================================================
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isAdmin() && isValidClientLead(request.resource.data);
+      allow update: if isValidId(leadId) && isAdmin() &&
+        isValidClientLead(request.resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /adminUsers/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(request.resource.data);
+      allow update: if isValidId(uid) && isAdmin() &&
+        isValidAdminUser(request.resource.data) &&
+        request.resource.data.addedAt == resource.data.addedAt;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isEditor() && isValidAuditLog(request.resource.data);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Connection probe path (read denied intentionally, handled gracefully by testConnection)
+    match /test/{docId} {
+      allow read, write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

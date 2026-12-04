@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Home, Mail, RotateCcw } from 'lucide-react';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
@@ -11,7 +11,10 @@ import { ScrollProgressBar } from './components/MotionPrimitives';
 import { CareBotWidget } from './components/carebot/CareBotWidget';
 import { AgencyCursorEffect } from './components/ui/AgencyCursorEffect';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
+import { SiteContentProvider, useSiteContent } from './context/SiteContentContext';
 import { BRAND_INFO } from './data/homepageData';
+
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 import {
   cleanRawPathname,
   resolveRouteBundle,
@@ -30,12 +33,43 @@ const getPreferredScrollBehavior = (): ScrollBehavior =>
     : 'smooth';
 
 export default function App({ initialRoute }: AppProps) {
+  return (
+    <SiteContentProvider>
+      <AppShell initialRoute={initialRoute} />
+    </SiteContentProvider>
+  );
+}
+
+function AppShell({ initialRoute }: AppProps) {
+  const { brand, carebot } = useSiteContent();
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
   const [routeError, setRouteError] = useState<{ targetPath: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(
+    () => typeof window !== 'undefined' && window.location.hash === '#admin'
+  );
   const currentPath = routeState.path;
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const syncAdminHash = () => {
+      setAdminOpen(window.location.hash === '#admin');
+    };
+    window.addEventListener('hashchange', syncAdminHash);
+    return () => window.removeEventListener('hashchange', syncAdminHash);
+  }, []);
+
+  const closeAdmin = useCallback(() => {
+    setAdminOpen(false);
+    if (window.location.hash === '#admin') {
+      window.history.replaceState(
+        {},
+        '',
+        window.location.pathname + window.location.search
+      );
+    }
+  }, []);
 
   const flushPendingHashScroll = useCallback((instant = false) => {
     const hashId = pendingHashRef.current;
@@ -355,6 +389,33 @@ export default function App({ initialRoute }: AppProps) {
 
       <ScrollProgressBar />
 
+      {brand.announcementEnabled && brand.announcementText && (
+        <div className="bg-[#003b4f] text-white border-b border-white/10 px-4 py-2 text-center text-xs sm:text-sm">
+          {brand.announcementHref ? (
+            <a
+              href={brand.announcementHref}
+              onClick={(e) => {
+                if (brand.announcementHref.startsWith('/')) {
+                  e.preventDefault();
+                  navigateToPath(brand.announcementHref);
+                }
+              }}
+              target={brand.announcementHref.startsWith('https://') ? '_blank' : undefined}
+              rel={
+                brand.announcementHref.startsWith('https://')
+                  ? 'noopener noreferrer'
+                  : undefined
+              }
+              className="font-medium hover:text-[#00b2d4] underline underline-offset-4 transition-colors"
+            >
+              {brand.announcementText}
+            </a>
+          ) : (
+            <span className="font-medium">{brand.announcementText}</span>
+          )}
+        </div>
+      )}
+
       {/* Section 1: Header & Navigation */}
       <SiteHeader
         currentPath={routeError ? routeError.targetPath : currentPath}
@@ -390,15 +451,34 @@ export default function App({ initialRoute }: AppProps) {
         />
       </div>
 
-      <div
-        inert={mobileNavOpen || undefined}
-        aria-hidden={mobileNavOpen || undefined}
-      >
-        <CareBotWidget
-          currentPath={currentPath}
-          onNavigatePath={navigateToPath}
-        />
-      </div>
+      {carebot.enabled && (
+        <div
+          inert={mobileNavOpen || adminOpen || undefined}
+          aria-hidden={mobileNavOpen || adminOpen || undefined}
+        >
+          <CareBotWidget
+            currentPath={currentPath}
+            onNavigatePath={navigateToPath}
+          />
+        </div>
+      )}
+
+      {adminOpen && (
+        <RouteErrorBoundary
+          resetKey="wpc-admin-dashboard"
+          onNavigateHome={closeAdmin}
+        >
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
+                Loading WPCarePoint Admin...
+              </div>
+            }
+          >
+            <AdminDashboard onClose={closeAdmin} />
+          </Suspense>
+        </RouteErrorBoundary>
+      )}
 
       <AgencyCursorEffect />
     </div>

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { AuroraTextEffect } from '../home/AuroraTextEffect';
 import { HeroMascot3D } from '../home/HeroMascot3D';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -25,9 +26,11 @@ const HERO_CAPABILITIES = [
 ] as const;
 
 export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProps) {
+  const { brand } = useSiteContent();
   const [imgFailed, setImgFailed] = useState(false);
   const [archFailed, setArchFailed] = useState(false);
   const [workFailed, setWorkFailed] = useState(false);
+  const isDefaultHeadline = brand.heroHeadline === BRAND_INFO.heroHeadline;
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
@@ -51,7 +54,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             >
               <span aria-hidden="true" className="h-px w-6 bg-[#b9ccd6]" />
               <p className="text-xs font-mono font-semibold tracking-[0.12em] uppercase text-[#00749c]">
-                {BRAND_INFO.positioning}
+                {brand.positioning}
               </p>
             </div>
 
@@ -62,17 +65,23 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 lineHeight: 1.06,
               }}
             >
-              Websites, WooCommerce &amp; AI engineered for{' '}
-              <AuroraTextEffect
-                text="UK businesses."
-                blurAmount="sm"
-                durationSec={10}
-                colors={{
-                  first: '#003b4f',
-                  second: '#00749c',
-                  third: '#008cb5',
-                }}
-              />
+              {isDefaultHeadline ? (
+                <>
+                  Websites, WooCommerce &amp; AI engineered for{' '}
+                  <AuroraTextEffect
+                    text="UK businesses."
+                    blurAmount="sm"
+                    durationSec={10}
+                    colors={{
+                      first: '#003b4f',
+                      second: '#00749c',
+                      third: '#008cb5',
+                    }}
+                  />
+                </>
+              ) : (
+                brand.heroHeadline
+              )}
             </h1>
 
             <p
@@ -126,12 +135,12 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             >
               <span>Direct enquiries:</span>
               <a
-                href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                href={`mailto:${brand.email}?subject=${encodeURIComponent(
                   'Consultation & Project Scoping Enquiry'
                 )}`}
                 className="inline-flex items-center min-h-[44px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
               >
-                {BRAND_INFO.email}
+                {brand.email}
               </a>
             </p>
           </div>

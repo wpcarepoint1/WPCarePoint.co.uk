@@ -1,5 +1,5 @@
 import { ArrowUp, Mail, MapPin } from 'lucide-react';
-import { BRAND_INFO } from '../../data/homepageData';
+import { useSiteContent } from '../../context/SiteContentContext';
 import {
   FadeInUpOnScroll,
   StaggerItem,
@@ -16,6 +16,7 @@ const FOOTER_LINK_CLASS =
   'wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center hover:text-[#00b2d4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md';
 
 export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) {
+  const { brand } = useSiteContent();
   const reducedMotion = usePrefersReducedMotion();
 
   const handleAnchor = (hash: string) => {
@@ -59,12 +60,12 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                 WP
               </span>
               <span className="font-display text-xl font-semibold tracking-tight text-white">
-                {BRAND_INFO.name}
+                {brand.name}
               </span>
             </a>
 
             <p className="text-sm text-white/80 leading-relaxed max-w-sm">
-              {BRAND_INFO.positioning}. {BRAND_INFO.tagline}
+              {brand.positioning}. {brand.tagline}
             </p>
 
             <div className="pt-2 space-y-2 text-xs text-white/80">
@@ -73,18 +74,18 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   className="h-3.5 w-3.5 text-[#00b2d4] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <span>{BRAND_INFO.address}</span>
+                <span>{brand.address}</span>
               </p>
               <div className="flex flex-wrap items-center gap-2.5">
                 <a
-                  href={`mailto:${BRAND_INFO.email}`}
+                  href={`mailto:${brand.email}`}
                   className="wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center gap-2 text-[#00b2d4] hover:text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
                 >
                   <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{BRAND_INFO.email}</span>
+                  <span>{brand.email}</span>
                 </a>
                 <AnimatedCopyButton
-                  textToCopy={BRAND_INFO.email}
+                  textToCopy={brand.email}
                   label="Copy"
                   copiedLabel="Copied"
                   variant="subtleOnDark"
@@ -319,9 +320,17 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
         </FadeInUpOnScroll>
 
         <div className="pt-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-xs text-white/80">
-          <p>© {new Date().getFullYear()} WPCarePoint · wpcarepoint.co.uk</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p>© {new Date().getFullYear()} {brand.name} · wpcarepoint.co.uk</p>
+            <a
+              href="#admin"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] items-center text-white/70 hover:text-[#00b2d4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded"
+            >
+              Admin
+            </a>
+          </div>
           <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3.5 sm:gap-5">
-            <p>{BRAND_INFO.tagline}</p>
+            <p>{brand.tagline}</p>
             <button
               type="button"
               onClick={handleBackToTop}

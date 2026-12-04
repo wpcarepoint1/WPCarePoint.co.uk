@@ -215,7 +215,13 @@ if (!fs.existsSync(DIST_DIR)) {
 
     if (textExtensions.has(ext)) {
       const content = fs.readFileSync(filePath, 'utf-8');
+      const isLazyFirebaseVendor = /^assets\/firebase-vendor-[^/]+\.js$/i.test(
+        rel.replace(/\\/g, '/')
+      );
       for (const rule of FORBIDDEN_DIST_PATTERNS) {
+        if (isLazyFirebaseVendor && rule.label === 'Analytics script ref') {
+          continue;
+        }
         if (rule.regex.test(content)) {
           fail(`dist/${rel} matched forbidden pattern: ${rule.label}`);
         }

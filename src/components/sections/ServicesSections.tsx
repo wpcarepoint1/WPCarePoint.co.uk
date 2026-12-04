@@ -1,10 +1,7 @@
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { ArrowRight, Check, Wrench, Zap } from 'lucide-react';
-import {
-  BRAND_INFO,
-  CARE_PLAN_TIERS,
-  CORE_SERVICE_TRACKS,
-} from '../../data/homepageData';
+import { BRAND_INFO } from '../../data/homepageData';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
@@ -22,11 +19,15 @@ export function ServicesSections({
   onNavigatePath,
   onJumpToSection,
 }: ServicesSectionsProps) {
+  const { services: CORE_SERVICE_TRACKS, carePlans: CARE_PLAN_TIERS } = useSiteContent();
   const [activeTrackIndex, setActiveTrackIndex] = useState(0);
   const [careViewMode, setCareViewMode] = useState<'cards' | 'compare'>('cards');
 
   const activeTrack = CORE_SERVICE_TRACKS[activeTrackIndex] ?? CORE_SERVICE_TRACKS[0];
-  const seoAiSearchTrack = CORE_SERVICE_TRACKS[4];
+  const seoAiSearchTrack =
+    CORE_SERVICE_TRACKS.find((t) => t.id === 'seo-ai-search') ??
+    CORE_SERVICE_TRACKS[4] ??
+    CORE_SERVICE_TRACKS[0];
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {

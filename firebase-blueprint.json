@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global brand, hero, contact, announcement banner, and social proof settings for wpcarepoint.co.uk.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "positioning": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 120 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "channelNote": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "announcementHref": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "fiverrProfileUrl": { "type": "string", "format": "uri", "maxLength": 240 },
+        "fiverrPortfolioUrl": { "type": "string", "format": "uri", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["name", "heroHeadline", "tagline", "email", "address", "announcementEnabled", "updatedAt", "updatedBy"]
+    },
+    "ServiceTrack": {
+      "title": "ServiceTrack",
+      "description": "Core service track displayed across homepage and service listings.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "standards": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "deliverables": { "type": "array", "description": "Up to 12 deliverable bullets." },
+        "routePath": { "type": "string", "maxLength": 120 },
+        "anchorId": { "type": "string", "maxLength": 80 },
+        "visible": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["index", "title", "description", "deliverables", "visible", "sortOrder", "updatedAt", "updatedBy"]
+    },
+    "CarePlan": {
+      "title": "CarePlan",
+      "description": "WordPress website care plan tier.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "audience": { "type": "string", "minLength": 0, "maxLength": 180 },
+        "pricingLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "highlights": { "type": "array", "description": "Up to 12 plan highlights." },
+        "highlighted": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["name", "pricingLabel", "summary", "highlights", "highlighted", "visible", "sortOrder", "updatedAt", "updatedBy"]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Frequently asked question displayed on the homepage and FAQ sections.",
+      "type": "object",
+      "properties": {
+        "question": { "type": "string", "minLength": 3, "maxLength": 260 },
+        "answer": { "type": "string", "minLength": 3, "maxLength": 1600 },
+        "category": { "type": "string", "maxLength": 60 },
+        "visible": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["question", "answer", "visible", "sortOrder", "updatedAt", "updatedBy"]
+    },
+    "PortfolioItem": {
+      "title": "PortfolioItem",
+      "description": "Portfolio or verified Fiverr proof card.",
+      "type": "object",
+      "properties": {
+        "eyebrow": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "scope": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "serviceTracks": { "type": "array", "description": "Up to 10 service tags." },
+        "externalLabel": { "type": "string", "maxLength": 80 },
+        "externalUrl": { "type": "string", "format": "uri", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "visible": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["eyebrow", "scope", "title", "summary", "serviceTracks", "externalUrl", "visible", "sortOrder", "updatedAt", "updatedBy"]
+    },
+    "ClientLead": {
+      "title": "ClientLead",
+      "description": "Private UK client enquiry and project pipeline record (admin-only PII).",
+      "type": "object",
+      "properties": {
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "clientEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 140 },
+        "serviceInterest": { "type": "string", "maxLength": 120 },
+        "budgetGbp": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["new", "qualified", "proposal", "won", "archived"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["clientName", "clientEmail", "status", "createdAt", "updatedAt", "ownerUid"]
+    },
+    "CareBotConfig": {
+      "title": "CareBotConfig",
+      "description": "UK CareBot AI launcher labels, welcome message, and quick prompts.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "launcherLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "launcherSubLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "welcomeMessage": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "quickPrompts": { "type": "array", "description": "Up to 8 suggested quick prompts." },
+        "customNotes": { "type": "string", "maxLength": 3000 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["enabled", "launcherLabel", "launcherSubLabel", "welcomeMessage", "quickPrompts", "updatedAt", "updatedBy"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorised administrator or editor record (RBAC).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "editor"] },
+        "addedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["email", "role", "addedAt", "addedBy"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative activity audit trail.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "entity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": ["action", "entity", "summary", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{docId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public brand settings (docId: brand). Public read, admin write."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceTrack" },
+      "description": "Managed core service tracks. Public read, admin write."
+    },
+    "/carePlans/{planId}": {
+      "schema": { "$ref": "#/entities/CarePlan" },
+      "description": "Managed WordPress Care Plan tiers. Public read, admin write."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FaqItem" },
+      "description": "Managed FAQ entries. Public read, admin write."
+    },
+    "/portfolio/{itemId}": {
+      "schema": { "$ref": "#/entities/PortfolioItem" },
+      "description": "Managed portfolio showcase items. Public read, admin write."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/ClientLead" },
+      "description": "Private UK client enquiry records. Strictly admin read/write."
+    },
+    "/carebotConfig/{docId}": {
+      "schema": { "$ref": "#/entities/CareBotConfig" },
+      "description": "UK CareBot AI settings (docId: uk). Public read, admin write."
+    },
+    "/adminUsers/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin/editor RBAC roster. Strictly admin managed; users may read own doc."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin change log. Admin read/create only."
+    }
+  }
+}

@@ -1,0 +1,283 @@
+export type AdminRole = 'admin' | 'editor';
+export type LeadStatus = 'new' | 'qualified' | 'proposal' | 'won' | 'archived';
+
+export const LEAD_STATUSES: readonly LeadStatus[] = [
+  'new',
+  'qualified',
+  'proposal',
+  'won',
+  'archived',
+] as const;
+
+export const LEAD_STATUS_META: Record<
+  LeadStatus,
+  { label: string; badgeClass: string }
+> = {
+  new: {
+    label: 'New',
+    badgeClass: 'bg-[#e6f5fa] text-[#005f80] border-[#b4dfee]',
+  },
+  qualified: {
+    label: 'Qualified',
+    badgeClass: 'bg-[#e8f0fe] text-[#1a4b99] border-[#bdd2fb]',
+  },
+  proposal: {
+    label: 'Proposal',
+    badgeClass: 'bg-[#fef6e4] text-[#8a5300] border-[#f6dc9c]',
+  },
+  won: {
+    label: 'Won',
+    badgeClass: 'bg-[#e7f7ef] text-[#0d653b] border-[#b3e4cc]',
+  },
+  archived: {
+    label: 'Archived',
+    badgeClass: 'bg-[#f1f4f6] text-[#57626c] border-[#d5dfe5]',
+  },
+};
+
+export interface SiteSettingsDoc {
+  name: string;
+  positioning: string;
+  heroHeadline: string;
+  tagline: string;
+  email: string;
+  address: string;
+  channelNote: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  announcementHref: string;
+  fiverrProfileUrl: string;
+  fiverrPortfolioUrl: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface ServiceTrackDoc {
+  id: string;
+  index: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  standards: string;
+  deliverables: string[];
+  routePath: string;
+  anchorId: string;
+  visible: boolean;
+  sortOrder: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface CarePlanDoc {
+  id: string;
+  name: string;
+  audience: string;
+  pricingLabel: string;
+  summary: string;
+  highlights: string[];
+  highlighted: boolean;
+  visible: boolean;
+  sortOrder: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface FaqItemDoc {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+  visible: boolean;
+  sortOrder: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface PortfolioItemDoc {
+  id: string;
+  eyebrow: string;
+  scope: string;
+  title: string;
+  summary: string;
+  serviceTracks: string[];
+  externalLabel: string;
+  externalUrl: string;
+  imageUrl: string;
+  imageAlt: string;
+  visible: boolean;
+  sortOrder: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface ClientLeadDoc {
+  id: string;
+  clientName: string;
+  clientEmail: string;
+  company: string;
+  serviceInterest: string;
+  budgetGbp: string;
+  status: LeadStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+  ownerUid: string;
+}
+
+export interface CareBotConfigDoc {
+  enabled: boolean;
+  launcherLabel: string;
+  launcherSubLabel: string;
+  welcomeMessage: string;
+  quickPrompts: string[];
+  customNotes: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface AdminUserDoc {
+  id: string; // Firebase Auth UID
+  email: string;
+  displayName: string;
+  role: AdminRole;
+  addedAt: string;
+  addedBy: string;
+}
+
+export interface AuditLogDoc {
+  id: string;
+  action: string;
+  entity: string;
+  summary: string;
+  actorUid: string;
+  actorEmail: string;
+  createdAt: string;
+}
+
+export const BLUEPRINT_LIMITS = {
+  siteSettings: {
+    name: 80,
+    positioning: 160,
+    heroHeadline: 180,
+    tagline: 200,
+    email: 120,
+    address: 240,
+    channelNote: 240,
+    announcementText: 200,
+    announcementHref: 200,
+    fiverrProfileUrl: 240,
+    fiverrPortfolioUrl: 240,
+  },
+  service: {
+    index: 10,
+    title: 120,
+    subtitle: 180,
+    description: 1000,
+    standards: 240,
+    maxDeliverables: 12,
+    routePath: 120,
+    anchorId: 80,
+  },
+  carePlan: {
+    name: 80,
+    audience: 180,
+    pricingLabel: 80,
+    summary: 600,
+    maxHighlights: 12,
+  },
+  faq: {
+    question: 260,
+    answer: 1600,
+    category: 60,
+  },
+  portfolio: {
+    eyebrow: 80,
+    scope: 120,
+    title: 140,
+    summary: 800,
+    maxTracks: 10,
+    externalLabel: 80,
+    externalUrl: 300,
+    imageUrl: 300,
+    imageAlt: 240,
+  },
+  lead: {
+    clientName: 120,
+    clientEmail: 160,
+    company: 140,
+    serviceInterest: 120,
+    budgetGbp: 60,
+    notes: 2000,
+  },
+  carebot: {
+    launcherLabel: 40,
+    launcherSubLabel: 40,
+    welcomeMessage: 800,
+    maxPrompts: 8,
+    customNotes: 3000,
+  },
+  adminUser: {
+    email: 160,
+    displayName: 120,
+  },
+  audit: {
+    action: 80,
+    entity: 80,
+    summary: 300,
+  },
+} as const;
+
+export function trimTo(value: string, max: number): string {
+  return value.trim().slice(0, max);
+}
+
+export function cleanStringList(
+  items: string[],
+  maxItems: number,
+  maxItemLen = 180
+): string[] {
+  return items
+    .map((s) => s.trim().slice(0, maxItemLen))
+    .filter((s) => s.length > 0)
+    .slice(0, maxItems);
+}
+
+export function isValidEmail(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed.length >= 5 &&
+    trimmed.length <= 160 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
+  );
+}
+
+export function isSafeHttpUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function isSafeRelativeOrHttpUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/') || trimmed.startsWith('#') || trimmed.startsWith('mailto:')) {
+    return !trimmed.startsWith('//');
+  }
+  return isSafeHttpUrl(trimmed);
+}
+
+export function slugifyDocId(input: string, fallbackPrefix = 'item'): string {
+  const cleaned = input
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  if (cleaned.length >= 2) return cleaned;
+  return `${fallbackPrefix}-${Date.now().toString(36)}`;
+}
