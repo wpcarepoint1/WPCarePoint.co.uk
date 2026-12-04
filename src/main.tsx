@@ -68,20 +68,45 @@ function renderBootstrapFallback(rootEl: HTMLElement) {
   rootEl.append(section);
 }
 
+const CHUNK_RELOAD_KEY = 'wpc_chunk_reload_once';
+
 async function bootstrap() {
   const rootEl = document.getElementById('root');
   if (!rootEl) {
     return;
   }
 
+  const handleBootstrapPreloadError = (event: Event) => {
+    event.preventDefault();
+    try {
+      if (!window.sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+        window.sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsing modes
+    }
+    renderBootstrapFallback(rootEl);
+  };
+
+  window.addEventListener('vite:preloadError', handleBootstrapPreloadError);
+
   try {
     const initialRoute = await resolveRouteBundle(window.location.pathname);
+    window.removeEventListener('vite:preloadError', handleBootstrapPreloadError);
+    try {
+      window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
     createRoot(rootEl).render(
       <RouteErrorBoundary>
         <App initialRoute={initialRoute} />
       </RouteErrorBoundary>
     );
   } catch {
+    window.removeEventListener('vite:preloadError', handleBootstrapPreloadError);
     renderBootstrapFallback(rootEl);
   }
 }
