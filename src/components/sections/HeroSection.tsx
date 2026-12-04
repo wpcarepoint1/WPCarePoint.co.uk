@@ -122,14 +122,14 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
             <p
               style={{ '--wpc-hero-delay': '180ms' } as CSSProperties}
-              className="wpc-hero-stagger mt-5 text-sm text-[#57626c]"
+              className="wpc-hero-stagger mt-3 text-sm text-[#57626c] flex flex-wrap items-center gap-x-1.5"
             >
-              Direct enquiries:{' '}
+              <span>Direct enquiries:</span>
               <a
                 href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
                   'Consultation & Project Scoping Enquiry'
                 )}`}
-                className="font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                className="inline-flex items-center min-h-[44px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
               >
                 {BRAND_INFO.email}
               </a>
@@ -196,9 +196,8 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     alt={BRAND_INFO.heroImageAlt}
                     width={1376}
                     height={768}
-                    loading="eager"
+                    loading="lazy"
                     decoding="async"
-                    fetchPriority="high"
                     onError={() => setImgFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                   />

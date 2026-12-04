@@ -28,7 +28,7 @@ export function CareBotLauncher({
         onFocus={onPrefetchChat}
         aria-label={ariaLabel}
         aria-expanded={open && !minimised}
-        aria-controls="carebot-dialog"
+        aria-controls={open && !minimised ? 'carebot-dialog' : undefined}
         className="pointer-events-auto group relative inline-flex items-center gap-2.5 rounded-full border border-[#4dd4ee]/40 bg-gradient-to-br from-[#004c66] via-[#003b4f] to-[#002633] text-white p-1 pr-2 shadow-[0_12px_28px_-8px_rgba(0,42,58,0.52),inset_0_1px_0_rgba(255,255,255,0.2)] hover:border-[#7fe8fa]/85 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-10px_rgba(0,116,156,0.52),inset_0_1px_0_rgba(255,255,255,0.3)] active:translate-y-0 active:scale-[0.985] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] focus-visible:ring-offset-2"
       >
         <CareBotMascotMini

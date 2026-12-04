@@ -921,7 +921,9 @@ function injectFontPreloads(html: string, fontHrefs: string[]): string {
 }
 
 function injectModulePreloads(html: string, hrefs: string[]): string {
-  const unique = [...new Set(hrefs.filter(Boolean))];
+  const unique = [...new Set(hrefs.filter(Boolean))].filter(
+    (href) => !html.includes(`href="/${href}"`)
+  );
   if (unique.length === 0) return html;
   const tags = unique
     .map((href) => `    <link rel="modulepreload" crossorigin href="/${href}" />`)
@@ -1024,20 +1026,15 @@ export default defineConfig(({command}) => {
             chunkByName.get('ui-shared') || '',
           ];
 
-          // 1. Pre-render semantic HTML inside dist/index.html (with homepage-only responsive WebP hero + route chunk preloads)
+          // 1. Pre-render semantic HTML inside dist/index.html (with homepage route chunk preloads; Tier 2 studio photo is lazy-loaded below the fold)
           const homePreloaded = injectModulePreloads(rawTemplate, [
             ...sharedPreloads,
             chunkByName.get('HomePageView') || '',
           ]);
-          const homeHtml = homePreloaded
-            .replace(
-              '</head>',
-              `${buildWebpPreloadTag('/src/assets/images/hero_wp_studio_1795994143557.jpg', '(max-width: 1024px) 100vw, 58vw', 1376)}\n  </head>`
-            )
-            .replace(
-              '<div id="root"></div>',
-              `<div id="root">${buildHomePrerenderBody()}</div>`
-            );
+          const homeHtml = homePreloaded.replace(
+            '<div id="root"></div>',
+            `<div id="root">${buildHomePrerenderBody()}</div>`
+          );
           fs.writeFileSync(indexHtmlPath, homeHtml, 'utf-8');
 
           // 2. Emit dedicated HTTP-200 static HTML for all 10 /services/* pages

@@ -556,7 +556,7 @@ export function SiteHeader({
           <div
             id="mobile-navigation-drawer"
             hidden={!mobileOpen}
-            aria-hidden={!mobileOpen}
+            inert={!mobileOpen}
             className="wpc-drawer-panel lg:hidden absolute inset-x-0 top-full mt-2 z-50 rounded-2xl bg-white/98 backdrop-blur-xl border border-[#dde6eb] shadow-[0_24px_54px_-18px_rgba(0,59,79,0.28)] px-4 sm:px-5 py-4 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain space-y-3"
           >
             <nav aria-label="Mobile Navigation" className="space-y-1.5">
