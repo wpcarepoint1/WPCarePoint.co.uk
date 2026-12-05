@@ -3,8 +3,10 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
+  getRedirectResult,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -137,10 +139,25 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
   useEffect(() => {
     void testFirestoreConnection();
+    void getRedirectResult(auth).catch((err: unknown) => {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Google Sign-In is not enabled for ${window.location.hostname}. Add this exact domain in Firebase Authentication > Settings > Authorized domains.`
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError('Google Sign-In is disabled in Firebase Authentication. Enable the Google provider and save the change.');
+      } else {
+        setAuthError(
+          err instanceof Error ? err.message : 'Google redirect sign-in could not be completed. Please try again.'
+        );
+      }
+      setSigningIn(false);
+    });
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
-      setAuthError(null);
       if (nextUser) {
+        setAuthError(null);
         const resolved = await resolveAdminAccess(nextUser);
         setAccess(resolved);
       } else {
@@ -189,7 +206,15 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user') {
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/web-storage-unsupported' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        setAuthNotice('Your browser blocked the sign-in popup. Switching to the secure Google redirect sign-in...');
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      } else if (code === 'auth/popup-closed-by-user') {
         setAuthError('Sign-in popup was closed before completing.');
       } else if (code === 'auth/unauthorized-domain') {
         setAuthError(
