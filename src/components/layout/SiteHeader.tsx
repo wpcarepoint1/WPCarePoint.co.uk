@@ -18,6 +18,7 @@ interface SiteHeaderProps {
   onNavigatePath?: (path: string) => void;
   hasLocalContact?: boolean;
   onMobileMenuOpenChange?: (open: boolean) => void;
+  inert?: boolean;
 }
 
 function isSameRoute(currentPath: string, targetPath?: string): boolean {
@@ -51,6 +52,7 @@ export function SiteHeader({
   onNavigatePath,
   hasLocalContact = false,
   onMobileMenuOpenChange,
+  inert = false,
 }: SiteHeaderProps) {
   const [servicesOpen, setServicesOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -271,7 +273,11 @@ export function SiteHeader({
         />
       )}
 
-      <header className="sticky top-0 z-40 pt-3 px-4 sm:px-6 pointer-events-none">
+      <header
+        className="sticky top-0 z-40 pt-3 px-4 sm:px-6 pointer-events-none"
+        inert={inert || undefined}
+        aria-hidden={inert || undefined}
+      >
         <div
           ref={headerContainerRef}
           data-scrolled={scrolled ? 'true' : 'false'}

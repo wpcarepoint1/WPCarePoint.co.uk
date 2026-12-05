@@ -1,21 +1,28 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  confirmPasswordReset,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  verifyPasswordResetCode,
   type User,
 } from 'firebase/auth';
 import {
+  AlertCircle,
+  ArrowLeft,
   Bot,
   Briefcase,
   CheckCircle2,
   ClipboardList,
+  Eye,
+  EyeOff,
   Globe,
   HelpCircle,
   Inbox,
+  KeyRound,
   Layers,
   LayoutDashboard,
   Loader2,
@@ -28,6 +35,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {
+  getInvalidResetLinkMessage,
+  isValidAdminEmail,
+  mapFirebaseAuthError,
+  scrubAuthActionParamsFromUrl,
+  validateNewPassword,
+  type ParsedResetAction,
+  type SafeAuthError,
+} from '../../lib/adminAuthUtils';
 import { useSiteContent } from '../../context/SiteContentContext';
 import {
   auth,
@@ -84,8 +100,19 @@ type TabId =
   | 'team'
   | 'audit';
 
+type AuthActionState = 'idle' | 'google' | 'email' | 'reset-request';
+type ResetFlowStage =
+  | 'idle'
+  | 'verifying'
+  | 'ready'
+  | 'submitting'
+  | 'success'
+  | 'error';
+
 interface AdminDashboardProps {
   onClose: () => void;
+  initialResetAction?: ParsedResetAction;
+  onResetActionHandled?: () => void;
 }
 
 const EMPTY_SNAPSHOT: AdminWorkspaceSnapshot = {
@@ -100,12 +127,17 @@ const EMPTY_SNAPSHOT: AdminWorkspaceSnapshot = {
   auditLogs: [],
 };
 
-export default function AdminDashboard({ onClose }: AdminDashboardProps) {
+export default function AdminDashboard({
+  onClose,
+  initialResetAction,
+  onResetActionHandled,
+}: AdminDashboardProps) {
   const siteContent = useSiteContent();
   const [authReady, setAuthReady] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [access, setAccess] = useState<ResolvedAdminAccess | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
+  const [authAction, setAuthAction] = useState<AuthActionState>('idle');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authHelpLink, setAuthHelpLink] = useState<{
@@ -114,11 +146,54 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   } | null>(null);
   const [emailInput, setEmailInput] = useState(PRIMARY_ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [verifying, setVerifying] = useState(false);
+
+  // Secure Password Reset Completion state (never persisted to storage or logged)
+  const [resetStage, setResetStage] = useState<ResetFlowStage>('idle');
+  const [activeOobCode, setActiveOobCode] = useState<string | null>(null);
+  const [resetEmail, setResetEmail] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetHelpLink, setResetHelpLink] = useState<{
+    href: string;
+    label: string;
+  } | null>(null);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [resetAttemptedSubmit, setResetAttemptedSubmit] = useState(false);
+
+  const authSeqRef = useRef(0);
+  const resetVerifySeqRef = useRef(0);
+  const lastHandledResetKeyRef = useRef<string | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+
+  const signingIn = authAction !== 'idle';
 
   const firebaseProjectId = getFirebaseProjectMeta().projectId;
   const providersConsoleUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/providers`;
   const domainsConsoleUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`;
+
+  const applySafeAuthError = useCallback(
+    (mapped: SafeAuthError) => {
+      setAuthError(mapped.message);
+      if (mapped.helpType === 'providers') {
+        setAuthHelpLink({
+          href: providersConsoleUrl,
+          label: 'Open Sign-in method in Firebase Console →',
+        });
+      } else if (mapped.helpType === 'domains') {
+        setAuthHelpLink({
+          href: domainsConsoleUrl,
+          label: 'Open Authorized domains in Firebase Console →',
+        });
+      } else {
+        setAuthHelpLink(null);
+      }
+    },
+    [providersConsoleUrl, domainsConsoleUrl]
+  );
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -138,19 +213,102 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   useEffect(() => {
     void testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
+      const seq = ++authSeqRef.current;
       setAuthError(null);
       if (nextUser) {
-        const resolved = await resolveAdminAccess(nextUser);
-        setAccess(resolved);
+        setCheckingAccess(true);
+        setUser(nextUser);
+        try {
+          const resolved = await resolveAdminAccess(nextUser);
+          if (seq !== authSeqRef.current) return;
+          setAccess(resolved);
+        } catch {
+          if (seq !== authSeqRef.current) return;
+          setAccess({ allowed: false, role: null, isPrimaryOwner: false });
+        } finally {
+          if (seq === authSeqRef.current) {
+            setCheckingAccess(false);
+            setAuthReady(true);
+          }
+        }
       } else {
+        setUser(null);
         setAccess(null);
         setSnapshot(EMPTY_SNAPSHOT);
+        setCheckingAccess(false);
+        setAuthReady(true);
       }
-      setAuthReady(true);
     });
-    return () => unsub();
+    return () => {
+      authSeqRef.current += 1;
+      unsub();
+    };
   }, []);
+
+  // Process incoming Firebase password reset link (`mode=resetPassword&oobCode=...`)
+  useEffect(() => {
+    if (!initialResetAction || initialResetAction.kind === 'none') {
+      return;
+    }
+
+    // Compare exact code/reason in ephemeral ref (never logged or rendered)
+    // to prevent 4-char prefix collisions between distinct Firebase reset links.
+    const actionKey =
+      initialResetAction.kind === 'resetPassword'
+        ? `reset:${initialResetAction.oobCode}`
+        : `invalid:${initialResetAction.reason}`;
+
+    if (lastHandledResetKeyRef.current === actionKey) {
+      return;
+    }
+    lastHandledResetKeyRef.current = actionKey;
+
+    // Immediately scrub sensitive query params (`oobCode`, `apiKey`, `mode`) from URL bar
+    scrubAuthActionParamsFromUrl(true);
+
+    if (initialResetAction.kind === 'invalid') {
+      setActiveOobCode(null);
+      setResetEmail(null);
+      setResetHelpLink(null);
+      setResetError(getInvalidResetLinkMessage(initialResetAction.reason));
+      setResetStage('error');
+      return;
+    }
+
+    const codeToVerify = initialResetAction.oobCode;
+    const seq = ++resetVerifySeqRef.current;
+    setResetStage('verifying');
+    setResetError(null);
+    setResetHelpLink(null);
+    setResetEmail(null);
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
+    setResetAttemptedSubmit(false);
+    setActiveOobCode(codeToVerify);
+
+    void verifyPasswordResetCode(auth, codeToVerify)
+      .then((verifiedEmail) => {
+        if (resetVerifySeqRef.current !== seq) return;
+        setResetEmail(verifiedEmail);
+        setEmailInput(verifiedEmail);
+        setResetStage('ready');
+      })
+      .catch((err) => {
+        if (resetVerifySeqRef.current !== seq) return;
+        const mapped = mapFirebaseAuthError(err, 'reset-verify');
+        setActiveOobCode(null);
+        setResetError(mapped.message);
+        setResetHelpLink(
+          mapped.helpType === 'providers'
+            ? {
+                href: providersConsoleUrl,
+                label: 'Open Sign-in method in Firebase Console →',
+              }
+            : null
+        );
+        setResetStage('error');
+      });
+  }, [initialResetAction, providersConsoleUrl]);
 
   const refreshWorkspace = useCallback(async () => {
     if (!access?.allowed || !access.role) return;
@@ -181,119 +339,186 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   }, [access?.allowed, access?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleGoogleSignIn = async () => {
-    setSigningIn(true);
+    setAuthAction('google');
     setAuthError(null);
     setAuthNotice(null);
     setAuthHelpLink(null);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user') {
-        setAuthError('Sign-in popup was closed before completing.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          `Add "${window.location.hostname}" under Firebase Authorized domains once to enable Google Sign-In on this domain (or use Email & Password below).`
-        );
-        setAuthHelpLink({
-          href: domainsConsoleUrl,
-          label: 'Open Authorized Domains in Firebase Console →',
-        });
-      } else {
-        setAuthError(
-          err instanceof Error ? err.message : 'Google Sign-In failed. Please try again.'
-        );
-      }
+      applySafeAuthError(
+        mapFirebaseAuthError(err, 'google', window.location.hostname)
+      );
     } finally {
-      setSigningIn(false);
+      setAuthAction('idle');
     }
   };
 
   const handleEmailAuth = async (e: FormEvent) => {
     e.preventDefault();
     const cleanEmail = emailInput.trim();
-    if (!cleanEmail || !passwordInput) {
-      setAuthError('Please enter both your email address and password.');
+    if (!isValidAdminEmail(cleanEmail)) {
+      setAuthError('Please enter a valid administrator email address.');
+      setAuthHelpLink(null);
       return;
     }
-    setSigningIn(true);
+    if (!passwordInput) {
+      setAuthError('Please enter your password.');
+      setAuthHelpLink(null);
+      return;
+    }
+    setAuthAction('email');
     setAuthError(null);
     setAuthNotice(null);
     setAuthHelpLink(null);
     try {
       await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       setPasswordInput('');
+      setShowLoginPassword(false);
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      const msg = err instanceof Error ? err.message : '';
-      if (
-        code === 'auth/operation-not-allowed' ||
-        code === 'auth/admin-restricted-operation' ||
-        msg.includes('PASSWORD_LOGIN_DISABLED')
-      ) {
-        setAuthError(
-          'Email/Password login is currently turned OFF in your Firebase project. Click below to enable Email/Password (then click Save), or use "Continue with Google" above.'
-        );
-        setAuthHelpLink({
-          href: providersConsoleUrl,
-          label: 'Enable Email/Password in Firebase Console →',
-        });
-      } else if (
-        code === 'auth/invalid-credential' ||
-        code === 'auth/wrong-password' ||
-        code === 'auth/user-not-found'
-      ) {
-        setAuthError(
-          'Invalid email or password. New account registration is disabled—only authorised accounts created by the owner can sign in.'
-        );
-      } else if (code === 'auth/too-many-requests') {
-        setAuthError('Too many attempts. Please wait a minute and try again.');
-      } else {
-        setAuthError(msg || 'Sign-in failed. Please try again.');
-      }
+      applySafeAuthError(mapFirebaseAuthError(err, 'email'));
     } finally {
-      setSigningIn(false);
+      setAuthAction('idle');
     }
   };
 
   const handlePasswordReset = async () => {
     const cleanEmail = emailInput.trim();
-    if (!cleanEmail) {
-      setAuthError('Enter your email address first to receive a password reset link.');
+    if (!isValidAdminEmail(cleanEmail)) {
+      setAuthError(
+        'Enter a valid administrator email address first to receive a password reset link.'
+      );
+      setAuthHelpLink(null);
       return;
     }
-    setSigningIn(true);
+    setAuthAction('reset-request');
     setAuthError(null);
     setAuthNotice(null);
     setAuthHelpLink(null);
     try {
-      await sendPasswordResetEmail(auth, cleanEmail);
+      const continueUrl = `${window.location.origin}/#admin`;
+      try {
+        await sendPasswordResetEmail(auth, cleanEmail, { url: continueUrl });
+      } catch (innerErr) {
+        const innerCode =
+          typeof innerErr === 'object' && innerErr !== null && 'code' in innerErr
+            ? String((innerErr as { code?: unknown }).code ?? '')
+            : '';
+        // If current preview/custom domain is not yet in Firebase Authorized Domains,
+        // retry using Firebase's default action URL so the request still completes safely.
+        if (
+          innerCode === 'auth/unauthorized-continue-uri' ||
+          innerCode === 'auth/invalid-continue-uri'
+        ) {
+          await sendPasswordResetEmail(auth, cleanEmail);
+        } else {
+          throw innerErr;
+        }
+      }
       setAuthNotice(
-        `Reset request sent for ${cleanEmail}. Note: an email only arrives if Email/Password is enabled in Firebase AND an account exists for this email (check spam, or enable Email/Password first).`
+        `If an authorised account exists for ${cleanEmail} and Email/Password sign-in is enabled in Firebase, a password reset link has been dispatched. Check your inbox and spam folder.`
       );
       setAuthHelpLink({
         href: providersConsoleUrl,
         label: 'Check Email/Password setting in Firebase Console →',
       });
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/operation-not-allowed') {
-        setAuthError(
-          'Email/Password is turned OFF in your Firebase project. Enable it once below first.'
-        );
-        setAuthHelpLink({
-          href: providersConsoleUrl,
-          label: 'Enable Email/Password in Firebase Console →',
-        });
-      } else {
-        setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Could not send password reset email.'
-        );
-      }
+      applySafeAuthError(mapFirebaseAuthError(err, 'reset-request'));
     } finally {
-      setSigningIn(false);
+      setAuthAction('idle');
+    }
+  };
+
+  const handleConfirmPasswordReset = async (e: FormEvent) => {
+    e.preventDefault();
+    setResetAttemptedSubmit(true);
+    setResetError(null);
+
+    const validation = validateNewPassword(
+      newPasswordInput,
+      confirmPasswordInput
+    );
+    if (!validation.canSubmit) {
+      setResetError(
+        validation.errorMessage || 'Please check your new password entries.'
+      );
+      return;
+    }
+
+    if (!activeOobCode) {
+      setResetError(
+        'This password reset session is no longer active. Request a new password reset link.'
+      );
+      setResetStage('error');
+      return;
+    }
+
+    setResetStage('submitting');
+    try {
+      await confirmPasswordReset(auth, activeOobCode, newPasswordInput);
+      // Immediately clear sensitive values from memory
+      setActiveOobCode(null);
+      setNewPasswordInput('');
+      setConfirmPasswordInput('');
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setResetStage('success');
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const mapped = mapFirebaseAuthError(err, 'reset-confirm');
+      setResetError(mapped.message);
+      if (
+        code === 'auth/expired-action-code' ||
+        code === 'auth/invalid-action-code' ||
+        code === 'auth/user-disabled' ||
+        code === 'auth/user-not-found'
+      ) {
+        setActiveOobCode(null);
+        setResetStage('error');
+      } else {
+        setResetStage('ready');
+      }
+    }
+  };
+
+  const exitResetToLogin = async (options?: {
+    notice?: string;
+    focusEmail?: boolean;
+    signOutCurrent?: boolean;
+  }) => {
+    resetVerifySeqRef.current += 1;
+    setActiveOobCode(null);
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setResetAttemptedSubmit(false);
+    setResetError(null);
+    setResetHelpLink(null);
+    setResetStage('idle');
+    lastHandledResetKeyRef.current = null;
+    onResetActionHandled?.();
+    scrubAuthActionParamsFromUrl(true);
+
+    if (options?.signOutCurrent && auth.currentUser) {
+      try {
+        await signOut(auth);
+      } catch {
+        // Ignore non-critical sign-out error during reset transition
+      }
+    }
+
+    setAuthError(null);
+    setAuthHelpLink(null);
+    setAuthNotice(options?.notice ?? null);
+
+    if (options?.focusEmail) {
+      window.requestAnimationFrame(() => {
+        emailInputRef.current?.focus();
+      });
     }
   };
 
@@ -304,8 +529,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     try {
       await sendEmailVerification(user);
       setAuthNotice(`Verification email sent to ${user.email}. Check your inbox.`);
-    } catch {
-      setAuthError('Could not resend verification email right now. Try again shortly.');
+    } catch (err) {
+      applySafeAuthError(mapFirebaseAuthError(err, 'verify-email'));
     } finally {
       setVerifying(false);
     }
@@ -327,13 +552,28 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           setAuthError('Email is still unverified. Click the link in your inbox first.');
         }
       }
+    } catch (err) {
+      applySafeAuthError(mapFirebaseAuthError(err, 'verify-email'));
     } finally {
       setVerifying(false);
     }
   };
 
   const handleSignOut = async () => {
-    await signOut(auth);
+    setAuthError(null);
+    setAuthHelpLink(null);
+    setDataError(null);
+    setPasswordInput('');
+    setShowLoginPassword(false);
+    try {
+      await signOut(auth);
+      setSnapshot(EMPTY_SNAPSHOT);
+      setAccess(null);
+      setUser(null);
+      setAuthNotice('You have been signed out of WPCarePoint Admin.');
+    } catch (err) {
+      applySafeAuthError(mapFirebaseAuthError(err, 'sign-out'));
+    }
   };
 
   const handleSeedDefaults = async () => {
@@ -372,26 +612,380 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const visibleNav = navItems.filter((item) => !item.adminOnly || isAdmin);
   const currentNav = visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
 
+  const passwordValidation = validateNewPassword(
+    newPasswordInput,
+    confirmPasswordInput
+  );
+
   /* ==========================================================================
-   * GATE 1: Loading auth state
+   * GATE 0: Secure Firebase Password Reset Completion (`mode=resetPassword`)
    * ======================================================================== */
-  if (!authReady) {
+  if (resetStage !== 'idle') {
     return (
-      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa]">
-        <div className="flex items-center gap-3 text-sm font-medium text-[#003b4f]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#00749c]" aria-hidden="true" />
-          <span>Loading WPCarePoint Admin...</span>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wpc-admin-reset-heading"
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4 overflow-y-auto"
+      >
+        <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
+          <div className="flex items-center justify-between">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="h-9 w-9 rounded-xl bg-[#003b4f] text-white font-mono text-xs font-bold inline-flex items-center justify-center">
+                WP
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#003b4f] leading-tight">
+                  WPCarePoint
+                </p>
+                <p className="text-[11px] text-[#57626c]">Admin Password Reset</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
+              aria-label="Return to website"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {resetStage === 'verifying' && (
+            <div className="py-8 text-center space-y-3" role="status" aria-live="polite">
+              <Loader2
+                className="mx-auto h-7 w-7 animate-spin text-[#00749c]"
+                aria-hidden="true"
+              />
+              <h1
+                id="wpc-admin-reset-heading"
+                className="text-lg font-semibold text-[#003b4f]"
+              >
+                Verifying reset link…
+              </h1>
+              <p className="text-xs text-[#57626c]">
+                Checking your password reset code with Firebase Authentication.
+              </p>
+            </div>
+          )}
+
+          {resetStage === 'error' && (
+            <div className="space-y-4">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 border border-red-200 text-red-700">
+                <AlertCircle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <h1
+                  id="wpc-admin-reset-heading"
+                  className="text-xl font-semibold tracking-tight text-[#003b4f]"
+                >
+                  Password Reset Link Unavailable
+                </h1>
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 leading-relaxed space-y-1.5"
+                >
+                  <p>
+                    {resetError ||
+                      'This password reset link is invalid or has expired. Please request a new reset link.'}
+                  </p>
+                  {resetHelpLink && (
+                    <a
+                      href={resetHelpLink.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block font-semibold underline underline-offset-4 text-red-900 hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                    >
+                      {resetHelpLink.label}
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void exitResetToLogin({
+                      notice:
+                        'Enter your administrator email below and select "Forgot password?" to request a fresh reset link.',
+                      focusEmail: true,
+                    })
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#00749c] hover:bg-[#00b2d4] hover:text-[#003b4f] text-white px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
+                >
+                  <span>Request a New Reset Link</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exitResetToLogin()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-xl border border-[#ccd9e0] bg-white hover:bg-[#f2f7f9] text-[#003b4f] px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>Back to Admin Sign In</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(resetStage === 'ready' || resetStage === 'submitting') && (
+            <form
+              onSubmit={(e) => void handleConfirmPasswordReset(e)}
+              noValidate
+              className="space-y-4"
+            >
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e6f5fa] border border-[#b4dfee] text-[#00749c]">
+                <KeyRound className="h-5 w-5" aria-hidden="true" />
+              </div>
+
+              <div className="space-y-1">
+                <h1
+                  id="wpc-admin-reset-heading"
+                  className="text-xl font-semibold tracking-tight text-[#003b4f]"
+                >
+                  Set New Password
+                </h1>
+                <p className="text-xs text-[#57626c] leading-relaxed">
+                  {resetEmail ? (
+                    <>
+                      Resetting password for{' '}
+                      <strong className="text-[#003b4f]">{resetEmail}</strong>.
+                    </>
+                  ) : (
+                    'Enter and confirm a strong new password for your administrator account.'
+                  )}
+                </p>
+              </div>
+
+              {resetError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 leading-relaxed"
+                >
+                  {resetError}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="wpc-reset-new-password"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="wpc-reset-new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    disabled={resetStage === 'submitting'}
+                    value={newPasswordInput}
+                    onChange={(e) => setNewPasswordInput(e.target.value)}
+                    placeholder="At least 8 characters"
+                    className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 pr-11 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((prev) => !prev)}
+                    aria-label={
+                      showNewPassword ? 'Hide new password' : 'Show new password'
+                    }
+                    aria-pressed={showNewPassword}
+                    className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-r-xl cursor-pointer"
+                  >
+                    {showNewPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <ul
+                aria-label="Password requirements"
+                className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3 text-[11px]"
+              >
+                {[
+                  { ok: passwordValidation.minLength, label: '8+ characters' },
+                  { ok: passwordValidation.hasUppercase, label: 'Uppercase (A–Z)' },
+                  { ok: passwordValidation.hasLowercase, label: 'Lowercase (a–z)' },
+                  { ok: passwordValidation.hasNumber, label: 'Number (0–9)' },
+                ].map((rule) => (
+                  <li
+                    key={rule.label}
+                    className={`inline-flex items-center gap-1.5 font-medium ${
+                      rule.ok ? 'text-[#0d653b]' : 'text-[#57626c]'
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        rule.ok ? 'text-[#0d653b]' : 'text-[#9aa8b4]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="wpc-reset-confirm-password"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="wpc-reset-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    disabled={resetStage === 'submitting'}
+                    value={confirmPasswordInput}
+                    onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                    placeholder="Re-enter your new password"
+                    aria-invalid={
+                      confirmPasswordInput.length > 0 &&
+                      !passwordValidation.matches
+                    }
+                    className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 pr-11 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={
+                      showConfirmPassword
+                        ? 'Hide confirmation password'
+                        : 'Show confirmation password'
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-r-xl cursor-pointer"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {(confirmPasswordInput.length > 0 || resetAttemptedSubmit) &&
+                  !passwordValidation.matches && (
+                    <p className="text-[11px] font-medium text-red-700 pt-0.5">
+                      Passwords do not match.
+                    </p>
+                  )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={resetStage === 'submitting'}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl bg-[#00749c] hover:bg-[#00b2d4] hover:text-[#003b4f] disabled:opacity-60 text-white px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
+              >
+                {resetStage === 'submitting' && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                )}
+                <span>
+                  {resetStage === 'submitting'
+                    ? 'Updating Password…'
+                    : 'Save New Password'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={resetStage === 'submitting'}
+                onClick={() => void exitResetToLogin()}
+                className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl text-xs font-semibold text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer disabled:opacity-60"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Cancel and return to Admin Sign In</span>
+              </button>
+            </form>
+          )}
+
+          {resetStage === 'success' && (
+            <div className="space-y-4 text-center py-2">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e7f7ef] border border-[#b3e4cc] text-[#0d653b]">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5" role="status" aria-live="polite">
+                <h1
+                  id="wpc-admin-reset-heading"
+                  className="text-xl font-semibold tracking-tight text-[#003b4f]"
+                >
+                  Password Updated
+                </h1>
+                <p className="text-sm text-[#57626c] leading-relaxed">
+                  {resetEmail ? (
+                    <>
+                      Your password for{' '}
+                      <strong className="text-[#003b4f]">{resetEmail}</strong>{' '}
+                      has been updated successfully.
+                    </>
+                  ) : (
+                    'Your administrator password has been updated successfully.'
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  void exitResetToLogin({
+                    notice:
+                      'Password reset complete. Sign in below with your new password.',
+                    signOutCurrent: true,
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
+              >
+                <span>Return to Admin Sign In</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
   /* ==========================================================================
-   * GATE 2: Email/Password & Google Sign-In screen
+   * GATE 1: Loading auth state & RBAC verification
+   * ======================================================================== */
+  if (!authReady || checkingAccess) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa]"
+      >
+        <div className="flex items-center gap-3 text-sm font-medium text-[#003b4f]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#00749c]" aria-hidden="true" />
+          <span>
+            {checkingAccess
+              ? 'Verifying administrator permissions…'
+              : 'Loading WPCarePoint Admin…'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  /* ==========================================================================
+   * GATE 2: Email/Password & Google Sign-In screen (Public registration OFF)
    * ======================================================================== */
   if (!user) {
     return (
-      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4 overflow-y-auto">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wpc-admin-signin-heading"
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4 overflow-y-auto"
+      >
         <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2.5">
@@ -408,7 +1002,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
               aria-label="Return to website"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -416,7 +1010,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           </div>
 
           <div className="space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#003b4f]">
+            <h1
+              id="wpc-admin-signin-heading"
+              className="text-2xl font-semibold tracking-tight text-[#003b4f]"
+            >
               Admin Sign In
             </h1>
             <p className="text-sm text-[#57626c] leading-relaxed">
@@ -425,14 +1022,18 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           </div>
 
           {authNotice && (
-            <div className="rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] p-3 text-xs text-[#0d653b] leading-relaxed space-y-1.5">
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] p-3 text-xs text-[#0d653b] leading-relaxed space-y-1.5"
+            >
               <p>{authNotice}</p>
               {authHelpLink && !authError && (
                 <a
                   href={authHelpLink.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block font-semibold underline underline-offset-4 text-[#003b4f] hover:text-[#00749c]"
+                  className="inline-block font-semibold underline underline-offset-4 text-[#003b4f] hover:text-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
                 >
                   {authHelpLink.label}
                 </a>
@@ -441,14 +1042,17 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           )}
 
           {authError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 leading-relaxed space-y-1.5">
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 leading-relaxed space-y-1.5"
+            >
               <p>{authError}</p>
               {authHelpLink && (
                 <a
                   href={authHelpLink.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block font-semibold underline underline-offset-4 text-red-900 hover:text-[#003b4f]"
+                  className="inline-block font-semibold underline underline-offset-4 text-red-900 hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
                 >
                   {authHelpLink.label}
                 </a>
@@ -460,26 +1064,38 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             type="button"
             disabled={signingIn}
             onClick={() => void handleGoogleSignIn()}
-            className="w-full inline-flex items-center justify-center gap-2.5 min-h-[46px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2.5 min-h-[46px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M21.35 11.1H12v2.98h5.38c-.23 1.5-1.69 4.4-5.38 4.4-3.24 0-5.88-2.68-5.88-5.98s2.64-5.98 5.88-5.98c1.84 0 3.08.79 3.78 1.47l2.58-2.49C16.71 3.96 14.57 3 12 3 6.97 3 2.9 7.03 2.9 12s4.07 9 9.1 9c5.25 0 8.74-3.69 8.74-8.89 0-.6-.06-1.01-.14-1.01Z"
-              />
-            </svg>
-            <span>Continue with Google</span>
+            {authAction === 'google' ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M21.35 11.1H12v2.98h5.38c-.23 1.5-1.69 4.4-5.38 4.4-3.24 0-5.88-2.68-5.88-5.98s2.64-5.98 5.88-5.98c1.84 0 3.08.79 3.78 1.47l2.58-2.49C16.71 3.96 14.57 3 12 3 6.97 3 2.9 7.03 2.9 12s4.07 9 9.1 9c5.25 0 8.74-3.69 8.74-8.89 0-.6-.06-1.01-.14-1.01Z"
+                />
+              </svg>
+            )}
+            <span>
+              {authAction === 'google'
+                ? 'Connecting to Google…'
+                : 'Continue with Google'}
+            </span>
           </button>
 
           <div className="relative flex items-center py-0.5">
             <span className="flex-1 border-t border-[#e9eff2]" />
-            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#7c8a96]">
+            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#57626c]">
               or email &amp; password
             </span>
             <span className="flex-1 border-t border-[#e9eff2]" />
           </div>
 
-          <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3.5">
+          <form
+            onSubmit={(e) => void handleEmailAuth(e)}
+            noValidate
+            className="space-y-3.5"
+          >
             <div className="space-y-1">
               <label
                 htmlFor="wpc-admin-email"
@@ -488,14 +1104,16 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 Email
               </label>
               <input
+                ref={emailInputRef}
                 id="wpc-admin-email"
                 type="email"
                 required
                 autoComplete="username"
+                disabled={signingIn}
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 placeholder="wpcarepoint@gmail.com"
-                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
+                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
               />
             </div>
 
@@ -511,39 +1129,61 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   type="button"
                   disabled={signingIn}
                   onClick={() => void handlePasswordReset()}
-                  className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 cursor-pointer"
+                  className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded cursor-pointer disabled:opacity-60"
                 >
-                  Forgot password?
+                  {authAction === 'reset-request'
+                    ? 'Sending reset link…'
+                    : 'Forgot password?'}
                 </button>
               </div>
-              <input
-                id="wpc-admin-password"
-                type="password"
-                required
-                minLength={1}
-                autoComplete="current-password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Enter your password"
-                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
-              />
+              <div className="relative">
+                <input
+                  id="wpc-admin-password"
+                  type={showLoginPassword ? 'text' : 'password'}
+                  required
+                  minLength={1}
+                  autoComplete="current-password"
+                  disabled={signingIn}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="Enter your password"
+                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 pr-11 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((prev) => !prev)}
+                  aria-label={
+                    showLoginPassword ? 'Hide password' : 'Show password'
+                  }
+                  aria-pressed={showLoginPassword}
+                  className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-r-xl cursor-pointer"
+                >
+                  {showLoginPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={signingIn}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#003b4f] bg-white hover:bg-[#f2f7f9] disabled:opacity-60 text-[#003b4f] px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#00749c] bg-[#00749c] hover:bg-[#00b2d4] hover:border-[#00b2d4] hover:text-[#003b4f] disabled:opacity-60 text-white px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
             >
-              {signingIn && (
+              {authAction === 'email' && (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               )}
               <span>
-                {signingIn ? 'Please wait...' : 'Sign In with Email & Password'}
+                {authAction === 'email'
+                  ? 'Signing In…'
+                  : 'Sign In with Email & Password'}
               </span>
             </button>
           </form>
 
-          <p className="text-[11px] text-[#57626c] text-center">
+          <p className="text-[11px] text-[#57626c] text-center leading-relaxed">
             Restricted to verified owner ({PRIMARY_ADMIN_EMAIL}) and owner-approved accounts. Public registration is disabled.
           </p>
         </div>
@@ -552,20 +1192,29 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   }
 
   /* ==========================================================================
-   * GATE 2B: Owner signed in with Email/Password but email not verified yet
+   * GATE 2B: Authorised account signed in with unverified email
    * ======================================================================== */
   if (
-    (user.email || '').toLowerCase() === PRIMARY_ADMIN_EMAIL &&
+    ((user.email || '').toLowerCase() === PRIMARY_ADMIN_EMAIL ||
+      Boolean(access?.allowed)) &&
     !user.emailVerified
   ) {
     return (
-      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wpc-admin-verify-heading"
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4"
+      >
         <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-8 shadow-xl space-y-5 text-center">
           <div className="mx-auto h-12 w-12 rounded-2xl bg-[#e6f5fa] border border-[#b4dfee] text-[#00749c] inline-flex items-center justify-center">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-xl font-semibold text-[#003b4f]">
+            <h1
+              id="wpc-admin-verify-heading"
+              className="text-xl font-semibold text-[#003b4f]"
+            >
               Verify your email once
             </h1>
             <p className="text-sm text-[#57626c]">
@@ -574,12 +1223,19 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             </p>
           </div>
           {authNotice && (
-            <div className="rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] p-3 text-xs text-[#0d653b]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] p-3 text-xs text-[#0d653b]"
+            >
               {authNotice}
             </div>
           )}
           {authError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+            >
               {authError}
             </div>
           )}
@@ -588,22 +1244,22 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               type="button"
               disabled={verifying}
               onClick={() => void handleCheckVerified()}
-              className="h-11 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="h-11 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer disabled:opacity-60"
             >
-              {verifying ? 'Checking...' : "I've verified — Open Dashboard"}
+              {verifying ? 'Checking…' : "I've verified — Open Dashboard"}
             </button>
             <button
               type="button"
               disabled={verifying}
               onClick={() => void handleResendVerification()}
-              className="h-10 rounded-xl border border-[#ccd9e0] hover:border-[#00749c] px-4 text-xs font-semibold text-[#003b4f] cursor-pointer disabled:opacity-60"
+              className="h-10 rounded-xl border border-[#ccd9e0] hover:border-[#00749c] px-4 text-xs font-semibold text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer disabled:opacity-60"
             >
               Resend Verification Email
             </button>
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="text-xs font-medium text-[#57626c] hover:text-[#003b4f] pt-1 cursor-pointer"
+              className="text-xs font-medium text-[#57626c] hover:text-[#003b4f] pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded cursor-pointer"
             >
               Sign Out
             </button>
@@ -618,17 +1274,25 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
    * ======================================================================== */
   if (!access?.allowed) {
     return (
-      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wpc-admin-restricted-heading"
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4"
+      >
         <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-8 shadow-xl space-y-5 text-center">
           <div className="mx-auto h-12 w-12 rounded-2xl bg-[#fef6e4] border border-[#f6dc9c] text-[#8a5300] inline-flex items-center justify-center">
             <Lock className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-xl font-semibold text-[#003b4f]">
+            <h1
+              id="wpc-admin-restricted-heading"
+              className="text-xl font-semibold text-[#003b4f]"
+            >
               Access Restricted
             </h1>
             <p className="text-sm text-[#57626c]">
-              Signed in as <strong className="text-[#003b4f]">{user.email}</strong>. This Google account does not have admin or editor access.
+              Signed in as <strong className="text-[#003b4f]">{user.email}</strong>. This account does not have admin or editor access.
             </p>
           </div>
           <div className="rounded-xl bg-[#f7f9fa] border border-[#e9eff2] p-3 text-left text-xs space-y-1">
@@ -641,14 +1305,14 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="h-10 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-sm font-semibold cursor-pointer"
+              className="h-10 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
             >
               Sign Out &amp; Switch Account
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="h-10 rounded-xl border border-[#ccd9e0] px-4 text-sm font-semibold text-[#2e2e2e] cursor-pointer"
+              className="h-10 rounded-xl border border-[#ccd9e0] px-4 text-sm font-semibold text-[#2e2e2e] hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
             >
               Back to Site
             </button>

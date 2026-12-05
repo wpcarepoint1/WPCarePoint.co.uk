@@ -13,6 +13,12 @@ import { AgencyCursorEffect } from './components/ui/AgencyCursorEffect';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { SiteContentProvider, useSiteContent } from './context/SiteContentContext';
 import { BRAND_INFO } from './data/homepageData';
+import {
+  isAdminHash,
+  parseAdminResetAction,
+  scrubAuthActionParamsFromUrl,
+  type ParsedResetAction,
+} from './lib/adminAuthUtils';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 import {
@@ -45,8 +51,18 @@ function AppShell({ initialRoute }: AppProps) {
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
   const [routeError, setRouteError] = useState<{ targetPath: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [pendingResetAction, setPendingResetAction] =
+    useState<ParsedResetAction>(() =>
+      typeof window !== 'undefined'
+        ? parseAdminResetAction(window.location.search, window.location.hash)
+        : { kind: 'none' }
+    );
   const [adminOpen, setAdminOpen] = useState(
-    () => typeof window !== 'undefined' && window.location.hash === '#admin'
+    () =>
+      typeof window !== 'undefined' &&
+      (isAdminHash(window.location.hash) ||
+        parseAdminResetAction(window.location.search, window.location.hash)
+          .kind !== 'none')
   );
   const currentPath = routeState.path;
   const navigationSeqRef = useRef(0);
@@ -54,21 +70,29 @@ function AppShell({ initialRoute }: AppProps) {
 
   useEffect(() => {
     const syncAdminHash = () => {
-      setAdminOpen(window.location.hash === '#admin');
+      const nextAction = parseAdminResetAction(
+        window.location.search,
+        window.location.hash
+      );
+      if (nextAction.kind !== 'none') {
+        setPendingResetAction(nextAction);
+        setAdminOpen(true);
+        return;
+      }
+      setAdminOpen(isAdminHash(window.location.hash));
     };
     window.addEventListener('hashchange', syncAdminHash);
     return () => window.removeEventListener('hashchange', syncAdminHash);
   }, []);
 
+  const clearPendingResetAction = useCallback(() => {
+    setPendingResetAction({ kind: 'none' });
+  }, []);
+
   const closeAdmin = useCallback(() => {
     setAdminOpen(false);
-    if (window.location.hash === '#admin') {
-      window.history.replaceState(
-        {},
-        '',
-        window.location.pathname + window.location.search
-      );
-    }
+    setPendingResetAction({ kind: 'none' });
+    scrubAuthActionParamsFromUrl(false);
   }, []);
 
   const flushPendingHashScroll = useCallback((instant = false) => {
@@ -424,13 +448,14 @@ function AppShell({ initialRoute }: AppProps) {
         onNavigatePath={navigateToPath}
         hasLocalContact={true}
         onMobileMenuOpenChange={setMobileNavOpen}
+        inert={adminOpen}
       />
 
       <main
         id="main-content"
         className="flex-1"
-        inert={mobileNavOpen || undefined}
-        aria-hidden={mobileNavOpen || undefined}
+        inert={mobileNavOpen || adminOpen || undefined}
+        aria-hidden={mobileNavOpen || adminOpen || undefined}
       >
         <RouteErrorBoundary
           resetKey={routeError ? routeError.targetPath : currentPath}
@@ -442,8 +467,8 @@ function AppShell({ initialRoute }: AppProps) {
 
       {/* Professional Footer */}
       <div
-        inert={mobileNavOpen || undefined}
-        aria-hidden={mobileNavOpen || undefined}
+        inert={mobileNavOpen || adminOpen || undefined}
+        aria-hidden={mobileNavOpen || adminOpen || undefined}
       >
         <SiteFooter
           onNavigateHome={navigateHome}
@@ -475,7 +500,11 @@ function AppShell({ initialRoute }: AppProps) {
               </div>
             }
           >
-            <AdminDashboard onClose={closeAdmin} />
+            <AdminDashboard
+              onClose={closeAdmin}
+              initialResetAction={pendingResetAction}
+              onResetActionHandled={clearPendingResetAction}
+            />
           </Suspense>
         </RouteErrorBoundary>
       )}
