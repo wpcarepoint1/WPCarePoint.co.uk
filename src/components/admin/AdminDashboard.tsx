@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
-  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -113,7 +112,6 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     href: string;
     label: string;
   } | null>(null);
-  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [emailInput, setEmailInput] = useState(PRIMARY_ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -218,32 +216,12 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       setAuthError('Please enter both your email address and password.');
       return;
     }
-    if (authMode === 'register' && passwordInput.length < 8) {
-      setAuthError('Please choose a password of at least 8 characters.');
-      return;
-    }
     setSigningIn(true);
     setAuthError(null);
     setAuthNotice(null);
     setAuthHelpLink(null);
     try {
-      if (authMode === 'register') {
-        const cred = await createUserWithEmailAndPassword(
-          auth,
-          cleanEmail,
-          passwordInput
-        );
-        try {
-          await sendEmailVerification(cred.user);
-          setAuthNotice(
-            `Verification email sent to ${cleanEmail}. Check your inbox, click the link, then click "I've verified".`
-          );
-        } catch {
-          // User can click resend on the verification gate
-        }
-      } else {
-        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
-      }
+      await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       setPasswordInput('');
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
@@ -266,11 +244,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
         code === 'auth/user-not-found'
       ) {
         setAuthError(
-          'No matching email/password found. If this is your first time using a password, click "First-time setup? Create your password" below.'
-        );
-      } else if (code === 'auth/email-already-in-use') {
-        setAuthError(
-          'An account already exists for this email. Switch to "Sign in" or click "Forgot / Set password?" to receive a reset link.'
+          'Invalid email or password. New account registration is disabled—only authorised accounts created by the owner can sign in.'
         );
       } else if (code === 'auth/too-many-requests') {
         setAuthError('Too many attempts. Please wait a minute and try again.');
@@ -443,12 +417,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
           <div className="space-y-1.5">
             <h1 className="text-2xl font-semibold tracking-tight text-[#003b4f]">
-              {authMode === 'signin'
-                ? 'Admin Sign In'
-                : 'Create Admin Password'}
+              Admin Sign In
             </h1>
             <p className="text-sm text-[#57626c] leading-relaxed">
-              Sign in with your email and password to manage wpcarepoint.co.uk.
+              Owner-only access to manage wpcarepoint.co.uk.
             </p>
           </div>
 
@@ -535,32 +507,24 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 >
                   Password
                 </label>
-                {authMode === 'signin' && (
-                  <button
-                    type="button"
-                    disabled={signingIn}
-                    onClick={() => void handlePasswordReset()}
-                    className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 cursor-pointer"
-                  >
-                    Forgot / Set password?
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => void handlePasswordReset()}
+                  className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 cursor-pointer"
+                >
+                  Forgot password?
+                </button>
               </div>
               <input
                 id="wpc-admin-password"
                 type="password"
                 required
-                minLength={authMode === 'register' ? 8 : 1}
-                autoComplete={
-                  authMode === 'register' ? 'new-password' : 'current-password'
-                }
+                minLength={1}
+                autoComplete="current-password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder={
-                  authMode === 'register'
-                    ? 'Choose a strong password (8+ chars)'
-                    : 'Enter your password'
-                }
+                placeholder="Enter your password"
                 className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
               />
             </div>
@@ -574,34 +538,13 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               )}
               <span>
-                {signingIn
-                  ? 'Please wait...'
-                  : authMode === 'signin'
-                  ? 'Sign In with Email & Password'
-                  : 'Create Password & Continue'}
+                {signingIn ? 'Please wait...' : 'Sign In with Email & Password'}
               </span>
             </button>
           </form>
 
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode((m) => (m === 'signin' ? 'register' : 'signin'));
-                setAuthError(null);
-                setAuthNotice(null);
-                setAuthHelpLink(null);
-              }}
-              className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
-            >
-              {authMode === 'signin'
-                ? 'First-time setup? Create your password'
-                : 'Already have a password? Sign in'}
-            </button>
-          </div>
-
           <p className="text-[11px] text-[#57626c] text-center">
-            Restricted to verified owner ({PRIMARY_ADMIN_EMAIL}) and authorised team accounts.
+            Restricted to verified owner ({PRIMARY_ADMIN_EMAIL}) and owner-approved accounts. Public registration is disabled.
           </p>
         </div>
       </div>
