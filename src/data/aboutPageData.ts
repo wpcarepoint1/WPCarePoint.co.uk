@@ -27,9 +27,9 @@ export interface AboutTechItem {
 export const ABOUT_PAGE_DATA = {
   routePath: '/about/',
   canonicalUrl: 'https://wpcarepoint.co.uk/about/',
-  metaTitle: 'About WPCarePoint | UK Web Development, eCommerce & AI Agency',
+  metaTitle: 'About WPCarePoint — UK WordPress Agency',
   metaDescription:
-    'Learn about WPCarePoint—a UK Web Development, eCommerce & AI Solutions Agency specialising in WordPress engineering, WooCommerce, modern web apps, automation, and website care.',
+    'Meet WPCarePoint, a UK WordPress, WooCommerce and AI web engineering agency based in Nutfield, Surrey. Open code, staging discipline, full ownership.',
   eyebrow: 'About WPCarePoint · Surrey, United Kingdom',
   headline: 'Practical UK web engineering rooted in clarity and client ownership.',
   description:

@@ -29,6 +29,53 @@ import {
 } from './src/data/supportingServicePagesData';
 import {SERVICES_HUB_DATA} from './src/data/servicesHubData';
 import {SITE_MAP_PAGE_DATA} from './src/data/siteMapPageData';
+import {WHITE_LABEL_PAGE_DATA} from './src/data/whiteLabelPageData';
+import {
+  parseMarkdownPost,
+  tokeniseInlineMarkdown,
+  type ParsedBlogPost,
+} from './src/lib/markdownParser';
+
+const BLOG_INDEX_META = {
+  routePath: '/blog/',
+  canonicalUrl: 'https://wpcarepoint.co.uk/blog/',
+  metaTitle: 'WordPress & WooCommerce Blog UK',
+  metaDescription:
+    'Practical British English guides on WordPress maintenance, staging updates, WooCommerce Core Web Vitals and UK web engineering. Read & subscribe.',
+  eyebrow: 'Technical Guides · WPCarePoint UK',
+  headline: 'WordPress, WooCommerce & Performance Guides',
+  description:
+    'Honest, engineering-led guides written in British English for UK business owners and partner agencies. Published from Markdown with an RSS feed and zero fluff.',
+};
+
+function loadBlogPostsFromDisk(): ParsedBlogPost[] {
+  const blogDir = path.resolve(__dirname, 'content/blog');
+  if (!fs.existsSync(blogDir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(blogDir)
+    .filter((file) => file.endsWith('.md'))
+    .map((file) =>
+      parseMarkdownPost(fs.readFileSync(path.join(blogDir, file), 'utf-8'))
+    )
+    .sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+}
+
+function renderInlineMarkdownHtml(text: string): string {
+  return tokeniseInlineMarkdown(text)
+    .map((tok) => {
+      if (tok.type === 'bold') return `<strong>${escapeHtml(tok.value)}</strong>`;
+      if (tok.type === 'code') return `<code>${escapeHtml(tok.value)}</code>`;
+      return escapeHtml(tok.value);
+    })
+    .join('');
+}
+
+function toRssPubDate(isoDate: string): string {
+  const d = new Date(`${isoDate}T09:00:00Z`);
+  return Number.isNaN(d.getTime()) ? new Date().toUTCString() : d.toUTCString();
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -805,6 +852,419 @@ function buildSiteMapPrerenderHtml(templateHtml: string): string {
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
 
+function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
+  const jsonLd = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Service',
+        name: 'White-Label WordPress Support UK',
+        serviceType: 'White-Label WordPress Maintenance & Agency Support',
+        url: WHITE_LABEL_PAGE_DATA.canonicalUrl,
+        description: WHITE_LABEL_PAGE_DATA.metaDescription,
+        provider: {
+          '@type': 'ProfessionalService',
+          name: BRAND_INFO.name,
+          url: 'https://wpcarepoint.co.uk/',
+          email: BRAND_INFO.email,
+        },
+        areaServed: {'@type': 'Country', name: 'United Kingdom'},
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: WHITE_LABEL_PAGE_DATA.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://wpcarepoint.co.uk/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Services',
+            item: 'https://wpcarepoint.co.uk/services/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: 'White-Label WordPress Support UK',
+            item: WHITE_LABEL_PAGE_DATA.canonicalUrl,
+          },
+        ],
+      },
+    ],
+  });
+
+  const rowsHtml = WHITE_LABEL_PAGE_DATA.volumeTiers
+    .map(
+      (row) =>
+        `<tr><td>${escapeHtml(row.tier)}</td><td>${escapeHtml(row.sites)}</td><td>${escapeHtml(row.workflow)}</td><td>${escapeHtml(row.reporting)}</td><td>${escapeHtml(row.pricingLabel)}</td></tr>`
+    )
+    .join('');
+
+  const prerenderBody = `<main>
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/services/">Services</a> / <span>White-Label Support</span></nav>
+        <article>
+          <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.eyebrow)}</p>
+          <h1>${escapeHtml(WHITE_LABEL_PAGE_DATA.headline)}</h1>
+          <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.description)}</p>
+          <section>
+            <h2>What every white-label WordPress partnership includes</h2>
+            <ul>${WHITE_LABEL_PAGE_DATA.pillars.map((p) => `<li><strong>${escapeHtml(p.title)}</strong>: ${escapeHtml(p.summary)}</li>`).join('')}</ul>
+          </section>
+          <section>
+            <h2>Structured for 3, 10, or 25+ client sites</h2>
+            <table>
+              <thead><tr><th>Partner Tier</th><th>Site Volume</th><th>Maintenance Workflow</th><th>Reporting</th><th>Pricing (GBP)</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </section>
+          <section>
+            <h2>Agency Partner FAQ</h2>
+            ${WHITE_LABEL_PAGE_DATA.faqs.map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`).join('')}
+          </section>
+        </article>
+      </main>`;
+
+  return templateHtml
+    .replace(
+      /<title>[\s\S]*?<\/title>/,
+      `<title>${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}</title>`
+    )
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="canonical" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="en-gb" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="x-default" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:url" content="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:title" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:title" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
+    )
+    .replace(
+      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+    )
+    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+}
+
+function buildBlogIndexPrerenderHtml(
+  templateHtml: string,
+  posts: ParsedBlogPost[]
+): string {
+  const jsonLd = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Blog',
+        name: 'WPCarePoint UK WordPress & WooCommerce Blog',
+        url: BLOG_INDEX_META.canonicalUrl,
+        description: BLOG_INDEX_META.metaDescription,
+        inLanguage: 'en-GB',
+        publisher: {
+          '@type': 'ProfessionalService',
+          name: 'WPCarePoint',
+          url: 'https://wpcarepoint.co.uk/',
+        },
+        blogPost: posts.map((post) => ({
+          '@type': 'BlogPosting',
+          headline: post.title,
+          url: post.canonicalUrl,
+          datePublished: post.datePublished,
+          dateModified: post.dateModified,
+          description: post.description,
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://wpcarepoint.co.uk/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog',
+            item: BLOG_INDEX_META.canonicalUrl,
+          },
+        ],
+      },
+    ],
+  });
+
+  const postsHtml = posts
+    .map(
+      (post) => `<article>
+            <p>${escapeHtml(post.category)} · ${escapeHtml(post.datePublished)} · ${escapeHtml(post.readingTime)}</p>
+            <h2><a href="${escapeHtml(post.routePath)}">${escapeHtml(post.title)}</a></h2>
+            <p>${escapeHtml(post.description)}</p>
+          </article>`
+    )
+    .join('\n          ');
+
+  const prerenderBody = `<main>
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Blog</span></nav>
+        <header>
+          <p>${escapeHtml(BLOG_INDEX_META.eyebrow)}</p>
+          <h1>${escapeHtml(BLOG_INDEX_META.headline)}</h1>
+          <p>${escapeHtml(BLOG_INDEX_META.description)}</p>
+          <p><a href="/rss.xml">Subscribe via RSS (/rss.xml)</a></p>
+        </header>
+        <section>
+          ${postsHtml}
+        </section>
+      </main>`;
+
+  return templateHtml
+    .replace(
+      /<title>[\s\S]*?<\/title>/,
+      `<title>${escapeHtml(BLOG_INDEX_META.metaTitle)}</title>`
+    )
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="canonical" href="${BLOG_INDEX_META.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="en-gb" href="${BLOG_INDEX_META.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="x-default" href="${BLOG_INDEX_META.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:url" content="${BLOG_INDEX_META.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:title" content="${escapeHtml(BLOG_INDEX_META.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:title" content="${escapeHtml(BLOG_INDEX_META.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
+    )
+    .replace(
+      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+    )
+    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+}
+
+function buildBlogPostPrerenderHtml(
+  templateHtml: string,
+  post: ParsedBlogPost
+): string {
+  const jsonLd = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Article',
+        headline: post.title,
+        description: post.description,
+        url: post.canonicalUrl,
+        inLanguage: 'en-GB',
+        datePublished: post.datePublished,
+        dateModified: post.dateModified,
+        articleSection: post.category,
+        author: {
+          '@type': 'Organization',
+          name: post.author,
+          url: 'https://wpcarepoint.co.uk/about/',
+        },
+        publisher: {
+          '@type': 'ProfessionalService',
+          name: 'WPCarePoint',
+          url: 'https://wpcarepoint.co.uk/',
+        },
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': post.canonicalUrl,
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://wpcarepoint.co.uk/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog',
+            item: 'https://wpcarepoint.co.uk/blog/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: post.metaTitle,
+            item: post.canonicalUrl,
+          },
+        ],
+      },
+    ],
+  });
+
+  const blocksHtml = post.blocks
+    .map((block) => {
+      if (block.type === 'h2') {
+        return `<h2 id="${escapeHtml(block.id)}">${escapeHtml(block.text)}</h2>`;
+      }
+      if (block.type === 'h3') {
+        return `<h3 id="${escapeHtml(block.id)}">${escapeHtml(block.text)}</h3>`;
+      }
+      if (block.type === 'ul') {
+        return `<ul>${block.items.map((item) => `<li>${renderInlineMarkdownHtml(item)}</li>`).join('')}</ul>`;
+      }
+      return `<p>${renderInlineMarkdownHtml(block.text)}</p>`;
+    })
+    .join('\n          ');
+
+  const prerenderBody = `<main>
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/blog/">Blog</a> / <span>${escapeHtml(post.category)}</span></nav>
+        <article>
+          <p>${escapeHtml(post.category)} · ${escapeHtml(post.datePublished)} · ${escapeHtml(post.readingTime)}</p>
+          <h1>${escapeHtml(post.title)}</h1>
+          <p>${escapeHtml(post.description)}</p>
+          ${blocksHtml}
+          <p><a href="${escapeHtml(post.relatedServicePath)}">${escapeHtml(post.relatedServiceLabel)}</a></p>
+        </article>
+      </main>`;
+
+  return templateHtml
+    .replace(
+      /<title>[\s\S]*?<\/title>/,
+      `<title>${escapeHtml(post.metaTitle)}</title>`
+    )
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="description" content="${escapeHtml(post.description)}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="canonical" href="${post.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="en-gb" href="${post.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="x-default" href="${post.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:url" content="${post.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:title" content="${escapeHtml(post.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:description" content="${escapeHtml(post.description)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:title" content="${escapeHtml(post.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:description" content="${escapeHtml(post.description)}" />`
+    )
+    .replace(
+      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+    )
+    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+}
+
+function buildRssXml(posts: ParsedBlogPost[]): string {
+  const latestDate = posts[0]?.dateModified || '2026-12-08';
+  const itemsXml = posts
+    .map(
+      (post) => `    <item>
+      <title>${escapeHtml(post.title)}</title>
+      <link>${escapeHtml(post.canonicalUrl)}</link>
+      <guid isPermaLink="true">${escapeHtml(post.canonicalUrl)}</guid>
+      <pubDate>${toRssPubDate(post.datePublished)}</pubDate>
+      <category>${escapeHtml(post.category)}</category>
+      <description>${escapeHtml(post.description)}</description>
+    </item>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>WPCarePoint UK — WordPress &amp; WooCommerce Blog</title>
+    <link>https://wpcarepoint.co.uk/blog/</link>
+    <description>${escapeHtml(BLOG_INDEX_META.metaDescription)}</description>
+    <language>en-gb</language>
+    <lastBuildDate>${toRssPubDate(latestDate)}</lastBuildDate>
+    <atom:link href="https://wpcarepoint.co.uk/rss.xml" rel="self" type="application/rss+xml" />
+${itemsXml}
+  </channel>
+</rss>
+`;
+}
+
 function buildNotFoundPrerenderHtml(templateHtml: string): string {
   const title = 'Page Not Found (404) | WPCarePoint';
   const description =
@@ -827,7 +1287,7 @@ function buildNotFoundPrerenderHtml(templateHtml: string): string {
       `<meta name="description" content="${escapeHtml(description)}" />`
     )
     .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
-    .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/g, '')
+    .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
     .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
     .replace(
       /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
@@ -853,17 +1313,62 @@ function buildNotFoundPrerenderHtml(templateHtml: string): string {
 }
 
 function buildCanonicalSitemapXml(
-  serviceConfigs: DedicatedServicePageConfig[]
+  serviceConfigs: DedicatedServicePageConfig[],
+  blogPosts: ParsedBlogPost[]
 ): string {
-  const lastmod = '2026-12-02';
-  const urls: Array<{loc: string; changefreq: string; priority: string}> = [
-    {loc: 'https://wpcarepoint.co.uk/', changefreq: 'weekly', priority: '1.0'},
-    {loc: SERVICES_HUB_DATA.canonicalUrl, changefreq: 'weekly', priority: '0.9'},
-    {loc: ABOUT_PAGE_DATA.canonicalUrl, changefreq: 'monthly', priority: '0.8'},
-    {loc: CONTACT_PAGE_DATA.canonicalUrl, changefreq: 'monthly', priority: '0.8'},
-    {loc: SITE_MAP_PAGE_DATA.canonicalUrl, changefreq: 'monthly', priority: '0.5'},
+  const defaultLastmod = '2026-12-08';
+  const latestBlogLastmod = blogPosts[0]?.dateModified || defaultLastmod;
+  const urls: Array<{
+    loc: string;
+    lastmod: string;
+    changefreq: string;
+    priority: string;
+  }> = [
+    {
+      loc: 'https://wpcarepoint.co.uk/',
+      lastmod: defaultLastmod,
+      changefreq: 'weekly',
+      priority: '1.0',
+    },
+    {
+      loc: SERVICES_HUB_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'weekly',
+      priority: '0.9',
+    },
+    {
+      loc: ABOUT_PAGE_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'monthly',
+      priority: '0.8',
+    },
+    {
+      loc: CONTACT_PAGE_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'monthly',
+      priority: '0.8',
+    },
+    {
+      loc: WHITE_LABEL_PAGE_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'monthly',
+      priority: '0.9',
+    },
+    {
+      loc: BLOG_INDEX_META.canonicalUrl,
+      lastmod: latestBlogLastmod,
+      changefreq: 'weekly',
+      priority: '0.8',
+    },
+    {
+      loc: SITE_MAP_PAGE_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'monthly',
+      priority: '0.5',
+    },
     ...serviceConfigs.map((cfg) => ({
       loc: cfg.canonicalUrl,
+      lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority:
         cfg.routePath === '/wordpress-speed-optimisation/' ||
@@ -875,13 +1380,19 @@ function buildCanonicalSitemapXml(
           ? '0.9'
           : '0.8',
     })),
+    ...blogPosts.map((post) => ({
+      loc: post.canonicalUrl,
+      lastmod: post.dateModified,
+      changefreq: 'monthly',
+      priority: '0.7',
+    })),
   ];
 
   const entries = urls
     .map(
       (u) => `  <url>
     <loc>${escapeHtml(u.loc)}</loc>
-    <lastmod>${lastmod}</lastmod>
+    <lastmod>${escapeHtml(u.lastmod)}</lastmod>
     <changefreq>${u.changefreq}</changefreq>
     <priority>${u.priority}</priority>
   </url>`
@@ -1184,6 +1695,49 @@ export default defineConfig(({command}) => {
             'utf-8'
           );
 
+          const whiteLabelDir = path.join(distDir, 'white-label-wordpress-support-uk');
+          fs.mkdirSync(whiteLabelDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(whiteLabelDir, 'index.html'),
+            buildWhiteLabelPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('WhiteLabelPageView') || '',
+              ])
+            ),
+            'utf-8'
+          );
+
+          // 4b. Emit Markdown-driven /blog/ index and /blog/<slug>/ static HTML
+          const blogPosts = loadBlogPostsFromDisk();
+          const blogDir = path.join(distDir, 'blog');
+          fs.mkdirSync(blogDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(blogDir, 'index.html'),
+            buildBlogIndexPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('BlogIndexView') || '',
+              ]),
+              blogPosts
+            ),
+            'utf-8'
+          );
+
+          const blogPostTemplate = injectModulePreloads(rawTemplate, [
+            ...sharedPreloads,
+            chunkByName.get('BlogPostView') || '',
+          ]);
+          for (const post of blogPosts) {
+            const postDir = path.join(blogDir, post.slug);
+            fs.mkdirSync(postDir, {recursive: true});
+            fs.writeFileSync(
+              path.join(postDir, 'index.html'),
+              buildBlogPostPrerenderHtml(blogPostTemplate, post),
+              'utf-8'
+            );
+          }
+
           // 5. Emit dedicated noindex 404.html (distinct from homepage index.html)
           fs.writeFileSync(
             path.join(distDir, '404.html'),
@@ -1196,12 +1750,25 @@ export default defineConfig(({command}) => {
             'utf-8'
           );
 
-          // 6. Generate canonical 16-route sitemap.xml directly from approved route configs
-          const sitemapXml = buildCanonicalSitemapXml([
-            ...dedicatedServiceSlugs.map((s) => s.config),
-            WP_SPEED_OPTIMISATION_PAGE_DATA,
-          ]);
+          // 6. Generate canonical sitemap.xml (with per-URL lastmod) & rss.xml and keep public/ in sync
+          const publicDir = path.resolve(__dirname, 'public');
+          const sitemapXml = buildCanonicalSitemapXml(
+            [
+              ...dedicatedServiceSlugs.map((s) => s.config),
+              WP_SPEED_OPTIMISATION_PAGE_DATA,
+            ],
+            blogPosts
+          );
           fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf-8');
+          if (fs.existsSync(publicDir)) {
+            fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), sitemapXml, 'utf-8');
+          }
+
+          const rssXml = buildRssXml(blogPosts);
+          fs.writeFileSync(path.join(distDir, 'rss.xml'), rssXml, 'utf-8');
+          if (fs.existsSync(publicDir)) {
+            fs.writeFileSync(path.join(publicDir, 'rss.xml'), rssXml, 'utf-8');
+          }
         },
       },
     ],

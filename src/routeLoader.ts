@@ -5,6 +5,8 @@ import {
   loadDedicatedServicePage,
   normalizeAppPath,
 } from './data/servicePageLoader';
+import { getBlogPostByPath, isKnownBlogPostPath } from './lib/blogContent';
+import type { ParsedBlogPost } from './lib/markdownParser';
 
 export type ResolvedRouteBundle =
   | {
@@ -44,6 +46,32 @@ export type ResolvedRouteBundle =
       kind: 'site-map';
       path: '/site-map/';
       Component: ComponentType<{
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
+      kind: 'white-label';
+      path: '/white-label-wordpress-support-uk/';
+      Component: ComponentType<{
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
+      kind: 'blog-index';
+      path: '/blog/';
+      Component: ComponentType<{
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
+      kind: 'blog-post';
+      path: string;
+      post: ParsedBlogPost;
+      Component: ComponentType<{
+        post: ParsedBlogPost;
         onNavigateHome: (hash?: string) => void;
         onNavigatePath: (path: string) => void;
       }>;
@@ -118,6 +146,37 @@ export async function resolveRouteBundle(
       path: '/site-map/',
       Component: mod.SiteMapPageView,
     };
+  }
+
+  if (norm === '/white-label-wordpress-support-uk/') {
+    const mod = await import('./components/white-label/WhiteLabelPageView');
+    return {
+      kind: 'white-label',
+      path: '/white-label-wordpress-support-uk/',
+      Component: mod.WhiteLabelPageView,
+    };
+  }
+
+  if (norm === '/blog/') {
+    const mod = await import('./components/blog/BlogIndexView');
+    return {
+      kind: 'blog-index',
+      path: '/blog/',
+      Component: mod.BlogIndexView,
+    };
+  }
+
+  if (isKnownBlogPostPath(norm)) {
+    const post = getBlogPostByPath(norm);
+    if (post) {
+      const mod = await import('./components/blog/BlogPostView');
+      return {
+        kind: 'blog-post',
+        path: norm,
+        post,
+        Component: mod.BlogPostView,
+      };
+    }
   }
 
   if (isKnownServicePath(norm)) {

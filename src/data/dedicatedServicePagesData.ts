@@ -195,9 +195,9 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'website-development',
   routePath: '/services/website-development/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/website-development/',
-  metaTitle: 'Website Design & Development UK | WordPress & React Engineering – WPCarePoint',
+  metaTitle: 'WordPress Website Development UK',
   metaDescription:
-    'Bespoke WordPress, React, and Next.js website design and development for UK businesses. Clean architecture, WCAG 2.2 AA accessibility, UK GDPR readiness, and full client ownership.',
+    'Bespoke WordPress and React website development for UK businesses. WCAG 2.2 AA accessibility, clean code and full client ownership. Request scope.',
   serviceSchemaName: 'Website Design & Development',
   breadcrumbLabel: 'Website Design & Development',
   hero: {
@@ -551,9 +551,9 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'wordpress-speed-optimisation',
   routePath: '/wordpress-speed-optimisation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/wordpress-speed-optimisation/',
-  metaTitle: 'WordPress Speed Optimisation UK | Core Web Vitals & Performance – WPCarePoint',
+  metaTitle: 'WordPress Speed Optimisation UK — CWV',
   metaDescription:
-    'Practical WordPress speed optimisation for UK businesses. Safe staging diagnostics covering Core Web Vitals, images, caching, database hygiene, scripts, and hosting considerations.',
+    'Staging-tested WordPress speed optimisation for UK sites. Improve Core Web Vitals (LCP, INP, CLS), caching, images and database hygiene. Enquire now.',
   serviceSchemaName: 'WordPress Speed Optimisation',
   breadcrumbLabel: 'WordPress Speed Optimisation',
   hero: {
@@ -909,9 +909,9 @@ export const ECOMMERCE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'ecommerce-development',
   routePath: '/services/ecommerce-development/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/ecommerce-development/',
-  metaTitle: 'eCommerce & WooCommerce Development UK | Online Store Engineering – WPCarePoint',
+  metaTitle: 'WooCommerce Development Agency UK',
   metaDescription:
-    'Dependable WooCommerce and custom eCommerce development for UK businesses. GBP pricing, UK VAT logic, Stripe 3D Secure checkouts, catalogue engineering, and clean store maintenance.',
+    'Dependable WooCommerce and custom eCommerce stores for UK retail. GBP pricing, UK VAT logic, Stripe SCA checkout and HPOS speed. Start your brief.',
   serviceSchemaName: 'eCommerce & WooCommerce Development',
   breadcrumbLabel: 'eCommerce & WooCommerce Development',
   hero: {
@@ -1266,9 +1266,9 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'ai-business-automation',
   routePath: '/services/ai-business-automation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/ai-business-automation/',
-  metaTitle: 'AI & Business Process Automation UK | API Workflows & CRM Integration – WPCarePoint',
+  metaTitle: 'AI Business Process Automation UK',
   metaDescription:
-    'Practical AI integration and business process automation for UK organisations. CRM enquiry routing, custom API integrations, repetitive task reduction, and human-in-the-loop governance.',
+    'Practical AI workflows and business automation for UK teams. CRM enquiry routing, API integrations and human-in-the-loop governance. Explore options.',
   serviceSchemaName: 'AI & Business Process Automation',
   breadcrumbLabel: 'AI & Business Automation',
   hero: {
@@ -1622,9 +1622,9 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'website-care-support',
   routePath: '/services/website-care-support/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/website-care-support/',
-  metaTitle: 'Website Care & WordPress Technical Support UK | Maintenance & Fixes – WPCarePoint',
+  metaTitle: 'WordPress Maintenance Plans UK',
   metaDescription:
-    'Dependable UK website maintenance, staging-tested WordPress updates, encrypted off-site backups, security hardening, and one-off WordPress Quick Fixes. Enquire for tailored pricing.',
+    'UK WordPress maintenance plans: staging-tested updates, daily off-site backups, security hardening and one-off Quick Fixes. Enquire for pricing.',
   serviceSchemaName: 'Website Care & Technical Support',
   breadcrumbLabel: 'Website Care & Technical Support',
   hero: {
@@ -2038,9 +2038,9 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'ai-search-optimisation',
   routePath: '/services/ai-search-optimisation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/ai-search-optimisation/',
-  metaTitle: 'SEO & AI Search Optimisation UK | Technical SEO, AIO & GEO – WPCarePoint',
+  metaTitle: 'SEO & AI Search Optimisation UK (AIO & GEO)',
   metaDescription:
-    'Honest Technical SEO, Schema.org structured data, Search Experience Optimisation (SXO), AI Optimisation (AIO), and Generative Engine Optimisation (GEO) for UK organisations.',
+    'Technical SEO, Schema.org structured data, AIO and GEO for UK websites. Clear entity signals for Google UK and AI search engines. Request an audit.',
   serviceSchemaName: 'SEO & AI Search Optimisation',
   breadcrumbLabel: 'SEO & AI Search Optimisation',
   hero: {

@@ -1,0 +1,192 @@
+import { useEffect } from 'react';
+import { ArrowRight, BookOpen, Calendar, Clock, Rss } from 'lucide-react';
+import { BLOG_INDEX_SEO, BLOG_POSTS } from '../../lib/blogContent';
+import { formatUkDate } from '../../lib/markdownParser';
+import { applyRouteSeo } from '../../utils/routeSeo';
+import { CtaSection } from '../ui/CtaSection';
+
+interface BlogIndexViewProps {
+  onNavigateHome: (hash?: string) => void;
+  onNavigatePath: (path: string) => void;
+}
+
+export function BlogIndexView({
+  onNavigateHome,
+  onNavigatePath,
+}: BlogIndexViewProps) {
+  useEffect(() => {
+    applyRouteSeo({
+      title: BLOG_INDEX_SEO.metaTitle,
+      description: BLOG_INDEX_SEO.metaDescription,
+      canonicalUrl: BLOG_INDEX_SEO.canonicalUrl,
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Blog',
+            name: 'WPCarePoint UK WordPress & WooCommerce Blog',
+            url: BLOG_INDEX_SEO.canonicalUrl,
+            description: BLOG_INDEX_SEO.metaDescription,
+            inLanguage: 'en-GB',
+            publisher: {
+              '@type': 'ProfessionalService',
+              name: 'WPCarePoint',
+              url: 'https://wpcarepoint.co.uk/',
+            },
+            blogPost: BLOG_POSTS.map((post) => ({
+              '@type': 'BlogPosting',
+              headline: post.title,
+              url: post.canonicalUrl,
+              datePublished: post.datePublished,
+              dateModified: post.dateModified,
+              description: post.description,
+            })),
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: 'Home',
+                item: 'https://wpcarepoint.co.uk/',
+              },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Blog',
+                item: BLOG_INDEX_SEO.canonicalUrl,
+              },
+            ],
+          },
+        ],
+      },
+    });
+  }, []);
+
+  return (
+    <>
+      <section className="bg-white border-b border-[#dde6eb] pt-28 pb-16 lg:pt-36 lg:pb-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-6 flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#57626c]"
+          >
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateHome();
+              }}
+              className="hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+            >
+              Home
+            </a>
+            <span aria-hidden="true">/</span>
+            <span className="text-[#003b4f] font-semibold">Blog</span>
+          </nav>
+
+          <div className="max-w-3xl space-y-5">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+              {BLOG_INDEX_SEO.eyebrow}
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#003b4f] leading-[1.08]">
+              {BLOG_INDEX_SEO.headline}
+            </h1>
+            <p className="text-base sm:text-lg text-[#57626c] leading-relaxed">
+              {BLOG_INDEX_SEO.description}
+            </p>
+            <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-medium text-[#003b4f]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f2f7f9] border border-[#dde6eb]">
+                <BookOpen className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                {BLOG_POSTS.length} Published Guides
+              </span>
+              <a
+                href="/rss.xml"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f2f7f9] border border-[#dde6eb] text-[#00749c] hover:border-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+              >
+                <Rss className="h-3.5 w-3.5" aria-hidden="true" />
+                RSS Feed (/rss.xml)
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[#f7f9fa] py-16 lg:py-24 border-b border-[#dde6eb]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {BLOG_POSTS.map((post) => (
+              <article
+                key={post.slug}
+                className="group flex flex-col justify-between rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-9 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.2)] hover:border-[#00749c]/60 transition-colors"
+              >
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono uppercase tracking-[0.08em] text-[#57626c]">
+                    <span className="font-semibold text-[#00749c]">
+                      {post.category}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      <time dateTime={post.datePublished}>
+                        {formatUkDate(post.datePublished)}
+                      </time>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      {post.readingTime}
+                    </span>
+                  </div>
+
+                  <h2 className="font-display text-2xl font-semibold tracking-tight text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
+                    <a
+                      href={post.routePath}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigatePath(post.routePath);
+                      }}
+                      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                    >
+                      {post.title}
+                    </a>
+                  </h2>
+
+                  <p className="text-sm sm:text-base text-[#2e2e2e] leading-relaxed">
+                    {post.description}
+                  </p>
+                </div>
+
+                <div className="pt-6 mt-6 border-t border-[#dde6eb] flex items-center justify-between gap-4">
+                  <span className="text-xs text-[#57626c]">{post.author}</span>
+                  <a
+                    href={post.routePath}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigatePath(post.routePath);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                  >
+                    <span>Read guide</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <CtaSection
+        eyebrow="Need Hands-On Engineering Support?"
+        headline="Turn technical checklists into a calm, staging-tested workflow."
+        description="Write directly to contact@wpcarepoint.co.uk with your WordPress or WooCommerce URL for clear, written UK scoping."
+        mailtoSubject="WPCarePoint UK Technical Guide Enquiry"
+        contactRouteHref="/white-label-wordpress-support-uk/"
+        contactRouteLabel="White-Label Agency Support"
+        onNavigatePath={onNavigatePath}
+      />
+    </>
+  );
+}

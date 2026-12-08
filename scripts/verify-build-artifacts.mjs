@@ -24,6 +24,10 @@ const APPROVED_ROUTES = [
   '/services/ai-powered-website-development/',
   '/services/branding-brand-identity/',
   '/services/digital-marketing-online-growth/',
+  '/white-label-wordpress-support-uk/',
+  '/blog/',
+  '/blog/wordpress-maintenance-checklist-uk/',
+  '/blog/woocommerce-core-web-vitals-guide-uk/',
 ];
 
 const FORBIDDEN_DIST_PATTERNS = [
@@ -100,7 +104,15 @@ if (!fs.existsSync(DIST_DIR)) {
     }
   }
 
-  // Verify all 16 canonical routes exist with matching canonical, unique title/description, & non-empty #root
+  const decodeEntities = (s) =>
+    s
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>');
+
+  // Verify all 20 canonical routes exist with matching canonical, unique title/description, & non-empty #root
   const seenTitles = new Map();
   const seenDescriptions = new Map();
   for (const route of APPROVED_ROUTES) {
@@ -113,18 +125,22 @@ if (!fs.existsSync(DIST_DIR)) {
     }
     const html = fs.readFileSync(htmlPath, 'utf-8');
     const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
-    const titleText = (titleMatch?.[1] || '').trim();
+    const titleText = decodeEntities((titleMatch?.[1] || '').trim());
     if (!titleText) {
       fail(`dist/${relHtml} has empty <title>.`);
+    } else if (titleText.length > 60) {
+      fail(`dist/${relHtml} <title> exceeds 60 chars (${titleText.length}): "${titleText}"`);
     } else if (seenTitles.has(titleText)) {
       fail(`Duplicate <title> between ${seenTitles.get(titleText)} and ${route}: "${titleText}"`);
     } else {
       seenTitles.set(titleText, route);
     }
     const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i);
-    const descText = (descMatch?.[1] || '').trim();
+    const descText = decodeEntities((descMatch?.[1] || '').trim());
     if (!descText) {
       fail(`dist/${relHtml} has empty meta description.`);
+    } else if (descText.length > 155) {
+      fail(`dist/${relHtml} meta description exceeds 155 chars (${descText.length}): "${descText}"`);
     } else if (seenDescriptions.has(descText)) {
       fail(`Duplicate meta description between ${seenDescriptions.get(descText)} and ${route}`);
     } else {
@@ -191,6 +207,28 @@ if (!fs.existsSync(DIST_DIR)) {
       const publicSitemap = fs.readFileSync(publicSitemapPath, 'utf-8');
       if (publicSitemap.trim() !== sitemap.trim()) {
         fail('dist/sitemap.xml and public/sitemap.xml are out of sync.');
+      }
+    }
+  }
+
+  // Verify rss.xml integrity
+  const distRssPath = path.join(DIST_DIR, 'rss.xml');
+  const publicRssPath = path.join(ROOT_DIR, 'public', 'rss.xml');
+  if (!fs.existsSync(distRssPath)) {
+    fail('dist/rss.xml is missing.');
+  } else {
+    const rss = fs.readFileSync(distRssPath, 'utf-8');
+    if (!rss.startsWith('<?xml') || !rss.includes('<rss ') || !rss.includes('<channel>')) {
+      fail('dist/rss.xml is missing required RSS 2.0 root elements.');
+    }
+    const items = [...rss.matchAll(/<item>[\s\S]*?<\/item>/g)];
+    if (items.length < 2) {
+      fail(`dist/rss.xml expected at least 2 <item> entries, found ${items.length}.`);
+    }
+    if (fs.existsSync(publicRssPath)) {
+      const publicRss = fs.readFileSync(publicRssPath, 'utf-8');
+      if (publicRss.trim() !== rss.trim()) {
+        fail('dist/rss.xml and public/rss.xml are out of sync.');
       }
     }
   }

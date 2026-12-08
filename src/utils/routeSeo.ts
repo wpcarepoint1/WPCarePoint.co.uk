@@ -28,6 +28,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
       email: BRAND_INFO.email,
       image:
         'https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg',
+      sameAs: ['https://www.fiverr.com/hdhiren'],
       address: {
         '@type': 'PostalAddress',
         streetAddress: 'Robert Denholm House, Bletchingley Road',
@@ -44,16 +45,16 @@ const HOME_JSON_LD: Record<string, unknown> = {
         availableLanguage: 'en-GB',
       },
       description:
-        'Web Development, eCommerce & AI Solutions Agency. Building, improving and supporting digital businesses across the United Kingdom.',
+        'UK WordPress and WooCommerce development agency. Building, improving and supporting digital businesses across the United Kingdom.',
       areaServed: { '@type': 'Country', name: 'United Kingdom' },
     },
   ],
 };
 
 export const HOME_SEO_CONFIG: RouteSeoConfig = {
-  title: 'WPCarePoint – Web Development, eCommerce & AI Solutions Agency',
+  title: 'WordPress & WooCommerce Development Agency UK',
   description:
-    'Building, improving and supporting digital businesses. UK WordPress and custom web development, WooCommerce, AI automation, Website Care Plans, SEO and AI Search Optimisation.',
+    'UK WordPress and WooCommerce development agency. Custom builds, speed optimisation, ongoing care plans and AI search readiness. Email us to scope.',
   canonicalUrl: 'https://wpcarepoint.co.uk/',
   jsonLd: HOME_JSON_LD,
 };

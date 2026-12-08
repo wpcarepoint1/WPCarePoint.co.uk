@@ -4,9 +4,9 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
   id: 'search-engine-optimisation',
   routePath: '/services/search-engine-optimisation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/search-engine-optimisation/',
-  metaTitle: 'Search Engine Optimisation (SEO) UK | Technical & On-Page SEO – WPCarePoint',
+  metaTitle: 'Technical & On-Page SEO Services UK',
   metaDescription:
-    'Practical Search Engine Optimisation (SEO) for UK businesses. Technical crawl hygiene, on-page architecture, Schema.org structure, SXO clarity, and migration governance without fake ranking guarantees.',
+    'Honest technical SEO for UK businesses. Crawl hygiene, semantic structure, Schema.org markup and safe 301 migrations without hype. Get in touch.',
   serviceSchemaName: 'Search Engine Optimisation (SEO)',
   breadcrumbLabel: 'Search Engine Optimisation',
   hero: {
@@ -425,9 +425,9 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'custom-web-solutions-integrations',
   routePath: '/services/custom-web-solutions-integrations/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/custom-web-solutions-integrations/',
-  metaTitle: 'Custom Web Solutions & API Integrations UK | Tailored Systems – WPCarePoint',
+  metaTitle: 'Custom WordPress & API Integrations UK',
   metaDescription:
-    'Bespoke website functionality, server-side REST & webhook integrations, custom WordPress modules, and React interfaces engineered for UK businesses with full client ownership.',
+    'Bespoke WordPress modules, React interfaces and server-side REST or webhook integrations for UK organisations with full ownership. Scope a project.',
   serviceSchemaName: 'Custom Web Solutions & Integrations',
   breadcrumbLabel: 'Custom Web Solutions & Integrations',
   hero: {
@@ -840,9 +840,9 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'ai-powered-website-development',
   routePath: '/services/ai-powered-website-development/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/ai-powered-website-development/',
-  metaTitle: 'AI-Powered Website Development UK | Practical Scoped AI Features – WPCarePoint',
+  metaTitle: 'AI-Powered Website Development UK',
   metaDescription:
-    'Practical AI-powered website features engineered cleanly for UK businesses. Grounded site search, enquiry guidance, and editorial tools built with UK GDPR boundaries and human approval.',
+    'Scoped AI website features built for UK businesses: grounded search, guided briefs and editorial tools with UK GDPR boundaries. Enquire today.',
   serviceSchemaName: 'AI-Powered Website Development',
   breadcrumbLabel: 'AI-Powered Website Development',
   hero: {
@@ -1255,9 +1255,9 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'branding-brand-identity',
   routePath: '/services/branding-brand-identity/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/branding-brand-identity/',
-  metaTitle: 'Branding & Web Brand Identity UK | Accessible Visual Systems – WPCarePoint',
+  metaTitle: 'Web Branding & Visual Identity UK',
   metaDescription:
-    'Coherent digital branding and web visual identity systems for UK businesses. Accessible WCAG 2.2 AA colour palettes, crisp typography hierarchy, UI consistency, and design tokens.',
+    'Coherent web branding and visual identity systems for UK companies. WCAG 2.2 AA colour palettes, typography scales and UI tokens. See our approach.',
   serviceSchemaName: 'Branding & Brand Identity',
   breadcrumbLabel: 'Branding & Brand Identity',
   hero: {
@@ -1667,9 +1667,9 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'digital-marketing-online-growth',
   routePath: '/services/digital-marketing-online-growth/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/digital-marketing-online-growth/',
-  metaTitle: 'Digital Marketing & Online Growth UK | Conversion & Search Support – WPCarePoint',
+  metaTitle: 'Digital Marketing & Conversion Support UK',
   metaDescription:
-    'Honest digital marketing and online growth support aligned cleanly with UK web engineering. Conversion-focused service pages, SEO coordination, landing clarity, and PECR-safe tracking.',
+    'Conversion-focused UK service pages, SEO coordination and PECR-safe growth support aligned cleanly with web engineering. Discuss your goals.',
   serviceSchemaName: 'Digital Marketing & Online Growth',
   breadcrumbLabel: 'Digital Marketing & Online Growth',
   hero: {

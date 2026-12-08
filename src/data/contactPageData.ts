@@ -17,9 +17,9 @@ export interface ContactExpectationStep {
 export const CONTACT_PAGE_DATA = {
   routePath: '/contact/',
   canonicalUrl: 'https://wpcarepoint.co.uk/contact/',
-  metaTitle: 'Contact WPCarePoint | UK Web Development & WordPress Enquiries',
+  metaTitle: 'Contact WPCarePoint — UK WordPress Enquiries',
   metaDescription:
-    'Contact WPCarePoint directly by email at contact@wpcarepoint.co.uk. Based at Robert Denholm House, Nutfield, Surrey RH1 4HW, United Kingdom.',
+    'Start a UK WordPress, WooCommerce or care plan enquiry at contact@wpcarepoint.co.uk. Direct written scoping from Surrey RH1 4HW. Get in touch.',
   eyebrow: 'Contact WPCarePoint · United Kingdom',
   headline: 'Direct scoping by email—with zero sales queues.',
   description:

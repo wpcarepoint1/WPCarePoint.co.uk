@@ -26,9 +26,9 @@ export interface ServicesHubPrinciple {
 export const SERVICES_HUB_DATA = {
   routePath: '/services/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/',
-  metaTitle: 'Services | WPCarePoint UK Web Development, eCommerce & AI Agency',
+  metaTitle: 'WordPress, WooCommerce & AI Services UK',
   metaDescription:
-    'Explore WPCarePoint UK services: Website Design & Development, WooCommerce eCommerce, AI & Business Automation, Website Care, WordPress Speed Optimisation, and SEO & AI Search.',
+    'Explore 11 UK web services: WordPress development, WooCommerce stores, speed tuning, Website Care Plans, AI automation and SEO. View full scope.',
   eyebrow: 'Services Hub · WPCarePoint UK',
   headline: 'Web engineering, WooCommerce, automation & care—under one roof.',
   description:

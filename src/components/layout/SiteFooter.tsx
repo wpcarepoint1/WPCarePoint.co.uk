@@ -210,6 +210,30 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               </li>
               <li>
                 <a
+                  href="/white-label-wordpress-support-uk/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRoute('/white-label-wordpress-support-uk/', '#website-care');
+                  }}
+                  className={FOOTER_LINK_CLASS}
+                >
+                  White-Label Partner Support
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/blog/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRoute('/blog/', '#services-overview');
+                  }}
+                  className={FOOTER_LINK_CLASS}
+                >
+                  Blog &amp; UK Guides
+                </a>
+              </li>
+              <li>
+                <a
                   href="/#why-wpcarepoint"
                   onClick={(e) => {
                     e.preventDefault();

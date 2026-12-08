@@ -21,23 +21,24 @@ export interface SiteMapCategory {
 export const SITE_MAP_PAGE_DATA = {
   routePath: '/site-map/',
   canonicalUrl: 'https://wpcarepoint.co.uk/site-map/',
-  metaTitle: 'Site Map | WPCarePoint UK Web Development & Services Directory',
+  metaTitle: 'Site Map — WPCarePoint UK Page Directory',
   metaDescription:
-    'Complete HTML directory of active WPCarePoint pages across UK WordPress development, WooCommerce eCommerce, AI automation, Website Care, speed, and SEO services.',
+    'HTML directory of all active WPCarePoint UK pages: WordPress services, white-label partner support, technical blog guides and direct email contact.',
   eyebrow: 'Website Directory · WPCarePoint UK',
   headline: 'Site Map & Page Directory',
   description:
-    'A clear overview of all 16 active public pages on WPCarePoint—helping UK visitors, clients, and search crawlers locate agency pages, core services, specialist capabilities, and direct email scoping.',
+    'A clear overview of all 20 active public pages on WPCarePoint—helping UK visitors, partner agencies, and search crawlers locate agency pages, core services, specialist guides, and direct email scoping.',
   standards: [
-    { label: 'Active Directory', value: '16 Canonical Public Pages' },
+    { label: 'Active Directory', value: '20 Canonical Public Pages' },
     { label: 'URL Convention', value: 'Clean Trailing-Slash Routes' },
-    { label: 'Crawler Endpoints', value: '/sitemap.xml · /llms.txt' },
+    { label: 'Crawler Endpoints', value: '/sitemap.xml · /rss.xml · /llms.txt' },
     { label: 'Enquiry Channel', value: BRAND_INFO.email },
   ],
   jumpLinks: [
     { label: 'Main Pages', targetId: 'sitemap-main' },
     { label: 'Core Services', targetId: 'sitemap-core' },
     { label: 'Supporting Services', targetId: 'sitemap-supporting' },
+    { label: 'Agency & Guides', targetId: 'sitemap-guides' },
     { label: 'Contact & Directory', targetId: 'sitemap-contact' },
   ],
   categories: [
@@ -195,14 +196,59 @@ export const SITE_MAP_PAGE_DATA = {
       ],
     },
     {
+      id: 'sitemap-guides',
+      eyebrow: '04 · Agency Partnerships & Technical Guides',
+      title: 'White-Label Support & UK Blog',
+      description:
+        'Dedicated partner support for UK digital agencies plus practical Markdown-published WordPress and WooCommerce technical guides.',
+      entries: [
+        {
+          index: '15.',
+          title: 'White-Label WordPress Support UK',
+          routePath: '/white-label-wordpress-support-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/white-label-wordpress-support-uk/',
+          badgeLabel: 'Agency Partner Channel',
+          summary:
+            'Confidential NDA-backed WordPress maintenance, staging-first updates, restore testing, and branded reporting for UK digital and design agencies.',
+        },
+        {
+          index: '16.',
+          title: 'WordPress & WooCommerce Blog',
+          routePath: '/blog/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/',
+          badgeLabel: 'Guides Index · RSS',
+          summary:
+            'Practical British English technical articles covering WordPress maintenance, staging workflows, security hardening, and Core Web Vitals.',
+        },
+        {
+          index: '17.',
+          title: 'UK WordPress Maintenance Checklist',
+          routePath: '/blog/wordpress-maintenance-checklist-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/',
+          badgeLabel: 'Technical Guide',
+          summary:
+            'Step-by-step staging-first update workflow, off-site backup verification, uptime monitoring, and UK business-hour scheduling checklist.',
+        },
+        {
+          index: '18.',
+          title: 'WooCommerce Core Web Vitals Guide UK',
+          routePath: '/blog/woocommerce-core-web-vitals-guide-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/',
+          badgeLabel: 'Performance Guide',
+          summary:
+            'How to improve LCP, INP, and CLS on UK WooCommerce stores safely without breaking cart fragments, GBP checkout, or Stripe SCA.',
+        },
+      ],
+    },
+    {
       id: 'sitemap-contact',
-      eyebrow: '04 · Correspondence & Navigation',
+      eyebrow: '05 · Correspondence & Navigation',
       title: 'Contact & Site Directory',
       description:
         'Direct written scoping details and this HTML directory listing every active canonical route on wpcarepoint.co.uk.',
       entries: [
         {
-          index: '15.',
+          index: '19.',
           title: 'Contact WPCarePoint',
           routePath: '/contact/',
           canonicalUrl: 'https://wpcarepoint.co.uk/contact/',
@@ -211,14 +257,14 @@ export const SITE_MAP_PAGE_DATA = {
             'Reach our UK engineering team directly at contact@wpcarepoint.co.uk with structured brief guidance across builds, fixes, and care plans.',
         },
         {
-          index: '16.',
+          index: '20.',
           title: 'Site Map',
           routePath: '/site-map/',
           canonicalUrl: 'https://wpcarepoint.co.uk/site-map/',
           badgeLabel: 'Current Page',
           isCurrentPage: true,
           summary:
-            'Human-readable HTML index representing all 16 active public routes across WPCarePoint, kept strictly aligned with our canonical XML sitemap.',
+            'Human-readable HTML index representing all 20 active public routes across WPCarePoint, kept strictly aligned with our canonical XML sitemap.',
         },
       ],
     },

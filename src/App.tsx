@@ -364,6 +364,40 @@ function AppShell({ initialRoute }: AppProps) {
           </div>
         );
       }
+      case 'white-label': {
+        const WhiteLabelView = routeState.Component;
+        return (
+          <div key="white-label-page" className="wpc-route-enter">
+            <WhiteLabelView
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
+      case 'blog-index': {
+        const BlogIndexView = routeState.Component;
+        return (
+          <div key="blog-index-page" className="wpc-route-enter">
+            <BlogIndexView
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
+      case 'blog-post': {
+        const BlogPostView = routeState.Component;
+        return (
+          <div key={`blog-${routeState.post.slug}`} className="wpc-route-enter">
+            <BlogPostView
+              post={routeState.post}
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
       case 'dedicated-service': {
         const ServiceView = routeState.Component;
         return (

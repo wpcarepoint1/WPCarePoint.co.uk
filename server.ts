@@ -844,6 +844,10 @@ async function startServer() {
     '/services/ai-powered-website-development/',
     '/services/branding-brand-identity/',
     '/services/digital-marketing-online-growth/',
+    '/white-label-wordpress-support-uk/',
+    '/blog/',
+    '/blog/wordpress-maintenance-checklist-uk/',
+    '/blog/woocommerce-core-web-vitals-guide-uk/',
   ]);
 
   const toTrailingSlashRoute = (pathname: string): string => {
