@@ -27,7 +27,8 @@ export const CONTACT_PAGE_DATA = {
   imageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
   imageAlt:
     'WPCarePoint Surrey workspace showing agency web UI design and clean code editor side by side',
-  imageCaption: 'Nutfield, Surrey · Direct email correspondence across the UK',
+  imageCaption:
+    'Nutfield, Surrey (RH1 4HW) · Remote UK delivery for Surrey, Redhill, Gatwick, Crawley & London',
   standards: [
     { label: 'Official Email', value: BRAND_INFO.email },
     { label: 'Contact Channel', value: 'Email Enquiries Only' },
@@ -125,7 +126,7 @@ Best regards,
       id: 'contact-faq-4',
       question: 'Which UK regions do you support?',
       answer:
-        'From Nutfield, Surrey (RH1 4HW), we work remotely with organisations across London, Surrey, Manchester, Birmingham, Edinburgh, and the wider UK.',
+        'Based in Nutfield, Surrey (RH1 4HW)—adjacent to Redhill and close to Gatwick and Crawley—we work remotely with organisations across Surrey, London, Manchester, Birmingham, Edinburgh, and the wider UK.',
     },
   ] as FaqEntry[],
   relatedLinks: [

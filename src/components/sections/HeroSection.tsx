@@ -88,9 +88,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
               className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
             >
-              Professional WordPress design, development, speed optimisation, and
-              ongoing support—engineered cleanly so you own your code, hosting,
-              and growth.
+              UK WordPress design, WooCommerce engineering, Core Web Vitals speed
+              optimisation, and staging-first website care—built cleanly so you
+              own your code, hosting, and growth.
             </p>
 
             <div
@@ -98,10 +98,14 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
             >
               <Button
-                href="#contact"
+                href="/book-appointment/"
                 onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                   e.preventDefault();
-                  onJumpToSection('#contact');
+                  if (onNavigatePath) {
+                    onNavigatePath('/book-appointment/');
+                  } else {
+                    onJumpToSection('#contact');
+                  }
                 }}
                 variant="primary"
                 size="lg"
@@ -218,7 +222,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               />
               <div className="absolute inset-x-0 bottom-0 bg-[#002837]/88 backdrop-blur-md border-t border-white/15 px-4 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm font-medium text-white">
-                  Nutfield, Surrey · Serving UK organisations
+                  Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley &amp; the UK
                 </p>
               </div>
             </InteractiveTiltFrame>

@@ -15,6 +15,12 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidSlotKey(slotKey) {
+      return slotKey is string &&
+        slotKey.size() == 15 &&
+        slotKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}$');
+    }
+
     function isPrimaryOwner() {
       return isSignedIn() &&
         request.auth.token.email == 'wpcarepoint@gmail.com' &&
@@ -55,6 +61,12 @@ service cloud.firestore {
       return val is string &&
         val.size() <= maxLen &&
         (val == '' || val.matches('^https://.*') || val.matches('^/.*'));
+    }
+
+    function isValidHttpUrl(val, maxLen) {
+      return val is string &&
+        val.size() <= maxLen &&
+        (val == '' || val.matches('^https://.*') || val.matches('^http://.*'));
     }
 
     function isValidEmail(val, maxLen) {
@@ -191,7 +203,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'clientName', 'clientEmail', 'company', 'serviceInterest', 'budgetGbp',
-          'status', 'notes', 'createdAt', 'updatedAt', 'ownerUid'
+          'status', 'followUpDate', 'nextAction', 'source', 'notes',
+          'createdAt', 'updatedAt', 'ownerUid'
         ]) &&
         isNonEmptyStr(data.clientName, 120) &&
         isValidEmail(data.clientEmail, 160) &&
@@ -199,6 +212,9 @@ service cloud.firestore {
         isOptStr(data, 'serviceInterest', 120) &&
         isOptStr(data, 'budgetGbp', 60) &&
         data.status in ['new', 'qualified', 'proposal', 'won', 'archived'] &&
+        isOptStr(data, 'followUpDate', 20) &&
+        isOptStr(data, 'nextAction', 200) &&
+        isOptStr(data, 'source', 80) &&
         isOptStr(data, 'notes', 2000) &&
         isNonEmptyStr(data.createdAt, 40) &&
         isNonEmptyStr(data.updatedAt, 40) &&
@@ -226,6 +242,82 @@ service cloud.firestore {
         data.updatedBy == request.auth.uid;
     }
 
+    function isProtectedCoreRoute(routePath) {
+      return routePath in [
+        '/',
+        '/services/',
+        '/about/',
+        '/contact/',
+        '/book-appointment/',
+        '/site-map/',
+        '/white-label-wordpress-support-uk/',
+        '/blog/'
+      ];
+    }
+
+    function isValidPageSeo(data) {
+      return data.keys().hasAll([
+          'routePath', 'pageLabel', 'metaTitle', 'metaDescription',
+          'robotsIndex', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'routePath', 'pageLabel', 'metaTitle', 'metaDescription',
+          'ogTitle', 'ogDescription', 'robotsIndex', 'schemaType',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        isNonEmptyStr(data.routePath, 160) &&
+        data.routePath.matches('^/.*') &&
+        isNonEmptyStr(data.pageLabel, 120) &&
+        isNonEmptyStr(data.metaTitle, 120) &&
+        isNonEmptyStr(data.metaDescription, 260) &&
+        isOptStr(data, 'ogTitle', 120) &&
+        isOptStr(data, 'ogDescription', 260) &&
+        data.robotsIndex is bool &&
+        (!isProtectedCoreRoute(data.routePath) || data.robotsIndex == true) &&
+        isOptStr(data, 'schemaType', 80) &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidBlogArticle(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'metaTitle', 'description', 'category',
+          'datePublished', 'dateModified', 'readingTime', 'author',
+          'relatedServicePath', 'relatedServiceLabel', 'bodyMarkdown',
+          'status', 'isBuiltInOverride', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'metaTitle', 'description', 'summaryAnswer',
+          'category', 'datePublished', 'dateModified', 'readingTime', 'author',
+          'relatedServicePath', 'relatedServiceLabel', 'companionPostPath',
+          'companionPostLabel', 'bodyMarkdown', 'status', 'isBuiltInOverride',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 &&
+        data.slug.matches('^[a-z0-9-]+$') &&
+        isNonEmptyStr(data.title, 160) &&
+        isNonEmptyStr(data.metaTitle, 120) &&
+        isNonEmptyStr(data.description, 260) &&
+        isOptStr(data, 'summaryAnswer', 600) &&
+        isNonEmptyStr(data.category, 80) &&
+        data.datePublished is string && data.datePublished.size() >= 10 && data.datePublished.size() <= 20 &&
+        data.dateModified is string && data.dateModified.size() >= 10 && data.dateModified.size() <= 20 &&
+        isNonEmptyStr(data.readingTime, 40) &&
+        isNonEmptyStr(data.author, 100) &&
+        isNonEmptyStr(data.relatedServicePath, 160) &&
+        data.relatedServicePath.matches('^/.*') &&
+        isNonEmptyStr(data.relatedServiceLabel, 100) &&
+        (!('companionPostPath' in data) || isValidUrl(data.companionPostPath, 160)) &&
+        isOptStr(data, 'companionPostLabel', 120) &&
+        isNonEmptyStr(data.bodyMarkdown, 32000) &&
+        data.status in ['draft', 'published'] &&
+        data.isBuiltInOverride is bool &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
     function isValidAdminUser(data) {
       return data.keys().hasAll(['email', 'role', 'addedAt', 'addedBy']) &&
         data.keys().hasOnly(['email', 'displayName', 'role', 'addedAt', 'addedBy']) &&
@@ -247,6 +339,79 @@ service cloud.firestore {
         data.actorUid == request.auth.uid &&
         isValidEmail(data.actorEmail, 160) &&
         isNonEmptyStr(data.createdAt, 40);
+    }
+
+    function isValidBookingSchedule(data) {
+      return data.keys().hasAll([
+          'enabled', 'timezone', 'workingDays', 'timeSlots',
+          'blockedDates', 'leadDaysAhead', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'enabled', 'timezone', 'workingDays', 'timeSlots',
+          'blockedDates', 'leadDaysAhead', 'noticeText', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.enabled is bool &&
+        data.timezone == 'Europe/London' &&
+        data.workingDays is list && data.workingDays.size() >= 1 && data.workingDays.size() <= 7 &&
+        data.workingDays[0] is number &&
+        data.timeSlots is list && data.timeSlots.size() >= 1 && data.timeSlots.size() <= 16 &&
+        data.timeSlots[0] is string && data.timeSlots[0].size() == 5 &&
+        data.blockedDates is list && data.blockedDates.size() <= 120 &&
+        (data.blockedDates.size() == 0 || (data.blockedDates[0] is string && data.blockedDates[0].size() == 10)) &&
+        data.leadDaysAhead is number && data.leadDaysAhead >= 1 && data.leadDaysAhead <= 90 &&
+        isOptStr(data, 'noticeText', 300) &&
+        isNonEmptyStr(data.updatedAt, 40) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAppointmentSlot(data) {
+      return data.keys().hasAll(['slotKey', 'date', 'time', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['slotKey', 'date', 'time', 'status', 'appointmentId', 'createdAt', 'updatedAt']) &&
+        isValidSlotKey(data.slotKey) &&
+        data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.time is string && data.time.matches('^[0-9]{2}:[0-9]{2}$') &&
+        data.slotKey == data.date + '_' + data.time[0:2] + data.time[3:5] &&
+        data.status in ['booked', 'blocked'] &&
+        (!('appointmentId' in data) || isValidId(data.appointmentId)) &&
+        isNonEmptyStr(data.createdAt, 40) &&
+        isNonEmptyStr(data.updatedAt, 40);
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'bookingRef', 'slotKey', 'date', 'time', 'durationMinutes', 'timezone',
+          'consultationType', 'meetingChannel', 'clientName', 'clientEmail',
+          'serviceInterest', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingRef', 'slotKey', 'date', 'time', 'durationMinutes', 'timezone',
+          'consultationType', 'meetingChannel', 'clientName', 'clientEmail',
+          'company', 'websiteUrl', 'serviceInterest', 'notes', 'status',
+          'adminNotes', 'convertedLeadId', 'createdAt', 'updatedAt'
+        ]) &&
+        isNonEmptyStr(data.bookingRef, 32) &&
+        data.bookingRef.matches('^WPC-APT-[A-Z0-9\\-]+$') &&
+        isValidSlotKey(data.slotKey) &&
+        data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.time is string && data.time.matches('^[0-9]{2}:[0-9]{2}$') &&
+        data.slotKey == data.date + '_' + data.time[0:2] + data.time[3:5] &&
+        data.durationMinutes is number &&
+        data.durationMinutes in [15, 30, 45, 60] &&
+        data.timezone == 'Europe/London' &&
+        isNonEmptyStr(data.consultationType, 120) &&
+        data.meetingChannel in ['Google Meet Video Call', 'Written Scoping Reply'] &&
+        isNonEmptyStr(data.clientName, 120) &&
+        isValidEmail(data.clientEmail, 160) &&
+        isOptStr(data, 'company', 140) &&
+        (!('websiteUrl' in data) || isValidHttpUrl(data.websiteUrl, 300)) &&
+        isNonEmptyStr(data.serviceInterest, 120) &&
+        isOptStr(data, 'notes', 2000) &&
+        data.status in ['confirmed', 'completed', 'cancelled', 'rescheduled'] &&
+        isOptStr(data, 'adminNotes', 2000) &&
+        (!('convertedLeadId' in data) || data.convertedLeadId == '' || isValidId(data.convertedLeadId)) &&
+        isNonEmptyStr(data.createdAt, 40) &&
+        isNonEmptyStr(data.updatedAt, 40);
     }
 
     // ===============================================================
@@ -293,12 +458,89 @@ service cloud.firestore {
       allow delete: if isValidId(itemId) && isAdmin();
     }
 
+    match /seoPages/{pageId} {
+      allow get: if isValidId(pageId);
+      allow list: if true;
+      allow create: if isValidId(pageId) && isEditor() && isValidPageSeo(request.resource.data);
+      allow update: if isValidId(pageId) && isEditor() && isValidPageSeo(request.resource.data);
+      allow delete: if isValidId(pageId) && isAdmin();
+    }
+
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId) && (resource.data.status == 'published' || isEditor());
+      allow list: if isEditor() || resource.data.status == 'published';
+      allow create: if isValidId(postId) && isEditor() && isValidBlogArticle(request.resource.data);
+      allow update: if isValidId(postId) && isEditor() && isValidBlogArticle(request.resource.data);
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
     match /carebotConfig/{docId} {
       allow get: if isValidId(docId);
       allow list: if false;
       allow create: if isValidId(docId) && docId == 'uk' && isAdmin() && isValidCareBotConfig(request.resource.data);
       allow update: if isValidId(docId) && docId == 'uk' && isAdmin() && isValidCareBotConfig(request.resource.data);
       allow delete: if false;
+    }
+
+    // ===============================================================
+    // Appointment Booking Collections (Split PII Isolation + Atomicity)
+    // ===============================================================
+
+    match /bookingSettings/{docId} {
+      allow get: if isValidId(docId) && docId == 'schedule';
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'schedule' && isEditor() && isValidBookingSchedule(request.resource.data);
+      allow update: if isValidId(docId) && docId == 'schedule' && isEditor() && isValidBookingSchedule(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /appointmentSlots/{slotKey} {
+      allow get: if isValidSlotKey(slotKey);
+      allow list: if true;
+      allow create: if isValidSlotKey(slotKey) &&
+        isValidAppointmentSlot(request.resource.data) &&
+        request.resource.data.slotKey == slotKey &&
+        (
+          isAdmin() ||
+          (
+            request.resource.data.status == 'booked' &&
+            request.resource.data.createdAt == request.resource.data.updatedAt &&
+            'appointmentId' in request.resource.data &&
+            isValidId(request.resource.data.appointmentId) &&
+            existsAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)) &&
+            getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.slotKey == slotKey
+          )
+        );
+      allow update: if isValidSlotKey(slotKey) &&
+        isAdmin() &&
+        isValidAppointmentSlot(request.resource.data) &&
+        request.resource.data.slotKey == resource.data.slotKey &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isValidSlotKey(slotKey) && isAdmin();
+    }
+
+    match /appointments/{bookingId} {
+      allow get: if isValidId(bookingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(bookingId) &&
+        isValidAppointment(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            request.resource.data.status == 'confirmed' &&
+            request.resource.data.createdAt == request.resource.data.updatedAt &&
+            !('adminNotes' in request.resource.data) &&
+            !('convertedLeadId' in request.resource.data) &&
+            existsAfter(/databases/$(database)/documents/appointmentSlots/$(request.resource.data.slotKey)) &&
+            getAfter(/databases/$(database)/documents/appointmentSlots/$(request.resource.data.slotKey)).data.appointmentId == bookingId
+          )
+        );
+      allow update: if isValidId(bookingId) &&
+        isAdmin() &&
+        isValidAppointment(request.resource.data) &&
+        request.resource.data.bookingRef == resource.data.bookingRef &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isValidId(bookingId) && isAdmin();
     }
 
     // ===============================================================

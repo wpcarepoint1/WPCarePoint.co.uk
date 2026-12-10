@@ -2,98 +2,188 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://wpcarepoint.co.uk/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/about/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/book-appointment/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/contact/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wpcarepoint.co.uk/white-label-wordpress-support-uk/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wpcarepoint.co.uk/site-map/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/website-development/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ecommerce-development/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ai-business-automation/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/website-care-support/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ai-search-optimisation/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/search-engine-optimisation/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/custom-web-solutions-integrations/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ai-powered-website-development/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/branding-brand-identity/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/digital-marketing-online-growth/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/wordpress-speed-optimisation/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
 </urlset>

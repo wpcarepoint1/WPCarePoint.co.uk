@@ -315,6 +315,18 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               </li>
               <li>
                 <a
+                  href="/book-appointment/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRoute('/book-appointment/', '#contact');
+                  }}
+                  className={FOOTER_LINK_CLASS}
+                >
+                  Book an Appointment
+                </a>
+              </li>
+              <li>
+                <a
                   href="/contact/"
                   onClick={(e) => {
                     e.preventDefault();

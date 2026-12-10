@@ -241,6 +241,68 @@ export function WhiteLabelPageView({
               ))}
             </ul>
           </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+            <div className="lg:col-span-7 rounded-3xl border border-[#dde6eb] bg-[#f7f9fa] p-7 space-y-5">
+              <div>
+                <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+                  Agency Workflow
+                </p>
+                <h3 className="font-display text-2xl font-semibold text-[#003b4f] mt-1">
+                  Three steps from NDA to invisible delivery
+                </h3>
+              </div>
+              <ol className="space-y-4">
+                {WHITE_LABEL_PAGE_DATA.onboardingWorkflow.map((item) => (
+                  <li key={item.step} className="flex items-start gap-3.5">
+                    <span className="font-mono text-xs font-semibold text-[#00749c] pt-1 shrink-0">
+                      {item.step}
+                    </span>
+                    <div>
+                      <p className="text-base font-semibold text-[#003b4f]">{item.title}</p>
+                      <p className="text-sm text-[#2e2e2e] mt-1 leading-relaxed">
+                        {item.summary}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="lg:col-span-5 rounded-3xl border border-[#dde6eb] bg-white p-7 flex flex-col justify-between gap-6">
+              <div className="space-y-4">
+                <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+                  Monthly Client Report
+                </p>
+                <h3 className="font-display text-2xl font-semibold text-[#003b4f]">
+                  What your agency receives each month
+                </h3>
+                <ul className="space-y-2.5 text-sm text-[#2e2e2e]">
+                  {WHITE_LABEL_PAGE_DATA.monthlyReportSections.map((line) => (
+                    <li key={line} className="flex items-start gap-2.5">
+                      <CheckCircle2
+                        className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="pt-4 border-t border-[#e9eff2]">
+                <a
+                  href="/blog/wordpress-maintenance-checklist-uk/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath('/blog/wordpress-maintenance-checklist-uk/');
+                  }}
+                  className="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors"
+                >
+                  Inspect our full UK WordPress Maintenance Checklist
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

@@ -3,13 +3,17 @@ import { CAREBOT_COPY, CAREBOT_QUICK_QUESTIONS } from './carebot.config';
 
 interface CareBotQuickQuestionsProps {
   disabled: boolean;
+  questions?: string[];
   onSelectQuestion: (question: string) => void;
 }
 
 export function CareBotQuickQuestions({
   disabled,
+  questions,
   onSelectQuestion,
 }: CareBotQuickQuestionsProps) {
+  const promptList =
+    questions && questions.length > 0 ? questions : CAREBOT_QUICK_QUESTIONS;
   return (
     <div className="pt-1 pb-2">
       <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#00749c] mb-2">
@@ -17,7 +21,7 @@ export function CareBotQuickQuestions({
         <span>{CAREBOT_COPY.quickQuestionsHeading}</span>
       </p>
       <div className="flex flex-wrap gap-1.5">
-        {CAREBOT_QUICK_QUESTIONS.map((question) => (
+        {promptList.map((question) => (
           <button
             key={question}
             type="button"

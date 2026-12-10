@@ -14,7 +14,13 @@ interface BlogPostViewProps {
   onNavigatePath: (path: string) => void;
 }
 
-function InlineText({ text }: { text: string }) {
+function InlineText({
+  text,
+  onNavigatePath,
+}: {
+  text: string;
+  onNavigatePath?: (path: string) => void;
+}) {
   const tokens = tokeniseInlineMarkdown(text);
   return (
     <>
@@ -30,10 +36,32 @@ function InlineText({ text }: { text: string }) {
           return (
             <code
               key={idx}
-              className="rounded bg-[#edf3f6] px-1.5 py-0.5 font-mono text-[0.88em] text-[#003b4f]"
+              className="rounded bg-[#edf3f6] px-1.5 py-0.5 font-mono text-[0.88em] text-[#003b4f] [overflow-wrap:anywhere]"
             >
               {tok.value}
             </code>
+          );
+        }
+        if (tok.type === 'link') {
+          const isInternal = tok.href.startsWith('/');
+          return (
+            <a
+              key={idx}
+              href={tok.href}
+              {...(isInternal
+                ? {
+                    onClick: (e) => {
+                      if (onNavigatePath) {
+                        e.preventDefault();
+                        onNavigatePath(tok.href);
+                      }
+                    },
+                  }
+                : { target: '_blank', rel: 'noopener noreferrer' })}
+              className="font-medium text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors rounded [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+            >
+              {tok.label}
+            </a>
           );
         }
         return <span key={idx}>{tok.value}</span>;
@@ -176,6 +204,17 @@ export function BlogPostView({
 
       <section className="bg-[#f7f9fa] py-14 lg:py-20 border-b border-[#dde6eb]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-10">
+          {post.summaryAnswer && (
+            <div className="rounded-2xl border border-[#b9ccd6] border-l-4 border-l-[#00749c] bg-white p-6">
+              <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c] mb-2">
+                Quick Answer
+              </p>
+              <p className="text-sm sm:text-base text-[#003b4f] leading-relaxed">
+                {post.summaryAnswer}
+              </p>
+            </div>
+          )}
+
           {headings.length > 0 && (
             <aside
               aria-label="Article contents"
@@ -199,7 +238,7 @@ export function BlogPostView({
             </aside>
           )}
 
-          <article className="rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-11 space-y-5 text-[#2e2e2e] leading-relaxed">
+          <article className="min-w-0 rounded-3xl border border-[#dde6eb] bg-white p-6 sm:p-11 space-y-5 text-[#2e2e2e] leading-relaxed">
             {post.blocks.map((block, idx) => {
               if (block.type === 'h2') {
                 return (
@@ -228,32 +267,114 @@ export function BlogPostView({
                   <ul key={idx} className="space-y-2.5 pl-5 list-disc marker:text-[#00749c]">
                     {block.items.map((item, itemIdx) => (
                       <li key={itemIdx} className="text-sm sm:text-base leading-relaxed">
-                        <InlineText text={item} />
+                        <InlineText text={item} onNavigatePath={onNavigatePath} />
                       </li>
                     ))}
                   </ul>
                 );
               }
+              if (block.type === 'ol') {
+                return (
+                  <ol
+                    key={idx}
+                    className="space-y-2.5 pl-5 list-decimal marker:text-[#00749c] marker:font-semibold"
+                  >
+                    {block.items.map((item, itemIdx) => (
+                      <li key={itemIdx} className="text-sm sm:text-base leading-relaxed">
+                        <InlineText text={item} onNavigatePath={onNavigatePath} />
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }
+              if (block.type === 'blockquote') {
+                return (
+                  <blockquote
+                    key={idx}
+                    className="rounded-r-2xl border-l-4 border-[#00749c] bg-[#f7f9fa] px-5 py-4 space-y-2 text-sm sm:text-base text-[#003b4f]"
+                  >
+                    {block.lines.map((line, lineIdx) => (
+                      <p key={lineIdx} className="leading-relaxed">
+                        <InlineText text={line} onNavigatePath={onNavigatePath} />
+                      </p>
+                    ))}
+                  </blockquote>
+                );
+              }
+              if (block.type === 'table') {
+                return (
+                  <div
+                    key={idx}
+                    className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#dde6eb]"
+                  >
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead className="bg-[#003b4f] text-white">
+                        <tr>
+                          {block.headers.map((header, hIdx) => (
+                            <th key={hIdx} scope="col" className="px-4 py-3 font-semibold">
+                              <InlineText text={header} onNavigatePath={onNavigatePath} />
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#dde6eb] bg-white">
+                        {block.rows.map((row, rIdx) => (
+                          <tr key={rIdx} className="hover:bg-[#f7f9fa] transition-colors">
+                            {row.map((cell, cIdx) => (
+                              <td
+                                key={cIdx}
+                                className={
+                                  cIdx === 0
+                                    ? 'px-4 py-3 font-semibold text-[#003b4f]'
+                                    : 'px-4 py-3 text-[#2e2e2e]'
+                                }
+                              >
+                                <InlineText text={cell} onNavigatePath={onNavigatePath} />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              }
               return (
                 <p key={idx} className="text-sm sm:text-base leading-relaxed">
-                  <InlineText text={block.text} />
+                  <InlineText text={block.text} onNavigatePath={onNavigatePath} />
                 </p>
               );
             })}
           </article>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-            <a
-              href="/blog/"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigatePath('/blog/');
-              }}
-              className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>All UK Technical Guides</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-5">
+              <a
+                href="/blog/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePath('/blog/');
+                }}
+                className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#003b4f] hover:text-[#00749c] transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>All UK Technical Guides</span>
+              </a>
+
+              {post.companionPostPath && post.companionPostLabel && (
+                <a
+                  href={post.companionPostPath}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath(post.companionPostPath!);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors"
+                >
+                  <span>{post.companionPostLabel}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+            </div>
 
             <a
               href={post.relatedServicePath}

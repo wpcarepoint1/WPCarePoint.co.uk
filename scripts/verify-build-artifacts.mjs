@@ -12,6 +12,7 @@ const APPROVED_ROUTES = [
   '/services/',
   '/about/',
   '/contact/',
+  '/book-appointment/',
   '/site-map/',
   '/wordpress-speed-optimisation/',
   '/services/website-development/',
@@ -28,6 +29,16 @@ const APPROVED_ROUTES = [
   '/blog/',
   '/blog/wordpress-maintenance-checklist-uk/',
   '/blog/woocommerce-core-web-vitals-guide-uk/',
+  '/blog/wordpress-hacked-site-recovery-uk/',
+  '/blog/wordpress-301-redirect-migration-guide-uk/',
+  '/blog/woocommerce-vs-custom-ecommerce-uk/',
+  '/blog/woocommerce-checkout-uk-vat-stripe-sca/',
+  '/blog/choose-white-label-wordpress-partner-uk/',
+  '/blog/gutenberg-block-themes-vs-page-builders-uk/',
+  '/blog/wordpress-speed-audit-ttfb-database-uk/',
+  '/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
+  '/blog/wordpress-uk-gdpr-pecr-automation-guide/',
+  '/blog/wordpress-wcag-22-aa-accessibility-uk/',
 ];
 
 const FORBIDDEN_DIST_PATTERNS = [
@@ -102,6 +113,38 @@ if (!fs.existsSync(DIST_DIR)) {
     if (/Building, improving and supporting digital businesses\.<\/h1>/i.test(notFoundHtml)) {
       fail('dist/404.html accidentally contains the homepage hero H1.');
     }
+
+    const adminHtmlPath = path.join(DIST_DIR, '69admin', 'index.html');
+    const legacyAdminHtmlPath = path.join(DIST_DIR, 'admin', 'index.html');
+    if (fs.existsSync(legacyAdminHtmlPath)) {
+      fail('dist/admin/index.html must NOT exist (/admin must return 404).');
+    }
+    if (!fs.existsSync(adminHtmlPath)) {
+      fail('Missing dedicated admin entry file: dist/69admin/index.html.');
+    } else {
+      const adminHtml = fs.readFileSync(adminHtmlPath, 'utf-8');
+      if (adminHtml === indexHtml) {
+        fail('dist/69admin/index.html is identical to dist/index.html.');
+      }
+      if (!/<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/i.test(adminHtml)) {
+        fail('dist/69admin/index.html is missing <meta name="robots" content="noindex, nofollow" />.');
+      }
+      if (!/<title>WPCarePoint Admin \| Restricted Workspace<\/title>/i.test(adminHtml)) {
+        fail('dist/69admin/index.html has unexpected <title>.');
+      }
+      if (/<link\s+rel="canonical"/i.test(adminHtml)) {
+        fail('dist/69admin/index.html must NOT contain <link rel="canonical">.');
+      }
+      if (/<link\s+rel="alternate"/i.test(adminHtml)) {
+        fail('dist/69admin/index.html must NOT contain <link rel="alternate"> hreflang links.');
+      }
+      if (/<meta\s+property="og:url"/i.test(adminHtml)) {
+        fail('dist/69admin/index.html must NOT contain <meta property="og:url">.');
+      }
+      if (/Building, improving and supporting digital businesses\.<\/h1>/i.test(adminHtml)) {
+        fail('dist/69admin/index.html accidentally contains the homepage hero H1.');
+      }
+    }
   }
 
   const decodeEntities = (s) =>
@@ -112,7 +155,7 @@ if (!fs.existsSync(DIST_DIR)) {
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>');
 
-  // Verify all 20 canonical routes exist with matching canonical, unique title/description, & non-empty #root
+  // Verify all 31 canonical routes exist with matching canonical, unique title/description, & non-empty #root
   const seenTitles = new Map();
   const seenDescriptions = new Map();
   for (const route of APPROVED_ROUTES) {
@@ -222,13 +265,23 @@ if (!fs.existsSync(DIST_DIR)) {
       fail('dist/rss.xml is missing required RSS 2.0 root elements.');
     }
     const items = [...rss.matchAll(/<item>[\s\S]*?<\/item>/g)];
-    if (items.length < 2) {
-      fail(`dist/rss.xml expected at least 2 <item> entries, found ${items.length}.`);
+    if (items.length < 12) {
+      fail(`dist/rss.xml expected at least 12 <item> entries, found ${items.length}.`);
     }
     if (fs.existsSync(publicRssPath)) {
       const publicRss = fs.readFileSync(publicRssPath, 'utf-8');
       if (publicRss.trim() !== rss.trim()) {
         fail('dist/rss.xml and public/rss.xml are out of sync.');
+      }
+    }
+  }
+
+  for (const crawlRel of ['sitemap.xml', 'rss.xml', 'robots.txt', 'llms.txt', 'llms-full.txt', path.join('site-map', 'index.html')]) {
+    const crawlPath = path.join(DIST_DIR, crawlRel);
+    if (fs.existsSync(crawlPath)) {
+      const crawlBody = fs.readFileSync(crawlPath, 'utf-8');
+      if (/\/69admin/i.test(crawlBody)) {
+        fail(`dist/${crawlRel} must NEVER expose /69admin.`);
       }
     }
   }

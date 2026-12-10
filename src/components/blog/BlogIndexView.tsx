@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Calendar, Clock, Rss } from 'lucide-react';
-import { BLOG_INDEX_SEO, BLOG_POSTS } from '../../lib/blogContent';
+import { BLOG_INDEX_SEO } from '../../lib/blogContent';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { formatUkDate } from '../../lib/markdownParser';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { CtaSection } from '../ui/CtaSection';
@@ -14,6 +15,18 @@ export function BlogIndexView({
   onNavigateHome,
   onNavigatePath,
 }: BlogIndexViewProps) {
+  const { blogPosts } = useSiteContent();
+  const [selectedCategory, setSelectedCategory] = useState<string>('All Guides');
+
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(blogPosts.map((post) => post.category)));
+    return ['All Guides', ...unique];
+  }, [blogPosts]);
+
+  const visiblePosts = useMemo(() => {
+    if (selectedCategory === 'All Guides') return blogPosts;
+    return blogPosts.filter((post) => post.category === selectedCategory);
+  }, [blogPosts, selectedCategory]);
   useEffect(() => {
     applyRouteSeo({
       title: BLOG_INDEX_SEO.metaTitle,
@@ -33,7 +46,7 @@ export function BlogIndexView({
               name: 'WPCarePoint',
               url: 'https://wpcarepoint.co.uk/',
             },
-            blogPost: BLOG_POSTS.map((post) => ({
+            blogPost: blogPosts.map((post) => ({
               '@type': 'BlogPosting',
               headline: post.title,
               url: post.canonicalUrl,
@@ -62,7 +75,7 @@ export function BlogIndexView({
         ],
       },
     });
-  }, []);
+  }, [blogPosts]);
 
   return (
     <>
@@ -99,7 +112,7 @@ export function BlogIndexView({
             <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-medium text-[#003b4f]">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f2f7f9] border border-[#dde6eb]">
                 <BookOpen className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                {BLOG_POSTS.length} Published Guides
+                {blogPosts.length} Published Guides
               </span>
               <a
                 href="/rss.xml"
@@ -114,9 +127,38 @@ export function BlogIndexView({
       </section>
 
       <section className="bg-[#f7f9fa] py-16 lg:py-24 border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+          <div
+            role="group"
+            aria-label="Filter guides by category"
+            className="flex flex-wrap items-center gap-2.5"
+          >
+            {categories.map((category) => {
+              const isSelected = selectedCategory === category;
+              const count =
+                category === 'All Guides'
+                  ? blogPosts.length
+                  : blogPosts.filter((p) => p.category === category).length;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedCategory(category)}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                    isSelected
+                      ? 'bg-[#003b4f] border-[#003b4f] text-white'
+                      : 'bg-white border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c]'
+                  }`}
+                >
+                  {category} ({count})
+                </button>
+              );
+            })}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {BLOG_POSTS.map((post) => (
+            {visiblePosts.map((post) => (
               <article
                 key={post.slug}
                 className="group flex flex-col justify-between rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-9 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.2)] hover:border-[#00749c]/60 transition-colors"

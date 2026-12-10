@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   FileText,
   Layers,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CONTACT_PAGE_DATA } from '../../data/contactPageData';
 import { BRAND_INFO } from '../../data/homepageData';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { buildWebpSrcSet } from '../../utils/responsiveImage';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
@@ -53,6 +55,10 @@ export function ContactPageView({
   onNavigateHome,
   onNavigatePath,
 }: ContactPageViewProps) {
+  const { brand } = useSiteContent();
+  const contactEmail = brand.email || BRAND_INFO.email;
+  const contactChannelNote = brand.channelNote || BRAND_INFO.channelNote;
+
   const [imgFailed, setImgFailed] = useState(false);
   const [selectedTrack, setSelectedTrack] = useState<string>(BRIEF_TRACK_OPTIONS[0]);
   const [selectedPlatform, setSelectedPlatform] = useState<string>(BRIEF_PLATFORM_OPTIONS[0]);
@@ -78,8 +84,8 @@ export function ContactPageView({
 
   const dynamicMailtoHref = useMemo(() => {
     const subject = `${selectedTrack} Enquiry${siteUrlInput.trim() ? ` — ${siteUrlInput.trim()}` : ''}`;
-    return `mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(dynamicBrief)}`;
-  }, [selectedTrack, siteUrlInput, dynamicBrief]);
+    return `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(dynamicBrief)}`;
+  }, [contactEmail, selectedTrack, siteUrlInput, dynamicBrief]);
 
   useEffect(() => {
     const prefersReduced =
@@ -226,7 +232,7 @@ export function ContactPageView({
                 className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
               >
                 <Button
-                  href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                  href={`mailto:${contactEmail}?subject=${encodeURIComponent(
                     'WPCarePoint Project & Support Enquiry'
                   )}`}
                   variant="primary"
@@ -243,8 +249,21 @@ export function ContactPageView({
                   </span>
                 </Button>
 
+                <Button
+                  href="/book-appointment/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath('/book-appointment/');
+                  }}
+                  variant="secondary"
+                  size="lg"
+                >
+                  <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Book an Appointment Slot</span>
+                </Button>
+
                 <AnimatedCopyButton
-                  textToCopy={BRAND_INFO.email}
+                  textToCopy={contactEmail}
                   label="Copy Email Address"
                   copiedLabel="Email Address Copied"
                   manualLabel="Email Selected — Press Ctrl+C"
@@ -368,14 +387,14 @@ export function ContactPageView({
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                     <a
                       ref={emailRef}
-                      href={`mailto:${BRAND_INFO.email}`}
+                      href={`mailto:${contactEmail}`}
                       className="inline-flex min-h-[44px] items-center gap-2 text-lg font-bold text-[#00749c] hover:text-[#003b4f] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                     >
                       <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{BRAND_INFO.email}</span>
+                      <span>{contactEmail}</span>
                     </a>
                     <AnimatedCopyButton
-                      textToCopy={BRAND_INFO.email}
+                      textToCopy={contactEmail}
                       label="Copy"
                       copiedLabel="Copied"
                       variant="subtle"
@@ -385,7 +404,7 @@ export function ContactPageView({
                     />
                   </div>
                   <p className="text-xs text-[#57626c] leading-relaxed mt-1">
-                    {BRAND_INFO.channelNote}
+                    {contactChannelNote}
                   </p>
                 </div>
 
@@ -584,7 +603,7 @@ export function ContactPageView({
               </h2>
               <p className="text-sm sm:text-base text-[#2e2e2e] mt-2 leading-relaxed">
                 Choose the closest subject line below to open your email application pre-filled,
-                or copy contact@wpcarepoint.co.uk directly.
+                or copy {contactEmail} directly.
               </p>
             </div>
 
@@ -609,7 +628,7 @@ export function ContactPageView({
                       </div>
 
                       <Button
-                        href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                        href={`mailto:${contactEmail}?subject=${encodeURIComponent(
                           guide.mailtoSubject
                         )}`}
                         variant="secondary"

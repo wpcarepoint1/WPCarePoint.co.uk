@@ -25,6 +25,7 @@ export function TrustAndProcessSections({
   const { brand, faqs, portfolio } = useSiteContent();
   const [activeStage, setActiveStage] = useState(0);
   const primaryPortfolio = portfolio[0] ?? FIVERR_PORTFOLIO_SHOWCASE;
+  const extraPortfolio = portfolio.slice(1);
 
   return (
     <>
@@ -267,6 +268,16 @@ export function TrustAndProcessSections({
               </SpotlightCard>
             </StaggerItem>
           </FadeInUpOnScroll>
+
+          {extraPortfolio.length > 0 && (
+            <FadeInUpOnScroll className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+              {extraPortfolio.map((item, idx) => (
+                <StaggerItem key={item.id} index={idx} className="flex">
+                  <PortfolioCard item={item} />
+                </StaggerItem>
+              ))}
+            </FadeInUpOnScroll>
+          )}
         </div>
       </section>
 

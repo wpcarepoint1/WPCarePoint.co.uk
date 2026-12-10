@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  applyActionCode,
   confirmPasswordReset,
   onAuthStateChanged,
   sendEmailVerification,
@@ -13,9 +14,12 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   Bot,
   Briefcase,
+  Calendar,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   Eye,
   EyeOff,
@@ -29,14 +33,19 @@ import {
   Lock,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
+  Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
   X,
 } from 'lucide-react';
 import {
   getInvalidResetLinkMessage,
+  isAdminPath,
   isValidAdminEmail,
   mapFirebaseAuthError,
   scrubAuthActionParamsFromUrl,
@@ -45,6 +54,12 @@ import {
   type SafeAuthError,
 } from '../../lib/adminAuthUtils';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { BUILTIN_BLOG_SLUGS } from '../../lib/blogContent';
+import {
+  evaluateSeoCatalogHealth,
+  routePathToSeoDocId,
+  type CanonicalRouteSeoEntry,
+} from '../../lib/seoRegistry';
 import {
   auth,
   getFirebaseProjectMeta,
@@ -54,22 +69,32 @@ import {
 } from '../../lib/firebase';
 import {
   deleteAdminUser,
+  deleteAppointmentRecord,
+  deleteBlogArticle,
   deleteCarePlan,
   deleteClientLead,
   deleteFaqItem,
+  deletePageSeo,
   deletePortfolioItem,
   deleteServiceTrack,
   loadAdminWorkspace,
+  markAppointmentConvertedToLead,
+  rescheduleAppointmentSlot,
   resolveAdminAccess,
   saveAdminUser,
+  saveBlogArticle,
+  saveBookingSchedule,
   saveCareBotConfig,
   saveCarePlan,
   saveClientLead,
   saveFaqItem,
+  savePageSeo,
   savePortfolioItem,
   saveServiceTrack,
   saveSiteSettings,
   seedDefaultSiteData,
+  toggleManualSlotBlock,
+  updateAppointmentDetails,
   type AdminWorkspaceSnapshot,
   type ResolvedAdminAccess,
 } from '../../lib/adminService';
@@ -81,8 +106,12 @@ import {
   AdminPortfolioTab,
   AdminServicesTab,
 } from './AdminContentTabs';
+import { AdminAppointmentsTab } from './AdminAppointmentsTab';
+import { AdminGuidesTab } from './AdminGuidesTab';
+import { AdminSeoTab } from './AdminSeoTab';
 import { AdminLeadsTab } from './AdminLeadsTab';
 import {
+  AdminAccountSystemTab,
   AdminAuditTab,
   AdminCareBotTab,
   AdminTeamTab,
@@ -90,15 +119,21 @@ import {
 
 type TabId =
   | 'overview'
+  | 'appointments'
+  | 'leads'
   | 'brand'
   | 'services'
   | 'carePlans'
   | 'faqs'
   | 'portfolio'
-  | 'leads'
+  | 'seo'
+  | 'guides'
   | 'carebot'
   | 'team'
-  | 'audit';
+  | 'audit'
+  | 'system';
+
+type NavGroup = 'Workspace' | 'Website Content' | 'Operations & Security';
 
 type AuthActionState = 'idle' | 'google' | 'email' | 'reset-request';
 type ResetFlowStage =
@@ -121,7 +156,12 @@ const EMPTY_SNAPSHOT: AdminWorkspaceSnapshot = {
   carePlans: [],
   faqs: [],
   portfolio: [],
+  seoPages: [],
+  blogPosts: [],
   leads: [],
+  appointments: [],
+  blockedSlots: [],
+  bookingSchedule: null,
   carebotConfig: null,
   adminUsers: [],
   auditLogs: [],
@@ -132,9 +172,22 @@ export default function AdminDashboard({
   initialResetAction,
   onResetActionHandled,
 }: AdminDashboardProps) {
-  const siteContent = useSiteContent();
+  const {
+    applySiteSettingsOverride,
+    applyServicesOverride,
+    applyCarePlansOverride,
+    applyFaqsOverride,
+    applyPortfolioOverride,
+    applySeoPagesOverride,
+    applyBlogPostsOverride,
+    applyCareBotOverride,
+  } = useSiteContent();
+  const isDedicatedRoute =
+    typeof window !== 'undefined' && isAdminPath(window.location.pathname);
+
   const [authReady, setAuthReady] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
+  const [retryingAccess, setRetryingAccess] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [access, setAccess] = useState<ResolvedAdminAccess | null>(null);
   const [authAction, setAuthAction] = useState<AuthActionState>('idle');
@@ -164,10 +217,17 @@ export default function AdminDashboard({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [resetAttemptedSubmit, setResetAttemptedSubmit] = useState(false);
 
+  // Email Verification action link state (`mode=verifyEmail&oobCode=...`)
+  const [verifyActionStage, setVerifyActionStage] = useState<
+    'idle' | 'applying' | 'success' | 'error'
+  >('idle');
+  const [verifyActionError, setVerifyActionError] = useState<string | null>(null);
+
   const authSeqRef = useRef(0);
   const resetVerifySeqRef = useRef(0);
   const lastHandledResetKeyRef = useRef<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const signingIn = authAction !== 'idle';
 
@@ -197,18 +257,44 @@ export default function AdminDashboard({
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [snapshot, setSnapshot] = useState<AdminWorkspaceSnapshot>(EMPTY_SNAPSHOT);
   const [loadingData, setLoadingData] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [ruleSyncBannerDismissed, setRuleSyncBannerDismissed] = useState(false);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
-    window.setTimeout(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
+      toastTimerRef.current = null;
     }, 3400);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [sidebarOpen]);
 
   useEffect(() => {
     void testFirestoreConnection();
@@ -235,6 +321,7 @@ export default function AdminDashboard({
         setUser(null);
         setAccess(null);
         setSnapshot(EMPTY_SNAPSHOT);
+        setLastRefreshedAt(null);
         setCheckingAccess(false);
         setAuthReady(true);
       }
@@ -245,28 +332,29 @@ export default function AdminDashboard({
     };
   }, []);
 
-  // Process incoming Firebase password reset link (`mode=resetPassword&oobCode=...`)
+  // Process incoming Firebase Auth action links (`resetPassword`, `verifyEmail`)
   useEffect(() => {
     if (!initialResetAction || initialResetAction.kind === 'none') {
       return;
     }
 
-    // Compare exact code/reason in ephemeral ref (never logged or rendered)
-    // to prevent 4-char prefix collisions between distinct Firebase reset links.
     const actionKey =
       initialResetAction.kind === 'resetPassword'
         ? `reset:${initialResetAction.oobCode}`
-        : `invalid:${initialResetAction.reason}`;
+        : initialResetAction.kind === 'verifyEmail'
+          ? `verify:${initialResetAction.oobCode}`
+          : `invalid:${initialResetAction.reason}`;
 
     if (lastHandledResetKeyRef.current === actionKey) {
       return;
     }
     lastHandledResetKeyRef.current = actionKey;
 
-    // Immediately scrub sensitive query params (`oobCode`, `apiKey`, `mode`) from URL bar
     scrubAuthActionParamsFromUrl(true);
 
     if (initialResetAction.kind === 'invalid') {
+      setVerifyActionStage('idle');
+      setVerifyActionError(null);
       setActiveOobCode(null);
       setResetEmail(null);
       setResetHelpLink(null);
@@ -275,8 +363,43 @@ export default function AdminDashboard({
       return;
     }
 
+    if (initialResetAction.kind === 'verifyEmail') {
+      const codeToApply = initialResetAction.oobCode;
+      const seq = ++resetVerifySeqRef.current;
+      setResetStage('idle');
+      setVerifyActionStage('applying');
+      setVerifyActionError(null);
+
+      void applyActionCode(auth, codeToApply)
+        .then(async () => {
+          if (resetVerifySeqRef.current !== seq) return;
+          if (auth.currentUser) {
+            await auth.currentUser.reload();
+            await auth.currentUser.getIdToken(true);
+            const refreshed = auth.currentUser;
+            if (resetVerifySeqRef.current !== seq) return;
+            if (refreshed) {
+              setUser(refreshed);
+              const resolved = await resolveAdminAccess(refreshed);
+              if (resetVerifySeqRef.current !== seq) return;
+              setAccess(resolved);
+            }
+          }
+          setVerifyActionStage('success');
+        })
+        .catch((err) => {
+          if (resetVerifySeqRef.current !== seq) return;
+          const mapped = mapFirebaseAuthError(err, 'verify-apply');
+          setVerifyActionError(mapped.message);
+          setVerifyActionStage('error');
+        });
+      return;
+    }
+
     const codeToVerify = initialResetAction.oobCode;
     const seq = ++resetVerifySeqRef.current;
+    setVerifyActionStage('idle');
+    setVerifyActionError(null);
     setResetStage('verifying');
     setResetError(null);
     setResetHelpLink(null);
@@ -311,32 +434,48 @@ export default function AdminDashboard({
   }, [initialResetAction, providersConsoleUrl]);
 
   const refreshWorkspace = useCallback(async () => {
-    if (!access?.allowed || !access.role) return;
+    if (!user?.emailVerified || !access?.allowed || !access.role) return;
     setLoadingData(true);
     setDataError(null);
+    setRuleSyncBannerDismissed(false);
     try {
       const data = await loadAdminWorkspace(access.role);
       setSnapshot(data);
-      if (data.siteSettings) siteContent.applySiteSettingsOverride(data.siteSettings);
-      if (data.services.length > 0) siteContent.applyServicesOverride(data.services);
-      if (data.carePlans.length > 0) siteContent.applyCarePlansOverride(data.carePlans);
-      if (data.faqs.length > 0) siteContent.applyFaqsOverride(data.faqs);
-      if (data.portfolio.length > 0) siteContent.applyPortfolioOverride(data.portfolio);
-      if (data.carebotConfig) siteContent.applyCareBotOverride(data.carebotConfig);
+      setLastRefreshedAt(new Date().toISOString());
+      if (data.siteSettings) applySiteSettingsOverride(data.siteSettings);
+      if (data.services.length > 0) applyServicesOverride(data.services);
+      if (data.carePlans.length > 0) applyCarePlansOverride(data.carePlans);
+      if (data.faqs.length > 0) applyFaqsOverride(data.faqs);
+      if (data.portfolio.length > 0) applyPortfolioOverride(data.portfolio);
+      applySeoPagesOverride(data.seoPages);
+      applyBlogPostsOverride(data.blogPosts);
+      if (data.carebotConfig) applyCareBotOverride(data.carebotConfig);
     } catch {
       setDataError(
-        'Could not load workspace data from Firestore. Check your connection or Firestore rules.'
+        'Could not load workspace data from Firestore. Check your connection or Firestore security rules.'
       );
     } finally {
       setLoadingData(false);
     }
-  }, [access, siteContent]);
+  }, [
+    user?.emailVerified,
+    access?.allowed,
+    access?.role,
+    applySiteSettingsOverride,
+    applyServicesOverride,
+    applyCarePlansOverride,
+    applyFaqsOverride,
+    applyPortfolioOverride,
+    applySeoPagesOverride,
+    applyBlogPostsOverride,
+    applyCareBotOverride,
+  ]);
 
   useEffect(() => {
-    if (access?.allowed && access.role) {
+    if (user?.emailVerified && access?.allowed && access.role) {
       void refreshWorkspace();
     }
-  }, [access?.allowed, access?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.emailVerified, access?.allowed, access?.role, refreshWorkspace]);
 
   const handleGoogleSignIn = async () => {
     setAuthAction('google');
@@ -382,8 +521,8 @@ export default function AdminDashboard({
     }
   };
 
-  const handlePasswordReset = async () => {
-    const cleanEmail = emailInput.trim();
+  const handlePasswordReset = async (targetEmail?: string) => {
+    const cleanEmail = (targetEmail ?? emailInput).trim();
     if (!isValidAdminEmail(cleanEmail)) {
       setAuthError(
         'Enter a valid administrator email address first to receive a password reset link.'
@@ -396,7 +535,7 @@ export default function AdminDashboard({
     setAuthNotice(null);
     setAuthHelpLink(null);
     try {
-      const continueUrl = `${window.location.origin}/#admin`;
+      const continueUrl = `${window.location.origin}/69admin/`;
       try {
         await sendPasswordResetEmail(auth, cleanEmail, { url: continueUrl });
       } catch (innerErr) {
@@ -404,8 +543,6 @@ export default function AdminDashboard({
           typeof innerErr === 'object' && innerErr !== null && 'code' in innerErr
             ? String((innerErr as { code?: unknown }).code ?? '')
             : '';
-        // If current preview/custom domain is not yet in Firebase Authorized Domains,
-        // retry using Firebase's default action URL so the request still completes safely.
         if (
           innerCode === 'auth/unauthorized-continue-uri' ||
           innerCode === 'auth/invalid-continue-uri'
@@ -415,15 +552,21 @@ export default function AdminDashboard({
           throw innerErr;
         }
       }
-      setAuthNotice(
-        `If an authorised account exists for ${cleanEmail} and Email/Password sign-in is enabled in Firebase, a password reset link has been dispatched. Check your inbox and spam folder.`
-      );
+      const message = `If an authorised account exists for ${cleanEmail} and Email/Password sign-in is enabled in Firebase, a password reset link has been dispatched.`;
+      setAuthNotice(message);
+      if (user?.emailVerified && access?.allowed) {
+        showToast(message);
+      }
       setAuthHelpLink({
         href: providersConsoleUrl,
         label: 'Check Email/Password setting in Firebase Console →',
       });
     } catch (err) {
-      applySafeAuthError(mapFirebaseAuthError(err, 'reset-request'));
+      const mapped = mapFirebaseAuthError(err, 'reset-request');
+      applySafeAuthError(mapped);
+      if (user?.emailVerified && access?.allowed) {
+        setDataError(mapped.message);
+      }
     } finally {
       setAuthAction('idle');
     }
@@ -456,7 +599,6 @@ export default function AdminDashboard({
     setResetStage('submitting');
     try {
       await confirmPasswordReset(auth, activeOobCode, newPasswordInput);
-      // Immediately clear sensitive values from memory
       setActiveOobCode(null);
       setNewPasswordInput('');
       setConfirmPasswordInput('');
@@ -559,6 +701,28 @@ export default function AdminDashboard({
     }
   };
 
+  const handleRetryAccessCheck = async () => {
+    if (!user) return;
+    setRetryingAccess(true);
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      const refreshed = auth.currentUser || user;
+      setUser(refreshed);
+      const resolved = await resolveAdminAccess(refreshed);
+      setAccess(resolved);
+    } catch {
+      setAccess({
+        allowed: false,
+        role: null,
+        isPrimaryOwner: false,
+        checkError: 'permission-check-failed',
+      });
+    } finally {
+      setRetryingAccess(false);
+    }
+  };
+
   const handleSignOut = async () => {
     setAuthError(null);
     setAuthHelpLink(null);
@@ -570,6 +734,7 @@ export default function AdminDashboard({
       setSnapshot(EMPTY_SNAPSHOT);
       setAccess(null);
       setUser(null);
+      setLastRefreshedAt(null);
       setAuthNotice('You have been signed out of WPCarePoint Admin.');
     } catch (err) {
       applySafeAuthError(mapFirebaseAuthError(err, 'sign-out'));
@@ -590,32 +755,119 @@ export default function AdminDashboard({
     }
   };
 
+  const newLeadCount = snapshot.leads.filter((l) => l.status === 'new').length;
+  const upcomingAppointmentCount = snapshot.appointments.filter(
+    (a) =>
+      (a.status === 'confirmed' || a.status === 'rescheduled') &&
+      a.date >= new Date().toISOString().slice(0, 10)
+  ).length;
+  const customPublishedBlogRoutes: CanonicalRouteSeoEntry[] = snapshot.blogPosts
+    .filter((a) => a.status === 'published' && !BUILTIN_BLOG_SLUGS.has(a.slug))
+    .map((a) => {
+      const routePath = `/blog/${a.slug}/`;
+      return {
+        docId: routePathToSeoDocId(routePath),
+        routePath,
+        canonicalUrl: `https://wpcarepoint.co.uk${routePath}`,
+        pageLabel: a.title,
+        category: 'Partner & Guides',
+        schemaType: 'Article + BreadcrumbList',
+        defaultTitle: a.metaTitle || a.title,
+        defaultDescription: a.description,
+        coreProtected: false,
+      };
+    });
+  const seoWarningCount = evaluateSeoCatalogHealth(
+    snapshot.seoPages,
+    customPublishedBlogRoutes
+  ).warningCount;
+
   const navItems: Array<{
     id: TabId;
     label: string;
+    group: NavGroup;
     icon: typeof LayoutDashboard;
     adminOnly?: boolean;
+    badge?: number;
   }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'brand', label: 'Site & Brand', icon: Settings },
-    { id: 'services', label: 'Services', icon: Layers },
-    { id: 'carePlans', label: 'Care Plans', icon: ShieldCheck },
-    { id: 'faqs', label: 'FAQs', icon: HelpCircle },
-    { id: 'portfolio', label: 'Portfolio', icon: Briefcase },
-    { id: 'leads', label: 'Leads CRM', icon: Inbox, adminOnly: true },
-    { id: 'carebot', label: 'CareBot AI', icon: Bot },
-    { id: 'team', label: 'Team & Access', icon: Users, adminOnly: true },
-    { id: 'audit', label: 'Audit Log', icon: ClipboardList, adminOnly: true },
+    { id: 'overview', label: 'Overview', group: 'Workspace', icon: LayoutDashboard },
+    {
+      id: 'appointments',
+      label: 'Appointments',
+      group: 'Workspace',
+      icon: Calendar,
+      adminOnly: true,
+      badge: upcomingAppointmentCount > 0 ? upcomingAppointmentCount : undefined,
+    },
+    {
+      id: 'leads',
+      label: 'Enquiries & Leads',
+      group: 'Workspace',
+      icon: Inbox,
+      adminOnly: true,
+      badge: newLeadCount,
+    },
+    { id: 'brand', label: 'Site & Brand', group: 'Website Content', icon: Settings },
+    { id: 'services', label: 'Services', group: 'Website Content', icon: Layers },
+    { id: 'carePlans', label: 'Care Plans', group: 'Website Content', icon: ShieldCheck },
+    { id: 'faqs', label: 'FAQs', group: 'Website Content', icon: HelpCircle },
+    { id: 'portfolio', label: 'Portfolio', group: 'Website Content', icon: Briefcase },
+    {
+      id: 'seo',
+      label: 'SEO & Metadata',
+      group: 'Website Content',
+      icon: Search,
+      badge: seoWarningCount > 0 ? seoWarningCount : undefined,
+    },
+    { id: 'guides', label: 'Blog & Guides', group: 'Website Content', icon: BookOpen },
+    { id: 'carebot', label: 'CareBot AI', group: 'Operations & Security', icon: Bot },
+    { id: 'team', label: 'Team & RBAC', group: 'Operations & Security', icon: Users, adminOnly: true },
+    { id: 'audit', label: 'Audit Log', group: 'Operations & Security', icon: ClipboardList, adminOnly: true },
+    { id: 'system', label: 'Account & System', group: 'Operations & Security', icon: SlidersHorizontal },
   ];
 
   const isAdmin = access?.role === 'admin';
   const visibleNav = navItems.filter((item) => !item.adminOnly || isAdmin);
   const currentNav = visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
 
+  useEffect(() => {
+    if (
+      access?.allowed &&
+      access.role === 'editor' &&
+      (activeTab === 'appointments' ||
+        activeTab === 'leads' ||
+        activeTab === 'team' ||
+        activeTab === 'audit')
+    ) {
+      setActiveTab('overview');
+    }
+  }, [access?.allowed, access?.role, activeTab]);
+
+  useEffect(() => {
+    if (isDedicatedRoute) return;
+    const isGateModalVisible =
+      resetStage !== 'idle' ||
+      verifyActionStage !== 'idle' ||
+      !user ||
+      !access?.allowed;
+    if (!isGateModalVisible) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isDedicatedRoute, resetStage, verifyActionStage, user, access?.allowed, onClose]);
+
+  const navGroups: NavGroup[] = ['Workspace', 'Website Content', 'Operations & Security'];
+
   const passwordValidation = validateNewPassword(
     newPasswordInput,
     confirmPasswordInput
   );
+
+  const shellPositionClass = isDedicatedRoute
+    ? 'min-h-screen'
+    : 'fixed inset-0 z-[80]';
 
   /* ==========================================================================
    * GATE 0: Secure Firebase Password Reset Completion (`mode=resetPassword`)
@@ -623,10 +875,10 @@ export default function AdminDashboard({
   if (resetStage !== 'idle') {
     return (
       <div
-        role="dialog"
-        aria-modal="true"
+        role={isDedicatedRoute ? undefined : 'dialog'}
+        aria-modal={isDedicatedRoute ? undefined : true}
         aria-labelledby="wpc-admin-reset-heading"
-        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4 overflow-y-auto"
+        className={`${shellPositionClass} flex items-center justify-center bg-[#f7f9fa] bg-architectural-grid p-4 overflow-y-auto`}
       >
         <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
           <div className="flex items-center justify-between">
@@ -954,6 +1206,137 @@ export default function AdminDashboard({
   }
 
   /* ==========================================================================
+   * GATE 0B: Email Verification Action Link Completion (`mode=verifyEmail`)
+   * ======================================================================== */
+  if (verifyActionStage !== 'idle') {
+    const finishVerifyFlow = (notice?: string) => {
+      resetVerifySeqRef.current += 1;
+      setVerifyActionStage('idle');
+      setVerifyActionError(null);
+      lastHandledResetKeyRef.current = null;
+      onResetActionHandled?.();
+      scrubAuthActionParamsFromUrl(true);
+      if (notice) {
+        setAuthNotice(notice);
+      }
+    };
+
+    return (
+      <div
+        role={isDedicatedRoute ? undefined : 'dialog'}
+        aria-modal={isDedicatedRoute ? undefined : true}
+        aria-labelledby="wpc-admin-verify-action-heading"
+        className={`${shellPositionClass} flex items-center justify-center bg-[#f7f9fa] bg-architectural-grid p-4 overflow-y-auto`}
+      >
+        <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
+          <div className="flex items-center justify-between">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="h-9 w-9 rounded-xl bg-[#003b4f] text-white font-mono text-xs font-bold inline-flex items-center justify-center">
+                WP
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#003b4f] leading-tight">
+                  WPCarePoint
+                </p>
+                <p className="text-[11px] text-[#57626c]">Email Verification</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
+              aria-label="Return to website"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {verifyActionStage === 'applying' && (
+            <div className="py-8 text-center space-y-3" role="status" aria-live="polite">
+              <Loader2
+                className="mx-auto h-7 w-7 animate-spin text-[#00749c]"
+                aria-hidden="true"
+              />
+              <h1
+                id="wpc-admin-verify-action-heading"
+                className="text-lg font-semibold text-[#003b4f]"
+              >
+                Confirming email address…
+              </h1>
+              <p className="text-xs text-[#57626c]">
+                Applying your verification code with Firebase Authentication.
+              </p>
+            </div>
+          )}
+
+          {verifyActionStage === 'success' && (
+            <div className="space-y-4 text-center py-2">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e7f7ef] border border-[#b3e4cc] text-[#0d653b]">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5" role="status" aria-live="polite">
+                <h1
+                  id="wpc-admin-verify-action-heading"
+                  className="text-xl font-semibold tracking-tight text-[#003b4f]"
+                >
+                  Email Verified
+                </h1>
+                <p className="text-sm text-[#57626c] leading-relaxed">
+                  Your administrator email address has been verified successfully.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  finishVerifyFlow(
+                    user ? undefined : 'Email verified. Sign in below to open the Admin workspace.'
+                  )
+                }
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <span>
+                  {user && access?.allowed ? 'Open Admin Dashboard' : 'Continue to Admin Sign In'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {verifyActionStage === 'error' && (
+            <div className="space-y-4">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 border border-red-200 text-red-700">
+                <AlertCircle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <h1
+                  id="wpc-admin-verify-action-heading"
+                  className="text-xl font-semibold tracking-tight text-[#003b4f]"
+                >
+                  Verification Link Unavailable
+                </h1>
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 leading-relaxed"
+                >
+                  {verifyActionError ||
+                    'This verification link is invalid or has expired. Sign in to check status or request a fresh email.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => finishVerifyFlow()}
+                className="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 py-2 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Continue to Admin Sign In</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ==========================================================================
    * GATE 1: Loading auth state & RBAC verification
    * ======================================================================== */
   if (!authReady || checkingAccess) {
@@ -961,7 +1344,7 @@ export default function AdminDashboard({
       <div
         role="status"
         aria-live="polite"
-        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa]"
+        className={`${shellPositionClass} flex items-center justify-center bg-[#f7f9fa]`}
       >
         <div className="flex items-center gap-3 text-sm font-medium text-[#003b4f]">
           <Loader2 className="h-5 w-5 animate-spin text-[#00749c]" aria-hidden="true" />
@@ -981,22 +1364,37 @@ export default function AdminDashboard({
   if (!user) {
     return (
       <div
-        role="dialog"
-        aria-modal="true"
+        role={isDedicatedRoute ? undefined : 'dialog'}
+        aria-modal={isDedicatedRoute ? undefined : true}
         aria-labelledby="wpc-admin-signin-heading"
-        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4 overflow-y-auto"
+        className={`${shellPositionClass} flex flex-col justify-between bg-[#f7f9fa] bg-architectural-grid p-4 sm:p-6 overflow-y-auto`}
       >
-        <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
+        <div className="max-w-md w-full mx-auto flex items-center justify-between pt-1 pb-3">
+          <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-[#57626c]">
+            <Lock className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            <span>/69admin · Restricted Access</span>
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-xl border border-[#ccd9e0] bg-white px-3 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
+          >
+            <Globe className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            <span>Return to Website</span>
+          </button>
+        </div>
+
+        <div className="w-full max-w-md mx-auto rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5">
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2.5">
-              <span className="h-9 w-9 rounded-xl bg-[#003b4f] text-white font-mono text-xs font-bold inline-flex items-center justify-center">
+              <span className="h-10 w-10 rounded-xl bg-[#003b4f] text-white font-mono text-xs font-bold inline-flex items-center justify-center">
                 WP
               </span>
               <div>
                 <p className="text-sm font-semibold text-[#003b4f] leading-tight">
-                  WPCarePoint
+                  WPCarePoint UK
                 </p>
-                <p className="text-[11px] text-[#57626c]">Admin Dashboard</p>
+                <p className="text-[11px] font-mono text-[#57626c]">Operations Workspace</p>
               </div>
             </div>
             <button
@@ -1017,7 +1415,7 @@ export default function AdminDashboard({
               Admin Sign In
             </h1>
             <p className="text-sm text-[#57626c] leading-relaxed">
-              Owner-only access to manage wpcarepoint.co.uk.
+              Sign in with an authorised owner or editor account to manage wpcarepoint.co.uk.
             </p>
           </div>
 
@@ -1187,6 +1585,10 @@ export default function AdminDashboard({
             Restricted to verified owner ({PRIMARY_ADMIN_EMAIL}) and owner-approved accounts. Public registration is disabled.
           </p>
         </div>
+
+        <p className="text-center text-[11px] font-mono text-[#57626c] pt-3 pb-1">
+          Noindex Protected · Firebase RBAC Enforced
+        </p>
       </div>
     );
   }
@@ -1201,10 +1603,10 @@ export default function AdminDashboard({
   ) {
     return (
       <div
-        role="dialog"
-        aria-modal="true"
+        role={isDedicatedRoute ? undefined : 'dialog'}
+        aria-modal={isDedicatedRoute ? undefined : true}
         aria-labelledby="wpc-admin-verify-heading"
-        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4"
+        className={`${shellPositionClass} flex items-center justify-center bg-[#f7f9fa] p-4`}
       >
         <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-8 shadow-xl space-y-5 text-center">
           <div className="mx-auto h-12 w-12 rounded-2xl bg-[#e6f5fa] border border-[#b4dfee] text-[#00749c] inline-flex items-center justify-center">
@@ -1270,29 +1672,42 @@ export default function AdminDashboard({
   }
 
   /* ==========================================================================
-   * GATE 3: Signed in, but not authorised
+   * GATE 3: Signed in, but not authorised OR permission check failed offline
    * ======================================================================== */
   if (!access?.allowed) {
+    const isCheckError = Boolean(access?.checkError);
     return (
       <div
-        role="dialog"
-        aria-modal="true"
+        role={isDedicatedRoute ? undefined : 'dialog'}
+        aria-modal={isDedicatedRoute ? undefined : true}
         aria-labelledby="wpc-admin-restricted-heading"
-        className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] p-4"
+        className={`${shellPositionClass} flex items-center justify-center bg-[#f7f9fa] p-4`}
       >
         <div className="w-full max-w-md rounded-3xl border border-[#dde6eb] bg-white p-8 shadow-xl space-y-5 text-center">
           <div className="mx-auto h-12 w-12 rounded-2xl bg-[#fef6e4] border border-[#f6dc9c] text-[#8a5300] inline-flex items-center justify-center">
-            <Lock className="h-6 w-6" aria-hidden="true" />
+            {isCheckError ? (
+              <AlertCircle className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <Lock className="h-6 w-6" aria-hidden="true" />
+            )}
           </div>
           <div className="space-y-1.5">
             <h1
               id="wpc-admin-restricted-heading"
               className="text-xl font-semibold text-[#003b4f]"
             >
-              Access Restricted
+              {isCheckError ? 'Unable to Verify Permissions' : 'Access Restricted'}
             </h1>
             <p className="text-sm text-[#57626c]">
-              Signed in as <strong className="text-[#003b4f]">{user.email}</strong>. This account does not have admin or editor access.
+              {isCheckError ? (
+                <>
+                  Signed in as <strong className="text-[#003b4f]">{user.email}</strong>, but Cloud Firestore could not be reached right now to verify your team role. Check your connection and retry.
+                </>
+              ) : (
+                <>
+                  Signed in as <strong className="text-[#003b4f]">{user.email}</strong>. This account does not have admin or editor access.
+                </>
+              )}
             </p>
           </div>
           <div className="rounded-xl bg-[#f7f9fa] border border-[#e9eff2] p-3 text-left text-xs space-y-1">
@@ -1302,6 +1717,20 @@ export default function AdminDashboard({
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            {isCheckError && (
+              <button
+                type="button"
+                disabled={retryingAccess}
+                onClick={() => void handleRetryAccessCheck()}
+                className="inline-flex items-center gap-1.5 h-10 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${retryingAccess ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{retryingAccess ? 'Checking…' : 'Retry Permission Check'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleSignOut()}
@@ -1325,144 +1754,234 @@ export default function AdminDashboard({
   /* ==========================================================================
    * AUTHENTICATED ADMIN WORKSPACE
    * ======================================================================== */
-  return (
-    <div className="fixed inset-0 z-[80] flex bg-[#f7f9fa] text-[#2e2e2e] overflow-hidden">
-      {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-[82] bg-[#002330]/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Left Sidebar */}
-      <aside
-        className={`fixed lg:static inset-y-0 left-0 z-[85] w-64 shrink-0 bg-[#003b4f] text-white flex flex-col transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
-      >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
-          <div className="inline-flex items-center gap-2.5">
-            <span className="h-8 w-8 rounded-lg bg-[#00749c] border border-white/20 font-mono text-xs font-bold inline-flex items-center justify-center">
-              WP
-            </span>
-            <div>
-              <p className="text-sm font-semibold leading-tight">WPCarePoint</p>
-              <p className="text-[11px] text-[#00b2d4] font-mono uppercase tracking-wider">
-                Admin CMS
+  const renderNavContent = (isCompactDesktop: boolean) => (
+    <>
+      <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className="inline-flex items-center gap-2.5 min-w-0">
+          <span className="h-9 w-9 rounded-xl bg-[#00749c] border border-white/20 font-mono text-xs font-bold inline-flex items-center justify-center shrink-0">
+            WP
+          </span>
+          {!isCompactDesktop && (
+            <div className="min-w-0">
+              <p className="text-sm font-semibold leading-tight truncate">WPCarePoint</p>
+              <p className="text-[11px] text-[#00b2d4] font-mono uppercase tracking-wider truncate">
+                Admin Suite
               </p>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-white/10 cursor-pointer"
-            aria-label="Close navigation"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          )}
         </div>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] cursor-pointer"
+          aria-label="Close navigation"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Admin sections">
-          {visibleNav.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#00749c] text-white shadow-sm'
-                    : 'text-white/80 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      <nav
+        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+        aria-label="Admin sections"
+      >
+        {navGroups.map((group) => {
+          const groupItems = visibleNav.filter((item) => item.group === group);
+          if (groupItems.length === 0) return null;
+          return (
+            <div key={group} className="space-y-1">
+              {!isCompactDesktop ? (
+                <p className="px-3 pb-1 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-white/55">
+                  {group}
+                </p>
+              ) : (
+                <div className="mx-2 my-1 border-t border-white/10" aria-hidden="true" />
+              )}
+              {groupItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={isCompactDesktop ? item.label : undefined}
+                    aria-label={item.label}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center ${
+                      isCompactDesktop ? 'justify-center px-2' : 'justify-between px-3'
+                    } min-h-[40px] rounded-xl py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] cursor-pointer ${
+                      active
+                        ? 'bg-[#00749c] text-white shadow-sm'
+                        : 'text-white/85 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-3 min-w-0">
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!isCompactDesktop && (
+                        <span className="truncate">{item.label}</span>
+                      )}
+                    </span>
+                    {!isCompactDesktop &&
+                      typeof item.badge === 'number' &&
+                      item.badge > 0 && (
+                        <span className="ml-2 rounded-md bg-[#00b2d4] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#003b4f] tabular-nums">
+                          {item.badge}
+                        </span>
+                      )}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </nav>
 
-        <div className="p-4 border-t border-white/10 space-y-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="h-8 w-8 rounded-full border border-white/20 shrink-0"
-              />
-            ) : (
-              <span className="h-8 w-8 rounded-full bg-[#00749c] text-xs font-semibold inline-flex items-center justify-center shrink-0">
-                {(user.email || 'A').slice(0, 1).toUpperCase()}
-              </span>
-            )}
+      <div className="p-3 border-t border-white/10 space-y-2.5 shrink-0">
+        <div
+          className={`flex items-center ${
+            isCompactDesktop ? 'justify-center' : 'gap-2.5'
+          } min-w-0 px-1`}
+        >
+          {user.photoURL ? (
+            <img
+              src={user.photoURL}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="h-8 w-8 rounded-full border border-white/20 shrink-0"
+            />
+          ) : (
+            <span className="h-8 w-8 rounded-full bg-[#00749c] text-xs font-semibold inline-flex items-center justify-center shrink-0">
+              {(user.email || 'A').slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          {!isCompactDesktop && (
             <div className="min-w-0">
               <p className="text-xs font-semibold text-white truncate">
                 {user.displayName || user.email}
               </p>
-              <p className="text-[11px] text-white/70 capitalize">
+              <p className="text-[11px] text-white/75 capitalize">
                 {access.isPrimaryOwner ? 'Owner · Admin' : access.role}
               </p>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer"
-            >
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Live Site</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              className="inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold text-white cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sign Out</span>
-            </button>
-          </div>
+          )}
         </div>
+
+        <div className={isCompactDesktop ? 'space-y-2' : 'grid grid-cols-2 gap-2'}>
+          <button
+            type="button"
+            title="View live website"
+            onClick={onClose}
+            className="w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] cursor-pointer"
+          >
+            <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {!isCompactDesktop && <span>Live Site</span>}
+          </button>
+          <button
+            type="button"
+            title="Sign out"
+            onClick={() => void handleSignOut()}
+            className="w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {!isCompactDesktop && <span>Sign Out</span>}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
+  return (
+    <div
+      className={`${
+        isDedicatedRoute ? 'min-h-screen' : 'fixed inset-0 z-[80]'
+      } flex bg-[#f7f9fa] text-[#2e2e2e]`}
+    >
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-[82] bg-[#002330]/45 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile Slide-Over Sidebar */}
+      <aside
+        aria-label="Mobile admin navigation"
+        className={`fixed inset-y-0 left-0 z-[85] w-64 bg-[#003b4f] text-white flex flex-col transition-transform duration-200 lg:hidden ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {renderNavContent(false)}
+      </aside>
+
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        aria-label="Admin navigation"
+        className={`hidden lg:flex shrink-0 bg-[#003b4f] text-white flex-col transition-[width] duration-200 sticky top-0 h-screen ${
+          sidebarCollapsed ? 'w-[72px]' : 'w-64'
+        }`}
+      >
+        {renderNavContent(sidebarCollapsed)}
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="h-16 shrink-0 border-b border-[#dde6eb] bg-white px-4 sm:px-6 flex items-center justify-between gap-4">
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 h-16 shrink-0 border-b border-[#dde6eb] bg-white px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#003b4f] cursor-pointer"
+              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] cursor-pointer"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
             <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-[#003b4f] truncate">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#57626c]">
+                <span className="hidden sm:inline">{currentNav.group}</span>
+                <ChevronRight className="hidden sm:inline h-3 w-3" aria-hidden="true" />
+                <span className="text-[#00749c] font-semibold">/69admin</span>
+              </div>
+              <h1 className="text-base sm:text-lg font-semibold text-[#003b4f] truncate leading-tight">
                 {currentNav.label}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             {toast && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#e7f7ef] border border-[#b3e4cc] px-3 py-1.5 text-xs font-semibold text-[#0d653b]">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {toast}
+              <span
+                role="status"
+                aria-live="polite"
+                className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-[#e7f7ef] border border-[#b3e4cc] px-3 py-1.5 text-xs font-semibold text-[#0d653b]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{toast}</span>
               </span>
             )}
             <button
               type="button"
               disabled={loadingData}
+              aria-busy={loadingData}
               onClick={() => void refreshWorkspace()}
-              className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[#dde6eb] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[#dde6eb] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer disabled:opacity-60"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin' : ''}`}
@@ -1473,28 +1992,82 @@ export default function AdminDashboard({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {toast && (
-            <div className="sm:hidden mb-4 flex items-center gap-2 rounded-xl bg-[#e7f7ef] border border-[#b3e4cc] px-3.5 py-2.5 text-xs font-semibold text-[#0d653b]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="md:hidden mb-4 flex items-center gap-2 rounded-xl bg-[#e7f7ef] border border-[#b3e4cc] px-3.5 py-2.5 text-xs font-semibold text-[#0d653b]"
+            >
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{toast}</span>
             </div>
           )}
 
           {dataError && (
-            <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              {dataError}
+            <div
+              role="alert"
+              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3"
+            >
+              <span>{dataError}</span>
+              <button
+                type="button"
+                onClick={() => setDataError(null)}
+                aria-label="Dismiss error"
+                className="text-xs font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
-          {activeTab === 'overview' && access.role && (
-            <AdminOverviewTab
-              snapshot={snapshot}
-              role={access.role}
-              seeding={seeding}
-              onSeedDefaults={() => void handleSeedDefaults()}
-              onSelectTab={(tab) => setActiveTab(tab as TabId)}
-            />
+          {snapshot.partialRuleSyncWarning && !ruleSyncBannerDismissed && (
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-[#f6dc9c] bg-[#fef6e4] px-4 py-3 text-xs text-[#8a5300] flex items-center justify-between gap-3"
+            >
+              <span>{snapshot.partialRuleSyncWarning}</span>
+              <button
+                type="button"
+                onClick={() => setRuleSyncBannerDismissed(true)}
+                aria-label="Dismiss sync notice"
+                className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {loadingData && !lastRefreshedAt ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="space-y-4 animate-pulse"
+            >
+              <div className="h-24 rounded-2xl border border-[#dde6eb] bg-white" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-32 rounded-2xl border border-[#dde6eb] bg-white"
+                  />
+                ))}
+              </div>
+              <div className="h-64 rounded-2xl border border-[#dde6eb] bg-white" />
+            </div>
+          ) : (
+            activeTab === 'overview' &&
+            access.role && (
+              <AdminOverviewTab
+                snapshot={snapshot}
+                role={access.role}
+                seeding={seeding}
+                loadingData={loadingData}
+                lastRefreshedAt={lastRefreshedAt}
+                onSeedDefaults={() => void handleSeedDefaults()}
+                onSelectTab={(tab) => setActiveTab(tab as TabId)}
+              />
+            )
           )}
 
           {activeTab === 'brand' && (
@@ -1504,7 +2077,7 @@ export default function AdminDashboard({
               onSave={async (input) => {
                 const saved = await saveSiteSettings(user, input);
                 setSnapshot((prev) => ({ ...prev, siteSettings: saved }));
-                siteContent.applySiteSettingsOverride(saved);
+                applySiteSettingsOverride(saved);
                 showToast('Site & Brand settings saved.');
               }}
             />
@@ -1521,7 +2094,7 @@ export default function AdminDashboard({
                     ...prev.services.filter((s) => s.id !== saved.id),
                     saved,
                   ].sort((a, b) => a.sortOrder - b.sortOrder);
-                  siteContent.applyServicesOverride(next);
+                  applyServicesOverride(next);
                   return { ...prev, services: next };
                 });
                 showToast(`Saved service "${saved.title}".`);
@@ -1530,7 +2103,7 @@ export default function AdminDashboard({
                 await deleteServiceTrack(user, id, title);
                 setSnapshot((prev) => {
                   const next = prev.services.filter((s) => s.id !== id);
-                  siteContent.applyServicesOverride(next);
+                  applyServicesOverride(next);
                   return { ...prev, services: next };
                 });
                 showToast(`Deleted service "${title}".`);
@@ -1549,7 +2122,7 @@ export default function AdminDashboard({
                     ...prev.carePlans.filter((p) => p.id !== saved.id),
                     saved,
                   ].sort((a, b) => a.sortOrder - b.sortOrder);
-                  siteContent.applyCarePlansOverride(next);
+                  applyCarePlansOverride(next);
                   return { ...prev, carePlans: next };
                 });
                 showToast(`Saved care plan "${saved.name}".`);
@@ -1558,7 +2131,7 @@ export default function AdminDashboard({
                 await deleteCarePlan(user, id, name);
                 setSnapshot((prev) => {
                   const next = prev.carePlans.filter((p) => p.id !== id);
-                  siteContent.applyCarePlansOverride(next);
+                  applyCarePlansOverride(next);
                   return { ...prev, carePlans: next };
                 });
                 showToast(`Deleted care plan "${name}".`);
@@ -1577,7 +2150,7 @@ export default function AdminDashboard({
                     ...prev.faqs.filter((f) => f.id !== saved.id),
                     saved,
                   ].sort((a, b) => a.sortOrder - b.sortOrder);
-                  siteContent.applyFaqsOverride(next);
+                  applyFaqsOverride(next);
                   return { ...prev, faqs: next };
                 });
                 showToast('FAQ entry saved.');
@@ -1586,7 +2159,7 @@ export default function AdminDashboard({
                 await deleteFaqItem(user, id, question);
                 setSnapshot((prev) => {
                   const next = prev.faqs.filter((f) => f.id !== id);
-                  siteContent.applyFaqsOverride(next);
+                  applyFaqsOverride(next);
                   return { ...prev, faqs: next };
                 });
                 showToast('FAQ entry deleted.');
@@ -1605,7 +2178,7 @@ export default function AdminDashboard({
                     ...prev.portfolio.filter((p) => p.id !== saved.id),
                     saved,
                   ].sort((a, b) => a.sortOrder - b.sortOrder);
-                  siteContent.applyPortfolioOverride(next);
+                  applyPortfolioOverride(next);
                   return { ...prev, portfolio: next };
                 });
                 showToast(`Saved portfolio item "${saved.title}".`);
@@ -1614,10 +2187,174 @@ export default function AdminDashboard({
                 await deletePortfolioItem(user, id, title);
                 setSnapshot((prev) => {
                   const next = prev.portfolio.filter((p) => p.id !== id);
-                  siteContent.applyPortfolioOverride(next);
+                  applyPortfolioOverride(next);
                   return { ...prev, portfolio: next };
                 });
                 showToast(`Deleted portfolio item "${title}".`);
+              }}
+            />
+          )}
+
+          {activeTab === 'seo' && (
+            <AdminSeoTab
+              seoPages={snapshot.seoPages}
+              blogArticles={snapshot.blogPosts}
+              canDelete={isAdmin}
+              onSave={async (input) => {
+                const saved = await savePageSeo(user, input);
+                setSnapshot((prev) => {
+                  const next = [
+                    ...prev.seoPages.filter((p) => p.id !== saved.id),
+                    saved,
+                  ].sort((a, b) => a.routePath.localeCompare(b.routePath));
+                  applySeoPagesOverride(next);
+                  return { ...prev, seoPages: next };
+                });
+                showToast(`Saved SEO metadata for ${saved.routePath}.`);
+              }}
+              onDelete={async (id, routePath) => {
+                await deletePageSeo(user, id, routePath);
+                setSnapshot((prev) => {
+                  const next = prev.seoPages.filter((p) => p.id !== id);
+                  applySeoPagesOverride(next);
+                  return { ...prev, seoPages: next };
+                });
+                showToast(`Reverted SEO override for ${routePath}.`);
+              }}
+            />
+          )}
+
+          {activeTab === 'guides' && (
+            <AdminGuidesTab
+              cmsArticles={snapshot.blogPosts}
+              canDelete={isAdmin}
+              onSave={async (existingId, input) => {
+                const saved = await saveBlogArticle(user, existingId, input);
+                setSnapshot((prev) => {
+                  const next = [
+                    saved,
+                    ...prev.blogPosts.filter((b) => b.id !== saved.id),
+                  ].sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+                  applyBlogPostsOverride(next);
+                  return { ...prev, blogPosts: next };
+                });
+                showToast(
+                  saved.status === 'published'
+                    ? `Published guide "/blog/${saved.slug}/".`
+                    : `Saved draft "${saved.title}".`
+                );
+              }}
+              onDelete={async (id, title) => {
+                await deleteBlogArticle(user, id, title);
+                setSnapshot((prev) => {
+                  const next = prev.blogPosts.filter((b) => b.id !== id);
+                  applyBlogPostsOverride(next);
+                  return { ...prev, blogPosts: next };
+                });
+                showToast(`Removed guide record "${title}".`);
+              }}
+            />
+          )}
+
+          {activeTab === 'appointments' && isAdmin && (
+            <AdminAppointmentsTab
+              items={snapshot.appointments}
+              blockedSlots={snapshot.blockedSlots}
+              schedule={snapshot.bookingSchedule}
+              onUpdateStatus={async (appt, nextStatus, adminNotes) => {
+                const updated = await updateAppointmentDetails(
+                  user,
+                  appt,
+                  nextStatus,
+                  adminNotes
+                );
+                setSnapshot((prev) => ({
+                  ...prev,
+                  appointments: prev.appointments.map((a) =>
+                    a.id === updated.id ? updated : a
+                  ),
+                }));
+                showToast(`Updated appointment ${updated.bookingRef} to ${updated.status}.`);
+              }}
+              onReschedule={async (appt, newDate, newTime) => {
+                const updated = await rescheduleAppointmentSlot(
+                  user,
+                  appt,
+                  newDate,
+                  newTime
+                );
+                setSnapshot((prev) => ({
+                  ...prev,
+                  appointments: prev.appointments.map((a) =>
+                    a.id === updated.id ? updated : a
+                  ),
+                }));
+                showToast(`Rescheduled ${updated.bookingRef} to ${newDate} · ${newTime} UK.`);
+              }}
+              onDelete={async (appt) => {
+                await deleteAppointmentRecord(user, appt);
+                setSnapshot((prev) => ({
+                  ...prev,
+                  appointments: prev.appointments.filter((a) => a.id !== appt.id),
+                }));
+                showToast(`Deleted booking ${appt.bookingRef}.`);
+              }}
+              onConvertToLead={async (appt) => {
+                const lead = await saveClientLead(user, null, {
+                  clientName: appt.clientName,
+                  clientEmail: appt.clientEmail,
+                  company: appt.company,
+                  serviceInterest: appt.serviceInterest,
+                  budgetGbp: '',
+                  status: 'qualified',
+                  followUpDate: appt.date,
+                  nextAction: `${appt.consultationType} (${appt.date} ${appt.time} UK)`,
+                  source: `Booking ${appt.bookingRef}`,
+                  notes: [
+                    appt.websiteUrl ? `Website: ${appt.websiteUrl}` : '',
+                    appt.notes ? `Booking Notes: ${appt.notes}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('\n'),
+                });
+                const updatedAppt = await markAppointmentConvertedToLead(
+                  user,
+                  appt,
+                  lead.id
+                );
+                setSnapshot((prev) => ({
+                  ...prev,
+                  leads: [lead, ...prev.leads],
+                  appointments: prev.appointments.map((a) =>
+                    a.id === updatedAppt.id ? updatedAppt : a
+                  ),
+                }));
+                showToast(`Converted ${appt.bookingRef} to Leads CRM.`);
+              }}
+              onSaveSchedule={async (input) => {
+                const saved = await saveBookingSchedule(user, input);
+                setSnapshot((prev) => ({ ...prev, bookingSchedule: saved }));
+                showToast('Saved UK booking schedule.');
+              }}
+              onToggleSlotBlock={async (dateIso, timeHHMM, currentlyBlocked) => {
+                const created = await toggleManualSlotBlock(
+                  user,
+                  dateIso,
+                  timeHHMM,
+                  currentlyBlocked
+                );
+                const slotKey = `${dateIso}_${timeHHMM.replace(':', '')}`;
+                setSnapshot((prev) => ({
+                  ...prev,
+                  blockedSlots: created
+                    ? [created, ...prev.blockedSlots.filter((s) => s.slotKey !== slotKey)]
+                    : prev.blockedSlots.filter((s) => s.slotKey !== slotKey),
+                }));
+                showToast(
+                  currentlyBlocked
+                    ? `Unblocked ${dateIso} ${timeHHMM} UK.`
+                    : `Blocked ${dateIso} ${timeHHMM} UK.`
+                );
               }}
             />
           )}
@@ -1651,11 +2388,15 @@ export default function AdminDashboard({
               onSave={async (input) => {
                 const saved = await saveCareBotConfig(user, input);
                 setSnapshot((prev) => ({ ...prev, carebotConfig: saved }));
-                siteContent.applyCareBotOverride(saved);
+                applyCareBotOverride(saved);
                 showToast('CareBot AI UK settings saved.');
               }}
               onOpenLegacyCareBotAdmin={() => {
-                window.location.hash = '#carebot-admin';
+                if (isDedicatedRoute) {
+                  window.location.assign('/#carebot-admin');
+                } else {
+                  window.location.hash = '#carebot-admin';
+                }
               }}
             />
           )}
@@ -1688,6 +2429,19 @@ export default function AdminDashboard({
 
           {activeTab === 'audit' && isAdmin && (
             <AdminAuditTab items={snapshot.auditLogs} />
+          )}
+
+          {activeTab === 'system' && access.role && (
+            <AdminAccountSystemTab
+              user={user}
+              role={access.role}
+              isPrimaryOwner={access.isPrimaryOwner}
+              snapshot={snapshot}
+              onRequestPasswordReset={(targetEmail) =>
+                void handlePasswordReset(targetEmail)
+              }
+              resetRequesting={authAction === 'reset-request'}
+            />
           )}
         </main>
       </div>

@@ -1,6 +1,7 @@
 export type ParsedResetAction =
   | { kind: 'none' }
   | { kind: 'resetPassword'; oobCode: string }
+  | { kind: 'verifyEmail'; oobCode: string }
   | {
       kind: 'invalid';
       reason: 'missing-code' | 'malformed-code' | 'unsupported-mode';
@@ -64,7 +65,7 @@ export function parseAdminResetAction(
     return { kind: 'none' };
   }
 
-  if (rawMode !== 'resetPassword') {
+  if (rawMode !== 'resetPassword' && rawMode !== 'verifyEmail') {
     return { kind: 'invalid', reason: 'unsupported-mode' };
   }
 
@@ -76,7 +77,19 @@ export function parseAdminResetAction(
     return { kind: 'invalid', reason: 'malformed-code' };
   }
 
+  if (rawMode === 'verifyEmail') {
+    return { kind: 'verifyEmail', oobCode: rawCode };
+  }
+
   return { kind: 'resetPassword', oobCode: rawCode };
+}
+
+/**
+ * Checks whether the current URL pathname targets the dedicated Admin route (`/69admin` or `/69admin/`).
+ */
+export function isAdminPath(pathname: string): boolean {
+  const cleaned = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
+  return cleaned === '/69admin';
 }
 
 /**
@@ -90,7 +103,7 @@ export function isAdminHash(hash: string): boolean {
  * Removes sensitive Firebase action query parameters (`oobCode`, `apiKey`, `mode`, etc.)
  * from the browser address bar without triggering a page reload or navigation loop.
  */
-export function scrubAuthActionParamsFromUrl(keepAdminHash = true): void {
+export function scrubAuthActionParamsFromUrl(keepAdminContext = true): void {
   if (typeof window === 'undefined') return;
   const params = new URLSearchParams(window.location.search);
   let searchChanged = false;
@@ -104,11 +117,16 @@ export function scrubAuthActionParamsFromUrl(keepAdminHash = true): void {
   const nextSearch = params.toString();
   const searchSuffix = nextSearch ? `?${nextSearch}` : '';
   const currentHash = window.location.hash;
-  const nextHash = keepAdminHash
-    ? '#admin'
-    : isAdminHash(currentHash)
-      ? ''
-      : currentHash;
+  const onAdminRoute = isAdminPath(window.location.pathname);
+
+  let nextHash = currentHash;
+  if (onAdminRoute) {
+    nextHash = isAdminHash(currentHash) ? '' : currentHash;
+  } else if (keepAdminContext) {
+    nextHash = '#admin';
+  } else if (isAdminHash(currentHash)) {
+    nextHash = '';
+  }
 
   if (searchChanged || currentHash !== nextHash) {
     window.history.replaceState(
@@ -184,6 +202,7 @@ export type AuthErrorContext =
   | 'reset-verify'
   | 'reset-confirm'
   | 'verify-email'
+  | 'verify-apply'
   | 'sign-out';
 
 export interface SafeAuthError {
@@ -243,6 +262,12 @@ export function mapFirebaseAuthError(
   }
 
   if (code === 'auth/expired-action-code') {
+    if (context === 'verify-apply') {
+      return {
+        message:
+          'This email verification link has expired. Sign in to request a fresh verification email.',
+      };
+    }
     return {
       message:
         'This password reset link has expired. Request a new password reset link from the Admin Sign In screen.',
@@ -250,6 +275,12 @@ export function mapFirebaseAuthError(
   }
 
   if (code === 'auth/invalid-action-code') {
+    if (context === 'verify-apply') {
+      return {
+        message:
+          'This email verification link is invalid or has already been used. Sign in to check verification status.',
+      };
+    }
     return {
       message:
         'This password reset link is invalid or has already been used. Request a new password reset link to continue.',
@@ -321,6 +352,8 @@ export function mapFirebaseAuthError(
       return { message: 'Could not update your password. The link may have expired—please request a new link.' };
     case 'verify-email':
       return { message: 'Could not resend the verification email right now. Try again shortly.' };
+    case 'verify-apply':
+      return { message: 'Could not verify your email with this link. Request a fresh verification email.' };
     case 'sign-out':
       return { message: 'Could not complete sign-out cleanly. Please reload the page.' };
   }
@@ -331,10 +364,10 @@ export function getInvalidResetLinkMessage(
 ): string {
   switch (reason) {
     case 'missing-code':
-      return 'This password reset link is incomplete (missing reset code). Request a new password reset link from the Admin Sign In screen.';
+      return 'This authentication link is incomplete (missing action code). Request a fresh link from Admin Sign In.';
     case 'malformed-code':
-      return 'This password reset link appears malformed. Request a new password reset link from the Admin Sign In screen.';
+      return 'This authentication link appears malformed. Request a fresh link from Admin Sign In.';
     case 'unsupported-mode':
-      return 'This authentication link is not a valid password reset link. Return to Admin Sign In to continue.';
+      return 'This authentication link is not supported here. Return to Admin Sign In to continue.';
   }
 }

@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { ArrowRight, Mail, MapPin } from 'lucide-react';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { BRAND_INFO } from '../../data/homepageData';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { AnimatedCopyButton } from './AnimatedCopyButton';
@@ -25,12 +26,15 @@ export function CtaSection({
   headline = 'Start a scoping enquiry directly by email.',
   description = 'Send your website URL, objectives, or technical issue to contact@wpcarepoint.co.uk for a clear written reply.',
   mailtoSubject = 'WPCarePoint Consultation & Project Scoping',
-  primaryButtonLabel = 'Email contact@wpcarepoint.co.uk',
+  primaryButtonLabel,
   contactRouteHref,
   contactRouteLabel,
   onNavigatePath,
 }: CtaSectionProps) {
+  const { brand } = useSiteContent();
   const emailLinkRef = useRef<HTMLAnchorElement>(null);
+  const contactEmail = brand.email || BRAND_INFO.email;
+  const resolvedPrimaryButtonLabel = primaryButtonLabel || `Email ${contactEmail}`;
 
   return (
     <section
@@ -82,7 +86,7 @@ export function CtaSection({
               )}
 
               <Button
-                href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                href={`mailto:${contactEmail}?subject=${encodeURIComponent(
                   mailtoSubject
                 )}`}
                 variant={contactRouteHref ? 'ghostOnDark' : 'onDark'}
@@ -90,7 +94,7 @@ export function CtaSection({
                 className="group"
               >
                 <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{primaryButtonLabel}</span>
+                <span>{resolvedPrimaryButtonLabel}</span>
                 {!contactRouteHref && (
                   <ArrowRight
                     className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
@@ -100,7 +104,7 @@ export function CtaSection({
               </Button>
 
               <AnimatedCopyButton
-                textToCopy={BRAND_INFO.email}
+                textToCopy={contactEmail}
                 label="Copy Email Address"
                 copiedLabel="Email Address Copied"
                 manualLabel="Email Selected — Press Ctrl+C"
@@ -124,14 +128,14 @@ export function CtaSection({
                 </p>
                 <a
                   ref={emailLinkRef}
-                  href={`mailto:${BRAND_INFO.email}`}
+                  href={`mailto:${contactEmail}`}
                   className="wpc-footer-link mt-2 inline-flex min-h-[44px] items-center gap-2.5 text-base sm:text-xl font-semibold text-white hover:text-[#00b2d4] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-[#00b2d4]" aria-hidden="true" />
-                  <span>{BRAND_INFO.email}</span>
+                  <span>{contactEmail}</span>
                 </a>
                 <p className="text-xs sm:text-sm text-white/75 mt-1.5 leading-relaxed">
-                  {BRAND_INFO.channelNote}
+                  {brand.channelNote || BRAND_INFO.channelNote}
                 </p>
               </div>
 
@@ -144,7 +148,7 @@ export function CtaSection({
                     className="h-4 w-4 shrink-0 text-[#00b2d4] mt-0.5"
                     aria-hidden="true"
                   />
-                  <span>{BRAND_INFO.address}</span>
+                  <span>{brand.address || BRAND_INFO.address}</span>
                 </p>
               </div>
             </SpotlightCard>

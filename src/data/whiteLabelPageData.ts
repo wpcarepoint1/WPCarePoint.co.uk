@@ -78,6 +78,32 @@ export const WHITE_LABEL_PAGE_DATA = {
     'Clear written partner pricing agreed in GBP (£) following portfolio review',
     'Optional overflow engineering for speed optimisation, WooCommerce, and Quick Fixes',
   ],
+  onboardingWorkflow: [
+    {
+      step: '01.',
+      title: 'Mutual NDA & Stack Audit',
+      summary:
+        'We execute your mutual NDA and review active client themes, plugins, hosting access, and WooCommerce requirements in writing.',
+    },
+    {
+      step: '02.',
+      title: 'Staging & Off-Site Backup Setup',
+      summary:
+        'Every partner site gets isolated staging testing, encrypted off-site backups, and documented rollback notes before routine changes run.',
+    },
+    {
+      step: '03.',
+      title: 'Invisible Delivery & Agency Reporting',
+      summary:
+        'Routine updates and overflow builds ship on schedule while your account team receives clean unbranded or white-label monthly summaries.',
+    },
+  ],
+  monthlyReportSections: [
+    'WordPress core, theme, and plugin update changelog with staging test outcomes',
+    'Encrypted off-site backup schedule and periodic test-restore status',
+    'Security audit notes, PHP compatibility advisories, and inactive plugin checks',
+    'Core Web Vitals speed or WooCommerce recommendations queued for agency approval',
+  ],
   faqs: [
     {
       id: 'wl-contact',

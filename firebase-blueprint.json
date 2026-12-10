@@ -107,6 +107,9 @@
         "serviceInterest": { "type": "string", "maxLength": 120 },
         "budgetGbp": { "type": "string", "maxLength": 60 },
         "status": { "type": "string", "enum": ["new", "qualified", "proposal", "won", "archived"] },
+        "followUpDate": { "type": "string", "maxLength": 20 },
+        "nextAction": { "type": "string", "maxLength": 200 },
+        "source": { "type": "string", "maxLength": 80 },
         "notes": { "type": "string", "maxLength": 2000 },
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
         "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
@@ -129,6 +132,68 @@
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
       "required": ["enabled", "launcherLabel", "launcherSubLabel", "welcomeMessage", "quickPrompts", "updatedAt", "updatedBy"]
+    },
+    "PageSeo": {
+      "title": "PageSeo",
+      "description": "Per-route UK SEO metadata overrides (title, meta description, Open Graph, indexing guardrails).",
+      "type": "object",
+      "properties": {
+        "routePath": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "pageLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "metaTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "metaDescription": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "ogTitle": { "type": "string", "maxLength": 120 },
+        "ogDescription": { "type": "string", "maxLength": 260 },
+        "robotsIndex": { "type": "boolean" },
+        "schemaType": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["routePath", "pageLabel", "metaTitle", "metaDescription", "robotsIndex", "updatedAt", "updatedBy"]
+    },
+    "BlogArticle": {
+      "title": "BlogArticle",
+      "description": "CMS-managed UK technical guide or draft synced with the Markdown guide specification.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "metaTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "summaryAnswer": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "datePublished": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "dateModified": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "readingTime": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "relatedServicePath": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "relatedServiceLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "companionPostPath": { "type": "string", "maxLength": 160 },
+        "companionPostLabel": { "type": "string", "maxLength": 120 },
+        "bodyMarkdown": { "type": "string", "minLength": 1, "maxLength": 32000 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "isBuiltInOverride": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "slug",
+        "title",
+        "metaTitle",
+        "description",
+        "category",
+        "datePublished",
+        "dateModified",
+        "readingTime",
+        "author",
+        "relatedServicePath",
+        "relatedServiceLabel",
+        "bodyMarkdown",
+        "status",
+        "isBuiltInOverride",
+        "updatedAt",
+        "updatedBy"
+      ]
     },
     "AdminUser": {
       "title": "AdminUser",
@@ -156,6 +221,69 @@
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 }
       },
       "required": ["action", "entity", "summary", "actorUid", "actorEmail", "createdAt"]
+    },
+    "BookingSchedule": {
+      "title": "BookingSchedule",
+      "description": "Publicly readable UK booking availability configuration managed by admin.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "timezone": { "type": "string", "enum": ["Europe/London"] },
+        "workingDays": { "type": "array", "description": "ISO weekday numbers (1=Mon..7=Sun)." },
+        "timeSlots": { "type": "array", "description": "UK HH:MM start times available per working day." },
+        "blockedDates": { "type": "array", "description": "YYYY-MM-DD dates closed for bookings." },
+        "leadDaysAhead": { "type": "number" },
+        "noticeText": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["enabled", "timezone", "workingDays", "timeSlots", "blockedDates", "leadDaysAhead", "updatedAt", "updatedBy"]
+    },
+    "AppointmentSlot": {
+      "title": "AppointmentSlot",
+      "description": "PII-free slot reservation or admin block lock keyed by YYYY-MM-DD_HHMM.",
+      "type": "object",
+      "properties": {
+        "slotKey": { "type": "string", "minLength": 15, "maxLength": 15 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "time": { "type": "string", "minLength": 5, "maxLength": 5 },
+        "status": { "type": "string", "enum": ["booked", "blocked"] },
+        "appointmentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": ["slotKey", "date", "time", "status", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Private UK client consultation appointment record (admin-only PII).",
+      "type": "object",
+      "properties": {
+        "bookingRef": { "type": "string", "minLength": 10, "maxLength": 32 },
+        "slotKey": { "type": "string", "minLength": 15, "maxLength": 15 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "time": { "type": "string", "minLength": 5, "maxLength": 5 },
+        "durationMinutes": { "type": "number" },
+        "timezone": { "type": "string", "enum": ["Europe/London"] },
+        "consultationType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "meetingChannel": { "type": "string", "enum": ["Google Meet Video Call", "Written Scoping Reply"] },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "clientEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 140 },
+        "websiteUrl": { "type": "string", "maxLength": 300 },
+        "serviceInterest": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["confirmed", "completed", "cancelled", "rescheduled"] },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "convertedLeadId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": [
+        "bookingRef", "slotKey", "date", "time", "durationMinutes", "timezone",
+        "consultationType", "meetingChannel", "clientName", "clientEmail",
+        "serviceInterest", "status", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -179,6 +307,14 @@
       "schema": { "$ref": "#/entities/PortfolioItem" },
       "description": "Managed portfolio showcase items. Public read, admin write."
     },
+    "/seoPages/{pageId}": {
+      "schema": { "$ref": "#/entities/PageSeo" },
+      "description": "Managed per-route SEO metadata overrides. Public read, editor/admin write."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogArticle" },
+      "description": "Managed blog posts and drafts. Published articles public read; drafts strictly editor/admin only."
+    },
     "/leads/{leadId}": {
       "schema": { "$ref": "#/entities/ClientLead" },
       "description": "Private UK client enquiry records. Strictly admin read/write."
@@ -194,6 +330,18 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Immutable admin change log. Admin read/create only."
+    },
+    "/bookingSettings/{docId}": {
+      "schema": { "$ref": "#/entities/BookingSchedule" },
+      "description": "Booking availability config (docId: schedule). Public get, editor/admin write."
+    },
+    "/appointmentSlots/{slotKey}": {
+      "schema": { "$ref": "#/entities/AppointmentSlot" },
+      "description": "PII-free booked/blocked time slots. Public read, atomic create with appointment, admin manage."
+    },
+    "/appointments/{bookingId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Private client appointment records. Public atomic create with slot lock; strictly admin read/update/delete."
     }
   }
 }

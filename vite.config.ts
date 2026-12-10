@@ -10,6 +10,10 @@ import {
   HOMEPAGE_FAQS,
 } from './src/data/homepageData';
 import {ABOUT_PAGE_DATA} from './src/data/aboutPageData';
+import {
+  BOOKING_PAGE_DATA,
+  CONSULTATION_TRACKS,
+} from './src/data/bookingPageData';
 import {CONTACT_PAGE_DATA} from './src/data/contactPageData';
 import {
   AI_AUTOMATION_PAGE_DATA,
@@ -66,7 +70,14 @@ function renderInlineMarkdownHtml(text: string): string {
   return tokeniseInlineMarkdown(text)
     .map((tok) => {
       if (tok.type === 'bold') return `<strong>${escapeHtml(tok.value)}</strong>`;
-      if (tok.type === 'code') return `<code>${escapeHtml(tok.value)}</code>`;
+      if (tok.type === 'code')
+        return `<code class="[overflow-wrap:anywhere]">${escapeHtml(tok.value)}</code>`;
+      if (tok.type === 'link') {
+        const isInternal = tok.href.startsWith('/');
+        return isInternal
+          ? `<a href="${escapeHtml(tok.href)}">${escapeHtml(tok.label)}</a>`
+          : `<a href="${escapeHtml(tok.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(tok.label)}</a>`;
+      }
       return escapeHtml(tok.value);
     })
     .join('');
@@ -120,22 +131,31 @@ function buildHomePrerenderBody(): string {
   ).join('\n          ');
 
   return `<main>
-        <header><a href="/">WPCarePoint</a> · <a href="/contact/">Contact</a></header>
+        <header><a href="/">WPCarePoint</a> · <a href="/services/">Services</a> · <a href="/about/">About</a> · <a href="/blog/">Blog</a> · <a href="/book-appointment/">Book Appointment</a> · <a href="/contact/">Contact</a> · <a href="/site-map/">Site Map</a></header>
         <section>
           <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
-          <p>WPCarePoint is a Surrey-based UK digital engineering studio delivering bespoke websites, WooCommerce stores, AI workflow automation, structured website care, and SEO &amp; AI search optimisation.</p>
-          <p>United Kingdom: ${escapeHtml(BRAND_INFO.address)} · Email: ${escapeHtml(BRAND_INFO.email)}</p>
+          <p>WPCarePoint delivers UK WordPress design, WooCommerce engineering, Core Web Vitals speed optimisation, AI workflow automation, structured website care, and SEO &amp; AI search optimisation—built cleanly so clients own their code and hosting.</p>
+          <p>Based in Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}) beside Redhill and close to Gatwick and Crawley, supporting organisations across Surrey, London, and the UK remotely · Email: ${escapeHtml(BRAND_INFO.email)}</p>
         </section>
         <section>
           <h2>Core Services</h2>
           <ul>
           ${dedicatedLinksHtml}
+          <li><a href="/white-label-wordpress-support-uk/">White-Label WordPress Support UK</a>: Confidential WordPress development, maintenance, WooCommerce support, and branded reporting for UK agencies.</li>
           </ul>
         </section>
         <section>
           <h2>Website Care &amp; Technical Support</h2>
           <ul>
           ${carePlansHtml}
+          </ul>
+        </section>
+        <section>
+          <h2>UK Technical Guides &amp; Blog</h2>
+          <ul>
+            <li><a href="/blog/">All UK WordPress &amp; WooCommerce Guides</a> (<a href="/rss.xml">RSS Feed</a>)</li>
+            <li><a href="/blog/wordpress-maintenance-checklist-uk/">UK WordPress Maintenance Checklist: Safe Staging-First Updates</a></li>
+            <li><a href="/blog/woocommerce-core-web-vitals-guide-uk/">WooCommerce Core Web Vitals Guide for UK Online Stores</a></li>
           </ul>
         </section>
         <section>
@@ -437,6 +457,125 @@ function buildContactPrerenderHtml(templateHtml: string): string {
     .replace(
       '</head>',
       `${buildWebpPreloadTag(CONTACT_PAGE_DATA.imageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
+    )
+    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+}
+
+function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
+  const jsonLd = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        name: BOOKING_PAGE_DATA.metaTitle,
+        url: BOOKING_PAGE_DATA.canonicalUrl,
+        description: BOOKING_PAGE_DATA.metaDescription,
+        potentialAction: {
+          '@type': 'ReserveAction',
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: BOOKING_PAGE_DATA.canonicalUrl,
+          },
+          result: {
+            '@type': 'Reservation',
+            name: 'WordPress & WooCommerce Scoping Consultation',
+          },
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://wpcarepoint.co.uk/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Book an Appointment',
+            item: BOOKING_PAGE_DATA.canonicalUrl,
+          },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: BOOKING_PAGE_DATA.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+    ],
+  });
+
+  const prerenderBody = `<main>
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/contact/">Contact</a> / <span>Book an Appointment</span></nav>
+        <article>
+          <p>${escapeHtml(BOOKING_PAGE_DATA.eyebrow)}</p>
+          <h1>${escapeHtml(BOOKING_PAGE_DATA.headline)}</h1>
+          <p>${escapeHtml(BOOKING_PAGE_DATA.description)}</p>
+          <section>
+            <h2>Consultation Sessions</h2>
+            <ul>${CONSULTATION_TRACKS.map((t) => `<li><strong>${escapeHtml(t.title)} (${t.durationMinutes} mins)</strong>: ${escapeHtml(t.description)}</li>`).join('')}</ul>
+          </section>
+          <section>
+            <h2>How Booking Works</h2>
+            <ol>${BOOKING_PAGE_DATA.processSteps.map((s) => `<li><strong>${escapeHtml(s.title)}</strong>: ${escapeHtml(s.summary)}</li>`).join('')}</ol>
+          </section>
+          <section>
+            <h2>Booking FAQ</h2>
+            ${BOOKING_PAGE_DATA.faqs.map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`).join('')}
+          </section>
+          <p>Prefer email scoping? <a href="/contact/">Contact WPCarePoint directly at contact@wpcarepoint.co.uk</a>.</p>
+        </article>
+      </main>`;
+
+  return templateHtml
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="canonical" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="en-gb" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+      `<link rel="alternate" hreflang="x-default" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:url" content="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:title" content="${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:title" content="${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
+    )
+    .replace(
+      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
     )
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
@@ -926,10 +1065,19 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
           </section>
           <section>
             <h2>Structured for 3, 10, or 25+ client sites</h2>
-            <table>
-              <thead><tr><th>Partner Tier</th><th>Site Volume</th><th>Maintenance Workflow</th><th>Reporting</th><th>Pricing (GBP)</th></tr></thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
+            <div class="overflow-x-auto max-w-full">
+              <table>
+                <thead><tr><th>Partner Tier</th><th>Site Volume</th><th>Maintenance Workflow</th><th>Reporting</th><th>Pricing (GBP)</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2>Three steps from NDA to invisible delivery</h2>
+            <ol>${WHITE_LABEL_PAGE_DATA.onboardingWorkflow.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.summary)}</li>`).join('')}</ol>
+            <h3>What your agency receives each month</h3>
+            <ul>${WHITE_LABEL_PAGE_DATA.monthlyReportSections.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+            <p><a href="/blog/wordpress-maintenance-checklist-uk/">Inspect our full UK WordPress Maintenance Checklist</a></p>
           </section>
           <section>
             <h2>Agency Partner FAQ</h2>
@@ -1172,9 +1320,28 @@ function buildBlogPostPrerenderHtml(
       if (block.type === 'ul') {
         return `<ul>${block.items.map((item) => `<li>${renderInlineMarkdownHtml(item)}</li>`).join('')}</ul>`;
       }
+      if (block.type === 'ol') {
+        return `<ol>${block.items.map((item) => `<li>${renderInlineMarkdownHtml(item)}</li>`).join('')}</ol>`;
+      }
+      if (block.type === 'blockquote') {
+        return `<blockquote>${block.lines.map((line) => `<p>${renderInlineMarkdownHtml(line)}</p>`).join('')}</blockquote>`;
+      }
+      if (block.type === 'table') {
+        const thead = `<thead><tr>${block.headers.map((h) => `<th scope="col">${renderInlineMarkdownHtml(h)}</th>`).join('')}</tr></thead>`;
+        const tbody = `<tbody>${block.rows.map((row) => `<tr>${row.map((cell) => `<td>${renderInlineMarkdownHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        return `<div class="overflow-x-auto max-w-full"><table>${thead}${tbody}</table></div>`;
+      }
       return `<p>${renderInlineMarkdownHtml(block.text)}</p>`;
     })
     .join('\n          ');
+
+  const summaryHtml = post.summaryAnswer
+    ? `<section aria-label="Quick Answer"><h2>Quick Answer</h2><p>${escapeHtml(post.summaryAnswer)}</p></section>`
+    : '';
+  const companionHtml =
+    post.companionPostPath && post.companionPostLabel
+      ? `<p><a href="${escapeHtml(post.companionPostPath)}">${escapeHtml(post.companionPostLabel)}</a></p>`
+      : '';
 
   const prerenderBody = `<main>
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/blog/">Blog</a> / <span>${escapeHtml(post.category)}</span></nav>
@@ -1182,7 +1349,9 @@ function buildBlogPostPrerenderHtml(
           <p>${escapeHtml(post.category)} · ${escapeHtml(post.datePublished)} · ${escapeHtml(post.readingTime)}</p>
           <h1>${escapeHtml(post.title)}</h1>
           <p>${escapeHtml(post.description)}</p>
+          ${summaryHtml}
           ${blocksHtml}
+          ${companionHtml}
           <p><a href="${escapeHtml(post.relatedServicePath)}">${escapeHtml(post.relatedServiceLabel)}</a></p>
         </article>
       </main>`;
@@ -1312,11 +1481,59 @@ function buildNotFoundPrerenderHtml(templateHtml: string): string {
     .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
 }
 
+function buildAdminPrerenderHtml(templateHtml: string): string {
+  const title = 'WPCarePoint Admin | Restricted Workspace';
+  const description =
+    'Restricted internal administration workspace for WPCarePoint UK. Authentication required.';
+  const prerenderBody = `<main>
+        <section>
+          <h1>WPCarePoint Admin</h1>
+          <p>Restricted administration workspace. Authorised sign-in is required to view or modify workspace data.</p>
+          <p><a href="/">Return to WPCarePoint homepage</a></p>
+        </section>
+      </main>`;
+
+  return templateHtml
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
+    .replace(
+      /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
+      '<meta name="robots" content="noindex, nofollow" />'
+    )
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="description" content="${escapeHtml(description)}" />`
+    )
+    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
+    .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
+    .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:title" content="${escapeHtml(title)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:description" content="${escapeHtml(description)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:title" content="${escapeHtml(title)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:description" content="${escapeHtml(description)}" />`
+    )
+    .replace(
+      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+      `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
+    )
+    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+}
+
 function buildCanonicalSitemapXml(
   serviceConfigs: DedicatedServicePageConfig[],
   blogPosts: ParsedBlogPost[]
 ): string {
-  const defaultLastmod = '2026-12-08';
+  const defaultLastmod = '2026-12-10';
   const latestBlogLastmod = blogPosts[0]?.dateModified || defaultLastmod;
   const urls: Array<{
     loc: string;
@@ -1340,6 +1557,12 @@ function buildCanonicalSitemapXml(
       loc: ABOUT_PAGE_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
+      priority: '0.8',
+    },
+    {
+      loc: BOOKING_PAGE_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'weekly',
       priority: '0.8',
     },
     {
@@ -1658,6 +1881,19 @@ export default defineConfig(({command}) => {
             'utf-8'
           );
 
+          const bookingDir = path.join(distDir, 'book-appointment');
+          fs.mkdirSync(bookingDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(bookingDir, 'index.html'),
+            buildBookAppointmentPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('BookAppointmentPageView') || '',
+              ])
+            ),
+            'utf-8'
+          );
+
           fs.writeFileSync(
             path.join(servicesOutDir, 'index.html'),
             buildServicesHubPrerenderHtml(
@@ -1738,13 +1974,26 @@ export default defineConfig(({command}) => {
             );
           }
 
-          // 5. Emit dedicated noindex 404.html (distinct from homepage index.html)
+          // 5. Emit dedicated noindex 404.html and private /69admin/ entry HTML
           fs.writeFileSync(
             path.join(distDir, '404.html'),
             buildNotFoundPrerenderHtml(
               injectModulePreloads(rawTemplate, [
                 ...basePreloads,
                 chunkByName.get('NotFoundPageView') || '',
+              ])
+            ),
+            'utf-8'
+          );
+
+          const adminDir = path.join(distDir, '69admin');
+          fs.mkdirSync(adminDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(adminDir, 'index.html'),
+            buildAdminPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...basePreloads,
+                chunkByName.get('AdminDashboard') || '',
               ])
             ),
             'utf-8'

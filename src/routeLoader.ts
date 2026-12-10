@@ -27,6 +27,14 @@ export type ResolvedRouteBundle =
       }>;
     }
   | {
+      kind: 'book-appointment';
+      path: '/book-appointment/';
+      Component: ComponentType<{
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
       kind: 'services-hub';
       path: '/services/';
       Component: ComponentType<{
@@ -87,6 +95,10 @@ export type ResolvedRouteBundle =
       }>;
     }
   | {
+      kind: 'admin';
+      path: '/69admin/';
+    }
+  | {
       kind: 'not-found';
       path: string;
       Component: ComponentType<{
@@ -112,12 +124,25 @@ export async function resolveRouteBundle(
     return { kind: 'home', path: '/', Component: mod.HomePageView };
   }
 
+  if (norm === '/69admin/') {
+    return { kind: 'admin', path: '/69admin/' };
+  }
+
   if (norm === '/contact/') {
     const mod = await import('./components/contact/ContactPageView');
     return {
       kind: 'contact',
       path: '/contact/',
       Component: mod.ContactPageView,
+    };
+  }
+
+  if (norm === '/book-appointment/') {
+    const mod = await import('./components/booking/BookAppointmentPageView');
+    return {
+      kind: 'book-appointment',
+      path: '/book-appointment/',
+      Component: mod.BookAppointmentPageView,
     };
   }
 

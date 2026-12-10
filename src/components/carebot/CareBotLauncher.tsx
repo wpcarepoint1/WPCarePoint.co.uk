@@ -5,6 +5,8 @@ interface CareBotLauncherProps {
   open: boolean;
   minimised: boolean;
   enable3d: boolean;
+  launcherLabel?: string;
+  launcherSubLabel?: string;
   ariaLabel: string;
   onToggleOpen: () => void;
   onPrefetchChat: () => void;
@@ -14,6 +16,8 @@ export function CareBotLauncher({
   open,
   minimised,
   enable3d,
+  launcherLabel = 'CareBot AI',
+  launcherSubLabel = 'Ask CareBot',
   ariaLabel,
   onToggleOpen,
   onPrefetchChat,
@@ -39,10 +43,10 @@ export function CareBotLauncher({
 
         <div className="flex flex-col items-start text-left">
           <span className="text-[13px] font-semibold tracking-[-0.01em] leading-tight text-white whitespace-nowrap">
-            CareBot AI
+            {launcherLabel}
           </span>
           <span className="mt-0.5 text-[11px] font-medium leading-tight text-[#a2e7f5] group-hover:text-white transition-colors duration-200 whitespace-nowrap">
-            {minimised ? 'Resume chat' : 'Ask CareBot'}
+            {minimised ? 'Resume chat' : launcherSubLabel}
           </span>
         </div>
 

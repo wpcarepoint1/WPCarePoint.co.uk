@@ -7,7 +7,8 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react';
-import { BRAND_INFO, NAV_ITEMS, NAV_SERVICE_DROPDOWN } from '../../data/homepageData';
+import { useSiteContent } from '../../context/SiteContentContext';
+import { NAV_ITEMS, NAV_SERVICE_DROPDOWN } from '../../data/homepageData';
 import { useScrolled } from '../MotionPrimitives';
 import { Button } from '../ui/Button';
 
@@ -54,6 +55,7 @@ export function SiteHeader({
   onMobileMenuOpenChange,
   inert = false,
 }: SiteHeaderProps) {
+  const { brand } = useSiteContent();
   const [servicesOpen, setServicesOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
@@ -71,8 +73,11 @@ export function SiteHeader({
   const isServiceSectionActive =
     isSameRoute(currentPath, '/services/') ||
     currentPath.startsWith('/services/') ||
-    isSameRoute(currentPath, '/wordpress-speed-optimisation/');
+    isSameRoute(currentPath, '/wordpress-speed-optimisation/') ||
+    isSameRoute(currentPath, '/white-label-wordpress-support-uk/');
   const isAboutActive = isSameRoute(currentPath, '/about/');
+  const isBlogActive =
+    isSameRoute(currentPath, '/blog/') || currentPath.startsWith('/blog/');
   const isContactActive = isSameRoute(currentPath, '/contact/');
 
   const closeMobileDrawer = useCallback(
@@ -304,7 +309,7 @@ export function SiteHeader({
                 WP
               </span>
               <span className="font-display text-[17px] font-semibold tracking-tight text-[#003b4f] transition-colors group-hover:text-[#00749c]">
-                {BRAND_INFO.name}
+                {brand.name}
               </span>
             </a>
 
@@ -417,10 +422,20 @@ export function SiteHeader({
                             </span>
                           </div>
                           <ul className="grid grid-cols-2 gap-1.5">
-                            {NAV_SERVICE_DROPDOWN.map((svc) => {
+                            {NAV_SERVICE_DROPDOWN.map((svc, idx) => {
                               const activeSvc = isSameRoute(currentPath, svc.routePath);
+                              const isTrailingFullRow =
+                                NAV_SERVICE_DROPDOWN.length % 2 === 1 &&
+                                idx === NAV_SERVICE_DROPDOWN.length - 1;
                               return (
-                                <li key={svc.label}>
+                                <li
+                                  key={svc.label}
+                                  className={
+                                    isTrailingFullRow
+                                      ? 'col-span-2 pt-1.5 mt-0.5 border-t border-[#e9eff2]'
+                                      : undefined
+                                  }
+                                >
                                   <a
                                     href={svc.routePath || svc.href}
                                     tabIndex={servicesOpen ? 0 : -1}
@@ -470,7 +485,9 @@ export function SiteHeader({
                       ? isHomeActive
                       : item.routePath === '/about/'
                         ? isAboutActive
-                        : isSameRoute(currentPath, item.routePath);
+                        : item.routePath === '/blog/'
+                          ? isBlogActive
+                          : isSameRoute(currentPath, item.routePath);
                   return (
                     <a
                       key={item.label}
@@ -689,7 +706,10 @@ export function SiteHeader({
               <div className="pt-2 mt-1 border-t border-[#e9eff2] space-y-1.5">
                 {secondaryMobileNavItems.map((item, idx) => {
                   const activeRoute = Boolean(
-                    item.routePath && isSameRoute(currentPath, item.routePath)
+                    item.routePath &&
+                      (item.routePath === '/blog/'
+                        ? isBlogActive
+                        : isSameRoute(currentPath, item.routePath))
                   );
                   return (
                     <a

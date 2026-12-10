@@ -8,8 +8,10 @@ For complete current service scope, engineering standards, process overview, and
 - [Home](https://wpcarepoint.co.uk/) — Overview of core web engineering, eCommerce, automation, website care, and search capabilities.
 - [Services Hub](https://wpcarepoint.co.uk/services/) — Complete directory of our five core service categories and supporting technical services.
 - [About WPCarePoint](https://wpcarepoint.co.uk/about/) — Engineering approach, core values, technology stack, and client-ownership commitment.
+- [Book an Appointment](https://wpcarepoint.co.uk/book-appointment/) — Schedule a free 15, 30, or 45-minute scoping consultation in UK time (Europe/London) with Google Meet or written scoping reply options.
 - [Contact WPCarePoint](https://wpcarepoint.co.uk/contact/) — Direct technical scoping by email at contact@wpcarepoint.co.uk.
-- [Site Map](https://wpcarepoint.co.uk/site-map/) — Complete HTML directory across all 16 active WPCarePoint public pages.
+- [Blog & Technical Guides](https://wpcarepoint.co.uk/blog/) — Practical UK WordPress, WooCommerce, and performance engineering guides.
+- [Site Map](https://wpcarepoint.co.uk/site-map/) — Complete HTML directory across all 31 active WPCarePoint public pages.
 
 ## Five Core Service Categories
 - [Website Design & Development](https://wpcarepoint.co.uk/services/website-development/) — Bespoke WordPress block architecture and React, Next.js, and TypeScript web applications.
@@ -26,6 +28,24 @@ For complete current service scope, engineering standards, process overview, and
 - [Branding & Brand Identity](https://wpcarepoint.co.uk/services/branding-brand-identity/) — Cohesive visual systems, WCAG 2.2 AA contrast palettes, typography scales, and reusable web design tokens.
 - [Digital Marketing & Online Growth](https://wpcarepoint.co.uk/services/digital-marketing-online-growth/) — Conversion-focused landing architecture and privacy-respecting growth programmes.
 
+## Agency Partnerships
+- [White-Label WordPress Support UK](https://wpcarepoint.co.uk/white-label-wordpress-support-uk/) — Confidential white-label WordPress development, maintenance, WooCommerce support, and branded reporting for UK agencies (**Enquire for Partner Pricing**).
+
+## Blog & UK Technical Guides
+- [UK WordPress Maintenance Checklist: Safe Staging-First Updates](https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/) — Practical checklist covering staging updates, off-site backups, restore testing, and security hygiene.
+- [WooCommerce Core Web Vitals Guide for UK Online Stores](https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/) — Guide to improving LCP, INP, and CLS without breaking cart fragments, GBP pricing, UK VAT, or Stripe SCA checkout.
+- [WordPress Hacked Site Recovery & Google Re-Indexing Guide UK](https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/) — Clean malware recovery, HTTP 410 Gone spam removal, hosting credential rotation, and Google UK recovery.
+- [WordPress Redesign & Domain Migration: 301 Redirect Guide UK](https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/) — Protecting organic rankings with single-hop 301 maps and canonical hygiene during migrations.
+- [WooCommerce vs Custom eCommerce for UK Retail Businesses](https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/) — Objective comparison of WooCommerce HPOS and custom stores for UK retail operations.
+- [UK WooCommerce Checkout Architecture: VAT, Stripe SCA & Couriers](https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/) — Configuring UK VAT, Stripe 3D Secure cache exclusions, Apple Pay, and courier zones.
+- [How UK Digital Agencies Choose a White-Label WordPress Partner](https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/) — Partner governance covering mutual NDA, staging QA, code ownership, and unbranded reporting.
+- [Gutenberg Block Themes vs Visual Page Builders for UK Websites](https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/) — Why native Gutenberg block architecture beats bloated builders for UK Core Web Vitals and WCAG contrast.
+- [WordPress Speed Audit: Fixing Slow TTFB, Autoload Bloat & UK Hosting](https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/) — Diagnosing slow TTFB, wp_options autoload bloat, blocked HTTP calls, and UK origin hosting.
+- [AI Search Optimisation for WordPress: Schema, GEO & llms.txt UK Guide](https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/) — Aligning semantic HTML, JSON-LD entities, and llms.txt for Google UK, ChatGPT, Gemini, and Claude.
+- [Connecting WordPress to CRM & AI Workflows Under UK GDPR & PECR](https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/) — Building server-side CRM webhooks and human-approved AI triage within UK GDPR and PECR rules.
+- [WCAG 2.2 Level AA Accessibility Checklist for UK WordPress Websites](https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/) — Colour contrast, unbroken focus rings, semantic ARIA controls, and mobile usability standards.
+- [RSS Feed](https://wpcarepoint.co.uk/rss.xml) — Syndication feed for all published WPCarePoint UK technical guides.
+
 ## Care Plans & Commercial Approach
 - **Essential Care, Advanced Care & Elite Care**: Scoped transparently to match platform architecture and operational complexity (**Enquire for Pricing**).
 - **One-Off WordPress Quick Fix**: Standalone technical repair pathway without mandatory monthly retainer lock-in.
@@ -39,7 +59,9 @@ For complete current service scope, engineering standards, process overview, and
 ## Contact & Regional Scope
 - **Website**: https://wpcarepoint.co.uk/
 - **Sitemap**: https://wpcarepoint.co.uk/sitemap.xml
+- **RSS Feed**: https://wpcarepoint.co.uk/rss.xml
 - **Official Email**: contact@wpcarepoint.co.uk
-- **Enquiry Channel**: Email enquiries only (Book a consultation by email)
+- **Consultation Booking**: https://wpcarepoint.co.uk/book-appointment/ (UK time `Europe/London`, downloadable `.ics` invite)
+- **Enquiry Channel**: Online consultation slot booking or direct email at contact@wpcarepoint.co.uk
 - **Location**: Robert Denholm House, Bletchingley Road, Nutfield RH1 4HW, United Kingdom
 - **Language**: English (United Kingdom — `en-GB`)

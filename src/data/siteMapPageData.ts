@@ -27,9 +27,9 @@ export const SITE_MAP_PAGE_DATA = {
   eyebrow: 'Website Directory · WPCarePoint UK',
   headline: 'Site Map & Page Directory',
   description:
-    'A clear overview of all 20 active public pages on WPCarePoint—helping UK visitors, partner agencies, and search crawlers locate agency pages, core services, specialist guides, and direct email scoping.',
+    'A clear overview of all 31 active public pages on WPCarePoint—helping UK visitors, partner agencies, and search crawlers locate agency pages, core services, specialist guides, and direct email scoping.',
   standards: [
-    { label: 'Active Directory', value: '20 Canonical Public Pages' },
+    { label: 'Active Directory', value: '31 Canonical Public Pages' },
     { label: 'URL Convention', value: 'Clean Trailing-Slash Routes' },
     { label: 'Crawler Endpoints', value: '/sitemap.xml · /rss.xml · /llms.txt' },
     { label: 'Enquiry Channel', value: BRAND_INFO.email },
@@ -238,6 +238,96 @@ export const SITE_MAP_PAGE_DATA = {
           summary:
             'How to improve LCP, INP, and CLS on UK WooCommerce stores safely without breaking cart fragments, GBP checkout, or Stripe SCA.',
         },
+        {
+          index: '19.',
+          title: 'WordPress Hacked Site Recovery & Google Re-Indexing Guide UK',
+          routePath: '/blog/wordpress-hacked-site-recovery-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/',
+          badgeLabel: 'Website Security',
+          summary:
+            'Step-by-step WordPress malware cleanup, credential rotation, HTTP 410 Gone spam removal, and Google Search Console re-indexing.',
+        },
+        {
+          index: '20.',
+          title: 'WordPress Redesign & Domain Migration: 301 Redirect Guide UK',
+          routePath: '/blog/wordpress-301-redirect-migration-guide-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/',
+          badgeLabel: 'Technical SEO',
+          summary:
+            'Protect organic UK rankings during website redesigns or domain moves using single-hop 301 maps and canonical verification.',
+        },
+        {
+          index: '21.',
+          title: 'WooCommerce vs Custom eCommerce for UK Retail Businesses',
+          routePath: '/blog/woocommerce-vs-custom-ecommerce-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/',
+          badgeLabel: 'eCommerce Engineering',
+          summary:
+            'Objective comparison between WooCommerce HPOS and custom eCommerce builds across GBP VAT, Stripe SCA, ERP sync, and platform ownership.',
+        },
+        {
+          index: '22.',
+          title: 'UK WooCommerce Checkout Architecture: VAT, Stripe SCA & Couriers',
+          routePath: '/blog/woocommerce-checkout-uk-vat-stripe-sca/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/',
+          badgeLabel: 'eCommerce Engineering',
+          summary:
+            'Engineering reliable UK WooCommerce checkouts covering UK VAT formatting, Stripe 3D Secure cache exclusions, Apple Pay, and courier zones.',
+        },
+        {
+          index: '23.',
+          title: 'How UK Digital Agencies Choose a White-Label WordPress Partner',
+          routePath: '/blog/choose-white-label-wordpress-partner-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/',
+          badgeLabel: 'Agency Partnerships',
+          summary:
+            'What UK agencies should verify before selecting a white-label WordPress partner: mutual NDA, staging QA, client ownership, and unbranded reports.',
+        },
+        {
+          index: '24.',
+          title: 'Gutenberg Block Themes vs Visual Page Builders for UK Websites',
+          routePath: '/blog/gutenberg-block-themes-vs-page-builders-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/',
+          badgeLabel: 'WordPress Engineering',
+          summary:
+            'Compare native WordPress block architecture against drag-and-drop page builders for DOM speed, brand governance, and accessibility.',
+        },
+        {
+          index: '25.',
+          title: 'WordPress Speed Audit: Fixing Slow TTFB, Autoload Bloat & UK Hosting',
+          routePath: '/blog/wordpress-speed-audit-ttfb-database-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/',
+          badgeLabel: 'Speed & Performance',
+          summary:
+            'Diagnose slow WordPress Time to First Byte, bloated wp_options autoload rows, uncached external HTTP requests, and UK hosting issues.',
+        },
+        {
+          index: '26.',
+          title: 'AI Search Optimisation for WordPress: Schema, GEO & llms.txt UK Guide',
+          routePath: '/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
+          badgeLabel: 'AI Search & SEO',
+          summary:
+            'Align WordPress Schema.org JSON-LD graphs, answer-first copy, and /llms.txt cleanly for Google UK, ChatGPT, Gemini, and Claude.',
+        },
+        {
+          index: '27.',
+          title: 'Connecting WordPress to CRM & AI Workflows Under UK GDPR & PECR',
+          routePath: '/blog/wordpress-uk-gdpr-pecr-automation-guide/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/',
+          badgeLabel: 'AI & Automation',
+          summary:
+            'Implement reliable WordPress enquiry routing, server-side CRM webhooks, and human-approved AI triage within UK GDPR and PECR limits.',
+        },
+        {
+          index: '28.',
+          title: 'WCAG 2.2 Level AA Accessibility Checklist for UK WordPress Websites',
+          routePath: '/blog/wordpress-wcag-22-aa-accessibility-uk/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/',
+          badgeLabel: 'Accessibility & UX',
+          summary:
+            'Practical checklist for WCAG 2.2 Level AA colour contrast, visible keyboard focus, semantic ARIA controls, and mobile tap targets.',
+        },
       ],
     },
     {
@@ -248,7 +338,16 @@ export const SITE_MAP_PAGE_DATA = {
         'Direct written scoping details and this HTML directory listing every active canonical route on wpcarepoint.co.uk.',
       entries: [
         {
-          index: '19.',
+          index: '29.',
+          title: 'Book an Appointment',
+          routePath: '/book-appointment/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/book-appointment/',
+          badgeLabel: 'Online Slot Booking',
+          summary:
+            'Choose a 15, 30, or 45-minute UK engineering consultation slot in Europe/London time for Google Meet or a structured written scoping reply.',
+        },
+        {
+          index: '30.',
           title: 'Contact WPCarePoint',
           routePath: '/contact/',
           canonicalUrl: 'https://wpcarepoint.co.uk/contact/',
@@ -257,14 +356,14 @@ export const SITE_MAP_PAGE_DATA = {
             'Reach our UK engineering team directly at contact@wpcarepoint.co.uk with structured brief guidance across builds, fixes, and care plans.',
         },
         {
-          index: '20.',
+          index: '31.',
           title: 'Site Map',
           routePath: '/site-map/',
           canonicalUrl: 'https://wpcarepoint.co.uk/site-map/',
           badgeLabel: 'Current Page',
           isCurrentPage: true,
           summary:
-            'Human-readable HTML index representing all 20 active public routes across WPCarePoint, kept strictly aligned with our canonical XML sitemap.',
+            'Human-readable HTML index representing all 31 active public routes across WPCarePoint, kept strictly aligned with our canonical XML sitemap.',
         },
       ],
     },

@@ -94,7 +94,13 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
         </a>
-        <span className="text-xs font-mono text-[#57626c]">Opens official Fiverr portfolio</span>
+        <span className="text-xs font-mono text-[#57626c]">
+          {item.externalUrl.includes('fiverr.com')
+            ? 'Opens official Fiverr portfolio'
+            : item.externalUrl.startsWith('/')
+            ? 'Opens case page'
+            : 'Opens external project link'}
+        </span>
       </div>
     </SpotlightCard>
   );

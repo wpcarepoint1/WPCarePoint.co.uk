@@ -98,6 +98,7 @@ export const NAV_ITEMS: Array<{
   { label: 'Care Plans', href: '#website-care' },
   { label: 'Process', href: '#our-process' },
   { label: 'About', href: '/about/', routePath: '/about/' },
+  { label: 'Blog', href: '/blog/', routePath: '/blog/' },
   { label: 'FAQ', href: '#faq' },
 ];
 
@@ -143,11 +144,17 @@ export const NAV_SERVICE_DROPDOWN: NavServiceItem[] = [
     routePath: '/services/ai-search-optimisation/',
     serviceSlug: 'ai-search-optimisation',
   },
+  {
+    label: 'White-Label Agency Support',
+    description: 'Confidential WordPress builds, care & WooCommerce for UK agencies.',
+    href: '/white-label-wordpress-support-uk/',
+    routePath: '/white-label-wordpress-support-uk/',
+  },
 ];
 
 export const HERO_COMMITMENTS = [
-  { label: 'Core Specialism', value: 'WordPress · WooCommerce · React' },
-  { label: 'Engineering Standard', value: 'WCAG 2.2 AA & UK GDPR' },
+  { label: 'Core Specialism', value: 'WordPress · WooCommerce · Next.js' },
+  { label: 'Speed & Standards', value: 'Core Web Vitals · WCAG 2.2 AA' },
   { label: 'Asset Ownership', value: '100% Client-Owned Code' },
   { label: 'Consultations', value: 'Direct Email Scoping' },
 ];

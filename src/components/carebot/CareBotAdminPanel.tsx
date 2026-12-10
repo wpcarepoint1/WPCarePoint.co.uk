@@ -66,6 +66,22 @@ export default function CareBotAdminPanel({ onClose }: CareBotAdminPanelProps) {
     }
   }, [token, loadOverview]);
 
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('keydown', handleEsc);
+      previouslyFocused?.focus();
+    };
+  }, [onClose]);
+
   const handleAuthSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (authBusy) return;

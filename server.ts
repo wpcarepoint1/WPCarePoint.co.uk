@@ -832,6 +832,7 @@ async function startServer() {
     '/services/',
     '/about/',
     '/contact/',
+    '/book-appointment/',
     '/site-map/',
     '/wordpress-speed-optimisation/',
     '/services/website-development/',
@@ -848,7 +849,19 @@ async function startServer() {
     '/blog/',
     '/blog/wordpress-maintenance-checklist-uk/',
     '/blog/woocommerce-core-web-vitals-guide-uk/',
+    '/blog/wordpress-hacked-site-recovery-uk/',
+    '/blog/wordpress-301-redirect-migration-guide-uk/',
+    '/blog/woocommerce-vs-custom-ecommerce-uk/',
+    '/blog/woocommerce-checkout-uk-vat-stripe-sca/',
+    '/blog/choose-white-label-wordpress-partner-uk/',
+    '/blog/gutenberg-block-themes-vs-page-builders-uk/',
+    '/blog/wordpress-speed-audit-ttfb-database-uk/',
+    '/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
+    '/blog/wordpress-uk-gdpr-pecr-automation-guide/',
+    '/blog/wordpress-wcag-22-aa-accessibility-uk/',
   ]);
+
+  const ADMIN_ROUTE_PATH = '/69admin/';
 
   const toTrailingSlashRoute = (pathname: string): string => {
     const lower = pathname.trim().toLowerCase();
@@ -858,6 +871,10 @@ async function startServer() {
 
   const isApprovedAppRoute = (pathname: string): boolean => {
     return APPROVED_CANONICAL_PATHS.has(toTrailingSlashRoute(pathname));
+  };
+
+  const isAdminEntryRoute = (pathname: string): boolean => {
+    return toTrailingSlashRoute(pathname) === ADMIN_ROUTE_PATH;
   };
 
   if (process.env.NODE_ENV !== 'production') {
@@ -882,6 +899,13 @@ async function startServer() {
         reqPath.startsWith('/@') ||
         reqPath.startsWith('/node_modules/') ||
         /\.[a-z0-9]{1,8}$/i.test(reqPath);
+
+      if (isAdminEntryRoute(reqPath)) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('Cache-Control', 'no-store');
+        next();
+        return;
+      }
 
       if (isViteOrStatic || isApprovedAppRoute(reqPath)) {
         next();
@@ -1064,6 +1088,7 @@ async function startServer() {
     app.use(
       express.static(distPath, {
         index: false,
+        redirect: false,
         setHeaders(res, filePath) {
           const rel = '/' + path.relative(distPath, filePath).replace(/\\/g, '/');
           setAssetCacheHeader(res, rel);
@@ -1072,9 +1097,22 @@ async function startServer() {
     );
     app.get('*', (req, res) => {
       res.setHeader('Content-Language', 'en-GB');
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
 
       const canonicalRoute = toTrailingSlashRoute(req.path);
+      if (canonicalRoute === ADMIN_ROUTE_PATH) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('Cache-Control', 'no-store');
+        const adminFile = path.join(distPath, '69admin', 'index.html');
+        if (!fs.existsSync(adminFile)) {
+          res.status(404).send('Not found');
+          return;
+        }
+        sendCompressed(req, res, fs.readFileSync(adminFile), 'text/html; charset=utf-8', 200);
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+
       if (!APPROVED_CANONICAL_PATHS.has(canonicalRoute)) {
         const notFoundFile = path.join(distPath, '404.html');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');

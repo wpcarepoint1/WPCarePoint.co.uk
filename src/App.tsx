@@ -15,6 +15,7 @@ import { SiteContentProvider, useSiteContent } from './context/SiteContentContex
 import { BRAND_INFO } from './data/homepageData';
 import {
   isAdminHash,
+  isAdminPath,
   parseAdminResetAction,
   scrubAuthActionParamsFromUrl,
   type ParsedResetAction,
@@ -26,7 +27,7 @@ import {
   resolveRouteBundle,
   type ResolvedRouteBundle,
 } from './routeLoader';
-import { applyHomeSeo, applyNotFoundSeo } from './utils/routeSeo';
+import { applyAdminSeo, applyHomeSeo, applyNotFoundSeo } from './utils/routeSeo';
 
 interface AppProps {
   initialRoute: ResolvedRouteBundle;
@@ -60,10 +61,13 @@ function AppShell({ initialRoute }: AppProps) {
   const [adminOpen, setAdminOpen] = useState(
     () =>
       typeof window !== 'undefined' &&
-      (isAdminHash(window.location.hash) ||
+      (isAdminPath(window.location.pathname) ||
+        isAdminHash(window.location.hash) ||
         parseAdminResetAction(window.location.search, window.location.hash)
           .kind !== 'none')
   );
+  const isDedicatedAdminRoute = routeState.kind === 'admin';
+  const isAdminActive = isDedicatedAdminRoute || adminOpen;
   const currentPath = routeState.path;
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
@@ -79,7 +83,10 @@ function AppShell({ initialRoute }: AppProps) {
         setAdminOpen(true);
         return;
       }
-      setAdminOpen(isAdminHash(window.location.hash));
+      setAdminOpen(
+        isAdminPath(window.location.pathname) ||
+          isAdminHash(window.location.hash)
+      );
     };
     window.addEventListener('hashchange', syncAdminHash);
     return () => window.removeEventListener('hashchange', syncAdminHash);
@@ -87,12 +94,6 @@ function AppShell({ initialRoute }: AppProps) {
 
   const clearPendingResetAction = useCallback(() => {
     setPendingResetAction({ kind: 'none' });
-  }, []);
-
-  const closeAdmin = useCallback(() => {
-    setAdminOpen(false);
-    setPendingResetAction({ kind: 'none' });
-    scrubAuthActionParamsFromUrl(false);
   }, []);
 
   const flushPendingHashScroll = useCallback((instant = false) => {
@@ -140,6 +141,18 @@ function AppShell({ initialRoute }: AppProps) {
       const hashId = window.location.hash
         ? window.location.hash.replace(/^#/, '')
         : null;
+      const nextAction = parseAdminResetAction(
+        window.location.search,
+        window.location.hash
+      );
+      if (nextAction.kind !== 'none') {
+        setPendingResetAction(nextAction);
+      }
+      setAdminOpen(
+        isAdminPath(window.location.pathname) ||
+          isAdminHash(window.location.hash) ||
+          nextAction.kind !== 'none'
+      );
       void commitRouteNavigation(window.location.pathname, hashId);
     };
     window.addEventListener('popstate', handlePopState);
@@ -147,6 +160,10 @@ function AppShell({ initialRoute }: AppProps) {
   }, [commitRouteNavigation]);
 
   useEffect(() => {
+    if (isAdminActive) {
+      applyAdminSeo();
+      return;
+    }
     if (routeState.kind === 'home') {
       applyHomeSeo();
       const fromUrlHash = !pendingHashRef.current && Boolean(window.location.hash);
@@ -161,7 +178,7 @@ function AppShell({ initialRoute }: AppProps) {
     } else if (pendingHashRef.current) {
       flushPendingHashScroll();
     }
-  }, [routeState, flushPendingHashScroll]);
+  }, [routeState, isAdminActive, flushPendingHashScroll]);
 
   const navigateToPath = useCallback(
     (rawPath: string) => {
@@ -246,6 +263,22 @@ function AppShell({ initialRoute }: AppProps) {
     [commitRouteNavigation]
   );
 
+  const closeAdmin = useCallback(() => {
+    setAdminOpen(false);
+    setPendingResetAction({ kind: 'none' });
+    if (isDedicatedAdminRoute || isAdminPath(window.location.pathname)) {
+      window.history.pushState({}, '', '/');
+      void commitRouteNavigation('/', null);
+      return;
+    }
+    scrubAuthActionParamsFromUrl(false);
+    if (routeState.kind === 'home') {
+      applyHomeSeo();
+    } else if (routeState.kind === 'not-found') {
+      applyNotFoundSeo(routeState.path);
+    }
+  }, [commitRouteNavigation, isDedicatedAdminRoute, routeState]);
+
   const renderMainContent = () => {
     if (routeError) {
       return (
@@ -325,6 +358,17 @@ function AppShell({ initialRoute }: AppProps) {
         return (
           <div key="contact-page" className="wpc-route-enter">
             <ContactView
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
+      case 'book-appointment': {
+        const BookAppointmentView = routeState.Component;
+        return (
+          <div key="book-appointment-page" className="wpc-route-enter">
+            <BookAppointmentView
               onNavigateHome={navigateHome}
               onNavigatePath={navigateToPath}
             />
@@ -422,6 +466,8 @@ function AppShell({ initialRoute }: AppProps) {
           </div>
         );
       }
+      case 'admin':
+        return null;
       case 'home':
       default: {
         const HomeView = routeState.Component;
@@ -435,6 +481,31 @@ function AppShell({ initialRoute }: AppProps) {
       }
     }
   };
+
+  if (isDedicatedAdminRoute) {
+    return (
+      <div id="top" className="min-h-screen bg-[#f7f9fa] text-[#2e2e2e]">
+        <RouteErrorBoundary
+          resetKey="wpc-admin-dashboard-route"
+          onNavigateHome={closeAdmin}
+        >
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
+                Loading WPCarePoint Admin...
+              </div>
+            }
+          >
+            <AdminDashboard
+              onClose={closeAdmin}
+              initialResetAction={pendingResetAction}
+              onResetActionHandled={clearPendingResetAction}
+            />
+          </Suspense>
+        </RouteErrorBoundary>
+      </div>
+    );
+  }
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[#f7f9fa] text-[#2e2e2e]">

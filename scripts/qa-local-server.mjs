@@ -32,6 +32,7 @@ const APPROVED_ROUTES = [
   '/services/',
   '/about/',
   '/contact/',
+  '/book-appointment/',
   '/site-map/',
   '/wordpress-speed-optimisation/',
   '/services/website-development/',
@@ -44,11 +45,27 @@ const APPROVED_ROUTES = [
   '/services/ai-powered-website-development/',
   '/services/branding-brand-identity/',
   '/services/digital-marketing-online-growth/',
+  '/white-label-wordpress-support-uk/',
+  '/blog/',
+  '/blog/wordpress-maintenance-checklist-uk/',
+  '/blog/woocommerce-core-web-vitals-guide-uk/',
+  '/blog/wordpress-hacked-site-recovery-uk/',
+  '/blog/wordpress-301-redirect-migration-guide-uk/',
+  '/blog/woocommerce-vs-custom-ecommerce-uk/',
+  '/blog/woocommerce-checkout-uk-vat-stripe-sca/',
+  '/blog/choose-white-label-wordpress-partner-uk/',
+  '/blog/gutenberg-block-themes-vs-page-builders-uk/',
+  '/blog/wordpress-speed-audit-ttfb-database-uk/',
+  '/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
+  '/blog/wordpress-uk-gdpr-pecr-automation-guide/',
+  '/blog/wordpress-wcag-22-aa-accessibility-uk/',
 ];
 
 const UNKNOWN_ROUTES = [
   '/non-existent-route-qa/',
   '/random-typo',
+  '/admin',
+  '/admin/',
   '/fatpirate-promo-code-review-2026-uk-bonus-payments-mobile-guide/',
   '/rgc/about-us/',
   '/privacy-policy/',
@@ -136,9 +153,42 @@ async function runHttpChecks() {
     `Expected ${APPROVED_ROUTES.length} <loc> entries in /sitemap.xml, got ${locCount}`
   );
 
-  for (const staticFile of ['/robots.txt', '/llms.txt', '/llms-full.txt']) {
+  for (const adminRoute of ['/69admin', '/69admin/']) {
+    const res = await fetch(`${BASE_URL}${adminRoute}`, {
+      redirect: 'manual',
+      headers: { Accept: 'text/html' },
+    });
+    assert(res.status === 200, `Expected HTTP 200 on ${adminRoute}, got ${res.status}`);
+    const xRobots = res.headers.get('x-robots-tag') || '';
+    assert(
+      xRobots.toLowerCase().includes('noindex') && xRobots.toLowerCase().includes('nofollow'),
+      `Missing X-Robots-Tag: noindex, nofollow on ${adminRoute} (got "${xRobots}")`
+    );
+    const cacheCtrl = res.headers.get('cache-control') || '';
+    assert(
+      cacheCtrl.toLowerCase().includes('no-store'),
+      `Missing Cache-Control: no-store on ${adminRoute} (got "${cacheCtrl}")`
+    );
+    const html = await res.text();
+    assert(
+      /<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/i.test(html),
+      `Missing noindex, nofollow robots meta on ${adminRoute}`
+    );
+    assert(!/<link\s+rel="canonical"/i.test(html), `Unexpected canonical link in ${adminRoute} HTML`);
+    assert(!/<link\s+rel="alternate"/i.test(html), `Unexpected hreflang link in ${adminRoute} HTML`);
+    assert(!/<meta\s+property="og:url"/i.test(html), `Unexpected og:url meta in ${adminRoute} HTML`);
+  }
+
+  for (const staticFile of ['/sitemap.xml', '/robots.txt', '/llms.txt', '/llms-full.txt', '/rss.xml']) {
     const r = await fetch(`${BASE_URL}${staticFile}`);
     assert(r.status === 200, `Expected 200 on ${staticFile}, got ${r.status}`);
+    const body = await r.text();
+    assert(!/\/69admin/i.test(body), `Public file ${staticFile} leaked /69admin`);
+    if (staticFile === '/rss.xml') {
+      assert(body.includes('<rss'), 'Expected valid <rss root element in /rss.xml');
+      const itemCount = (body.match(/<item>/g) || []).length;
+      assert(itemCount >= 12, `Expected at least 12 <item> entries in /rss.xml, got ${itemCount}`);
+    }
   }
 
   // Task 2.22 HTTP Security Header & Server Input/SSRF Boundary Verification
@@ -214,7 +264,7 @@ async function runPlaywrightChecks() {
   });
 
   try {
-    // 1. Matrix check: 16 routes x 9 viewports (144 pairs)
+    // 1. Matrix check: 30 routes x 9 viewports (270 pairs)
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({ viewport: vp });
       const page = await context.newPage();
@@ -289,8 +339,16 @@ async function runPlaywrightChecks() {
         );
 
         const approvedSet = new Set(APPROVED_ROUTES);
+        const approvedStaticLinks = new Set([
+          '/rss.xml',
+          '/sitemap.xml',
+          '/robots.txt',
+          '/llms.txt',
+          '/llms-full.txt',
+        ]);
         for (const href of audit.internalLinks) {
           const clean = href.split('#')[0].split('?')[0] || '/';
+          if (approvedStaticLinks.has(clean)) continue;
           const normalized = clean === '/' ? '/' : clean.endsWith('/') ? clean : `${clean}/`;
           assert(
             approvedSet.has(normalized),
@@ -439,7 +497,7 @@ async function runPlaywrightChecks() {
     const formCount = await page.locator('form').count();
     assert(formCount === 0, `Expected 0 <form> elements on /contact/, found ${formCount}`);
 
-    // Verify /site-map/ represents all 16 approved routes cleanly and excludes legal/blog links
+    // Verify /site-map/ represents all 31 approved routes cleanly and excludes gated legal links
     await page.goto(`${BASE_URL}/site-map/`, { waitUntil: 'load' });
     await page.waitForSelector('#main-content a[href="/"]');
     const siteMapHrefs = await page.evaluate(() =>
@@ -457,7 +515,7 @@ async function runPlaywrightChecks() {
         `/site-map/ is missing required canonical link to ${approvedRoute}`
       );
     }
-    for (const forbidden of ['/privacy-policy/', '/cookie-policy/', '/terms-and-conditions/', '/blog/']) {
+    for (const forbidden of ['/privacy-policy/', '/cookie-policy/', '/terms-and-conditions/']) {
       assert(
         !siteMapHrefSet.has(forbidden),
         `/site-map/ must NOT link to excluded route ${forbidden}`
@@ -1046,6 +1104,171 @@ async function runPlaywrightChecks() {
     );
     await resilienceCtx.close();
 
+    // 6. Task 2.39 Dedicated /69admin Route, Noindex, RBAC Auth Gate & Legacy #admin Compatibility Checks
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+      { width: 320, height: 640 },
+    ]) {
+      const adminCtx = await browser.newContext({ viewport: vp });
+      const adminPage = await adminCtx.newPage();
+      const adminConsoleErrors = [];
+      const adminPageErrors = [];
+      const adminFailedReqs = [];
+
+      adminPage.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          adminConsoleErrors.push(msg.text());
+        }
+      });
+      adminPage.on('pageerror', (err) => adminPageErrors.push(err.message));
+      adminPage.on('response', (res) => {
+        if (res.status() >= 400 && res.url().startsWith(BASE_URL)) {
+          adminFailedReqs.push(`${res.status()} ${res.url()}`);
+        }
+      });
+
+      for (const adminRoute of ['/69admin', '/69admin/']) {
+        await adminPage.goto(`${BASE_URL}${adminRoute}`, { waitUntil: 'load' });
+        await adminPage.waitForSelector('#wpc-admin-signin-heading', { timeout: 8000 });
+        const adminDom = await adminPage.evaluate(() => ({
+          pathname: window.location.pathname,
+          heading: document.querySelector('#wpc-admin-signin-heading')?.textContent?.trim() || '',
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+          canonical: document.querySelector('link[rel="canonical"]'),
+          hreflang: document.querySelectorAll('link[rel="alternate"][hreflang]').length,
+          ogUrl: document.querySelector('meta[property="og:url"]'),
+          hasPublicNav: document.querySelector('nav[aria-label="Primary Navigation"]') !== null,
+          hasPublicFooter: document.querySelector('footer') !== null,
+          hasProtectedWorkspaceAside: document.querySelector('aside') !== null,
+          bodyText: document.body?.innerText || '',
+        }));
+        assert(
+          adminDom.heading === 'Admin Sign In',
+          `Expected "Admin Sign In" heading at ${adminRoute} (${vp.width}px), got "${adminDom.heading}"`
+        );
+        assert(!adminDom.overflow, `Horizontal overflow on ${adminRoute} (${vp.width}px)`);
+        assert(adminDom.robots === 'noindex, nofollow', `Expected noindex, nofollow on ${adminRoute}, got "${adminDom.robots}"`);
+        assert(adminDom.canonical === null, `Unexpected canonical link on ${adminRoute}`);
+        assert(adminDom.hreflang === 0, `Unexpected hreflang links on ${adminRoute}`);
+        assert(adminDom.ogUrl === null, `Unexpected og:url meta on ${adminRoute}`);
+        assert(!adminDom.hasPublicNav && !adminDom.hasPublicFooter, `Public header/footer must not render on ${adminRoute}`);
+        assert(!adminDom.hasProtectedWorkspaceAside, `Protected admin sidebar rendered while unauthenticated on ${adminRoute}`);
+        assert(!adminDom.bodyText.includes('Enquiries & Leads'), `Protected CRM labels leaked while unauthenticated on ${adminRoute}`);
+      }
+
+      assert(adminConsoleErrors.length === 0, `Console errors on /69admin (${vp.width}px): ${adminConsoleErrors.join(' | ')}`);
+      assert(adminPageErrors.length === 0, `Page errors on /69admin (${vp.width}px): ${adminPageErrors.join(' | ')}`);
+      assert(adminFailedReqs.length === 0, `Failed local requests on /69admin (${vp.width}px): ${adminFailedReqs.join(' | ')}`);
+      await adminCtx.close();
+    }
+
+    // Reload persistence, return to website SEO restoration, reset action scrubbing & #admin modal check
+    const adminFlowCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const adminFlowPage = await adminFlowCtx.newPage();
+    await adminFlowPage.goto(`${BASE_URL}/69admin/`, { waitUntil: 'load' });
+    await adminFlowPage.waitForSelector('#wpc-admin-signin-heading', { timeout: 8000 });
+    await adminFlowPage.reload({ waitUntil: 'load' });
+    await adminFlowPage.waitForSelector('#wpc-admin-signin-heading', { timeout: 8000 });
+    assert(
+      new URL(adminFlowPage.url()).pathname === '/69admin/',
+      `Reload on /69admin/ changed URL unexpectedly to ${adminFlowPage.url()}`
+    );
+
+    await adminFlowPage.getByRole('button', { name: /Return to Website/i }).first().click();
+    await adminFlowPage.waitForURL(`${BASE_URL}/`);
+    await adminFlowPage.waitForFunction(
+      () =>
+        document.querySelector('link[rel="canonical"]')?.getAttribute('href') === 'https://wpcarepoint.co.uk/' &&
+        Boolean(document.querySelector('meta[name="robots"]')?.getAttribute('content')?.includes('index, follow'))
+    );
+
+    // Invalid reset action link at /69admin/ scrubs oobCode and surfaces Gate 0 reset error
+    await adminFlowPage.goto(`${BASE_URL}/69admin/?mode=resetPassword&oobCode=qa-invalid-code-123`, {
+      waitUntil: 'load',
+    });
+    await adminFlowPage.waitForSelector('#wpc-admin-reset-heading', { timeout: 8000 });
+    await adminFlowPage.waitForFunction(
+      () => !window.location.search.includes('oobCode') && window.location.pathname === '/69admin/'
+    );
+
+    // Invalid email verification action link at /69admin/ scrubs oobCode and surfaces Gate 0B UI
+    await adminFlowPage.goto(`${BASE_URL}/69admin/?mode=verifyEmail&oobCode=qa-invalid-code-123`, {
+      waitUntil: 'load',
+    });
+    await adminFlowPage.waitForSelector('#wpc-admin-verify-action-heading', { timeout: 8000 });
+    await adminFlowPage.waitForFunction(
+      () => !window.location.search.includes('oobCode') && window.location.pathname === '/69admin/'
+    );
+
+    // Legacy #admin modal compatibility on homepage
+    await adminFlowPage.goto(`${BASE_URL}/#admin`, { waitUntil: 'load' });
+    await adminFlowPage.waitForSelector('[role="dialog"] #wpc-admin-signin-heading', { timeout: 8000 });
+    await adminFlowCtx.close();
+
+    // 7. Task 2.42 /book-appointment/ Interactive Booking UI, Track/Format/Calendar/Slot Controls & Validation Checks
+    const bookingCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const bookingPage = await bookingCtx.newPage();
+    const bookingErrors = [];
+    bookingPage.on('pageerror', (err) => bookingErrors.push(err.message));
+
+    await bookingPage.goto(`${BASE_URL}/book-appointment/`, { waitUntil: 'load' });
+    await bookingPage.waitForSelector('#main-content h1');
+    const bookingH1 = await bookingPage.locator('#main-content h1').textContent();
+    assert(
+      bookingH1?.trim() === 'Book a WordPress, WooCommerce or AI scoping slot.',
+      `Unexpected /book-appointment/ H1: "${bookingH1}"`
+    );
+
+    const quickTrackBtn = bookingPage
+      .locator('[role="radiogroup"][aria-label="Consultation type"] button[role="radio"]')
+      .filter({ hasText: 'Quick WordPress & Care Triage' });
+    await quickTrackBtn.click();
+    assert(
+      (await quickTrackBtn.getAttribute('aria-checked')) === 'true',
+      'Expected Quick WordPress & Care Triage radio to select cleanly'
+    );
+
+    const writtenChannelBtn = bookingPage
+      .locator('[role="radiogroup"][aria-label="Meeting format"] button[role="radio"]')
+      .filter({ hasText: 'Written Scoping Reply' });
+    await writtenChannelBtn.click();
+    assert(
+      (await writtenChannelBtn.getAttribute('aria-checked')) === 'true',
+      'Expected Written Scoping Reply format radio to select cleanly'
+    );
+
+    const openDayButtons = bookingPage.locator('[role="grid"] button[aria-pressed]:not([disabled])');
+    const openDayCount = await openDayButtons.count();
+    assert(openDayCount >= 1, `Expected at least 1 selectable UK weekday in calendar grid, got ${openDayCount}`);
+    await openDayButtons.first().click();
+
+    const openTimeSlots = bookingPage.locator(
+      '[role="radiogroup"][aria-label="Available UK start times"] button[role="radio"]:not([disabled])'
+    );
+    const openSlotCount = await openTimeSlots.count();
+    assert(openSlotCount >= 1, `Expected at least 1 open UK start time slot, got ${openSlotCount}`);
+    await openTimeSlots.first().click();
+    assert(
+      (await openTimeSlots.first().getAttribute('aria-checked')) === 'true',
+      'Expected open UK start time slot radio to select cleanly'
+    );
+
+    await bookingPage.locator('#main-content form button[type="submit"]').click();
+    await bookingPage.waitForSelector('#main-content form [role="alert"]', { timeout: 5000 });
+    const validationMsg = await bookingPage.locator('#main-content form [role="alert"]').textContent();
+    assert(
+      Boolean(validationMsg && validationMsg.trim().length > 10),
+      'Expected accessible validation alert on empty booking submission'
+    );
+    assert(
+      bookingErrors.length === 0,
+      `Unexpected page errors on /book-appointment/: ${bookingErrors.join(' | ')}`
+    );
+    await bookingCtx.close();
+
     await interactiveCtx.close();
   } finally {
     await browser.close();
@@ -1082,11 +1305,11 @@ async function main() {
     await waitForServer(`${BASE_URL}/`);
     await runHttpChecks();
     console.log(
-      `✅ HTTP response checks PASSED: ${APPROVED_ROUTES.length} routes (200), ${UNKNOWN_ROUTES.length} unknown routes (404 + X-Robots-Tag: noindex, nofollow), sitemap/robots/llms.`
+      `✅ HTTP response checks PASSED: ${APPROVED_ROUTES.length} routes (200), ${UNKNOWN_ROUTES.length} unknown routes (404 + X-Robots-Tag: noindex, nofollow), sitemap/robots/llms/rss.`
     );
     await runPlaywrightChecks();
     console.log(
-      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ 16-route index, mobile drawer + Services submenu + Escape focus/inert isolation + 320px/short scroll containment, Task 2.17 motion/reduced-motion, Task 2.18 chunk isolation/mobile-ambient/font checks.`
+      `✅ Playwright QA PASSED: ${APPROVED_ROUTES.length * VIEWPORTS.length} route-viewport checks (${APPROVED_ROUTES.length} × ${VIEWPORTS.length}), 404 DOM/round-trip, FAQ, Contact email-only, /site-map/ ${APPROVED_ROUTES.length}-route index, mobile drawer + Services submenu + Escape focus/inert isolation + 320px/short scroll containment, Task 2.17 motion/reduced-motion, Task 2.18 chunk isolation/mobile-ambient/font checks.`
     );
   } catch (err) {
     console.error('❌ Local QA FAILED:', err instanceof Error ? err.message : err);

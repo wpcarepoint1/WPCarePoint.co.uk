@@ -2,13 +2,17 @@ export type MarkdownBlock =
   | { type: 'h2'; id: string; text: string }
   | { type: 'h3'; id: string; text: string }
   | { type: 'p'; text: string }
-  | { type: 'ul'; items: string[] };
+  | { type: 'ul'; items: string[] }
+  | { type: 'ol'; items: string[] }
+  | { type: 'blockquote'; lines: string[] }
+  | { type: 'table'; headers: string[]; rows: string[][] };
 
 export interface BlogPostFrontmatter {
   title: string;
   metaTitle: string;
   slug: string;
   description: string;
+  summaryAnswer?: string;
   category: string;
   datePublished: string;
   dateModified: string;
@@ -16,6 +20,8 @@ export interface BlogPostFrontmatter {
   author: string;
   relatedServicePath: string;
   relatedServiceLabel: string;
+  companionPostPath?: string;
+  companionPostLabel?: string;
 }
 
 export interface ParsedBlogPost extends BlogPostFrontmatter {
@@ -33,11 +39,26 @@ export function slugifyHeading(text: string): string {
     .slice(0, 80);
 }
 
+function isTableRowLine(line: string): boolean {
+  return line.startsWith('|') && line.endsWith('|') && line.length > 2;
+}
+
+function isTableDelimiterLine(line: string): boolean {
+  return /^\|(?:\s*:?-{2,}:?\s*\|)+$/.test(line);
+}
+
+function splitTableCells(line: string): string[] {
+  return line
+    .slice(1, -1)
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
 /**
  * Parses a YAML-style frontmatter block (`--- ... ---`) and lightweight
- * Markdown body (h2, h3, paragraphs, unordered lists) into structured blocks.
- * Pure TypeScript with zero DOM / Node dependencies so both browser React views
- * and the Vite build prerenderer share one parser.
+ * Markdown body (h2, h3, paragraphs, unordered/ordered lists, blockquotes, tables)
+ * into structured blocks. Pure TypeScript with zero DOM / Node dependencies so
+ * both browser React views and the Vite build prerenderer share one parser.
  */
 export function parseMarkdownPost(raw: string): ParsedBlogPost {
   const normalized = raw.replace(/\r\n/g, '\n').trim();
@@ -72,7 +93,9 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
   const blocks: MarkdownBlock[] = [];
   const lines = bodyRaw.split('\n');
   let paragraphLines: string[] = [];
-  let listItems: string[] = [];
+  let ulItems: string[] = [];
+  let olItems: string[] = [];
+  let quoteLines: string[] = [];
 
   const flushParagraph = () => {
     if (paragraphLines.length > 0) {
@@ -81,44 +104,106 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
     }
   };
 
-  const flushList = () => {
-    if (listItems.length > 0) {
-      blocks.push({ type: 'ul', items: [...listItems] });
-      listItems = [];
+  const flushUl = () => {
+    if (ulItems.length > 0) {
+      blocks.push({ type: 'ul', items: [...ulItems] });
+      ulItems = [];
     }
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  const flushOl = () => {
+    if (olItems.length > 0) {
+      blocks.push({ type: 'ol', items: [...olItems] });
+      olItems = [];
+    }
+  };
+
+  const flushQuote = () => {
+    if (quoteLines.length > 0) {
+      blocks.push({ type: 'blockquote', lines: [...quoteLines] });
+      quoteLines = [];
+    }
+  };
+
+  const flushAll = () => {
+    flushParagraph();
+    flushUl();
+    flushOl();
+    flushQuote();
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
     if (!line) {
-      flushParagraph();
-      flushList();
+      flushAll();
       continue;
     }
     if (line.startsWith('## ')) {
-      flushParagraph();
-      flushList();
+      flushAll();
       const text = line.slice(3).trim();
       blocks.push({ type: 'h2', id: slugifyHeading(text), text });
       continue;
     }
     if (line.startsWith('### ')) {
-      flushParagraph();
-      flushList();
+      flushAll();
       const text = line.slice(4).trim();
       blocks.push({ type: 'h3', id: slugifyHeading(text), text });
       continue;
     }
-    if (line.startsWith('- ') || line.startsWith('* ')) {
-      flushParagraph();
-      listItems.push(line.slice(2).trim());
+    if (
+      isTableRowLine(line) &&
+      i + 1 < lines.length &&
+      isTableDelimiterLine(lines[i + 1].trim())
+    ) {
+      flushAll();
+      const headers = splitTableCells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length) {
+        const rowLine = lines[i].trim();
+        if (!isTableRowLine(rowLine)) {
+          i -= 1;
+          break;
+        }
+        const cells = splitTableCells(rowLine);
+        if (cells.length > 0) {
+          rows.push(
+            headers.map((_, colIdx) => cells[colIdx] ?? '')
+          );
+        }
+        i += 1;
+      }
+      blocks.push({ type: 'table', headers, rows });
       continue;
     }
-    flushList();
+    if (line.startsWith('>')) {
+      flushParagraph();
+      flushUl();
+      flushOl();
+      quoteLines.push(line.replace(/^>\s?/, '').trim());
+      continue;
+    }
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      flushParagraph();
+      flushOl();
+      flushQuote();
+      ulItems.push(line.slice(2).trim());
+      continue;
+    }
+    const olMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (olMatch) {
+      flushParagraph();
+      flushUl();
+      flushQuote();
+      olItems.push(olMatch[1].trim());
+      continue;
+    }
+    flushUl();
+    flushOl();
+    flushQuote();
     paragraphLines.push(line);
   }
-  flushParagraph();
-  flushList();
+  flushAll();
 
   const routePath = `/blog/${slug}/`;
   return {
@@ -126,6 +211,7 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
     metaTitle: meta.metaTitle || meta.title || slug,
     slug,
     description: meta.description || '',
+    summaryAnswer: meta.summaryAnswer || undefined,
     category: meta.category || 'Technical Guide',
     datePublished: meta.datePublished || '2026-12-08',
     dateModified: meta.dateModified || meta.datePublished || '2026-12-08',
@@ -133,6 +219,8 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
     author: meta.author || 'WPCarePoint Engineering Team',
     relatedServicePath: meta.relatedServicePath || '/services/',
     relatedServiceLabel: meta.relatedServiceLabel || 'Explore UK Services',
+    companionPostPath: meta.companionPostPath || undefined,
+    companionPostLabel: meta.companionPostLabel || undefined,
     routePath,
     canonicalUrl: `https://wpcarepoint.co.uk${routePath}`,
     blocks,
@@ -142,14 +230,23 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
 export type InlineToken =
   | { type: 'text'; value: string }
   | { type: 'bold'; value: string }
-  | { type: 'code'; value: string };
+  | { type: 'code'; value: string }
+  | { type: 'link'; label: string; href: string };
+
+function isSafeMarkdownHref(href: string): boolean {
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    return true;
+  }
+  return href.startsWith('https://') || href.startsWith('http://');
+}
 
 /**
- * Safely tokenises inline **bold** and `code` spans without raw HTML injection.
+ * Safely tokenises inline **bold**, `code`, and validated [label](href) links
+ * without raw HTML injection.
  */
 export function tokeniseInlineMarkdown(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -162,6 +259,13 @@ export function tokeniseInlineMarkdown(text: string): InlineToken[] {
       tokens.push({ type: 'bold', value: segment.slice(2, -2) });
     } else if (segment.startsWith('`') && segment.endsWith('`')) {
       tokens.push({ type: 'code', value: segment.slice(1, -1) });
+    } else if (segment.startsWith('[')) {
+      const linkMatch = segment.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+      if (linkMatch && isSafeMarkdownHref(linkMatch[2])) {
+        tokens.push({ type: 'link', label: linkMatch[1], href: linkMatch[2] });
+      } else {
+        tokens.push({ type: 'text', value: segment });
+      }
     }
     lastIndex = regex.lastIndex;
   }

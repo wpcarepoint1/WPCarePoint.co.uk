@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Edit3,
   Eye,
   EyeOff,
   Loader2,
   Plus,
   Save,
+  Search,
   Star,
   Trash2,
   X,
@@ -26,6 +29,31 @@ function linesToArray(text: string): string[] {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
+}
+
+function ActionErrorBanner({
+  error,
+  onDismiss,
+}: {
+  error: string | null;
+  onDismiss: () => void;
+}) {
+  if (!error) return null;
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 flex items-center justify-between gap-3"
+    >
+      <span>{error}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+      >
+        Dismiss
+      </button>
+    </div>
+  );
 }
 
 /* ============================================================================
@@ -50,7 +78,11 @@ export function AdminServicesTab({
 }: ServicesTabProps) {
   const [editing, setEditing] = useState<ServiceTrackDoc | 'new' | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [index, setIndex] = useState('01.');
   const [title, setTitle] = useState('');
@@ -64,6 +96,7 @@ export function AdminServicesTab({
   const [sortOrder, setSortOrder] = useState(1);
 
   const openEditor = (item: ServiceTrackDoc | 'new') => {
+    setFormError(null);
     setEditing(item);
     if (item === 'new') {
       const nextNum = items.length + 1;
@@ -91,9 +124,91 @@ export function AdminServicesTab({
     }
   };
 
+  const handleToggleVisible = async (item: ServiceTrackDoc) => {
+    setActionError(null);
+    setBusyId(item.id);
+    try {
+      await onSave(item.id, {
+        index: item.index,
+        title: item.title,
+        subtitle: item.subtitle,
+        description: item.description,
+        standards: item.standards,
+        deliverables: item.deliverables,
+        routePath: item.routePath,
+        anchorId: item.anchorId,
+        visible: !item.visible,
+        sortOrder: item.sortOrder,
+      });
+    } catch {
+      setActionError(`Could not update visibility for "${item.title}". Check permissions and try again.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleMove = async (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= items.length) return;
+    const current = items[idx];
+    const target = items[targetIdx];
+    const nextCurrentOrder = target.sortOrder === current.sortOrder ? targetIdx + 1 : target.sortOrder;
+    const nextTargetOrder = target.sortOrder === current.sortOrder ? idx + 1 : current.sortOrder;
+    setActionError(null);
+    setBusyId(current.id);
+    try {
+      await Promise.all([
+        onSave(current.id, {
+          index: current.index,
+          title: current.title,
+          subtitle: current.subtitle,
+          description: current.description,
+          standards: current.standards,
+          deliverables: current.deliverables,
+          routePath: current.routePath,
+          anchorId: current.anchorId,
+          visible: current.visible,
+          sortOrder: nextCurrentOrder,
+        }),
+        onSave(target.id, {
+          index: target.index,
+          title: target.title,
+          subtitle: target.subtitle,
+          description: target.description,
+          standards: target.standards,
+          deliverables: target.deliverables,
+          routePath: target.routePath,
+          anchorId: target.anchorId,
+          visible: target.visible,
+          sortOrder: nextTargetOrder,
+        }),
+      ]);
+    } catch {
+      setActionError(`Could not reorder "${current.title}". Try again.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id: string, itemTitle: string) => {
+    setActionError(null);
+    setBusyId(id);
+    try {
+      await onDelete(id, itemTitle);
+    } catch {
+      setActionError(`Could not delete "${itemTitle}". Admin permissions required.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) return;
+    setFormError(null);
+    if (!title.trim() || !description.trim()) {
+      setFormError('Title and description are required.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(editing === 'new' || !editing ? null : editing.id, {
@@ -109,17 +224,43 @@ export function AdminServicesTab({
         sortOrder,
       });
       setEditing(null);
+    } catch {
+      setFormError('Unable to save service track. Verify permissions and try again.');
     } finally {
       setSaving(false);
     }
   };
 
+  const hasFilter = Boolean(search.trim());
+  const filteredServices = items.filter((item) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      (item.subtitle || '').toLowerCase().includes(q) ||
+      item.description.toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="space-y-4">
+      <ActionErrorBanner error={actionError} onDismiss={() => setActionError(null)} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#57626c]">
-          Manage the core service tracks displayed on your homepage and service listings.
-        </p>
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search
+            className="h-4 w-4 text-[#57626c] absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search services"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter services..."
+            className="w-full rounded-xl border border-[#ccd9e0] bg-white pl-9 pr-3.5 py-2 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+          />
+        </div>
         <button
           type="button"
           onClick={() => openEditor('new')}
@@ -130,13 +271,15 @@ export function AdminServicesTab({
         </button>
       </div>
 
-      {items.length === 0 ? (
+      {filteredServices.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#ccd9e0] bg-white p-10 text-center text-sm text-[#57626c]">
-          No services in Firestore yet. Click &ldquo;Seed Default Site Data&rdquo; on the Overview tab or add a service above.
+          {items.length === 0
+            ? 'No services in Firestore yet. Click “Seed Default Site Data” on the Overview tab or add a service above.'
+            : 'No services match your search.'}
         </div>
       ) : (
         <div className="space-y-3">
-          {items.map((item) => (
+          {filteredServices.map((item, idx) => (
             <div
               key={item.id}
               className="rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
@@ -166,25 +309,38 @@ export function AdminServicesTab({
                   {item.description}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {!hasFilter && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={idx === 0 || busyId !== null}
+                      title="Move up"
+                      aria-label={`Move ${item.title} up`}
+                      onClick={() => void handleMove(idx, -1)}
+                      className="inline-flex items-center justify-center h-9 w-8 rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === filteredServices.length - 1 || busyId !== null}
+                      title="Move down"
+                      aria-label={`Move ${item.title} down`}
+                      onClick={() => void handleMove(idx, 1)}
+                      className="inline-flex items-center justify-center h-9 w-8 rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
+                  disabled={busyId === item.id}
                   title={item.visible ? 'Hide service' : 'Show service'}
-                  onClick={() =>
-                    void onSave(item.id, {
-                      index: item.index,
-                      title: item.title,
-                      subtitle: item.subtitle,
-                      description: item.description,
-                      standards: item.standards,
-                      deliverables: item.deliverables,
-                      routePath: item.routePath,
-                      anchorId: item.anchorId,
-                      visible: !item.visible,
-                      sortOrder: item.sortOrder,
-                    })
-                  }
-                  className="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer"
+                  aria-label={item.visible ? `Hide ${item.title}` : `Show ${item.title}`}
+                  onClick={() => void handleToggleVisible(item)}
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-50"
                 >
                   {item.visible ? (
                     <Eye className="h-4 w-4" aria-hidden="true" />
@@ -207,7 +363,7 @@ export function AdminServicesTab({
                         type="button"
                         onClick={() => {
                           setConfirmDeleteId(null);
-                          void onDelete(item.id, item.title);
+                          void handleDelete(item.id, item.title);
                         }}
                         className="h-9 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
                       >
@@ -243,6 +399,14 @@ export function AdminServicesTab({
           onClose={() => setEditing(null)}
         >
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              >
+                {formError}
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-3">
               <label className="space-y-1 block">
                 <span className="text-xs font-semibold text-[#2e2e2e]">Index</span>
@@ -374,6 +538,9 @@ export function AdminCarePlansTab({
   const [editing, setEditing] = useState<CarePlanDoc | 'new' | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [audience, setAudience] = useState('');
@@ -385,6 +552,7 @@ export function AdminCarePlansTab({
   const [sortOrder, setSortOrder] = useState(1);
 
   const openEditor = (item: CarePlanDoc | 'new') => {
+    setFormError(null);
     setEditing(item);
     if (item === 'new') {
       setName('');
@@ -407,9 +575,85 @@ export function AdminCarePlansTab({
     }
   };
 
+  const handleToggleVisible = async (plan: CarePlanDoc) => {
+    setActionError(null);
+    setBusyId(plan.id);
+    try {
+      await onSave(plan.id, {
+        name: plan.name,
+        audience: plan.audience,
+        pricingLabel: plan.pricingLabel,
+        summary: plan.summary,
+        highlights: plan.highlights,
+        highlighted: plan.highlighted,
+        visible: !plan.visible,
+        sortOrder: plan.sortOrder,
+      });
+    } catch {
+      setActionError(`Could not update visibility for "${plan.name}".`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleMove = async (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= items.length) return;
+    const current = items[idx];
+    const target = items[targetIdx];
+    const nextCurrentOrder = target.sortOrder === current.sortOrder ? targetIdx + 1 : target.sortOrder;
+    const nextTargetOrder = target.sortOrder === current.sortOrder ? idx + 1 : current.sortOrder;
+    setActionError(null);
+    setBusyId(current.id);
+    try {
+      await Promise.all([
+        onSave(current.id, {
+          name: current.name,
+          audience: current.audience,
+          pricingLabel: current.pricingLabel,
+          summary: current.summary,
+          highlights: current.highlights,
+          highlighted: current.highlighted,
+          visible: current.visible,
+          sortOrder: nextCurrentOrder,
+        }),
+        onSave(target.id, {
+          name: target.name,
+          audience: target.audience,
+          pricingLabel: target.pricingLabel,
+          summary: target.summary,
+          highlights: target.highlights,
+          highlighted: target.highlighted,
+          visible: target.visible,
+          sortOrder: nextTargetOrder,
+        }),
+      ]);
+    } catch {
+      setActionError(`Could not reorder "${current.name}". Try again.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id: string, planName: string) => {
+    setActionError(null);
+    setBusyId(id);
+    try {
+      await onDelete(id, planName);
+    } catch {
+      setActionError(`Could not delete "${planName}". Admin permissions required.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !summary.trim()) return;
+    setFormError(null);
+    if (!name.trim() || !summary.trim()) {
+      setFormError('Plan name and summary are required.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(editing === 'new' || !editing ? null : editing.id, {
@@ -423,6 +667,8 @@ export function AdminCarePlansTab({
         sortOrder,
       });
       setEditing(null);
+    } catch {
+      setFormError('Unable to save Care Plan. Verify permissions and try again.');
     } finally {
       setSaving(false);
     }
@@ -430,6 +676,8 @@ export function AdminCarePlansTab({
 
   return (
     <div className="space-y-4">
+      <ActionErrorBanner error={actionError} onDismiss={() => setActionError(null)} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[#57626c]">
           Edit WordPress Website Care Plan tiers, pricing labels, and included highlights.
@@ -450,7 +698,7 @@ export function AdminCarePlansTab({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {items.map((plan) => (
+          {items.map((plan, idx) => (
             <div
               key={plan.id}
               className={`rounded-2xl border bg-white p-5 flex flex-col justify-between gap-4 ${
@@ -483,11 +731,45 @@ export function AdminCarePlansTab({
                   ))}
                 </ul>
               </div>
-              <div className="flex items-center justify-between pt-3 border-t border-[#e9eff2]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#e9eff2]">
                 <span className="text-[11px] font-semibold text-[#57626c]">
                   {plan.visible ? 'Visible' : 'Hidden'} · #{plan.sortOrder}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={idx === 0 || busyId !== null}
+                    title="Move earlier"
+                    aria-label={`Move ${plan.name} earlier`}
+                    onClick={() => void handleMove(idx, -1)}
+                    className="h-8 w-7 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                  >
+                    <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === items.length - 1 || busyId !== null}
+                    title="Move later"
+                    aria-label={`Move ${plan.name} later`}
+                    onClick={() => void handleMove(idx, 1)}
+                    className="h-8 w-7 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                  >
+                    <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === plan.id}
+                    title={plan.visible ? 'Hide plan' : 'Show plan'}
+                    aria-label={plan.visible ? `Hide ${plan.name}` : `Show ${plan.name}`}
+                    onClick={() => void handleToggleVisible(plan)}
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-50"
+                  >
+                    {plan.visible ? (
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => openEditor(plan)}
@@ -497,16 +779,25 @@ export function AdminCarePlansTab({
                   </button>
                   {canDelete &&
                     (confirmDeleteId === plan.id ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmDeleteId(null);
-                          void onDelete(plan.id, plan.name);
-                        }}
-                        className="h-8 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
-                      >
-                        Confirm
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            void handleDelete(plan.id, plan.name);
+                          }}
+                          className="h-8 rounded-lg bg-red-600 text-white px-2 text-xs font-semibold cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="h-8 rounded-lg border border-[#dde6eb] px-2 text-xs text-[#2e2e2e] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -530,6 +821,14 @@ export function AdminCarePlansTab({
           onClose={() => setEditing(null)}
         >
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              >
+                {formError}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1 block">
                 <span className="text-xs font-semibold text-[#2e2e2e]">Plan Name</span>
@@ -647,7 +946,12 @@ export function AdminFaqsTab({
 }: FaqsTabProps) {
   const [editing, setEditing] = useState<FaqItemDoc | 'new' | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
@@ -655,7 +959,16 @@ export function AdminFaqsTab({
   const [visible, setVisible] = useState(true);
   const [sortOrder, setSortOrder] = useState(1);
 
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(items.map((f) => (f.category || 'General').trim() || 'General'))
+      ).sort(),
+    [items]
+  );
+
   const openEditor = (item: FaqItemDoc | 'new') => {
+    setFormError(null);
     setEditing(item);
     if (item === 'new') {
       setQuestion('');
@@ -672,9 +985,76 @@ export function AdminFaqsTab({
     }
   };
 
+  const handleToggleVisible = async (faq: FaqItemDoc) => {
+    setActionError(null);
+    setBusyId(faq.id);
+    try {
+      await onSave(faq.id, {
+        question: faq.question,
+        answer: faq.answer,
+        category: faq.category,
+        visible: !faq.visible,
+        sortOrder: faq.sortOrder,
+      });
+    } catch {
+      setActionError('Could not update FAQ visibility. Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleMove = async (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= items.length) return;
+    const current = items[idx];
+    const target = items[targetIdx];
+    const nextCurrentOrder = target.sortOrder === current.sortOrder ? targetIdx + 1 : target.sortOrder;
+    const nextTargetOrder = target.sortOrder === current.sortOrder ? idx + 1 : current.sortOrder;
+    setActionError(null);
+    setBusyId(current.id);
+    try {
+      await Promise.all([
+        onSave(current.id, {
+          question: current.question,
+          answer: current.answer,
+          category: current.category,
+          visible: current.visible,
+          sortOrder: nextCurrentOrder,
+        }),
+        onSave(target.id, {
+          question: target.question,
+          answer: target.answer,
+          category: target.category,
+          visible: target.visible,
+          sortOrder: nextTargetOrder,
+        }),
+      ]);
+    } catch {
+      setActionError('Could not reorder FAQ entry. Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id: string, qText: string) => {
+    setActionError(null);
+    setBusyId(id);
+    try {
+      await onDelete(id, qText);
+    } catch {
+      setActionError('Could not delete FAQ entry. Admin permissions required.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (question.trim().length < 3 || answer.trim().length < 3) return;
+    setFormError(null);
+    if (question.trim().length < 3 || answer.trim().length < 3) {
+      setFormError('Question and answer must be at least 3 characters each.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(editing === 'new' || !editing ? null : editing.id, {
@@ -685,17 +1065,45 @@ export function AdminFaqsTab({
         sortOrder,
       });
       setEditing(null);
+    } catch {
+      setFormError('Unable to save FAQ entry. Verify permissions and try again.');
     } finally {
       setSaving(false);
     }
   };
 
+  const hasFilter = Boolean(search.trim()) || categoryFilter !== 'all';
+  const filteredFaqs = items.filter((faq) => {
+    const faqCat = (faq.category || 'General').trim() || 'General';
+    if (categoryFilter !== 'all' && faqCat !== categoryFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      faq.question.toLowerCase().includes(q) ||
+      faq.answer.toLowerCase().includes(q) ||
+      faqCat.toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="space-y-4">
+      <ActionErrorBanner error={actionError} onDismiss={() => setActionError(null)} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#57626c]">
-          Maintain frequently asked questions shown on the homepage FAQ accordion.
-        </p>
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search
+            className="h-4 w-4 text-[#57626c] absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search FAQs"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter FAQs by question or category..."
+            className="w-full rounded-xl border border-[#ccd9e0] bg-white pl-9 pr-3.5 py-2 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+          />
+        </div>
         <button
           type="button"
           onClick={() => openEditor('new')}
@@ -706,13 +1114,50 @@ export function AdminFaqsTab({
         </button>
       </div>
 
-      {items.length === 0 ? (
+      {categories.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter FAQs by category">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter('all')}
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+              categoryFilter === 'all'
+                ? 'border-[#003b4f] bg-[#003b4f] text-white'
+                : 'border-[#dde6eb] bg-white text-[#2e2e2e] hover:border-[#00749c]'
+            }`}
+          >
+            All ({items.length})
+          </button>
+          {categories.map((cat) => {
+            const count = items.filter(
+              (f) => ((f.category || 'General').trim() || 'General') === cat
+            ).length;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                  categoryFilter === cat
+                    ? 'border-[#00749c] bg-[#00749c] text-white'
+                    : 'border-[#dde6eb] bg-white text-[#2e2e2e] hover:border-[#00749c]'
+                }`}
+              >
+                {cat} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {filteredFaqs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#ccd9e0] bg-white p-10 text-center text-sm text-[#57626c]">
-          No FAQs in Firestore yet. Import defaults from Overview or create one above.
+          {items.length === 0
+            ? 'No FAQs in Firestore yet. Import defaults from Overview or create one above.'
+            : 'No FAQ entries match your search or category filter.'}
         </div>
       ) : (
         <div className="space-y-3">
-          {items.map((faq) => (
+          {filteredFaqs.map((faq, idx) => (
             <div
               key={faq.id}
               className="rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4"
@@ -731,7 +1176,45 @@ export function AdminFaqsTab({
                 </h3>
                 <p className="text-sm text-[#2e2e2e]">{faq.answer}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {!hasFilter && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={idx === 0 || busyId !== null}
+                      title="Move up"
+                      aria-label="Move FAQ up"
+                      onClick={() => void handleMove(idx, -1)}
+                      className="h-9 w-8 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === filteredFaqs.length - 1 || busyId !== null}
+                      title="Move down"
+                      aria-label="Move FAQ down"
+                      onClick={() => void handleMove(idx, 1)}
+                      className="h-9 w-8 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={busyId === faq.id}
+                  title={faq.visible ? 'Hide FAQ' : 'Show FAQ'}
+                  aria-label={faq.visible ? 'Hide FAQ' : 'Show FAQ'}
+                  onClick={() => void handleToggleVisible(faq)}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-50"
+                >
+                  {faq.visible ? (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => openEditor(faq)}
@@ -741,16 +1224,25 @@ export function AdminFaqsTab({
                 </button>
                 {canDelete &&
                   (confirmDeleteId === faq.id ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        void onDelete(faq.id, faq.question);
-                      }}
-                      className="h-9 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
-                    >
-                      Confirm
-                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          void handleDelete(faq.id, faq.question);
+                        }}
+                        className="h-9 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="h-9 rounded-lg border border-[#dde6eb] px-2 text-xs text-[#2e2e2e] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -773,6 +1265,14 @@ export function AdminFaqsTab({
           onClose={() => setEditing(null)}
         >
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              >
+                {formError}
+              </div>
+            )}
             <label className="space-y-1 block">
               <span className="text-xs font-semibold text-[#2e2e2e]">Question</span>
               <input
@@ -858,6 +1358,9 @@ export function AdminPortfolioTab({
   const [editing, setEditing] = useState<PortfolioItemDoc | 'new' | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [eyebrow, setEyebrow] = useState('');
   const [scope, setScope] = useState('');
@@ -876,6 +1379,7 @@ export function AdminPortfolioTab({
   const [sortOrder, setSortOrder] = useState(1);
 
   const openEditor = (item: PortfolioItemDoc | 'new') => {
+    setFormError(null);
     setEditing(item);
     if (item === 'new') {
       setEyebrow('Delivered Work · WPCarePoint UK');
@@ -904,9 +1408,94 @@ export function AdminPortfolioTab({
     }
   };
 
+  const handleToggleVisible = async (item: PortfolioItemDoc) => {
+    setActionError(null);
+    setBusyId(item.id);
+    try {
+      await onSave(item.id, {
+        eyebrow: item.eyebrow,
+        scope: item.scope,
+        title: item.title,
+        summary: item.summary,
+        serviceTracks: item.serviceTracks,
+        externalLabel: item.externalLabel,
+        externalUrl: item.externalUrl,
+        imageUrl: item.imageUrl,
+        imageAlt: item.imageAlt,
+        visible: !item.visible,
+        sortOrder: item.sortOrder,
+      });
+    } catch {
+      setActionError(`Could not update visibility for "${item.title}".`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleMove = async (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= items.length) return;
+    const current = items[idx];
+    const target = items[targetIdx];
+    const nextCurrentOrder = target.sortOrder === current.sortOrder ? targetIdx + 1 : target.sortOrder;
+    const nextTargetOrder = target.sortOrder === current.sortOrder ? idx + 1 : current.sortOrder;
+    setActionError(null);
+    setBusyId(current.id);
+    try {
+      await Promise.all([
+        onSave(current.id, {
+          eyebrow: current.eyebrow,
+          scope: current.scope,
+          title: current.title,
+          summary: current.summary,
+          serviceTracks: current.serviceTracks,
+          externalLabel: current.externalLabel,
+          externalUrl: current.externalUrl,
+          imageUrl: current.imageUrl,
+          imageAlt: current.imageAlt,
+          visible: current.visible,
+          sortOrder: nextCurrentOrder,
+        }),
+        onSave(target.id, {
+          eyebrow: target.eyebrow,
+          scope: target.scope,
+          title: target.title,
+          summary: target.summary,
+          serviceTracks: target.serviceTracks,
+          externalLabel: target.externalLabel,
+          externalUrl: target.externalUrl,
+          imageUrl: target.imageUrl,
+          imageAlt: target.imageAlt,
+          visible: target.visible,
+          sortOrder: nextTargetOrder,
+        }),
+      ]);
+    } catch {
+      setActionError(`Could not reorder "${current.title}". Try again.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id: string, itemTitle: string) => {
+    setActionError(null);
+    setBusyId(id);
+    try {
+      await onDelete(id, itemTitle);
+    } catch {
+      setActionError(`Could not delete "${itemTitle}". Admin permissions required.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !summary.trim() || !externalUrl.trim()) return;
+    setFormError(null);
+    if (!title.trim() || !summary.trim() || !externalUrl.trim()) {
+      setFormError('Headline, summary, and destination URL are required.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(editing === 'new' || !editing ? null : editing.id, {
@@ -923,6 +1512,8 @@ export function AdminPortfolioTab({
         sortOrder,
       });
       setEditing(null);
+    } catch {
+      setFormError('Unable to save portfolio item. Verify permissions and field formats.');
     } finally {
       setSaving(false);
     }
@@ -930,6 +1521,8 @@ export function AdminPortfolioTab({
 
   return (
     <div className="space-y-4">
+      <ActionErrorBanner error={actionError} onDismiss={() => setActionError(null)} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[#57626c]">
           Manage your portfolio proof cards and external Fiverr links.
@@ -950,14 +1543,14 @@ export function AdminPortfolioTab({
         </div>
       ) : (
         <div className="space-y-3">
-          {items.map((item) => (
+          {items.map((item, idx) => (
             <div
               key={item.id}
               className="rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
             >
               <div className="space-y-1 min-w-0">
                 <p className="text-xs font-mono font-semibold text-[#00749c]">
-                  {item.eyebrow} · {item.visible ? 'Visible' : 'Hidden'}
+                  {item.eyebrow} · {item.visible ? 'Visible' : 'Hidden'} · #{item.sortOrder}
                 </p>
                 <h3 className="text-base font-semibold text-[#003b4f]">
                   {item.title}
@@ -965,7 +1558,41 @@ export function AdminPortfolioTab({
                 <p className="text-sm text-[#2e2e2e] line-clamp-2">{item.summary}</p>
                 <p className="text-xs text-[#57626c] truncate">{item.externalUrl}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={idx === 0 || busyId !== null}
+                  title="Move up"
+                  aria-label={`Move ${item.title} up`}
+                  onClick={() => void handleMove(idx, -1)}
+                  className="h-9 w-8 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === items.length - 1 || busyId !== null}
+                  title="Move down"
+                  aria-label={`Move ${item.title} down`}
+                  onClick={() => void handleMove(idx, 1)}
+                  className="h-9 w-8 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-40"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  title={item.visible ? 'Hide portfolio item' : 'Show portfolio item'}
+                  aria-label={item.visible ? `Hide ${item.title}` : `Show ${item.title}`}
+                  onClick={() => void handleToggleVisible(item)}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-[#57626c] hover:text-[#003b4f] hover:border-[#00749c] cursor-pointer disabled:opacity-50"
+                >
+                  {item.visible ? (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => openEditor(item)}
@@ -975,16 +1602,25 @@ export function AdminPortfolioTab({
                 </button>
                 {canDelete &&
                   (confirmDeleteId === item.id ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        void onDelete(item.id, item.title);
-                      }}
-                      className="h-9 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
-                    >
-                      Confirm
-                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          void handleDelete(item.id, item.title);
+                        }}
+                        className="h-9 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="h-9 rounded-lg border border-[#dde6eb] px-2 text-xs text-[#2e2e2e] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -1007,6 +1643,14 @@ export function AdminPortfolioTab({
           onClose={() => setEditing(null)}
         >
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              >
+                {formError}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1 block">
                 <span className="text-xs font-semibold text-[#2e2e2e]">Eyebrow</span>
@@ -1156,17 +1800,40 @@ function EditorModal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const headingId = useId();
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('keydown', handleEsc);
+      previousFocusRef.current?.focus();
+    };
+  }, [onClose]);
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby={headingId}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-[90] flex items-center justify-center bg-[#002330]/50 p-4 backdrop-blur-[2px]"
     >
       <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#dde6eb] bg-white shadow-2xl">
         <div className="sticky top-0 flex items-center justify-between border-b border-[#e9eff2] bg-white px-5 py-4">
-          <h3 className="text-base font-semibold text-[#003b4f]">{title}</h3>
+          <h3 id={headingId} className="text-base font-semibold text-[#003b4f]">
+            {title}
+          </h3>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close modal"

@@ -25,13 +25,21 @@ import {
   CAREBOT_QUICK_QUESTIONS,
 } from '../components/carebot/carebot.config';
 import type {
+  BlogArticleDoc,
   CareBotConfigDoc,
   CarePlanDoc,
   FaqItemDoc,
+  PageSeoDoc,
   PortfolioItemDoc,
   ServiceTrackDoc,
   SiteSettingsDoc,
 } from '../lib/adminTypes';
+import {
+  BLOG_POSTS,
+  registerLiveBlogArticles,
+} from '../lib/blogContent';
+import type { ParsedBlogPost } from '../lib/markdownParser';
+import { registerPageSeoOverrides } from '../utils/routeSeo';
 
 export interface LiveSiteContent {
   brand: {
@@ -52,6 +60,8 @@ export interface LiveSiteContent {
   carePlans: CarePlanTier[];
   faqs: FaqEntry[];
   portfolio: PortfolioShowcaseItem[];
+  seoPages: PageSeoDoc[];
+  blogPosts: ParsedBlogPost[];
   carebot: {
     enabled: boolean;
     launcherLabel: string;
@@ -68,6 +78,8 @@ export interface LiveSiteContent {
   applyFaqsOverride: (docs: FaqItemDoc[]) => void;
   applyPortfolioOverride: (docs: PortfolioItemDoc[]) => void;
   applyCareBotOverride: (doc: CareBotConfigDoc) => void;
+  applySeoPagesOverride: (docs: PageSeoDoc[]) => void;
+  applyBlogPostsOverride: (docs: BlogArticleDoc[]) => void;
 }
 
 const DEFAULT_BRAND: LiveSiteContent['brand'] = {
@@ -161,13 +173,14 @@ const REST_BASE = `https://firestore.googleapis.com/v1/projects/${encodeURICompo
   firebaseConfig.projectId
 )}/databases/${encodeURIComponent(firebaseConfig.firestoreDatabaseId)}/documents`;
 
-async function fetchJsonSilent<T>(url: string): Promise<T | null> {
+async function fetchJsonSilent<T>(url: string, init?: RequestInit): Promise<T | null> {
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 3500);
     const res = await fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+      method: init?.method || 'GET',
+      headers: { Accept: 'application/json', ...(init?.headers || {}) },
+      body: init?.body,
       signal: controller.signal,
     });
     window.clearTimeout(timer);
@@ -190,6 +203,8 @@ const SiteContentContext = createContext<LiveSiteContent>({
   carePlans: CARE_PLAN_TIERS,
   faqs: HOMEPAGE_FAQS,
   portfolio: DEFAULT_PORTFOLIO,
+  seoPages: [],
+  blogPosts: BLOG_POSTS,
   carebot: DEFAULT_CAREBOT,
   source: 'defaults',
   refreshSiteContent: async () => undefined,
@@ -199,6 +214,8 @@ const SiteContentContext = createContext<LiveSiteContent>({
   applyFaqsOverride: () => undefined,
   applyPortfolioOverride: () => undefined,
   applyCareBotOverride: () => undefined,
+  applySeoPagesOverride: () => undefined,
+  applyBlogPostsOverride: () => undefined,
 });
 
 export function SiteContentProvider({ children }: { children: ReactNode }) {
@@ -207,6 +224,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
   const [carePlans, setCarePlans] = useState<CarePlanTier[]>(CARE_PLAN_TIERS);
   const [faqs, setFaqs] = useState<FaqEntry[]>(HOMEPAGE_FAQS);
   const [portfolio, setPortfolio] = useState<PortfolioShowcaseItem[]>(DEFAULT_PORTFOLIO);
+  const [seoPages, setSeoPages] = useState<PageSeoDoc[]>([]);
+  const [blogPosts, setBlogPosts] = useState<ParsedBlogPost[]>(BLOG_POSTS);
   const [carebot, setCarebot] = useState<LiveSiteContent['carebot']>(DEFAULT_CAREBOT);
   const [source, setSource] = useState<'defaults' | 'firestore'>('defaults');
 
@@ -234,17 +253,25 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => a.sortOrder - b.sortOrder);
     if (visible.length === 0) return;
     setServices(
-      visible.map((d) => ({
-        id: d.id,
-        index: d.index,
-        title: d.title,
-        subtitle: d.subtitle,
-        description: d.description,
-        standards: d.standards,
-        deliverables: d.deliverables,
-        routePath: d.routePath || undefined,
-        anchorId: d.anchorId || d.id,
-      }))
+      visible.map((d) => {
+        const cleanRoute = d.routePath ? d.routePath.trim() : '';
+        const derivedSlug =
+          cleanRoute.startsWith('/services/') && cleanRoute.length > '/services/'.length
+            ? cleanRoute.slice('/services/'.length).replace(/\/+$/, '')
+            : d.id;
+        return {
+          id: d.id,
+          index: d.index,
+          title: d.title,
+          subtitle: d.subtitle,
+          description: d.description,
+          standards: d.standards,
+          deliverables: d.deliverables,
+          routePath: cleanRoute || undefined,
+          serviceSlug: derivedSlug || undefined,
+          anchorId: d.anchorId || d.id,
+        };
+      })
     );
     setSource('firestore');
   }, []);
@@ -327,8 +354,24 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     setSource('firestore');
   }, []);
 
+  const applySeoPagesOverride = useCallback((docs: PageSeoDoc[]) => {
+    setSeoPages(docs);
+    registerPageSeoOverrides(docs);
+    if (docs.length > 0) {
+      setSource('firestore');
+    }
+  }, []);
+
+  const applyBlogPostsOverride = useCallback((docs: BlogArticleDoc[]) => {
+    const merged = registerLiveBlogArticles(docs);
+    setBlogPosts(merged);
+    if (docs.some((d) => d.status === 'published')) {
+      setSource('firestore');
+    }
+  }, []);
+
   const refreshSiteContent = useCallback(async () => {
-    const [brandRes, servicesRes, plansRes, faqsRes, portfolioRes, botRes] =
+    const [brandRes, servicesRes, plansRes, faqsRes, portfolioRes, botRes, seoRes, blogRes] =
       await Promise.all([
         fetchJsonSilent<FirestoreRestDoc>(`${REST_BASE}/siteSettings/brand`),
         fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
@@ -344,6 +387,29 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
           `${REST_BASE}/portfolio?pageSize=20`
         ),
         fetchJsonSilent<FirestoreRestDoc>(`${REST_BASE}/carebotConfig/uk`),
+        fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
+          `${REST_BASE}/seoPages?pageSize=60`
+        ),
+        fetchJsonSilent<Array<{ document?: FirestoreRestDoc }>>(
+          `${REST_BASE}:runQuery`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: 'blogPosts' }],
+                where: {
+                  fieldFilter: {
+                    field: { fieldPath: 'status' },
+                    op: 'EQUAL',
+                    value: { stringValue: 'published' },
+                  },
+                },
+                limit: 60,
+              },
+            }),
+          }
+        ),
       ]);
 
     if (brandRes?.fields) {
@@ -460,11 +526,67 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         updatedBy: strVal(botRes.fields, 'updatedBy', ''),
       });
     }
+
+    if (seoRes?.documents && seoRes.documents.length > 0) {
+      applySeoPagesOverride(
+        seoRes.documents.map((d) => ({
+          id: docIdFromName(d.name),
+          routePath: strVal(d.fields, 'routePath', '/'),
+          pageLabel: strVal(d.fields, 'pageLabel', ''),
+          metaTitle: strVal(d.fields, 'metaTitle', ''),
+          metaDescription: strVal(d.fields, 'metaDescription', ''),
+          ogTitle: strVal(d.fields, 'ogTitle', ''),
+          ogDescription: strVal(d.fields, 'ogDescription', ''),
+          robotsIndex: boolVal(d.fields, 'robotsIndex', true),
+          schemaType: strVal(d.fields, 'schemaType', 'WebPage'),
+          updatedAt: strVal(d.fields, 'updatedAt', ''),
+          updatedBy: strVal(d.fields, 'updatedBy', ''),
+        }))
+      );
+    }
+
+    if (Array.isArray(blogRes)) {
+      const docs = blogRes
+        .map((row) => row.document)
+        .filter((d): d is FirestoreRestDoc => Boolean(d?.fields))
+        .map(
+          (d): BlogArticleDoc => ({
+            id: docIdFromName(d.name),
+            slug: strVal(d.fields, 'slug', docIdFromName(d.name)),
+            title: strVal(d.fields, 'title', ''),
+            metaTitle: strVal(d.fields, 'metaTitle', ''),
+            description: strVal(d.fields, 'description', ''),
+            summaryAnswer: strVal(d.fields, 'summaryAnswer', ''),
+            category: strVal(d.fields, 'category', 'Technical Guide'),
+            datePublished: strVal(d.fields, 'datePublished', '2026-12-08'),
+            dateModified: strVal(d.fields, 'dateModified', '2026-12-08'),
+            readingTime: strVal(d.fields, 'readingTime', '6 min read'),
+            author: strVal(d.fields, 'author', 'WPCarePoint Engineering Team'),
+            relatedServicePath: strVal(d.fields, 'relatedServicePath', '/services/'),
+            relatedServiceLabel: strVal(d.fields, 'relatedServiceLabel', 'Explore Services'),
+            companionPostPath: strVal(d.fields, 'companionPostPath', ''),
+            companionPostLabel: strVal(d.fields, 'companionPostLabel', ''),
+            bodyMarkdown: strVal(d.fields, 'bodyMarkdown', ''),
+            status:
+              strVal(d.fields, 'status', 'draft') === 'published'
+                ? 'published'
+                : 'draft',
+            isBuiltInOverride: boolVal(d.fields, 'isBuiltInOverride', false),
+            updatedAt: strVal(d.fields, 'updatedAt', ''),
+            updatedBy: strVal(d.fields, 'updatedBy', ''),
+          })
+        );
+      if (docs.length > 0) {
+        applyBlogPostsOverride(docs);
+      }
+    }
   }, [
+    applyBlogPostsOverride,
     applyCareBotOverride,
     applyCarePlansOverride,
     applyFaqsOverride,
     applyPortfolioOverride,
+    applySeoPagesOverride,
     applyServicesOverride,
     applySiteSettingsOverride,
   ]);
@@ -495,6 +617,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       carePlans,
       faqs,
       portfolio,
+      seoPages,
+      blogPosts,
       carebot,
       source,
       refreshSiteContent,
@@ -504,6 +628,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       applyFaqsOverride,
       applyPortfolioOverride,
       applyCareBotOverride,
+      applySeoPagesOverride,
+      applyBlogPostsOverride,
     }),
     [
       brand,
@@ -511,6 +637,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       carePlans,
       faqs,
       portfolio,
+      seoPages,
+      blogPosts,
       carebot,
       source,
       refreshSiteContent,
@@ -520,6 +648,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       applyFaqsOverride,
       applyPortfolioOverride,
       applyCareBotOverride,
+      applySeoPagesOverride,
+      applyBlogPostsOverride,
     ]
   );
 

@@ -1,5 +1,36 @@
 export type AdminRole = 'admin' | 'editor';
 export type LeadStatus = 'new' | 'qualified' | 'proposal' | 'won' | 'archived';
+export type AppointmentStatus = 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
+export type BookingChannel = 'Google Meet Video Call' | 'Written Scoping Reply';
+
+export const APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
+  'confirmed',
+  'rescheduled',
+  'completed',
+  'cancelled',
+] as const;
+
+export const APPOINTMENT_STATUS_META: Record<
+  AppointmentStatus,
+  { label: string; badgeClass: string }
+> = {
+  confirmed: {
+    label: 'Confirmed',
+    badgeClass: 'bg-[#e6f5fa] text-[#005f80] border-[#b4dfee]',
+  },
+  rescheduled: {
+    label: 'Rescheduled',
+    badgeClass: 'bg-[#fef6e4] text-[#8a5300] border-[#f6dc9c]',
+  },
+  completed: {
+    label: 'Completed',
+    badgeClass: 'bg-[#e7f7ef] text-[#0d653b] border-[#b3e4cc]',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    badgeClass: 'bg-[#f1f4f6] text-[#57626c] border-[#d5dfe5]',
+  },
+};
 
 export const LEAD_STATUSES: readonly LeadStatus[] = [
   'new',
@@ -118,10 +149,52 @@ export interface ClientLeadDoc {
   serviceInterest: string;
   budgetGbp: string;
   status: LeadStatus;
+  followUpDate?: string;
+  nextAction?: string;
+  source?: string;
   notes: string;
   createdAt: string;
   updatedAt: string;
   ownerUid: string;
+}
+
+export type BlogArticleStatus = 'draft' | 'published';
+
+export interface PageSeoDoc {
+  id: string;
+  routePath: string;
+  pageLabel: string;
+  metaTitle: string;
+  metaDescription: string;
+  ogTitle: string;
+  ogDescription: string;
+  robotsIndex: boolean;
+  schemaType: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface BlogArticleDoc {
+  id: string;
+  slug: string;
+  title: string;
+  metaTitle: string;
+  description: string;
+  summaryAnswer: string;
+  category: string;
+  datePublished: string;
+  dateModified: string;
+  readingTime: string;
+  author: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  companionPostPath: string;
+  companionPostLabel: string;
+  bodyMarkdown: string;
+  status: BlogArticleStatus;
+  isBuiltInOverride: boolean;
+  updatedAt: string;
+  updatedBy: string;
 }
 
 export interface CareBotConfigDoc {
@@ -133,6 +206,52 @@ export interface CareBotConfigDoc {
   customNotes: string;
   updatedAt: string;
   updatedBy: string;
+}
+
+export interface BookingScheduleDoc {
+  enabled: boolean;
+  timezone: 'Europe/London';
+  workingDays: number[];
+  timeSlots: string[];
+  blockedDates: string[];
+  leadDaysAhead: number;
+  noticeText: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface AppointmentSlotDoc {
+  id: string;
+  slotKey: string;
+  date: string;
+  time: string;
+  status: 'booked' | 'blocked';
+  appointmentId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppointmentDoc {
+  id: string;
+  bookingRef: string;
+  slotKey: string;
+  date: string;
+  time: string;
+  durationMinutes: number;
+  timezone: 'Europe/London';
+  consultationType: string;
+  meetingChannel: BookingChannel;
+  clientName: string;
+  clientEmail: string;
+  company: string;
+  websiteUrl: string;
+  serviceInterest: string;
+  notes: string;
+  status: AppointmentStatus;
+  adminNotes?: string;
+  convertedLeadId?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AdminUserDoc {
@@ -207,7 +326,35 @@ export const BLUEPRINT_LIMITS = {
     company: 140,
     serviceInterest: 120,
     budgetGbp: 60,
+    followUpDate: 20,
+    nextAction: 200,
+    source: 80,
     notes: 2000,
+  },
+  pageSeo: {
+    routePath: 160,
+    pageLabel: 120,
+    metaTitle: 120,
+    metaDescription: 260,
+    ogTitle: 120,
+    ogDescription: 260,
+    schemaType: 80,
+  },
+  blogArticle: {
+    slug: 100,
+    title: 160,
+    metaTitle: 120,
+    description: 260,
+    summaryAnswer: 600,
+    category: 80,
+    date: 20,
+    readingTime: 40,
+    author: 100,
+    relatedServicePath: 160,
+    relatedServiceLabel: 100,
+    companionPostPath: 160,
+    companionPostLabel: 120,
+    bodyMarkdown: 32000,
   },
   carebot: {
     launcherLabel: 40,
@@ -224,6 +371,22 @@ export const BLUEPRINT_LIMITS = {
     action: 80,
     entity: 80,
     summary: 300,
+  },
+  bookingSchedule: {
+    maxTimeSlots: 16,
+    maxBlockedDates: 120,
+    noticeText: 300,
+  },
+  appointment: {
+    bookingRef: 32,
+    consultationType: 120,
+    clientName: 120,
+    clientEmail: 160,
+    company: 140,
+    websiteUrl: 300,
+    serviceInterest: 120,
+    notes: 2000,
+    adminNotes: 2000,
   },
 } as const;
 
@@ -281,3 +444,51 @@ export function slugifyDocId(input: string, fallbackPrefix = 'item'): string {
   if (cleaned.length >= 2) return cleaned;
   return `${fallbackPrefix}-${Date.now().toString(36)}`;
 }
+
+export function serializeBlogArticleMarkdown(article: {
+  title: string;
+  metaTitle: string;
+  slug: string;
+  description: string;
+  summaryAnswer?: string;
+  category: string;
+  datePublished: string;
+  dateModified: string;
+  readingTime: string;
+  author: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  companionPostPath?: string;
+  companionPostLabel?: string;
+  bodyMarkdown: string;
+}): string {
+  const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ').trim();
+  const lines = [
+    '---',
+    `title: "${esc(article.title)}"`,
+    `metaTitle: "${esc(article.metaTitle)}"`,
+    `slug: "${esc(article.slug)}"`,
+    `description: "${esc(article.description)}"`,
+  ];
+  if (article.summaryAnswer?.trim()) {
+    lines.push(`summaryAnswer: "${esc(article.summaryAnswer)}"`);
+  }
+  lines.push(
+    `category: "${esc(article.category)}"`,
+    `datePublished: "${esc(article.datePublished)}"`,
+    `dateModified: "${esc(article.dateModified)}"`,
+    `readingTime: "${esc(article.readingTime)}"`,
+    `author: "${esc(article.author)}"`,
+    `relatedServicePath: "${esc(article.relatedServicePath)}"`,
+    `relatedServiceLabel: "${esc(article.relatedServiceLabel)}"`
+  );
+  if (article.companionPostPath?.trim()) {
+    lines.push(`companionPostPath: "${esc(article.companionPostPath)}"`);
+  }
+  if (article.companionPostLabel?.trim()) {
+    lines.push(`companionPostLabel: "${esc(article.companionPostLabel)}"`);
+  }
+  lines.push('---', '', article.bodyMarkdown.trim(), '');
+  return lines.join('\n');
+}
+

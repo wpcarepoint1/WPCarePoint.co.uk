@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { CAREBOT_COPY } from './carebot.config';
 import { CareBotLauncher } from './CareBotLauncher';
 import type { CareBotPublicStatus } from './carebot.types';
@@ -31,6 +32,7 @@ export function CareBotWidget({
   currentPath,
   onNavigatePath,
 }: CareBotWidgetProps) {
+  const { carebot, brand } = useSiteContent();
   const [open, setOpen] = useState(false);
   const [minimised, setMinimised] = useState(false);
   const [status, setStatus] = useState<CareBotPublicStatus>(DEFAULT_STATUS);
@@ -125,6 +127,10 @@ export function CareBotWidget({
     }
   };
 
+  const launcherAriaLabel = carebot.launcherLabel
+    ? `${carebot.launcherLabel} — ${CAREBOT_COPY.launcherAria}`
+    : CAREBOT_COPY.launcherAria;
+
   return (
     <>
       {(!open || minimised) && (
@@ -132,7 +138,9 @@ export function CareBotWidget({
           open={open}
           minimised={minimised}
           enable3d={enable3dAvatar}
-          ariaLabel={CAREBOT_COPY.launcherAria}
+          launcherLabel={carebot.launcherLabel}
+          launcherSubLabel={carebot.launcherSubLabel}
+          ariaLabel={launcherAriaLabel}
           onToggleOpen={handleToggleOpen}
           onPrefetchChat={prefetchChat}
         />
@@ -145,6 +153,9 @@ export function CareBotWidget({
             minimised={minimised}
             status={status}
             currentPath={currentPath}
+            welcomeMessage={carebot.welcomeMessage}
+            quickPrompts={carebot.quickPrompts}
+            contactEmail={brand.email}
             onNavigatePath={onNavigatePath}
             onMinimise={() => setMinimised(true)}
             onClose={handleClose}

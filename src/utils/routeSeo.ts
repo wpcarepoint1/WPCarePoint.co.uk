@@ -1,10 +1,44 @@
 import { BRAND_INFO } from '../data/homepageData';
+import type { PageSeoDoc } from '../lib/adminTypes';
+import { CORE_PROTECTED_ROUTE_SET } from '../lib/seoRegistry';
 
 export interface RouteSeoConfig {
   title: string;
   description: string;
   canonicalUrl: string;
   jsonLd: Record<string, unknown>;
+}
+
+const seoOverrideByPath = new Map<string, PageSeoDoc>();
+let lastPublicRouteSeo: RouteSeoConfig | null = null;
+
+function extractNormalizedPath(canonicalUrl: string): string {
+  try {
+    const parsed = new URL(canonicalUrl);
+    let p = parsed.pathname.toLowerCase();
+    if (p !== '/' && !p.endsWith('/')) p = `${p}/`;
+    return p;
+  } catch {
+    return '/';
+  }
+}
+
+export function registerPageSeoOverrides(docs: PageSeoDoc[]): void {
+  seoOverrideByPath.clear();
+  for (const doc of docs) {
+    let p = doc.routePath.trim().toLowerCase();
+    if (p && p !== '/' && !p.endsWith('/')) p = `${p}/`;
+    if (p) {
+      seoOverrideByPath.set(p, doc);
+    }
+  }
+  if (
+    lastPublicRouteSeo &&
+    typeof window !== 'undefined' &&
+    !window.location.pathname.toLowerCase().startsWith('/69admin')
+  ) {
+    applyRouteSeo(lastPublicRouteSeo);
+  }
 }
 
 const HOME_JSON_LD: Record<string, unknown> = {
@@ -116,22 +150,37 @@ function serializeSafeJsonLd(payload: unknown): string {
 }
 
 export function applyRouteSeo(config: RouteSeoConfig): void {
-  document.title = config.title;
+  lastPublicRouteSeo = config;
 
-  document.querySelector('meta[name="robots"]')?.setAttribute('content', DEFAULT_ROBOTS);
-  document.querySelector('meta[name="description"]')?.setAttribute('content', config.description);
+  const normPath = extractNormalizedPath(config.canonicalUrl);
+  const override = seoOverrideByPath.get(normPath);
+
+  const effectiveTitle = override?.metaTitle?.trim() || config.title;
+  const effectiveDescription = override?.metaDescription?.trim() || config.description;
+  const effectiveOgTitle = override?.ogTitle?.trim() || effectiveTitle;
+  const effectiveOgDescription = override?.ogDescription?.trim() || effectiveDescription;
+  const isProtectedCore = CORE_PROTECTED_ROUTE_SET.has(normPath);
+  const effectiveRobots =
+    !isProtectedCore && override && override.robotsIndex === false
+      ? 'noindex, follow'
+      : DEFAULT_ROBOTS;
+
+  document.title = effectiveTitle;
+
+  document.querySelector('meta[name="robots"]')?.setAttribute('content', effectiveRobots);
+  document.querySelector('meta[name="description"]')?.setAttribute('content', effectiveDescription);
   setLinkHref('link[rel="canonical"]', 'canonical', config.canonicalUrl);
   setLinkHref('link[rel="alternate"][hreflang="en-gb"]', 'alternate', config.canonicalUrl, 'en-gb');
   setLinkHref('link[rel="alternate"][hreflang="x-default"]', 'alternate', config.canonicalUrl, 'x-default');
 
-  setMetaProperty('og:title', config.title);
-  setMetaProperty('og:description', config.description);
+  setMetaProperty('og:title', effectiveOgTitle);
+  setMetaProperty('og:description', effectiveOgDescription);
   setMetaProperty('og:url', config.canonicalUrl);
 
-  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', config.title);
+  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', effectiveOgTitle);
   document
     .querySelector('meta[name="twitter:description"]')
-    ?.setAttribute('content', config.description);
+    ?.setAttribute('content', effectiveOgDescription);
 
   // Remove any stray secondary JSON-LD scripts to guarantee strictly one block per page
   const routeScript = getOrCreateJsonLdScript();
@@ -151,9 +200,45 @@ export function applyHomeSeo(): void {
 }
 
 export function applyNotFoundSeo(_requestedPath: string): void {
+  lastPublicRouteSeo = null;
   const title = 'Page Not Found (404) | WPCarePoint';
   const description =
     'The requested page could not be found on WPCarePoint. Explore our UK web development, WooCommerce, Website Care, and SEO services.';
+
+  document.title = title;
+  document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow');
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+  document.querySelector('link[rel="canonical"]')?.remove();
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((node) => node.remove());
+  document.querySelector('meta[property="og:url"]')?.remove();
+
+  setMetaProperty('og:title', title);
+  setMetaProperty('og:description', description);
+
+  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title);
+  document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', description);
+
+  const routeScript = getOrCreateJsonLdScript();
+  document
+    .querySelectorAll('script[type="application/ld+json"]')
+    .forEach((node) => {
+      if (node !== routeScript) {
+        node.remove();
+      }
+    });
+  routeScript.textContent = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    description,
+  });
+}
+
+export function applyAdminSeo(): void {
+  lastPublicRouteSeo = null;
+  const title = 'WPCarePoint Admin | Restricted Workspace';
+  const description =
+    'Restricted internal administration workspace for WPCarePoint UK. Authentication required.';
 
   document.title = title;
   document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow');

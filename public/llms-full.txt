@@ -3,9 +3,11 @@
 Canonical Website: https://wpcarepoint.co.uk/
 Summary Index: https://wpcarepoint.co.uk/llms.txt
 XML Sitemap: https://wpcarepoint.co.uk/sitemap.xml
+RSS Feed: https://wpcarepoint.co.uk/rss.xml
 Location: Robert Denholm House, Bletchingley Road, Nutfield RH1 4HW, United Kingdom
 Official Email: contact@wpcarepoint.co.uk
-Contact Channel: Email enquiries only
+Consultation Booking: https://wpcarepoint.co.uk/book-appointment/ (UK time Europe/London)
+Contact Channel: Direct email scoping & online consultation slot booking
 Language: English (United Kingdom — en-GB)
 Coverage: Surrey, London, Manchester, Birmingham, Edinburgh, Bristol, Leeds, and organisations across the United Kingdom
 
@@ -29,8 +31,10 @@ All engagements follow four core principles:
 - **Home** (`https://wpcarepoint.co.uk/`): Agency overview, five core service tracks, Website Care Plans (Enquire for Pricing), Quick Fix pathway, working process, and FAQ.
 - **Services Hub** (`https://wpcarepoint.co.uk/services/`): Structured index of our five core service categories, supporting technical services, four-stage process, and engineering principles.
 - **About WPCarePoint** (`https://wpcarepoint.co.uk/about/`): Agency story, what we do, five-step approach, six values, core technologies, and delivery discipline.
+- **Book an Appointment** (`https://wpcarepoint.co.uk/book-appointment/`): Live UK business-hour calendar (`Europe/London`, GMT/BST) for 15, 30, or 45-minute Google Meet scoping calls or asynchronous written technical reviews with instant `.ics` calendar invites.
 - **Contact WPCarePoint** (`https://wpcarepoint.co.uk/contact/`): Direct technical scoping by email at `contact@wpcarepoint.co.uk`, enquiry guidance across service tracks, and brief template.
-- **Site Map** (`https://wpcarepoint.co.uk/site-map/`): Structured HTML page directory covering all 16 active WPCarePoint URLs across main pages, core services, supporting services, and correspondence.
+- **Blog & Technical Guides** (`https://wpcarepoint.co.uk/blog/`): Zero-dependency Markdown knowledge base publishing practical UK WordPress, WooCommerce, and performance engineering guides (with RSS syndication at `https://wpcarepoint.co.uk/rss.xml`).
+- **Site Map** (`https://wpcarepoint.co.uk/site-map/`): Structured HTML page directory covering all 31 active WPCarePoint URLs across main pages, core services, supporting services, agency partnerships, blog guides, and correspondence.
 
 ---
 
@@ -88,6 +92,33 @@ All engagements follow four core principles:
 ### Digital Marketing & Online Growth
 - URL: https://wpcarepoint.co.uk/services/digital-marketing-online-growth/
 - Focus: Conversion-focused landing page architecture, organic visibility alignment, and privacy-respecting measurement principles without fabricated traffic or lead guarantees.
+
+---
+
+## Agency Partnerships
+
+### White-Label WordPress Support UK
+- URL: https://wpcarepoint.co.uk/white-label-wordpress-support-uk/
+- Focus: Confidential white-label WordPress development, ongoing maintenance, WooCommerce support, staging-first updates, and agency-branded reporting for UK digital, design, and marketing agencies.
+- Commercial Terms: **Enquire for Partner Pricing** via direct written email scoping (`contact@wpcarepoint.co.uk`), backed by NDA and strict no-poach boundaries.
+
+---
+
+## Blog & UK Technical Guides
+- **Blog Hub** (`https://wpcarepoint.co.uk/blog/`): Index of 12 published engineering guides tailored to UK WordPress and WooCommerce site owners.
+- **UK WordPress Maintenance Checklist: Safe Staging-First Updates** (`https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/`): Practical WordPress maintenance checklist covering staging updates, off-site backups, restore testing, and security hygiene (published 2026-12-08).
+- **WooCommerce Core Web Vitals Guide for UK Online Stores** (`https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/`): Improving LCP, INP, and CLS on UK WooCommerce stores without breaking cart fragments, GBP pricing, UK VAT, or Stripe SCA checkout (published 2026-12-08).
+- **WordPress Hacked Site Recovery & Google Re-Indexing Guide UK** (`https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/`): Clean malware recovery, credential rotation, HTTP 410 Gone spam removal, and Search Console verification (published 2026-12-09).
+- **WordPress Redesign & Domain Migration: 301 Redirect Guide UK** (`https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/`): Protecting UK search visibility during redesigns or domain switches with single-hop 301 maps (published 2026-12-09).
+- **WooCommerce vs Custom eCommerce for UK Retail Businesses** (`https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/`): Comparing WooCommerce HPOS against custom eCommerce architecture for UK merchants (published 2026-12-09).
+- **UK WooCommerce Checkout Architecture: VAT, Stripe SCA & Couriers** (`https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/`): Configuring GBP VAT formatting, Stripe 3D Secure cache exclusions, Apple Pay, and courier zones cleanly (published 2026-12-09).
+- **How UK Digital Agencies Choose a White-Label WordPress Partner** (`https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/`): Agency criteria for mutual NDA, staging QA, full client ownership, and unbranded maintenance reporting (published 2026-12-09).
+- **Gutenberg Block Themes vs Visual Page Builders for UK Websites** (`https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/`): Engineering comparison of native Gutenberg block themes vs visual builders across Core Web Vitals and accessibility (published 2026-12-09).
+- **WordPress Speed Audit: Fixing Slow TTFB, Autoload Bloat & UK Hosting** (`https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/`): Diagnosing slow TTFB, bloated `wp_options` autoload rows, external HTTP delays, and UK hosting (published 2026-12-09).
+- **AI Search Optimisation for WordPress: Schema, GEO & llms.txt UK Guide** (`https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/`): Aligning Schema.org JSON-LD graphs, answer-first copy, and `/llms.txt` cleanly for search and AI assistants (published 2026-12-09).
+- **Connecting WordPress to CRM & AI Workflows Under UK GDPR & PECR** (`https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/`): Guardrails for WordPress enquiry webhooks, human-in-the-loop AI triage, UK GDPR data minimisation, and PECR consent (published 2026-12-09).
+- **WCAG 2.2 Level AA Accessibility Checklist for UK WordPress Websites** (`https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/`): Verification checklist covering contrast ratios, visible focus indicators, semantic ARIA controls, and mobile tap sizing (published 2026-12-09).
+- **RSS Feed**: `https://wpcarepoint.co.uk/rss.xml`
 
 ---
 

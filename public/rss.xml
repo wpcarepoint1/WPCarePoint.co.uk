@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>WPCarePoint UK — WordPress &amp; WooCommerce Blog</title>
+    <link>https://wpcarepoint.co.uk/blog/</link>
+    <description>Practical British English guides on WordPress maintenance, staging updates, WooCommerce Core Web Vitals and UK web engineering. Read &amp; subscribe.</description>
+    <language>en-gb</language>
+    <lastBuildDate>Wed, 09 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <atom:link href="https://wpcarepoint.co.uk/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>How UK Digital Agencies Choose a White-Label WordPress Partner</title>
+      <link>https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Agency Partnerships</category>
+      <description>What UK digital agencies should check before outsourcing WordPress builds and retainers: NDA protection, staging workflows and unbranded QA.</description>
+    </item>
+    <item>
+      <title>Gutenberg Block Themes vs Visual Page Builders for UK Websites</title>
+      <link>https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>WordPress Engineering</category>
+      <description>Compare WordPress Gutenberg block themes and visual page builders for UK Core Web Vitals, accessibility, editor governance and long-term ownership.</description>
+    </item>
+    <item>
+      <title>UK WooCommerce Checkout Architecture: VAT, Stripe SCA &amp; Couriers</title>
+      <link>https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>eCommerce Engineering</category>
+      <description>Configure WooCommerce for UK VAT rates, Stripe Strong Customer Authentication, Apple Pay, and Royal Mail or DPD dispatch reliably.</description>
+    </item>
+    <item>
+      <title>WooCommerce vs Custom eCommerce for UK Retail Businesses</title>
+      <link>https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>eCommerce Engineering</category>
+      <description>Compare WooCommerce HPOS and bespoke eCommerce architecture for UK merchants across GBP VAT rules, Stripe SCA, couriers and ownership.</description>
+    </item>
+    <item>
+      <title>WordPress Redesign &amp; Domain Migration: 301 Redirect Guide UK</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Technical SEO</category>
+      <description>Protect UK Google rankings during a WordPress redesign using single-hop 301 maps, canonical verification, Search Console checks and 410 cleanup.</description>
+    </item>
+    <item>
+      <title>AI Search Optimisation for WordPress: Schema, GEO &amp; llms.txt UK Guide</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>AI Search &amp; SEO</category>
+      <description>How UK businesses align WordPress semantic HTML, JSON-LD Schema.org entities and llms.txt for Google UK, ChatGPT, Gemini and Claude.</description>
+    </item>
+    <item>
+      <title>WordPress Hacked Site Recovery &amp; Google Re-Indexing Guide UK</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Website Security</category>
+      <description>How UK businesses clean compromised WordPress installs, remove spam URLs with 410 Gone headers, secure hosting and recover Google UK rankings.</description>
+    </item>
+    <item>
+      <title>WordPress Speed Audit: Fixing Slow TTFB, Autoload Bloat &amp; UK Hosting</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Speed &amp; Performance</category>
+      <description>Diagnose slow WordPress TTFB, wp_options autoload bloat, uncached API calls and UK hosting bottlenecks without chasing vanity speed scores.</description>
+    </item>
+    <item>
+      <title>Connecting WordPress to CRM &amp; AI Workflows Under UK GDPR &amp; PECR</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>AI &amp; Automation</category>
+      <description>Build practical WordPress enquiry routing, webhook automation and AI triage inside UK GDPR data minimisation and PECR boundaries.</description>
+    </item>
+    <item>
+      <title>WCAG 2.2 Level AA Accessibility Checklist for UK WordPress Websites</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/</guid>
+      <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Accessibility &amp; UX</category>
+      <description>Practical UK WordPress guide covering WCAG 2.2 AA colour contrast, keyboard focus rings, ARIA accordions, semantic landmarks and mobile targets.</description>
+    </item>
+    <item>
+      <title>WooCommerce Core Web Vitals Guide for UK Online Stores</title>
+      <link>https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/</guid>
+      <pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Speed &amp; Performance</category>
+      <description>How to improve LCP, INP and CLS on UK WooCommerce stores without breaking cart fragments, GBP pricing, UK VAT or Stripe SCA checkout.</description>
+    </item>
+    <item>
+      <title>UK WordPress Maintenance Checklist: Safe Staging-First Updates</title>
+      <link>https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/</link>
+      <guid isPermaLink="true">https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/</guid>
+      <pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate>
+      <category>Website Care</category>
+      <description>Practical WordPress maintenance checklist for UK businesses covering staging updates, off-site backups, restore testing and security hygiene.</description>
+    </item>
+  </channel>
+</rss>

@@ -38,7 +38,7 @@ export const ABOUT_PAGE_DATA = {
   heroImageAlt:
     'Two WPCarePoint UK engineers collaborating over web workflow architecture in our Surrey studio',
   heroImageCaption:
-    'Nutfield, Surrey · Practical engineering craft built around client ownership',
+    'Nutfield, Surrey (RH1 4HW) · Supporting Redhill, Gatwick, Crawley, Surrey & UK businesses',
   standards: [
     { label: 'Core Practice', value: 'WordPress & Digital Engineering' },
     { label: 'UK Studio Base', value: 'Nutfield, Surrey RH1 4HW' },
@@ -51,7 +51,7 @@ export const ABOUT_PAGE_DATA = {
     title: 'Focused digital craft built for day-to-day operational reliability.',
     paragraphs: [
       'WPCarePoint started with a straightforward goal: keeping WordPress websites fast, clean, and reliable rather than patching over fragile page builders.',
-      'From Nutfield, Surrey (RH1 4HW), we deliver custom WordPress, WooCommerce, Next.js, API automation, and Technical SEO across the UK with direct written scoping.',
+      'From Nutfield, Surrey (RH1 4HW)—right beside Redhill and minutes from Gatwick and Crawley—we deliver custom WordPress, WooCommerce, Next.js, API automation, and Technical SEO remotely for organisations across Surrey, London, and the wider UK with direct written scoping.',
     ],
     summaryCard: {
       eyebrow: 'Agency Positioning',

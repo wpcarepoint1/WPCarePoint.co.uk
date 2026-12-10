@@ -15,16 +15,19 @@ interface CareBotChatProps {
   minimised: boolean;
   status: CareBotPublicStatus;
   currentPath: string;
+  welcomeMessage?: string;
+  quickPrompts?: string[];
+  contactEmail?: string;
   onNavigatePath: (path: string) => void;
   onMinimise: () => void;
   onClose: () => void;
 }
 
-function createWelcomeMessage(): CareBotMessageItem {
+function createWelcomeMessage(text: string): CareBotMessageItem {
   return {
     id: `welcome-${Date.now()}`,
     role: 'assistant',
-    text: CAREBOT_COPY.welcomeMessage,
+    text: text || CAREBOT_COPY.welcomeMessage,
     timestamp: new Date().toISOString(),
   };
 }
@@ -34,12 +37,15 @@ export default function CareBotChat({
   minimised,
   status,
   currentPath,
+  welcomeMessage = CAREBOT_COPY.welcomeMessage,
+  quickPrompts,
+  contactEmail = 'contact@wpcarepoint.co.uk',
   onNavigatePath,
   onMinimise,
   onClose,
 }: CareBotChatProps) {
   const [messages, setMessages] = useState<CareBotMessageItem[]>(() => [
-    createWelcomeMessage(),
+    createWelcomeMessage(welcomeMessage),
   ]);
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,6 +53,17 @@ export default function CareBotChat({
 
   const scrollRegionRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (hasInteracted) return;
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0]?.id.startsWith('welcome-')) {
+        if (prev[0].text === welcomeMessage) return prev;
+        return [{ ...prev[0], text: welcomeMessage || CAREBOT_COPY.welcomeMessage }];
+      }
+      return prev;
+    });
+  }, [hasInteracted, welcomeMessage]);
 
   // Auto-scroll conversation cleanly
   useEffect(() => {
@@ -74,7 +91,7 @@ export default function CareBotChat({
 
   const handleClearChat = () => {
     setHasInteracted(false);
-    setMessages([createWelcomeMessage()]);
+    setMessages([createWelcomeMessage(welcomeMessage)]);
     setInputValue('');
   };
 
@@ -131,7 +148,7 @@ export default function CareBotChat({
       if (!res.ok || !data.reply) {
         const errText =
           data.error ||
-          'CareBot AI could not complete this request right now. You can submit a scoping enquiry below or email contact@wpcarepoint.co.uk.';
+          `CareBot AI could not complete this request right now. You can submit a scoping enquiry below or email ${contactEmail}.`;
         setMessages((prev) => [
           ...prev,
           {
@@ -144,10 +161,10 @@ export default function CareBotChat({
             offerHumanHandover: true,
             offerLeadCapture: true,
             handoverDetails: {
-              email: data.fallbackContact?.email || 'contact@wpcarepoint.co.uk',
+              email: data.fallbackContact?.email || contactEmail,
               contactPath: data.fallbackContact?.contactPath || '/contact/',
               consultationUrl: 'https://wpcarepoint.co.uk/contact/',
-              note: 'Direct written scoping via /contact/ or contact@wpcarepoint.co.uk.',
+              note: `Direct written scoping via /contact/ or ${contactEmail}.`,
             },
           },
         ]);
@@ -175,17 +192,17 @@ export default function CareBotChat({
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          text: 'Network interruption prevented reaching CareBot AI. Retry below or reach WPCarePoint directly via /contact/ or contact@wpcarepoint.co.uk.',
+          text: `Network interruption prevented reaching CareBot AI. Retry below or reach WPCarePoint directly via /contact/ or ${contactEmail}.`,
           timestamp: new Date().toISOString(),
           isError: true,
           retryPayload: text,
           offerHumanHandover: true,
           offerLeadCapture: true,
           handoverDetails: {
-            email: 'contact@wpcarepoint.co.uk',
+            email: contactEmail,
             contactPath: '/contact/',
             consultationUrl: 'https://wpcarepoint.co.uk/contact/',
-            note: 'Direct written scoping via /contact/ or contact@wpcarepoint.co.uk.',
+            note: `Direct written scoping via /contact/ or ${contactEmail}.`,
           },
         },
       ]);
@@ -232,6 +249,7 @@ export default function CareBotChat({
         {!hasInteracted && (
           <CareBotQuickQuestions
             disabled={loading}
+            questions={quickPrompts}
             onSelectQuestion={(q) => void sendQuestion(q)}
           />
         )}

@@ -1,6 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { ArrowRight, Check, Wrench, Zap } from 'lucide-react';
-import { BRAND_INFO } from '../../data/homepageData';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -19,17 +18,21 @@ export function ServicesSections({
   onNavigatePath,
   onJumpToSection,
 }: ServicesSectionsProps) {
-  const { services: CORE_SERVICE_TRACKS, carePlans: CARE_PLAN_TIERS } = useSiteContent();
+  const { brand, services: CORE_SERVICE_TRACKS, carePlans: CARE_PLAN_TIERS } = useSiteContent();
   const [activeTrackIndex, setActiveTrackIndex] = useState(0);
   const [careViewMode, setCareViewMode] = useState<'cards' | 'compare'>('cards');
 
-  const activeTrack = CORE_SERVICE_TRACKS[activeTrackIndex] ?? CORE_SERVICE_TRACKS[0];
+  const trackCount = Math.max(1, CORE_SERVICE_TRACKS.length);
+  const safeTrackIndex =
+    activeTrackIndex < CORE_SERVICE_TRACKS.length ? activeTrackIndex : 0;
+  const activeTrack = CORE_SERVICE_TRACKS[safeTrackIndex] ?? CORE_SERVICE_TRACKS[0];
   const seoAiSearchTrack =
     CORE_SERVICE_TRACKS.find((t) => t.id === 'seo-ai-search') ??
     CORE_SERVICE_TRACKS[4] ??
     CORE_SERVICE_TRACKS[0];
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (CORE_SERVICE_TRACKS.length === 0) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveTrackIndex((index + 1) % CORE_SERVICE_TRACKS.length);
@@ -79,7 +82,7 @@ export function ServicesSections({
             >
               <div role="tablist" aria-label="WPCarePoint Core Services" className="divide-y divide-[#e9eff2]">
                 {CORE_SERVICE_TRACKS.map((track, idx) => {
-                  const isSelected = idx === activeTrackIndex;
+                  const isSelected = idx === safeTrackIndex;
                   return (
                     <button
                       key={track.id}
@@ -151,7 +154,7 @@ export function ServicesSections({
                   <div
                     className="h-full w-full bg-gradient-to-r from-[#003b4f] via-[#00749c] to-[#00b2d4] origin-left transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     style={{
-                      transform: `scaleX(${(activeTrackIndex + 1) / CORE_SERVICE_TRACKS.length})`,
+                      transform: `scaleX(${(safeTrackIndex + 1) / trackCount})`,
                     }}
                   />
                 </div>
@@ -166,7 +169,8 @@ export function ServicesSections({
                           /
                         </span>
                         <span className="text-[#57626c] tabular-nums">
-                          Track {String(activeTrackIndex + 1).padStart(2, '0')} of 05
+                          Track {String(safeTrackIndex + 1).padStart(2, '0')} of{' '}
+                          {String(trackCount).padStart(2, '0')}
                         </span>
                       </div>
                       <h3 className="text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#003b4f] mt-1.5">
@@ -200,13 +204,20 @@ export function ServicesSections({
 
                   <div className="pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
                     <Button
-                      href={activeTrack.routePath || `/services/${activeTrack.serviceSlug}/`}
+                      href={
+                        activeTrack.routePath ||
+                        (activeTrack.serviceSlug
+                          ? `/services/${activeTrack.serviceSlug}/`
+                          : '/services/')
+                      }
                       onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                         e.preventDefault();
                         if (activeTrack.routePath && onNavigatePath) {
                           onNavigatePath(activeTrack.routePath);
                         } else if (activeTrack.serviceSlug) {
                           onExploreService(activeTrack.serviceSlug);
+                        } else if (onNavigatePath) {
+                          onNavigatePath('/services/');
                         }
                       }}
                       variant="primary"
@@ -302,7 +313,15 @@ export function ServicesSections({
           </div>
 
           {careViewMode === 'cards' ? (
-            <FadeInUpOnScroll className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+            <FadeInUpOnScroll
+              className={`mt-8 grid grid-cols-1 gap-6 lg:gap-7 items-stretch ${
+                CARE_PLAN_TIERS.length === 1
+                  ? 'md:grid-cols-1 max-w-md mx-auto'
+                  : CARE_PLAN_TIERS.length === 2
+                  ? 'md:grid-cols-2 max-w-4xl mx-auto'
+                  : 'md:grid-cols-3'
+              }`}
+            >
               {CARE_PLAN_TIERS.map((tier, idx) => (
                 <StaggerItem key={tier.id} index={idx} className="flex">
                   <SpotlightCard
@@ -363,7 +382,7 @@ export function ServicesSections({
 
                     <div className="px-5 sm:px-8 pb-5 sm:pb-8 pt-4 sm:pt-5 border-t border-[#e9eff2]">
                       <Button
-                        href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                        href={`mailto:${brand.email}?subject=${encodeURIComponent(
                           `Website Care Enquiry — ${tier.name}`
                         )}`}
                         variant={tier.highlighted ? 'primary' : 'secondary'}
@@ -451,7 +470,7 @@ export function ServicesSections({
                   {CARE_PLAN_TIERS.map((tier) => (
                     <a
                       key={tier.id}
-                      href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                      href={`mailto:${brand.email}?subject=${encodeURIComponent(
                         `Website Care Enquiry — ${tier.name}`
                       )}`}
                       className="inline-flex items-center gap-1.5 min-h-[36px] px-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
@@ -504,7 +523,7 @@ export function ServicesSections({
                   </Button>
                 )}
                 <Button
-                  href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                  href={`mailto:${brand.email}?subject=${encodeURIComponent(
                     'WordPress Quick Fix Request'
                   )}`}
                   variant="primary"

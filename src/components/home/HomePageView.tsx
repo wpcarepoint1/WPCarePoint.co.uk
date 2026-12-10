@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import { HeroSection } from '../sections/HeroSection';
 import { ServicesSections } from '../sections/ServicesSections';
 import { TrustAndProcessSections } from '../sections/TrustAndProcessSections';
@@ -23,6 +24,14 @@ export function HomePageView({
   onExploreService,
   onNavigatePath,
 }: HomePageViewProps) {
+  const handleInternalLink = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    path: string
+  ) => {
+    event.preventDefault();
+    onNavigatePath(path);
+  };
+
   return (
     <div key="wpcarepoint-homepage">
       {/* Section 2: Hero Section */}
@@ -50,6 +59,117 @@ export function HomePageView({
 
       {/* Sections 6-9: Why Choose Us, Working Process, Fiverr Portfolio & Reviews, FAQ */}
       <TrustAndProcessSections onNavigatePath={onNavigatePath} />
+
+      {/* Direct discovery strip for Agency Partnerships & UK Technical Guides */}
+      <section
+        aria-labelledby="agency-and-guides-heading"
+        className="bg-[#f7f9fa] border-t border-[#dde6eb] py-16 md:py-20"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-8 md:mb-10">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.18em] text-[#00749c]">
+              Partnerships &amp; Technical Guides
+            </p>
+            <h2
+              id="agency-and-guides-heading"
+              className="mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight text-[#003b4f]"
+            >
+              Built for UK agencies and hands-on site owners.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <article className="flex flex-col justify-between rounded-2xl bg-white border border-[#dde6eb] p-6 sm:p-8 shadow-[0_12px_30px_-22px_rgba(0,59,79,0.28)]">
+              <div>
+                <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+                  Agency Partnerships
+                </p>
+                <h3 className="mt-2.5 text-xl font-bold text-[#003b4f]">
+                  White-Label WordPress Support UK
+                </h3>
+                <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4f5d69]">
+                  Confidential WordPress development, WooCommerce engineering,
+                  staging-first updates, and agency-branded reporting delivered
+                  behind NDA and strict no-poach terms.
+                </p>
+              </div>
+              <div className="mt-6 pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-mono text-[#57626c]">
+                  Enquire for Partner Pricing
+                </span>
+                <a
+                  href="/white-label-wordpress-support-uk/"
+                  onClick={(e) =>
+                    handleInternalLink(e, '/white-label-wordpress-support-uk/')
+                  }
+                  className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                >
+                  <span>Explore White-Label Support</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+
+            <article className="flex flex-col justify-between rounded-2xl bg-white border border-[#dde6eb] p-6 sm:p-8 shadow-[0_12px_30px_-22px_rgba(0,59,79,0.28)]">
+              <div>
+                <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+                  Engineering Blog
+                </p>
+                <h3 className="mt-2.5 text-xl font-bold text-[#003b4f]">
+                  UK WordPress &amp; WooCommerce Guides
+                </h3>
+                <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4f5d69]">
+                  Practical checklists and performance documentation covering
+                  safe staging updates, Core Web Vitals, and UK eCommerce hygiene.
+                </p>
+                <ul className="mt-4 space-y-1.5 text-sm">
+                  <li>
+                    <a
+                      href="/blog/wordpress-maintenance-checklist-uk/"
+                      onClick={(e) =>
+                        handleInternalLink(
+                          e,
+                          '/blog/wordpress-maintenance-checklist-uk/'
+                        )
+                      }
+                      className="text-[#003b4f] hover:text-[#00749c] underline decoration-[#cbd8df] underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                    >
+                      UK WordPress Maintenance Checklist
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="/blog/woocommerce-core-web-vitals-guide-uk/"
+                      onClick={(e) =>
+                        handleInternalLink(
+                          e,
+                          '/blog/woocommerce-core-web-vitals-guide-uk/'
+                        )
+                      }
+                      className="text-[#003b4f] hover:text-[#00749c] underline decoration-[#cbd8df] underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                    >
+                      WooCommerce Core Web Vitals Guide UK
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div className="mt-6 pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-mono text-[#57626c]">
+                  Updated in Markdown · RSS Available
+                </span>
+                <a
+                  href="/blog/"
+                  onClick={(e) => handleInternalLink(e, '/blog/')}
+                  className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                >
+                  <span>Read All Guides</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
 
       {/* Section 10: Contact CTA */}
       <CtaSection
