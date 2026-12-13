@@ -108,7 +108,7 @@ import {
 } from './AdminContentTabs';
 import { AdminAppointmentsTab } from './AdminAppointmentsTab';
 import { AdminGuidesTab } from './AdminGuidesTab';
-import { AdminSeoTab } from './AdminSeoTab';
+import { AdminSeoTab, type SeoWorkspaceView } from './AdminSeoTab';
 import { AdminLeadsTab } from './AdminLeadsTab';
 import {
   AdminAccountSystemTab,
@@ -256,6 +256,10 @@ export default function AdminDashboard({
   );
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [seoViewRequest, setSeoViewRequest] = useState<{
+    view: SeoWorkspaceView;
+    key: number;
+  }>({ view: 'routes', key: 0 });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [snapshot, setSnapshot] = useState<AdminWorkspaceSnapshot>(EMPTY_SNAPSHOT);
@@ -2065,7 +2069,23 @@ export default function AdminDashboard({
                 loadingData={loadingData}
                 lastRefreshedAt={lastRefreshedAt}
                 onSeedDefaults={() => void handleSeedDefaults()}
-                onSelectTab={(tab) => setActiveTab(tab as TabId)}
+                onSelectTab={(tab) => {
+                  if (tab === 'seo-analyzer') {
+                    setSeoViewRequest((prev) => ({
+                      view: 'analyzer',
+                      key: prev.key + 1,
+                    }));
+                    setActiveTab('seo');
+                    return;
+                  }
+                  if (tab === 'seo') {
+                    setSeoViewRequest((prev) => ({
+                      view: 'routes',
+                      key: prev.key + 1,
+                    }));
+                  }
+                  setActiveTab(tab as TabId);
+                }}
               />
             )
           )}
@@ -2200,6 +2220,8 @@ export default function AdminDashboard({
               seoPages={snapshot.seoPages}
               blogArticles={snapshot.blogPosts}
               canDelete={isAdmin}
+              initialView={seoViewRequest.view}
+              initialViewKey={seoViewRequest.key}
               onSave={async (input) => {
                 const saved = await savePageSeo(user, input);
                 setSnapshot((prev) => {

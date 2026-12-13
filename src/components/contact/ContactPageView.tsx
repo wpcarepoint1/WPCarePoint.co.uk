@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { CONTACT_PAGE_DATA } from '../../data/contactPageData';
 import { BRAND_INFO } from '../../data/homepageData';
+import {
+  STUDIO_IMAGES,
+  buildImageObjectJsonLd,
+  getImageAssetByUrl,
+} from '../../data/imageSeoData';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { buildWebpSrcSet } from '../../utils/responsiveImage';
@@ -22,6 +27,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -60,6 +66,7 @@ export function ContactPageView({
   const contactChannelNote = brand.channelNote || BRAND_INFO.channelNote;
 
   const [imgFailed, setImgFailed] = useState(false);
+  const heroAsset = getImageAssetByUrl(CONTACT_PAGE_DATA.imageUrl);
   const [selectedTrack, setSelectedTrack] = useState<string>(BRIEF_TRACK_OPTIONS[0]);
   const [selectedPlatform, setSelectedPlatform] = useState<string>(BRIEF_PLATFORM_OPTIONS[0]);
   const [selectedUrgency, setSelectedUrgency] = useState<string>(BRIEF_URGENCY_OPTIONS[0]);
@@ -108,6 +115,7 @@ export function ContactPageView({
       title: CONTACT_PAGE_DATA.metaTitle,
       description: CONTACT_PAGE_DATA.metaDescription,
       canonicalUrl: CONTACT_PAGE_DATA.canonicalUrl,
+      image: heroAsset,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -116,6 +124,9 @@ export function ContactPageView({
             name: CONTACT_PAGE_DATA.metaTitle,
             url: CONTACT_PAGE_DATA.canonicalUrl,
             description: CONTACT_PAGE_DATA.metaDescription,
+            primaryImageOfPage: {
+              '@id': `${CONTACT_PAGE_DATA.canonicalUrl}#primaryimage`,
+            },
             mainEntity: {
               '@type': 'Organization',
               name: BRAND_INFO.name,
@@ -131,6 +142,18 @@ export function ContactPageView({
               },
             },
           },
+          buildImageObjectJsonLd(heroAsset, CONTACT_PAGE_DATA.canonicalUrl, {
+            customAlt: CONTACT_PAGE_DATA.imageAlt,
+            customCaption: CONTACT_PAGE_DATA.imageCaption,
+          }),
+          buildImageObjectJsonLd(
+            STUDIO_IMAGES.surreyOfficeExterior,
+            CONTACT_PAGE_DATA.canonicalUrl,
+            {
+              idSuffix: 'secondaryimage',
+              representativeOfPage: false,
+            }
+          ),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -162,7 +185,7 @@ export function ContactPageView({
         ],
       },
     });
-  }, []);
+  }, [heroAsset]);
 
   return (
     <article id="contact">
@@ -315,14 +338,14 @@ export function ContactPageView({
                     <picture>
                       <source
                         type="image/webp"
-                        srcSet={buildWebpSrcSet(CONTACT_PAGE_DATA.imageUrl, 1376)}
+                        srcSet={buildWebpSrcSet(CONTACT_PAGE_DATA.imageUrl, heroAsset.width)}
                         sizes="(max-width: 1024px) 100vw, 50vw"
                       />
                       <img
                         src={CONTACT_PAGE_DATA.imageUrl}
                         alt={CONTACT_PAGE_DATA.imageAlt}
-                        width={1376}
-                        height={768}
+                        width={heroAsset.width}
+                        height={heroAsset.height}
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"
@@ -408,25 +431,35 @@ export function ContactPageView({
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-[#e9eff2]">
-                  <p className="text-xs font-mono uppercase tracking-wider text-[#57626c]">
-                    United Kingdom Business Address
-                  </p>
-                  <address className="not-italic mt-2 flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-relaxed">
-                    <MapPin
-                      className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      Robert Denholm House,
-                      <br />
-                      Bletchingley Road,
-                      <br />
-                      Nutfield RH1 4HW,
-                      <br />
-                      United Kingdom
-                    </span>
-                  </address>
+                <div className="pt-4 border-t border-[#e9eff2] space-y-4">
+                  <ResponsivePicture
+                    asset={STUDIO_IMAGES.surreyOfficeExterior}
+                    priority="lazy"
+                    aspectClass="aspect-[16/9]"
+                    sizes="(max-width: 1024px) 100vw, 40vw"
+                    figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  />
+                  <div>
+                    <p className="text-xs font-mono uppercase tracking-wider text-[#57626c]">
+                      United Kingdom Business Address
+                    </p>
+                    <address className="not-italic mt-2 flex items-start gap-2.5 text-sm text-[#2e2e2e] leading-relaxed">
+                      <MapPin
+                        className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Robert Denholm House,
+                        <br />
+                        Bletchingley Road,
+                        <br />
+                        Nutfield RH1 4HW,
+                        <br />
+                        United Kingdom
+                      </span>
+                    </address>
+                  </div>
                 </div>
 
                 <div className="pt-4 border-t border-[#e9eff2] flex items-start gap-2.5 text-xs text-[#57626c] leading-relaxed">

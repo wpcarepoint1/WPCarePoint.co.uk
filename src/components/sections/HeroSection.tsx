@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { prefetchRoute } from '../../routeLoader';
 import { AuroraTextEffect } from '../home/AuroraTextEffect';
 import { HeroMascot3D } from '../home/HeroMascot3D';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -99,6 +100,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             >
               <Button
                 href="/book-appointment/"
+                onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                onFocus={() => prefetchRoute('/book-appointment/')}
+                onPointerDown={() => prefetchRoute('/book-appointment/')}
                 onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                   e.preventDefault();
                   if (onNavigatePath) {
@@ -209,8 +213,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     alt={BRAND_INFO.heroImageAlt}
                     width={1376}
                     height={768}
-                    loading="lazy"
+                    loading="eager"
                     decoding="async"
+                    fetchPriority="high"
                     onError={() => setImgFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                   />
@@ -235,6 +240,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             <SpotlightCard
               as="a"
               href="/services/"
+              onMouseEnter={() => prefetchRoute('/services/')}
+              onFocus={() => prefetchRoute('/services/')}
+              onPointerDown={() => prefetchRoute('/services/')}
               onClick={(e) => {
                 if (onNavigatePath) {
                   e.preventDefault();

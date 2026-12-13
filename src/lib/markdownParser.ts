@@ -30,6 +30,23 @@ export interface ParsedBlogPost extends BlogPostFrontmatter {
   blocks: MarkdownBlock[];
 }
 
+export function isStaticDocumentPath(href: string): boolean {
+  const clean = href.split('#')[0].split('?')[0].trim().toLowerCase();
+  if (!clean.startsWith('/') || clean.startsWith('//')) {
+    return false;
+  }
+  if (
+    clean === '/rss.xml' ||
+    clean === '/sitemap.xml' ||
+    clean === '/robots.txt' ||
+    clean === '/llms.txt' ||
+    clean === '/llms-full.txt'
+  ) {
+    return true;
+  }
+  return /\.(?:txt|xml|json|pdf|ics|png|jpe?g|webp|svg|ico)$/i.test(clean);
+}
+
 export function slugifyHeading(text: string): string {
   return text
     .toLowerCase()
@@ -91,6 +108,13 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
   }
 
   const blocks: MarkdownBlock[] = [];
+  const usedHeadingIds = new Map<string, number>();
+  const allocateHeadingId = (text: string): string => {
+    const base = slugifyHeading(text) || 'section';
+    const seen = usedHeadingIds.get(base) ?? 0;
+    usedHeadingIds.set(base, seen + 1);
+    return seen === 0 ? base : `${base}-${seen + 1}`;
+  };
   const lines = bodyRaw.split('\n');
   let paragraphLines: string[] = [];
   let ulItems: string[] = [];
@@ -141,13 +165,13 @@ export function parseMarkdownPost(raw: string): ParsedBlogPost {
     if (line.startsWith('## ')) {
       flushAll();
       const text = line.slice(3).trim();
-      blocks.push({ type: 'h2', id: slugifyHeading(text), text });
+      blocks.push({ type: 'h2', id: allocateHeadingId(text), text });
       continue;
     }
     if (line.startsWith('### ')) {
       flushAll();
       const text = line.slice(4).trim();
-      blocks.push({ type: 'h3', id: slugifyHeading(text), text });
+      blocks.push({ type: 'h3', id: allocateHeadingId(text), text });
       continue;
     }
     if (
@@ -235,6 +259,12 @@ export type InlineToken =
 
 function isSafeMarkdownHref(href: string): boolean {
   if (href.startsWith('/') && !href.startsWith('//')) {
+    return true;
+  }
+  if (/^#[a-z0-9][a-z0-9_-]*$/i.test(href)) {
+    return true;
+  }
+  if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+(?:\?.*)?$/i.test(href)) {
     return true;
   }
   return href.startsWith('https://') || href.startsWith('http://');

@@ -110,8 +110,38 @@ if (!fs.existsSync(DIST_DIR)) {
     if (/<meta\s+property="og:url"/i.test(notFoundHtml)) {
       fail('dist/404.html must NOT contain stale <meta property="og:url">.');
     }
+    if (/<meta\s+property="og:image"/i.test(notFoundHtml) || /<meta\s+name="twitter:image"/i.test(notFoundHtml)) {
+      fail('dist/404.html must NOT leak <meta property="og:image"> or <meta name="twitter:image">.');
+    }
     if (/Building, improving and supporting digital businesses\.<\/h1>/i.test(notFoundHtml)) {
       fail('dist/404.html accidentally contains the homepage hero H1.');
+    }
+    if (/wpc-clarity\.js/i.test(notFoundHtml)) {
+      fail('dist/404.html must NOT load wpc-clarity.js.');
+    }
+
+    const gscVerifyPath = path.join(DIST_DIR, 'googlee26c6675c81dcfd5.html');
+    if (!fs.existsSync(gscVerifyPath)) {
+      fail('dist/googlee26c6675c81dcfd5.html is missing.');
+    } else {
+      const gscVerifyBody = fs.readFileSync(gscVerifyPath, 'utf-8').trim();
+      if (gscVerifyBody !== 'google-site-verification: googlee26c6675c81dcfd5.html') {
+        fail(`dist/googlee26c6675c81dcfd5.html has unexpected content: "${gscVerifyBody}"`);
+      }
+    }
+
+    const clarityLoaderPath = path.join(DIST_DIR, 'wpc-clarity.js');
+    if (!fs.existsSync(clarityLoaderPath)) {
+      fail('dist/wpc-clarity.js is missing.');
+    } else {
+      const clarityLoader = fs.readFileSync(clarityLoaderPath, 'utf-8');
+      if (!clarityLoader.includes("hostname !== 'wpcarepoint.co.uk'") || !clarityLoader.includes('ufws8k2oq2')) {
+        fail('dist/wpc-clarity.js must enforce wpcarepoint.co.uk domain gating and project ID ufws8k2oq2.');
+      }
+    }
+
+    if (!/<script[^>]+src="\/wpc-clarity\.js"[^>]*><\/script>/i.test(indexHtml)) {
+      fail('dist/index.html must reference /wpc-clarity.js inside <head>.');
     }
 
     const adminHtmlPath = path.join(DIST_DIR, '69admin', 'index.html');
@@ -125,6 +155,9 @@ if (!fs.existsSync(DIST_DIR)) {
       const adminHtml = fs.readFileSync(adminHtmlPath, 'utf-8');
       if (adminHtml === indexHtml) {
         fail('dist/69admin/index.html is identical to dist/index.html.');
+      }
+      if (/wpc-clarity\.js/i.test(adminHtml)) {
+        fail('dist/69admin/index.html must NOT load wpc-clarity.js.');
       }
       if (!/<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/i.test(adminHtml)) {
         fail('dist/69admin/index.html is missing <meta name="robots" content="noindex, nofollow" />.');
@@ -140,6 +173,9 @@ if (!fs.existsSync(DIST_DIR)) {
       }
       if (/<meta\s+property="og:url"/i.test(adminHtml)) {
         fail('dist/69admin/index.html must NOT contain <meta property="og:url">.');
+      }
+      if (/<meta\s+property="og:image"/i.test(adminHtml) || /<meta\s+name="twitter:image"/i.test(adminHtml)) {
+        fail('dist/69admin/index.html must NOT leak <meta property="og:image"> or <meta name="twitter:image">.');
       }
       if (/Building, improving and supporting digital businesses\.<\/h1>/i.test(adminHtml)) {
         fail('dist/69admin/index.html accidentally contains the homepage hero H1.');
@@ -204,13 +240,27 @@ if (!fs.existsSync(DIST_DIR)) {
       fail(`dist/${relHtml} expected 1 JSON-LD script block, found ${jsonLdMatches.length}.`);
     } else {
       try {
-        JSON.parse(jsonLdMatches[0][1]);
+        const parsedLd = JSON.parse(jsonLdMatches[0][1]);
+        const graph = Array.isArray(parsedLd?.['@graph']) ? parsedLd['@graph'] : [];
+        const hasImageObject = graph.some((node) => node?.['@type'] === 'ImageObject' && node?.contentUrl && node?.width && node?.height);
+        if (!hasImageObject) {
+          fail(`dist/${relHtml} JSON-LD @graph is missing a valid ImageObject with contentUrl, width, and height.`);
+        }
       } catch {
         fail(`dist/${relHtml} contains malformed JSON-LD script payload.`);
       }
       if (/<\/?script/i.test(jsonLdMatches[0][1])) {
         fail(`dist/${relHtml} JSON-LD contains unescaped <script tag sequence.`);
       }
+    }
+    if (!/<meta[^>]+property="og:image"[^>]+content="https:\/\/wpcarepoint\.co\.uk\/src\/assets\/images\/[^"]+"/is.test(html)) {
+      fail(`dist/${relHtml} is missing route-level <meta property="og:image"> pointing to https://wpcarepoint.co.uk/src/assets/images/.`);
+    }
+    if (!/<meta[^>]+property="og:image:alt"[^>]+content="[^"]+"/is.test(html)) {
+      fail(`dist/${relHtml} is missing <meta property="og:image:alt">.`);
+    }
+    if (!/<meta[^>]+name="twitter:image"[^>]+content="https:\/\/wpcarepoint\.co\.uk\/src\/assets\/images\/[^"]+"/is.test(html)) {
+      fail(`dist/${relHtml} is missing <meta name="twitter:image">.`);
     }
     if (route === '/contact/' && /<form[\s>]/i.test(html)) {
       fail('dist/contact/index.html contains a <form> element (violates Decision #54 email-only mode).');
@@ -244,6 +294,26 @@ if (!fs.existsSync(DIST_DIR)) {
       const expected = `https://wpcarepoint.co.uk${route}`;
       if (!locs.includes(expected)) {
         fail(`dist/sitemap.xml missing ${expected}`);
+      }
+    }
+    if (!sitemap.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"')) {
+      fail('dist/sitemap.xml is missing xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" namespace.');
+    }
+    const imageLocs = [...sitemap.matchAll(/<image:loc>(.*?)<\/image:loc>/g)].map((m) => m[1]);
+    if (imageLocs.length < APPROVED_ROUTES.length) {
+      fail(`dist/sitemap.xml expected at least ${APPROVED_ROUTES.length} <image:loc> tags, found ${imageLocs.length}.`);
+    }
+    for (const imgLoc of imageLocs) {
+      if (!imgLoc.startsWith('https://wpcarepoint.co.uk/src/assets/images/') || !imgLoc.endsWith('.jpg')) {
+        fail(`dist/sitemap.xml contains unexpected <image:loc>: ${imgLoc}`);
+        continue;
+      }
+      const relJpg = imgLoc.replace('https://wpcarepoint.co.uk/', '');
+      const baseNoExt = relJpg.slice(0, -4);
+      for (const variantRel of [relJpg, `${baseNoExt}.webp`, `${baseNoExt}-800.webp`, `${baseNoExt}-420.webp`]) {
+        if (!fs.existsSync(path.join(DIST_DIR, variantRel))) {
+          fail(`dist/sitemap.xml references missing image file dist/${variantRel}`);
+        }
       }
     }
     if (fs.existsSync(publicSitemapPath)) {

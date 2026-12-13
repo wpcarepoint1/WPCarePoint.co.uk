@@ -1,12 +1,19 @@
 import { BRAND_INFO } from '../data/homepageData';
+import {
+  STUDIO_IMAGES,
+  buildImageObjectJsonLd,
+  getAbsoluteImageUrl,
+  type ImageSeoAsset,
+} from '../data/imageSeoData';
 import type { PageSeoDoc } from '../lib/adminTypes';
-import { CORE_PROTECTED_ROUTE_SET } from '../lib/seoRegistry';
+import { CORE_PROTECTED_ROUTE_SET } from '../lib/coreProtectedRoutes';
 
 export interface RouteSeoConfig {
   title: string;
   description: string;
   canonicalUrl: string;
   jsonLd: Record<string, unknown>;
+  image?: ImageSeoAsset;
 }
 
 const seoOverrideByPath = new Map<string, PageSeoDoc>();
@@ -50,6 +57,9 @@ const HOME_JSON_LD: Record<string, unknown> = {
       name: BRAND_INFO.name,
       url: 'https://wpcarepoint.co.uk/',
       inLanguage: 'en-GB',
+      primaryImageOfPage: {
+        '@id': 'https://wpcarepoint.co.uk/#primaryimage',
+      },
       publisher: {
         '@id': 'https://wpcarepoint.co.uk/#organisation',
       },
@@ -60,8 +70,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
       name: BRAND_INFO.name,
       url: 'https://wpcarepoint.co.uk/',
       email: BRAND_INFO.email,
-      image:
-        'https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg',
+      image: getAbsoluteImageUrl(STUDIO_IMAGES.heroStudio.imageUrl),
       sameAs: ['https://www.fiverr.com/hdhiren'],
       address: {
         '@type': 'PostalAddress',
@@ -82,6 +91,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
         'UK WordPress and WooCommerce development agency. Building, improving and supporting digital businesses across the United Kingdom.',
       areaServed: { '@type': 'Country', name: 'United Kingdom' },
     },
+    buildImageObjectJsonLd(STUDIO_IMAGES.heroStudio, 'https://wpcarepoint.co.uk/'),
   ],
 };
 
@@ -90,6 +100,7 @@ export const HOME_SEO_CONFIG: RouteSeoConfig = {
   description:
     'UK WordPress and WooCommerce development agency. Custom builds, speed optimisation, ongoing care plans and AI search readiness. Email us to scope.',
   canonicalUrl: 'https://wpcarepoint.co.uk/',
+  image: STUDIO_IMAGES.heroStudio,
   jsonLd: HOME_JSON_LD,
 };
 
@@ -140,6 +151,30 @@ function setMetaProperty(property: string, content: string): void {
   el.setAttribute('content', content);
 }
 
+function setMetaName(name: string, content: string): void {
+  let el = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute('name', name);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+function stripImageMetaTags(): void {
+  const selectors = [
+    'meta[property="og:image"]',
+    'meta[property="og:image:secure_url"]',
+    'meta[property="og:image:type"]',
+    'meta[property="og:image:width"]',
+    'meta[property="og:image:height"]',
+    'meta[property="og:image:alt"]',
+    'meta[name="twitter:image"]',
+    'meta[name="twitter:image:alt"]',
+  ];
+  selectors.forEach((sel) => document.querySelector(sel)?.remove());
+}
+
 function serializeSafeJsonLd(payload: unknown): string {
   return JSON.stringify(payload)
     .replace(/</g, '\\u003c')
@@ -164,6 +199,8 @@ export function applyRouteSeo(config: RouteSeoConfig): void {
     !isProtectedCore && override && override.robotsIndex === false
       ? 'noindex, follow'
       : DEFAULT_ROBOTS;
+  const effectiveImage = config.image ?? STUDIO_IMAGES.heroStudio;
+  const effectiveImageUrl = getAbsoluteImageUrl(effectiveImage.imageUrl);
 
   document.title = effectiveTitle;
 
@@ -176,11 +213,17 @@ export function applyRouteSeo(config: RouteSeoConfig): void {
   setMetaProperty('og:title', effectiveOgTitle);
   setMetaProperty('og:description', effectiveOgDescription);
   setMetaProperty('og:url', config.canonicalUrl);
+  setMetaProperty('og:image', effectiveImageUrl);
+  setMetaProperty('og:image:secure_url', effectiveImageUrl);
+  setMetaProperty('og:image:type', 'image/jpeg');
+  setMetaProperty('og:image:width', String(effectiveImage.width));
+  setMetaProperty('og:image:height', String(effectiveImage.height));
+  setMetaProperty('og:image:alt', effectiveImage.alt);
 
-  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', effectiveOgTitle);
-  document
-    .querySelector('meta[name="twitter:description"]')
-    ?.setAttribute('content', effectiveOgDescription);
+  setMetaName('twitter:title', effectiveOgTitle);
+  setMetaName('twitter:description', effectiveOgDescription);
+  setMetaName('twitter:image', effectiveImageUrl);
+  setMetaName('twitter:image:alt', effectiveImage.alt);
 
   // Remove any stray secondary JSON-LD scripts to guarantee strictly one block per page
   const routeScript = getOrCreateJsonLdScript();
@@ -211,12 +254,13 @@ export function applyNotFoundSeo(_requestedPath: string): void {
   document.querySelector('link[rel="canonical"]')?.remove();
   document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((node) => node.remove());
   document.querySelector('meta[property="og:url"]')?.remove();
+  stripImageMetaTags();
 
   setMetaProperty('og:title', title);
   setMetaProperty('og:description', description);
 
-  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title);
-  document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', description);
+  setMetaName('twitter:title', title);
+  setMetaName('twitter:description', description);
 
   const routeScript = getOrCreateJsonLdScript();
   document
@@ -246,12 +290,13 @@ export function applyAdminSeo(): void {
   document.querySelector('link[rel="canonical"]')?.remove();
   document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((node) => node.remove());
   document.querySelector('meta[property="og:url"]')?.remove();
+  stripImageMetaTags();
 
   setMetaProperty('og:title', title);
   setMetaProperty('og:description', description);
 
-  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title);
-  document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', description);
+  setMetaName('twitter:title', title);
+  setMetaName('twitter:description', description);
 
   const routeScript = getOrCreateJsonLdScript();
   document

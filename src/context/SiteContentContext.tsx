@@ -34,10 +34,6 @@ import type {
   ServiceTrackDoc,
   SiteSettingsDoc,
 } from '../lib/adminTypes';
-import {
-  BLOG_POSTS,
-  registerLiveBlogArticles,
-} from '../lib/blogContent';
 import type { ParsedBlogPost } from '../lib/markdownParser';
 import { registerPageSeoOverrides } from '../utils/routeSeo';
 
@@ -71,6 +67,7 @@ export interface LiveSiteContent {
     customNotes: string;
   };
   source: 'defaults' | 'firestore';
+  ensureBlogPostsLoaded: () => Promise<ParsedBlogPost[]>;
   refreshSiteContent: () => Promise<void>;
   applySiteSettingsOverride: (doc: SiteSettingsDoc) => void;
   applyServicesOverride: (docs: ServiceTrackDoc[]) => void;
@@ -197,6 +194,8 @@ const isLocalQaHost = (): boolean => {
   return host === '127.0.0.1' || host === 'localhost';
 };
 
+const EMPTY_BLOG_POSTS: ParsedBlogPost[] = [];
+
 const SiteContentContext = createContext<LiveSiteContent>({
   brand: DEFAULT_BRAND,
   services: CORE_SERVICE_TRACKS,
@@ -204,9 +203,10 @@ const SiteContentContext = createContext<LiveSiteContent>({
   faqs: HOMEPAGE_FAQS,
   portfolio: DEFAULT_PORTFOLIO,
   seoPages: [],
-  blogPosts: BLOG_POSTS,
+  blogPosts: EMPTY_BLOG_POSTS,
   carebot: DEFAULT_CAREBOT,
   source: 'defaults',
+  ensureBlogPostsLoaded: async () => EMPTY_BLOG_POSTS,
   refreshSiteContent: async () => undefined,
   applySiteSettingsOverride: () => undefined,
   applyServicesOverride: () => undefined,
@@ -218,14 +218,20 @@ const SiteContentContext = createContext<LiveSiteContent>({
   applyBlogPostsOverride: () => undefined,
 });
 
-export function SiteContentProvider({ children }: { children: ReactNode }) {
+export function SiteContentProvider({
+  children,
+  initialBlogPosts = EMPTY_BLOG_POSTS,
+}: {
+  children: ReactNode;
+  initialBlogPosts?: ParsedBlogPost[];
+}) {
   const [brand, setBrand] = useState<LiveSiteContent['brand']>(DEFAULT_BRAND);
   const [services, setServices] = useState<CoreServiceTrack[]>(CORE_SERVICE_TRACKS);
   const [carePlans, setCarePlans] = useState<CarePlanTier[]>(CARE_PLAN_TIERS);
   const [faqs, setFaqs] = useState<FaqEntry[]>(HOMEPAGE_FAQS);
   const [portfolio, setPortfolio] = useState<PortfolioShowcaseItem[]>(DEFAULT_PORTFOLIO);
   const [seoPages, setSeoPages] = useState<PageSeoDoc[]>([]);
-  const [blogPosts, setBlogPosts] = useState<ParsedBlogPost[]>(BLOG_POSTS);
+  const [blogPosts, setBlogPosts] = useState<ParsedBlogPost[]>(initialBlogPosts);
   const [carebot, setCarebot] = useState<LiveSiteContent['carebot']>(DEFAULT_CAREBOT);
   const [source, setSource] = useState<'defaults' | 'firestore'>('defaults');
 
@@ -362,12 +368,21 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const ensureBlogPostsLoaded = useCallback(async (): Promise<ParsedBlogPost[]> => {
+    const mod = await import('../lib/blogContent');
+    const merged = mod.getMergedBlogPosts();
+    setBlogPosts((prev) => (prev.length === merged.length ? prev : merged));
+    return merged;
+  }, []);
+
   const applyBlogPostsOverride = useCallback((docs: BlogArticleDoc[]) => {
-    const merged = registerLiveBlogArticles(docs);
-    setBlogPosts(merged);
-    if (docs.some((d) => d.status === 'published')) {
-      setSource('firestore');
-    }
+    void import('../lib/blogContent').then(({ registerLiveBlogArticles }) => {
+      const merged = registerLiveBlogArticles(docs);
+      setBlogPosts(merged);
+      if (docs.some((d) => d.status === 'published')) {
+        setSource('firestore');
+      }
+    });
   }, []);
 
   const refreshSiteContent = useCallback(async () => {
@@ -621,6 +636,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       blogPosts,
       carebot,
       source,
+      ensureBlogPostsLoaded,
       refreshSiteContent,
       applySiteSettingsOverride,
       applyServicesOverride,
@@ -641,6 +657,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       blogPosts,
       carebot,
       source,
+      ensureBlogPostsLoaded,
       refreshSiteContent,
       applySiteSettingsOverride,
       applyServicesOverride,

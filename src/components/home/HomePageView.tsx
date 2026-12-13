@@ -1,8 +1,11 @@
 import { ArrowRight } from 'lucide-react';
+import { STUDIO_IMAGES } from '../../data/imageSeoData';
+import { prefetchRoute } from '../../routeLoader';
 import { HeroSection } from '../sections/HeroSection';
 import { ServicesSections } from '../sections/ServicesSections';
 import { TrustAndProcessSections } from '../sections/TrustAndProcessSections';
 import { CtaSection } from '../ui/CtaSection';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { TextScrollMarquee } from './TextScrollMarquee';
 
 interface HomePageViewProps {
@@ -81,6 +84,24 @@ export function HomePageView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <article className="flex flex-col justify-between rounded-2xl bg-white border border-[#dde6eb] p-6 sm:p-8 shadow-[0_12px_30px_-22px_rgba(0,59,79,0.28)]">
               <div>
+                <a
+                  href="/white-label-wordpress-support-uk/"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onClick={(e) =>
+                    handleInternalLink(e, '/white-label-wordpress-support-uk/')
+                  }
+                  className="block rounded-xl focus-visible:outline-none"
+                >
+                  <ResponsivePicture
+                    asset={STUDIO_IMAGES.whiteLabelStudio}
+                    priority="lazy"
+                    aspectClass="aspect-[16/9]"
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    figureClassName="mb-6 group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  />
+                </a>
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
                   Agency Partnerships
                 </p>
@@ -99,6 +120,8 @@ export function HomePageView({
                 </span>
                 <a
                   href="/white-label-wordpress-support-uk/"
+                  onMouseEnter={() => prefetchRoute('/white-label-wordpress-support-uk/')}
+                  onFocus={() => prefetchRoute('/white-label-wordpress-support-uk/')}
                   onClick={(e) =>
                     handleInternalLink(e, '/white-label-wordpress-support-uk/')
                   }
@@ -112,6 +135,22 @@ export function HomePageView({
 
             <article className="flex flex-col justify-between rounded-2xl bg-white border border-[#dde6eb] p-6 sm:p-8 shadow-[0_12px_30px_-22px_rgba(0,59,79,0.28)]">
               <div>
+                <a
+                  href="/blog/"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onClick={(e) => handleInternalLink(e, '/blog/')}
+                  className="block rounded-xl focus-visible:outline-none"
+                >
+                  <ResponsivePicture
+                    asset={STUDIO_IMAGES.wpSpeedAnalytics}
+                    priority="lazy"
+                    aspectClass="aspect-[16/9]"
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    figureClassName="mb-6 group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  />
+                </a>
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
                   Engineering Blog
                 </p>
@@ -126,6 +165,12 @@ export function HomePageView({
                   <li>
                     <a
                       href="/blog/wordpress-maintenance-checklist-uk/"
+                      onMouseEnter={() =>
+                        prefetchRoute('/blog/wordpress-maintenance-checklist-uk/')
+                      }
+                      onFocus={() =>
+                        prefetchRoute('/blog/wordpress-maintenance-checklist-uk/')
+                      }
                       onClick={(e) =>
                         handleInternalLink(
                           e,
@@ -140,6 +185,12 @@ export function HomePageView({
                   <li>
                     <a
                       href="/blog/woocommerce-core-web-vitals-guide-uk/"
+                      onMouseEnter={() =>
+                        prefetchRoute('/blog/woocommerce-core-web-vitals-guide-uk/')
+                      }
+                      onFocus={() =>
+                        prefetchRoute('/blog/woocommerce-core-web-vitals-guide-uk/')
+                      }
                       onClick={(e) =>
                         handleInternalLink(
                           e,
@@ -159,6 +210,8 @@ export function HomePageView({
                 </span>
                 <a
                   href="/blog/"
+                  onMouseEnter={() => prefetchRoute('/blog/')}
+                  onFocus={() => prefetchRoute('/blog/')}
                   onClick={(e) => handleInternalLink(e, '/blog/')}
                   className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                 >

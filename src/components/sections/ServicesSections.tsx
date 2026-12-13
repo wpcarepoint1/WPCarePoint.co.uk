@@ -1,11 +1,22 @@
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { ArrowRight, Check, Wrench, Zap } from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { STUDIO_IMAGES, type ImageSeoAsset } from '../../data/imageSeoData';
+import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
+
+const TRACK_VISUAL_MAP: Record<string, ImageSeoAsset> = {
+  'website-development': STUDIO_IMAGES.wpArchitecture,
+  'ecommerce-development': STUDIO_IMAGES.ecommerceStudio,
+  'ai-automation': STUDIO_IMAGES.aiAutomation,
+  'website-care': STUDIO_IMAGES.wpCareDesk,
+  'seo-ai-search': STUDIO_IMAGES.seoAiSearchGraph,
+};
 
 interface ServicesSectionsProps {
   onExploreService: (slug: string) => void;
@@ -61,6 +72,8 @@ export function ServicesSections({
               onNavigatePath ? (
                 <Button
                   href="/services/"
+                  onMouseEnter={() => prefetchRoute('/services/')}
+                  onFocus={() => prefetchRoute('/services/')}
                   onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                     e.preventDefault();
                     onNavigatePath('/services/');
@@ -186,6 +199,15 @@ export function ServicesSections({
                     {activeTrack.description}
                   </p>
 
+                  <ResponsivePicture
+                    asset={TRACK_VISUAL_MAP[activeTrack.id] ?? STUDIO_IMAGES.wpArchitecture}
+                    priority="lazy"
+                    aspectClass="aspect-[16/9]"
+                    sizes="(max-width: 1024px) 100vw, 55vw"
+                    figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  />
+
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                     {activeTrack.deliverables.map((item, itemIdx) => (
                       <li
@@ -210,6 +232,30 @@ export function ServicesSections({
                           ? `/services/${activeTrack.serviceSlug}/`
                           : '/services/')
                       }
+                      onMouseEnter={() => {
+                        const target =
+                          activeTrack.routePath ||
+                          (activeTrack.serviceSlug
+                            ? `/services/${activeTrack.serviceSlug}/`
+                            : '/services/');
+                        prefetchRoute(target);
+                      }}
+                      onFocus={() => {
+                        const target =
+                          activeTrack.routePath ||
+                          (activeTrack.serviceSlug
+                            ? `/services/${activeTrack.serviceSlug}/`
+                            : '/services/');
+                        prefetchRoute(target);
+                      }}
+                      onPointerDown={() => {
+                        const target =
+                          activeTrack.routePath ||
+                          (activeTrack.serviceSlug
+                            ? `/services/${activeTrack.serviceSlug}/`
+                            : '/services/');
+                        prefetchRoute(target);
+                      }}
                       onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                         e.preventDefault();
                         if (activeTrack.routePath && onNavigatePath) {
@@ -265,6 +311,8 @@ export function ServicesSections({
               onNavigatePath ? (
                 <Button
                   href="/services/website-care-support/"
+                  onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
+                  onFocus={() => prefetchRoute('/services/website-care-support/')}
                   onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                     e.preventDefault();
                     onNavigatePath('/services/website-care-support/');
@@ -484,12 +532,23 @@ export function ServicesSections({
             </SpotlightCard>
           )}
 
-          {/* Decision #16: Compact One-Off WordPress Quick Fix Pathway */}
-          <FadeInUpOnScroll delay={0.08}>
+          {/* Decision #16: Security Visual + One-Off WordPress Quick Fix Pathway */}
+          <FadeInUpOnScroll delay={0.08} className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className="lg:col-span-5 flex">
+              <ResponsivePicture
+                asset={STUDIO_IMAGES.wpSecurityLab}
+                priority="lazy"
+                aspectClass="aspect-[16/10]"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                figureClassName="group w-full rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] flex flex-col justify-between"
+                captionClassName="px-4 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+              />
+            </div>
+
             <SpotlightCard
               as="aside"
               id="quick-fix"
-              className="group wpc-studio-card scroll-mt-24 mt-10 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-5 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+              className="lg:col-span-7 group wpc-studio-card scroll-mt-24 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-5 sm:p-8 flex flex-col justify-between gap-6"
             >
               <div className="flex items-start gap-4 max-w-2xl">
                 <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#00b2d4] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
@@ -508,10 +567,12 @@ export function ServicesSections({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 pt-2 border-t border-[#e9eff2]">
                 {onNavigatePath && (
                   <Button
                     href="/services/website-care-support/#care-emergency"
+                    onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
+                    onFocus={() => prefetchRoute('/services/website-care-support/')}
                     onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                       e.preventDefault();
                       onNavigatePath('/services/website-care-support/#care-emergency');
@@ -579,6 +640,8 @@ export function ServicesSections({
               <div className="pt-4 flex flex-wrap gap-4">
                 <Button
                   href="/services/ai-search-optimisation/"
+                  onMouseEnter={() => prefetchRoute('/services/ai-search-optimisation/')}
+                  onFocus={() => prefetchRoute('/services/ai-search-optimisation/')}
                   onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                     e.preventDefault();
                     if (onNavigatePath) {
@@ -619,6 +682,15 @@ export function ServicesSections({
                   <span className="text-xs font-mono text-[#57626c]">CWV · Staging Tested</span>
                 </div>
 
+                <ResponsivePicture
+                  asset={STUDIO_IMAGES.seoAiSearchGraph}
+                  priority="lazy"
+                  aspectClass="aspect-[16/9]"
+                  sizes="(max-width: 1024px) 100vw, 45vw"
+                  figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                  captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                />
+
                 <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
                   Diagnostic Core Web Vitals tuning—without brittle caching tricks.
                 </h3>
@@ -649,6 +721,9 @@ export function ServicesSections({
                 <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
                   <a
                     href="/wordpress-speed-optimisation/"
+                    onMouseEnter={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                    onFocus={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                    onPointerDown={() => prefetchRoute('/wordpress-speed-optimisation/')}
                     onClick={(e) => {
                       e.preventDefault();
                       if (onNavigatePath) {

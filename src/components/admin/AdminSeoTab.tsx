@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Edit3,
   ExternalLink,
+  Gauge,
   Globe,
   Loader2,
   Lock,
@@ -26,11 +27,17 @@ import {
   SEO_TITLE_RECOMMENDED_MAX,
   type CanonicalRouteSeoEntry,
 } from '../../lib/seoRegistry';
+import { auditServiceMetadataCatalog } from '../../lib/serviceMetadataAudit';
+import { ServiceMetadataAnalyzer } from './ServiceMetadataAnalyzer';
+
+export type SeoWorkspaceView = 'routes' | 'analyzer';
 
 interface AdminSeoTabProps {
   seoPages: PageSeoDoc[];
   blogArticles: BlogArticleDoc[];
   canDelete: boolean;
+  initialView?: SeoWorkspaceView;
+  initialViewKey?: number;
   onSave: (
     input: Omit<PageSeoDoc, 'id' | 'updatedAt' | 'updatedBy'>
   ) => Promise<void>;
@@ -46,9 +53,12 @@ export function AdminSeoTab({
   seoPages,
   blogArticles,
   canDelete,
+  initialView = 'routes',
+  initialViewKey = 0,
   onSave,
   onDelete,
 }: AdminSeoTabProps) {
+  const [activeView, setActiveView] = useState<SeoWorkspaceView>(initialView);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<SeoFilter>('all');
   const [editingEntry, setEditingEntry] = useState<
@@ -56,6 +66,10 @@ export function AdminSeoTab({
   >(null);
   const [confirmRevertId, setConfirmRevertId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveView(initialView);
+  }, [initialView, initialViewKey]);
 
   const [metaTitle, setMetaTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
@@ -179,8 +193,68 @@ export function AdminSeoTab({
     };
   }, [editingEntry]);
 
+  const serviceAuditSummary = useMemo(
+    () => auditServiceMetadataCatalog(seoPages, blogArticles),
+    [seoPages, blogArticles]
+  );
+  const serviceIssueCount =
+    serviceAuditSummary.warningCount + serviceAuditSummary.criticalCount;
+
+  const openModalByRoutePath = (routePath: string) => {
+    const match = audit.entries.find((e) => e.base.routePath === routePath);
+    if (match) {
+      openEditor(match);
+    }
+  };
+
   return (
     <div className="space-y-5">
+      {/* Workspace View Switcher */}
+      <div className="rounded-2xl border border-[#dde6eb] bg-white p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div
+          className="inline-flex flex-wrap items-center gap-1.5"
+          role="tablist"
+          aria-label="SEO workspace views"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'routes'}
+            onClick={() => setActiveView('routes')}
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeView === 'routes'
+                ? 'bg-[#003b4f] text-white'
+                : 'text-[#2e2e2e] hover:bg-[#f2f7f9] hover:text-[#003b4f]'
+            }`}
+          >
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>All Canonical Routes ({audit.entries.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'analyzer'}
+            onClick={() => setActiveView('analyzer')}
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeView === 'analyzer'
+                ? 'bg-[#003b4f] text-white'
+                : 'text-[#2e2e2e] hover:bg-[#f2f7f9] hover:text-[#003b4f]'
+            }`}
+          >
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              Service Metadata Analyzer ({serviceAuditSummary.totalServices})
+              {serviceIssueCount > 0 ? ` · ${serviceIssueCount} advisories` : ''}
+            </span>
+          </button>
+        </div>
+
+        <span className="hidden sm:inline text-xs font-mono text-[#57626c] px-2 tabular-nums">
+          {serviceAuditSummary.totalChecksPassed}/{serviceAuditSummary.totalChecksPossible}{' '}
+          service checks passing
+        </span>
+      </div>
+
       {actionError && (
         <div
           role="alert"
@@ -197,8 +271,19 @@ export function AdminSeoTab({
         </div>
       )}
 
-      {/* SEO Health KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {activeView === 'analyzer' ? (
+        <ServiceMetadataAnalyzer
+          seoPages={seoPages}
+          blogArticles={blogArticles}
+          canDelete={canDelete}
+          onSave={onSave}
+          onDelete={onDelete}
+          onOpenModalEditor={openModalByRoutePath}
+        />
+      ) : (
+        <>
+          {/* SEO Health KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#57626c]">
             Canonical Routes
@@ -484,10 +569,12 @@ export function AdminSeoTab({
                 <Edit3 className="h-3 w-3" aria-hidden="true" />
                 <span>Edit Meta</span>
               </button>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+        </>
+      )}
 
       {/* Edit Metadata Modal */}
       {editingEntry && (

@@ -6,11 +6,13 @@ import {
   WORKING_PROCESS_STEPS,
 } from '../../data/homepageData';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { STUDIO_IMAGES } from '../../data/imageSeoData';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { PortfolioCard } from '../ui/PortfolioCard';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
@@ -47,6 +49,14 @@ export function TrustAndProcessSections({
               eyebrow="Why Choose WPCarePoint"
               title="Direct engineering without page-builder bloat or agency lock-in."
               description="Work directly with senior UK engineers so your site stays fast and under your ownership."
+            />
+
+            <ResponsivePicture
+              asset={STUDIO_IMAGES.surreyOfficeExterior}
+              priority="lazy"
+              aspectClass="aspect-[4/3]"
+              sizes="(max-width: 1024px) 100vw, 40vw"
+              figureClassName="mt-8 group relative rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
             />
           </ScrollReveal>
 

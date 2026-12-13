@@ -138,6 +138,8 @@ async function runHttpChecks() {
     assert(!/<link\s+rel="canonical"/i.test(html), `Unexpected canonical link in 404 HTML for ${route}`);
     assert(!/<link\s+rel="alternate"/i.test(html), `Unexpected hreflang link in 404 HTML for ${route}`);
     assert(!/<meta\s+property="og:url"/i.test(html), `Unexpected og:url meta in 404 HTML for ${route}`);
+    assert(!/<meta\s+property="og:image"/i.test(html), `Unexpected og:image meta in 404 HTML for ${route}`);
+    assert(!/<meta\s+name="twitter:image"/i.test(html), `Unexpected twitter:image meta in 404 HTML for ${route}`);
     assert(
       !html.includes('<h1>Building, improving and supporting digital businesses.</h1>'),
       `404 HTML for ${route} leaked homepage H1`
@@ -152,6 +154,31 @@ async function runHttpChecks() {
     locCount === APPROVED_ROUTES.length,
     `Expected ${APPROVED_ROUTES.length} <loc> entries in /sitemap.xml, got ${locCount}`
   );
+  assert(
+    sitemapText.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'),
+    'Missing Google Image Sitemap xmlns:image namespace in /sitemap.xml'
+  );
+  const imageLocs = [...sitemapText.matchAll(/<image:loc>(.*?)<\/image:loc>/g)].map((m) => m[1]);
+  assert(
+    imageLocs.length >= APPROVED_ROUTES.length,
+    `Expected at least ${APPROVED_ROUTES.length} <image:loc> tags in /sitemap.xml, got ${imageLocs.length}`
+  );
+  const uniqueImagePaths = new Set();
+  for (const locUrl of imageLocs) {
+    const relPath = locUrl.replace(/^https:\/\/wpcarepoint\.co\.uk/, '');
+    const baseNoExt = relPath.slice(0, -4);
+    uniqueImagePaths.add(relPath);
+    uniqueImagePaths.add(`${baseNoExt}.webp`);
+    uniqueImagePaths.add(`${baseNoExt}-800.webp`);
+    uniqueImagePaths.add(`${baseNoExt}-420.webp`);
+  }
+  for (const imgPath of uniqueImagePaths) {
+    const imgRes = await fetch(`${BASE_URL}${imgPath}`);
+    assert(imgRes.status === 200, `Expected HTTP 200 on image asset ${imgPath}, got ${imgRes.status}`);
+    const ct = imgRes.headers.get('content-type') || '';
+    const expectedCt = imgPath.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+    assert(ct.includes(expectedCt), `Unexpected Content-Type for ${imgPath}: "${ct}"`);
+  }
 
   for (const adminRoute of ['/69admin', '/69admin/']) {
     const res = await fetch(`${BASE_URL}${adminRoute}`, {
@@ -177,6 +204,8 @@ async function runHttpChecks() {
     assert(!/<link\s+rel="canonical"/i.test(html), `Unexpected canonical link in ${adminRoute} HTML`);
     assert(!/<link\s+rel="alternate"/i.test(html), `Unexpected hreflang link in ${adminRoute} HTML`);
     assert(!/<meta\s+property="og:url"/i.test(html), `Unexpected og:url meta in ${adminRoute} HTML`);
+    assert(!/<meta\s+property="og:image"/i.test(html), `Unexpected og:image meta in ${adminRoute} HTML`);
+    assert(!/<meta\s+name="twitter:image"/i.test(html), `Unexpected twitter:image meta in ${adminRoute} HTML`);
   }
 
   for (const staticFile of ['/sitemap.xml', '/robots.txt', '/llms.txt', '/llms-full.txt', '/rss.xml']) {
@@ -253,6 +282,26 @@ async function runHttpChecks() {
     `${BASE_URL}/api/wayback-extract?url=${encodeURIComponent('http://169.254.169.254/latest/meta-data/')}`
   );
   assert(ssrfWaybackRes.status === 400, `Expected SSRF metadata block on /api/wayback-extract, got ${ssrfWaybackRes.status}`);
+
+  const gscLocalRes = await fetch(`${BASE_URL}/googlee26c6675c81dcfd5.html`, { redirect: 'manual' });
+  assert(gscLocalRes.status === 404, `Expected HTTP 404 for /googlee26c6675c81dcfd5.html on localhost, got ${gscLocalRes.status}`);
+
+  const gscPreviewRes = await fetch(`${BASE_URL}/googlee26c6675c81dcfd5.html`, {
+    redirect: 'manual',
+    headers: { 'X-Forwarded-Host': 'ais-dev-preview.run.app' },
+  });
+  assert(gscPreviewRes.status === 404, `Expected HTTP 404 for /googlee26c6675c81dcfd5.html on preview host, got ${gscPreviewRes.status}`);
+
+  const gscLiveRes = await fetch(`${BASE_URL}/googlee26c6675c81dcfd5.html`, {
+    redirect: 'manual',
+    headers: { 'X-Forwarded-Host': 'wpcarepoint.co.uk' },
+  });
+  assert(gscLiveRes.status === 200, `Expected HTTP 200 for /googlee26c6675c81dcfd5.html on wpcarepoint.co.uk, got ${gscLiveRes.status}`);
+  const gscLiveBody = (await gscLiveRes.text()).trim();
+  assert(
+    gscLiveBody === 'google-site-verification: googlee26c6675c81dcfd5.html',
+    `Unexpected GSC verification response body: "${gscLiveBody}"`
+  );
 }
 
 async function runPlaywrightChecks() {
@@ -287,25 +336,66 @@ async function runPlaywrightChecks() {
 
       for (const route of APPROVED_ROUTES) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: 'load' });
+        await page.waitForSelector('#main-content h1');
+        await page.waitForSelector('#main-content img');
         const audit = await page.evaluate(() => {
           const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+          const mainImgs = [...document.querySelectorAll('#main-content img')];
           const brokenImages = [...document.querySelectorAll('img')]
             .filter((img) => img.complete && img.naturalWidth === 0)
+            .map((img) => img.getAttribute('src'));
+          const missingDimOrAltImgs = mainImgs
+            .filter((img) => {
+              const w = Number(img.getAttribute('width') || '0');
+              const h = Number(img.getAttribute('height') || '0');
+              const alt = (img.getAttribute('alt') || '').trim();
+              return w <= 0 || h <= 0 || alt.length < 20;
+            })
             .map((img) => img.getAttribute('src'));
           const h1Text = document.querySelector('h1')?.textContent?.trim() || '';
           const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '';
           const robots = document.querySelector('meta[name="robots"]')?.getAttribute('content') || '';
-          const jsonLdCount = document.querySelectorAll('script[type="application/ld+json"]').length;
+          const ogImage = document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+          const ogImageAlt = document.querySelector('meta[property="og:image:alt"]')?.getAttribute('content') || '';
+          const twitterImage = document.querySelector('meta[name="twitter:image"]')?.getAttribute('content') || '';
+          const jsonLdNodes = [...document.querySelectorAll('script[type="application/ld+json"]')];
+          let hasImageObject = false;
+          try {
+            const parsed = JSON.parse(jsonLdNodes[0]?.textContent || '{}');
+            const graph = Array.isArray(parsed['@graph']) ? parsed['@graph'] : [];
+            hasImageObject = graph.some((n) => n?.['@type'] === 'ImageObject' && Boolean(n?.contentUrl));
+          } catch {
+            hasImageObject = false;
+          }
           const internalLinks = [...document.querySelectorAll('a[href^="/"]')]
             .map((a) => a.getAttribute('href') || '')
             .filter((href) => !href.startsWith('//'));
-          return { overflow, brokenImages, h1Text, canonical, robots, jsonLdCount, internalLinks };
+          return {
+            overflow,
+            mainImgCount: mainImgs.length,
+            brokenImages,
+            missingDimOrAltImgs,
+            h1Text,
+            canonical,
+            robots,
+            ogImage,
+            ogImageAlt,
+            twitterImage,
+            hasImageObject,
+            jsonLdCount: jsonLdNodes.length,
+            internalLinks,
+          };
         });
 
         assert(!audit.overflow, `Horizontal overflow at ${route} (${vp.width}px)`);
+        assert(audit.mainImgCount >= 1, `Expected >= 1 rendered image inside #main-content at ${route} (${vp.width}px)`);
         assert(
           audit.brokenImages.length === 0,
           `Broken images at ${route} (${vp.width}px): ${audit.brokenImages.join(', ')}`
+        );
+        assert(
+          audit.missingDimOrAltImgs.length === 0,
+          `Images missing intrinsic dimensions or descriptive alt (>=20 chars) at ${route} (${vp.width}px): ${audit.missingDimOrAltImgs.join(', ')}`
         );
         assert(audit.h1Text.length > 0, `Missing H1 at ${route} (${vp.width}px)`);
         assert(
@@ -316,7 +406,13 @@ async function runPlaywrightChecks() {
           audit.robots.includes('index') && audit.robots.includes('follow'),
           `Robots mismatch at ${route} (${vp.width}px): ${audit.robots}`
         );
-        assert(audit.jsonLdCount === 1, `Expected 1 JSON-LD tag at ${route}, got ${audit.jsonLdCount}`);
+        assert(
+          audit.ogImage.startsWith('https://wpcarepoint.co.uk/src/assets/images/') &&
+            audit.twitterImage === audit.ogImage &&
+            audit.ogImageAlt.length >= 20,
+          `Missing or invalid og:image/twitter:image meta at ${route} (${vp.width}px): ogImage=${audit.ogImage}`
+        );
+        assert(audit.jsonLdCount === 1 && audit.hasImageObject, `Expected 1 JSON-LD tag with ImageObject at ${route}, got count=${audit.jsonLdCount}, hasImageObject=${audit.hasImageObject}`);
 
         const bodyCheck = await page.evaluate(() => {
           const text = document.body?.innerText || '';
@@ -442,6 +538,7 @@ async function runPlaywrightChecks() {
       canonical: document.querySelector('link[rel="canonical"]'),
       hreflang: document.querySelectorAll('link[rel="alternate"][hreflang]').length,
       ogUrl: document.querySelector('meta[property="og:url"]'),
+      ogImage: document.querySelector('meta[property="og:image"]'),
     }));
     assert(
       notFoundAudit.h1 === 'The page you requested could not be found.',
@@ -451,6 +548,7 @@ async function runPlaywrightChecks() {
     assert(notFoundAudit.canonical === null, '404 DOM must not contain link[rel="canonical"]');
     assert(notFoundAudit.hreflang === 0, '404 DOM must not contain hreflang links');
     assert(notFoundAudit.ogUrl === null, '404 DOM must not contain og:url meta');
+    assert(notFoundAudit.ogImage === null, '404 DOM must not contain og:image meta');
 
     // Click Return to Homepage from 404 and confirm canonical + index, follow are cleanly restored
     await page.getByRole('button', { name: /Return to Homepage/i }).click();
@@ -1084,6 +1182,19 @@ async function runPlaywrightChecks() {
     await perfPage.locator('nav[aria-label="Primary Navigation"] a[href="/"]').click();
     await perfPage.waitForURL(`${BASE_URL}/`);
     await perfPage.waitForSelector('#main-content h1');
+    const nonLiveClarityAudit = await perfPage.evaluate(() => ({
+      hasClarityGlobal: typeof window.clarity !== 'undefined',
+      clarityScripts: [...document.querySelectorAll('script[src*="clarity.ms"]')].length,
+      clarityResourceReqs: performance
+        .getEntriesByType('resource')
+        .filter((r) => r.name.includes('clarity.ms')).length,
+    }));
+    assert(
+      !nonLiveClarityAudit.hasClarityGlobal &&
+        nonLiveClarityAudit.clarityScripts === 0 &&
+        nonLiveClarityAudit.clarityResourceReqs === 0,
+      `Microsoft Clarity must NEVER initialize on non-wpcarepoint.co.uk hosts: ${JSON.stringify(nonLiveClarityAudit)}`
+    );
     await perfCtx.close();
 
     // 5. Task 2.22 SPA Route-Chunk Failure Resilience Check
@@ -1140,6 +1251,7 @@ async function runPlaywrightChecks() {
           canonical: document.querySelector('link[rel="canonical"]'),
           hreflang: document.querySelectorAll('link[rel="alternate"][hreflang]').length,
           ogUrl: document.querySelector('meta[property="og:url"]'),
+          ogImage: document.querySelector('meta[property="og:image"]'),
           hasPublicNav: document.querySelector('nav[aria-label="Primary Navigation"]') !== null,
           hasPublicFooter: document.querySelector('footer') !== null,
           hasProtectedWorkspaceAside: document.querySelector('aside') !== null,
@@ -1154,6 +1266,7 @@ async function runPlaywrightChecks() {
         assert(adminDom.canonical === null, `Unexpected canonical link on ${adminRoute}`);
         assert(adminDom.hreflang === 0, `Unexpected hreflang links on ${adminRoute}`);
         assert(adminDom.ogUrl === null, `Unexpected og:url meta on ${adminRoute}`);
+        assert(adminDom.ogImage === null, `Unexpected og:image meta on ${adminRoute}`);
         assert(!adminDom.hasPublicNav && !adminDom.hasPublicFooter, `Public header/footer must not render on ${adminRoute}`);
         assert(!adminDom.hasProtectedWorkspaceAside, `Protected admin sidebar rendered while unauthenticated on ${adminRoute}`);
         assert(!adminDom.bodyText.includes('Enquiries & Leads'), `Protected CRM labels leaked while unauthenticated on ${adminRoute}`);
@@ -1268,6 +1381,71 @@ async function runPlaywrightChecks() {
       `Unexpected page errors on /book-appointment/: ${bookingErrors.join(' | ')}`
     );
     await bookingCtx.close();
+
+    // 8. Blog & Site-Wide Link Clickability Verification (thumbnails, ToC anchors, static /llms.txt, companion & service links)
+    const linksCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const linksPage = await linksCtx.newPage();
+
+    await linksPage.goto(`${BASE_URL}/blog/`, { waitUntil: 'load' });
+    await linksPage.waitForSelector('#main-content article');
+
+    const blogCardCheck = await linksPage.evaluate(() => {
+      const cards = [...document.querySelectorAll('#main-content article')];
+      const thumbLinks = cards.filter((c) => Boolean(c.querySelector('a > figure'))).length;
+      const titleLinks = cards.filter((c) => Boolean(c.querySelector('h2 a[href^="/blog/"]'))).length;
+      const readLinks = cards.filter((c) =>
+        [...c.querySelectorAll('a[href^="/blog/"]')].some((a) =>
+          (a.textContent || '').includes('Read guide')
+        )
+      ).length;
+      return { totalCards: cards.length, thumbLinks, titleLinks, readLinks };
+    });
+    assert(
+      blogCardCheck.totalCards >= 12 &&
+        blogCardCheck.thumbLinks === blogCardCheck.totalCards &&
+        blogCardCheck.titleLinks === blogCardCheck.totalCards &&
+        blogCardCheck.readLinks === blogCardCheck.totalCards,
+      `Expected all blog cards to have clickable thumbnail, title, and Read guide links, got ${JSON.stringify(blogCardCheck)}`
+    );
+
+    // Click the first blog card thumbnail directly to verify SPA navigation
+    const firstThumbHref = await linksPage.locator('#main-content article a:has(figure)').first().getAttribute('href');
+    await linksPage.locator('#main-content article a:has(figure)').first().click();
+    await linksPage.waitForFunction(
+      (expected) => expected && window.location.pathname === expected && Boolean(document.querySelector('#main-content h1')),
+      firstThumbHref
+    );
+
+    // Verify ToC anchor click + static /llms.txt navigation inside AI search blog post
+    await linksPage.goto(`${BASE_URL}/blog/wordpress-ai-search-optimisation-llms-txt-uk/`, {
+      waitUntil: 'load',
+    });
+    await linksPage.waitForSelector('#main-content aside[aria-label="Article contents"] a');
+    const tocAnchor = linksPage.locator('#main-content aside[aria-label="Article contents"] a').first();
+    const tocHref = await tocAnchor.getAttribute('href');
+    await tocAnchor.click();
+    await linksPage.waitForFunction((h) => window.location.hash === h, tocHref);
+
+    const llmsResponsePromise = linksPage.waitForResponse(
+      (res) => res.url().endsWith('/llms.txt') && res.status() === 200
+    );
+    await linksPage.locator('#main-content article a[href="/llms.txt"]').first().click();
+    const llmsResponse = await llmsResponsePromise;
+    assert(llmsResponse.status() === 200, `Expected HTTP 200 when clicking /llms.txt inside blog post`);
+
+    // Verify homepage discovery cards have clickable images & PortfolioCards have clickable images
+    await linksPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    const homeImageLinks = await linksPage.evaluate(() => ({
+      whiteLabelThumb: Boolean(document.querySelector('#main-content a[href="/white-label-wordpress-support-uk/"] > figure')),
+      blogThumb: Boolean(document.querySelector('#main-content a[href="/blog/"] > figure')),
+      portfolioThumb: Boolean(document.querySelector('#portfolio-preview article a[target="_blank"] img')),
+    }));
+    assert(
+      homeImageLinks.whiteLabelThumb && homeImageLinks.blogThumb && homeImageLinks.portfolioThumb,
+      `Expected clickable discovery and portfolio card visuals on /, got ${JSON.stringify(homeImageLinks)}`
+    );
+
+    await linksCtx.close();
 
     await interactiveCtx.close();
   } finally {

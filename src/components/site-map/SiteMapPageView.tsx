@@ -1,12 +1,14 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowRight, Compass, FolderTree, Mail } from 'lucide-react';
 import { BRAND_INFO } from '../../data/homepageData';
+import { STUDIO_IMAGES, buildImageObjectJsonLd } from '../../data/imageSeoData';
 import { SITE_MAP_PAGE_DATA } from '../../data/siteMapPageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -44,6 +46,7 @@ export function SiteMapPageView({
       title: SITE_MAP_PAGE_DATA.metaTitle,
       description: SITE_MAP_PAGE_DATA.metaDescription,
       canonicalUrl: SITE_MAP_PAGE_DATA.canonicalUrl,
+      image: STUDIO_IMAGES.surreyOfficeExterior,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -53,6 +56,9 @@ export function SiteMapPageView({
             url: SITE_MAP_PAGE_DATA.canonicalUrl,
             description: SITE_MAP_PAGE_DATA.metaDescription,
             inLanguage: 'en-GB',
+            primaryImageOfPage: {
+              '@id': `${SITE_MAP_PAGE_DATA.canonicalUrl}#primaryimage`,
+            },
             isPartOf: {
               '@type': 'WebSite',
               name: BRAND_INFO.name,
@@ -69,6 +75,10 @@ export function SiteMapPageView({
               })),
             },
           },
+          buildImageObjectJsonLd(
+            STUDIO_IMAGES.surreyOfficeExterior,
+            SITE_MAP_PAGE_DATA.canonicalUrl
+          ),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -212,6 +222,14 @@ export function SiteMapPageView({
               className="wpc-hero-visual wpc-studio-card lg:col-span-4 rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-7 space-y-4 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.18)]"
             >
               <BorderBeam durationSec={9} />
+              <ResponsivePicture
+                asset={STUDIO_IMAGES.surreyOfficeExterior}
+                priority="eager"
+                aspectClass="aspect-[16/9]"
+                sizes="(max-width: 1024px) 100vw, 33vw"
+                figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+              />
               <div className="flex items-center gap-2.5 text-[#003b4f]">
                 <FolderTree className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
                 <p className="text-xs font-mono font-semibold uppercase tracking-wider">

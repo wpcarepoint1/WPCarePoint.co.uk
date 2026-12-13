@@ -13,6 +13,7 @@ import { AgencyCursorEffect } from './components/ui/AgencyCursorEffect';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { SiteContentProvider, useSiteContent } from './context/SiteContentContext';
 import { BRAND_INFO } from './data/homepageData';
+import { normalizeAppPath } from './data/servicePageLoader';
 import {
   isAdminHash,
   isAdminPath,
@@ -20,10 +21,13 @@ import {
   scrubAuthActionParamsFromUrl,
   type ParsedResetAction,
 } from './lib/adminAuthUtils';
+import { isStaticDocumentPath } from './lib/markdownParser';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 import {
   cleanRawPathname,
+  getCachedRouteBundle,
+  prefetchRoute,
   resolveRouteBundle,
   type ResolvedRouteBundle,
 } from './routeLoader';
@@ -41,14 +45,18 @@ const getPreferredScrollBehavior = (): ScrollBehavior =>
 
 export default function App({ initialRoute }: AppProps) {
   return (
-    <SiteContentProvider>
+    <SiteContentProvider
+      initialBlogPosts={
+        initialRoute.kind === 'blog-index' ? initialRoute.posts : undefined
+      }
+    >
       <AppShell initialRoute={initialRoute} />
     </SiteContentProvider>
   );
 }
 
 function AppShell({ initialRoute }: AppProps) {
-  const { brand, carebot } = useSiteContent();
+  const { brand, carebot, blogPosts } = useSiteContent();
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
   const [routeError, setRouteError] = useState<{ targetPath: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -115,6 +123,17 @@ function AppShell({ initialRoute }: AppProps) {
     async (rawPathname: string, hashId: string | null) => {
       const seq = ++navigationSeqRef.current;
       pendingHashRef.current = hashId;
+
+      const cachedBundle = getCachedRouteBundle(rawPathname);
+      if (cachedBundle) {
+        setRouteError(null);
+        setRouteState(cachedBundle);
+        if (!hashId) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+        return;
+      }
+
       try {
         const nextBundle = await resolveRouteBundle(rawPathname);
         if (seq !== navigationSeqRef.current) {
@@ -180,11 +199,40 @@ function AppShell({ initialRoute }: AppProps) {
     }
   }, [routeState, isAdminActive, flushPendingHashScroll]);
 
+  useEffect(() => {
+    if (isAdminActive) return;
+    const normalizedPath = normalizeAppPath(routeState.path);
+    const matchedPost = blogPosts.find((post) => post.routePath === normalizedPath);
+    if (!matchedPost) return;
+
+    if (routeState.kind === 'not-found') {
+      const hashId =
+        typeof window !== 'undefined' && window.location.hash
+          ? window.location.hash.replace(/^#/, '')
+          : null;
+      void commitRouteNavigation(normalizedPath, hashId);
+    } else if (
+      routeState.kind === 'blog-post' &&
+      (routeState.post.title !== matchedPost.title ||
+        routeState.post.dateModified !== matchedPost.dateModified ||
+        routeState.post.description !== matchedPost.description ||
+        routeState.post.blocks.length !== matchedPost.blocks.length)
+    ) {
+      setRouteState((prev) =>
+        prev.kind === 'blog-post' ? { ...prev, post: matchedPost } : prev
+      );
+    }
+  }, [blogPosts, isAdminActive, routeState.kind, routeState.path, commitRouteNavigation]);
+
   const navigateToPath = useCallback(
     (rawPath: string) => {
       const withLeadingSlash = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+      if (isStaticDocumentPath(withLeadingSlash)) {
+        window.location.assign(withLeadingSlash);
+        return;
+      }
       const [pathOnly, hashPart] = withLeadingSlash.split('#');
-      const normalizedNext = cleanRawPathname(pathOnly || '/');
+      const normalizedNext = normalizeAppPath(cleanRawPathname(pathOnly || '/'));
       const cleanTarget = `${normalizedNext}${hashPart ? `#${hashPart}` : ''}`;
 
       if (window.location.pathname + window.location.hash !== cleanTarget) {
@@ -424,6 +472,7 @@ function AppShell({ initialRoute }: AppProps) {
         return (
           <div key="blog-index-page" className="wpc-route-enter">
             <BlogIndexView
+              initialPosts={routeState.posts}
               onNavigateHome={navigateHome}
               onNavigatePath={navigateToPath}
             />
@@ -445,7 +494,7 @@ function AppShell({ initialRoute }: AppProps) {
       case 'dedicated-service': {
         const ServiceView = routeState.Component;
         return (
-          <div key={`dedicated-${routeState.page.id}`} className="wpc-route-enter">
+          <div key="dedicated-service-shell" className="wpc-route-enter">
             <ServiceView
               page={routeState.page}
               onNavigateHome={navigateHome}
@@ -523,15 +572,43 @@ function AppShell({ initialRoute }: AppProps) {
           {brand.announcementHref ? (
             <a
               href={brand.announcementHref}
+              onMouseEnter={() => {
+                if (
+                  brand.announcementHref.startsWith('/') &&
+                  !brand.announcementHref.startsWith('//') &&
+                  !isStaticDocumentPath(brand.announcementHref)
+                ) {
+                  prefetchRoute(brand.announcementHref);
+                }
+              }}
+              onFocus={() => {
+                if (
+                  brand.announcementHref.startsWith('/') &&
+                  !brand.announcementHref.startsWith('//') &&
+                  !isStaticDocumentPath(brand.announcementHref)
+                ) {
+                  prefetchRoute(brand.announcementHref);
+                }
+              }}
               onClick={(e) => {
-                if (brand.announcementHref.startsWith('/')) {
+                if (
+                  brand.announcementHref.startsWith('/') &&
+                  !brand.announcementHref.startsWith('//') &&
+                  !isStaticDocumentPath(brand.announcementHref)
+                ) {
                   e.preventDefault();
                   navigateToPath(brand.announcementHref);
                 }
               }}
-              target={brand.announcementHref.startsWith('https://') ? '_blank' : undefined}
+              target={
+                brand.announcementHref.startsWith('https://') ||
+                brand.announcementHref.startsWith('http://')
+                  ? '_blank'
+                  : undefined
+              }
               rel={
-                brand.announcementHref.startsWith('https://')
+                brand.announcementHref.startsWith('https://') ||
+                brand.announcementHref.startsWith('http://')
                   ? 'noopener noreferrer'
                   : undefined
               }

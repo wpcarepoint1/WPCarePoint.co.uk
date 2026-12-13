@@ -231,6 +231,14 @@ export function AdminOverviewTab({
           </button>
           <button
             type="button"
+            onClick={() => onSelectTab('seo-analyzer')}
+            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            <span>Service Meta Analyzer</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onSelectTab('guides')}
             className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
           >

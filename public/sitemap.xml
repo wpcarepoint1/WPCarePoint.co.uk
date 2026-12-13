@@ -1,189 +1,544 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://wpcarepoint.co.uk/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Engineering Studio — Surrey</image:title>
+      <image:caption>Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/surrey_tech_office_exterior_1796933257046.jpg</image:loc>
+      <image:title>WPCarePoint Studio Base — Nutfield, Surrey RH1 4HW</image:title>
+      <image:caption>Based at Robert Denholm House, Nutfield, Surrey (RH1 4HW)—supporting Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/white_label_agency_studio_1796933255376.jpg</image:loc>
+      <image:title>White-Label WordPress Maintenance &amp; Agency Support Studio UK</image:title>
+      <image:caption>NDA-backed white-label WordPress development, staging updates, and branded reports for UK digital agencies</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_speed_analytics_1795994146824.jpg</image:loc>
+      <image:title>WordPress Core Web Vitals &amp; Speed Optimisation Diagnostics UK</image:title>
+      <image:caption>Diagnostic Core Web Vitals tuning across TTFB, database queries, images, and caching exclusions</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Engineering Studio — Surrey</image:title>
+      <image:caption>Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/about/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/surrey_tech_office_exterior_1796933257046.jpg</image:loc>
+      <image:title>WPCarePoint Studio Base — Nutfield, Surrey RH1 4HW</image:title>
+      <image:caption>Based at Robert Denholm House, Nutfield, Surrey (RH1 4HW)—supporting Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/book-appointment/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/uk_wordpress_booking_desk_1796933284829.jpg</image:loc>
+      <image:title>Book a UK WordPress or WooCommerce Consultation Slot</image:title>
+      <image:caption>Reserve a structured 15, 30, or 45 minute UK WordPress, WooCommerce, or technical SEO scoping session</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/contact/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Engineering Studio — Surrey</image:title>
+      <image:caption>Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/surrey_tech_office_exterior_1796933257046.jpg</image:loc>
+      <image:title>WPCarePoint Studio Base — Nutfield, Surrey RH1 4HW</image:title>
+      <image:caption>Based at Robert Denholm House, Nutfield, Surrey (RH1 4HW)—supporting Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/white-label-wordpress-support-uk/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/white_label_agency_studio_1796933255376.jpg</image:loc>
+      <image:title>White-Label WordPress Maintenance &amp; Agency Support Studio UK</image:title>
+      <image:caption>NDA-backed white-label WordPress development, staging updates, and branded reports for UK digital agencies</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/site-map/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/surrey_tech_office_exterior_1796933257046.jpg</image:loc>
+      <image:title>WPCarePoint Studio Base — Nutfield, Surrey RH1 4HW</image:title>
+      <image:caption>Based at Robert Denholm House, Nutfield, Surrey (RH1 4HW)—supporting Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/website-development/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/gutenberg_block_system_1796933257519.jpg</image:loc>
+      <image:title>WordPress Gutenberg Design System &amp; WCAG 2.2 AA Web Identity UK</image:title>
+      <image:caption>WCAG 2.2 AA compliant colour systems, crisp typography scales, and reusable Gutenberg block patterns</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ecommerce-development/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ai-business-automation/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/hero_wp_studio_1795994143557.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Engineering Studio — Surrey</image:title>
+      <image:caption>Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley &amp; the UK</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/website-care-support/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ai-search-optimisation/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_speed_analytics_1795994146824.jpg</image:loc>
+      <image:title>WordPress Core Web Vitals &amp; Speed Optimisation Diagnostics UK</image:title>
+      <image:caption>Diagnostic Core Web Vitals tuning across TTFB, database queries, images, and caching exclusions</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/search-engine-optimisation/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/custom-web-solutions-integrations/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/ai-powered-website-development/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/branding-brand-identity/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/gutenberg_block_system_1796933257519.jpg</image:loc>
+      <image:title>WordPress Gutenberg Design System &amp; WCAG 2.2 AA Web Identity UK</image:title>
+      <image:caption>WCAG 2.2 AA compliant colour systems, crisp typography scales, and reusable Gutenberg block patterns</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/services/digital-marketing-online-growth/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/wordpress-speed-optimisation/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_speed_analytics_1795994146824.jpg</image:loc>
+      <image:title>WordPress Core Web Vitals &amp; Speed Optimisation Diagnostics UK</image:title>
+      <image:caption>Diagnostic Core Web Vitals tuning across TTFB, database queries, images, and caching exclusions</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/white_label_agency_studio_1796933255376.jpg</image:loc>
+      <image:title>White-Label WordPress Maintenance &amp; Agency Support Studio UK</image:title>
+      <image:caption>NDA-backed white-label WordPress development, staging updates, and branded reports for UK digital agencies</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/gutenberg_block_system_1796933257519.jpg</image:loc>
+      <image:title>WordPress Gutenberg Design System &amp; WCAG 2.2 AA Web Identity UK</image:title>
+      <image:caption>WCAG 2.2 AA compliant colour systems, crisp typography scales, and reusable Gutenberg block patterns</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/seo_ai_search_graph_1796933257258.jpg</image:loc>
+      <image:title>Technical SEO, Schema.org &amp; AI Search Optimisation Architecture UK</image:title>
+      <image:caption>Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO &amp; GEO)</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_speed_analytics_1795994146824.jpg</image:loc>
+      <image:title>WordPress Core Web Vitals &amp; Speed Optimisation Diagnostics UK</image:title>
+      <image:caption>Diagnostic Core Web Vitals tuning across TTFB, database queries, images, and caching exclusions</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/gutenberg_block_system_1796933257519.jpg</image:loc>
+      <image:title>WordPress Gutenberg Design System &amp; WCAG 2.2 AA Web Identity UK</image:title>
+      <image:caption>WCAG 2.2 AA compliant colour systems, crisp typography scales, and reusable Gutenberg block patterns</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
   <url>
     <loc>https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
   </url>
 </urlset>

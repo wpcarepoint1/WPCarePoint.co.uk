@@ -1,15 +1,18 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { AlertCircle, ArrowRight, Check, Compass, ShieldCheck, Wrench } from 'lucide-react';
 import {
   type DedicatedServicePageConfig,
   type ServiceProblemsSectionConfig,
   type ServiceSuitabilitySectionConfig,
-} from '../../data/dedicatedServicePagesData';
+} from '../../data/servicePageTypes';
 import { BRAND_INFO } from '../../data/homepageData';
+import type { ImageSeoAsset } from '../../data/imageSeoData';
+import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem, useScrollSpy } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
@@ -230,6 +233,9 @@ export function ServiceSuitabilitySection({
                     <li key={alt.label}>
                       <a
                         href={alt.routePath}
+                        onMouseEnter={() => prefetchRoute(alt.routePath)}
+                        onFocus={() => prefetchRoute(alt.routePath)}
+                        onPointerDown={() => prefetchRoute(alt.routePath)}
                         onClick={(e) => {
                           e.preventDefault();
                           onNavigatePath(alt.routePath);
@@ -868,11 +874,17 @@ export function ServiceTechnicalGridSection({
 export function ServiceProcessAndTrustSection({
   process,
   whyChoose,
+  secondaryImage,
 }: {
   process: DedicatedServicePageConfig['processSection'];
   whyChoose: DedicatedServicePageConfig['whyChooseSection'];
+  secondaryImage?: ImageSeoAsset;
 }) {
   const [activeStage, setActiveStage] = useState(0);
+
+  useEffect(() => {
+    setActiveStage(0);
+  }, [process]);
 
   return (
     <>
@@ -1000,6 +1012,16 @@ export function ServiceProcessAndTrustSection({
               title={whyChoose.title}
               description={whyChoose.description}
             />
+
+            {secondaryImage && (
+              <ResponsivePicture
+                asset={secondaryImage}
+                priority="lazy"
+                aspectClass="aspect-[4/3]"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                figureClassName="mt-8 group rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
+              />
+            )}
           </ScrollReveal>
 
           <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
@@ -1061,7 +1083,7 @@ export function ServiceFaqAndRelatedSection({
           </div>
 
           <FadeInUpOnScroll className="lg:col-span-8">
-            <FaqAccordion items={faqSection.faqs} />
+            <FaqAccordion key={faqSection.title} items={faqSection.faqs} />
           </FadeInUpOnScroll>
         </div>
       </section>
@@ -1074,6 +1096,8 @@ export function ServiceFaqAndRelatedSection({
             actions={
               <Button
                 href="/services/"
+                onMouseEnter={() => prefetchRoute('/services/')}
+                onFocus={() => prefetchRoute('/services/')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigatePath('/services/');
@@ -1092,6 +1116,15 @@ export function ServiceFaqAndRelatedSection({
                 <SpotlightCard
                   as="a"
                   href={item.targetType === 'route' ? item.href : `/${item.href}`}
+                  onMouseEnter={() => {
+                    if (item.targetType === 'route') prefetchRoute(item.href);
+                  }}
+                  onFocus={() => {
+                    if (item.targetType === 'route') prefetchRoute(item.href);
+                  }}
+                  onPointerDown={() => {
+                    if (item.targetType === 'route') prefetchRoute(item.href);
+                  }}
                   onClick={(e) => {
                     e.preventDefault();
                     if (item.targetType === 'route') {

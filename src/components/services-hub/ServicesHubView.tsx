@@ -16,16 +16,32 @@ import {
 } from 'lucide-react';
 import { SERVICES_HUB_DATA } from '../../data/servicesHubData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
+import {
+  STUDIO_IMAGES,
+  buildImageObjectJsonLd,
+  getImageAssetByUrl,
+  type ImageSeoAsset,
+} from '../../data/imageSeoData';
 import { applyRouteSeo } from '../../utils/routeSeo';
+import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
+
+const SERVICES_HUB_TRACK_VISUALS: Record<string, ImageSeoAsset> = {
+  'website-development': STUDIO_IMAGES.wpArchitecture,
+  'ecommerce-development': STUDIO_IMAGES.ecommerceStudio,
+  'ai-automation': STUDIO_IMAGES.aiAutomation,
+  'website-care': STUDIO_IMAGES.wpCareDesk,
+  'seo-ai-search': STUDIO_IMAGES.seoAiSearchGraph,
+};
 
 interface ServicesHubViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -89,6 +105,7 @@ export function ServicesHubView({
   const [activeDiscipline, setActiveDiscipline] = useState<DisciplineFilterId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeStage, setActiveStage] = useState(0);
+  const heroAsset = getImageAssetByUrl(SERVICES_HUB_DATA.heroImageUrl);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
@@ -137,6 +154,7 @@ export function ServicesHubView({
       title: SERVICES_HUB_DATA.metaTitle,
       description: SERVICES_HUB_DATA.metaDescription,
       canonicalUrl: SERVICES_HUB_DATA.canonicalUrl,
+      image: heroAsset,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -146,6 +164,9 @@ export function ServicesHubView({
             url: SERVICES_HUB_DATA.canonicalUrl,
             description: SERVICES_HUB_DATA.metaDescription,
             inLanguage: 'en-GB',
+            primaryImageOfPage: {
+              '@id': `${SERVICES_HUB_DATA.canonicalUrl}#primaryimage`,
+            },
             isPartOf: {
               '@type': 'WebSite',
               name: BRAND_INFO.name,
@@ -172,6 +193,10 @@ export function ServicesHubView({
               })),
             },
           },
+          buildImageObjectJsonLd(heroAsset, SERVICES_HUB_DATA.canonicalUrl, {
+            customAlt: SERVICES_HUB_DATA.heroImageAlt,
+            customCaption: SERVICES_HUB_DATA.heroImageCaption,
+          }),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -203,7 +228,7 @@ export function ServicesHubView({
         ],
       },
     });
-  }, []);
+  }, [heroAsset]);
 
   const jumpToSection = (id: string) => {
     const prefersReduced =
@@ -271,18 +296,20 @@ export function ServicesHubView({
               </h1>
 
               <p
-                style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
+                style={{ '--wpc-hero-delay': '40ms' } as CSSProperties}
                 className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
               >
                 {SERVICES_HUB_DATA.description}
               </p>
 
               <div
-                style={{ '--wpc-hero-delay': '130ms' } as CSSProperties}
+                style={{ '--wpc-hero-delay': '75ms' } as CSSProperties}
                 className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
               >
                 <Button
                   href="/contact/"
+                  onMouseEnter={() => prefetchRoute('/contact/')}
+                  onFocus={() => prefetchRoute('/contact/')}
                   onClick={(e) => {
                     e.preventDefault();
                     onNavigatePath('/contact/');
@@ -335,14 +362,14 @@ export function ServicesHubView({
                     <picture>
                       <source
                         type="image/webp"
-                        srcSet={buildWebpSrcSet(SERVICES_HUB_DATA.heroImageUrl, 1376)}
+                        srcSet={buildWebpSrcSet(SERVICES_HUB_DATA.heroImageUrl, heroAsset.width)}
                         sizes="(max-width: 1024px) 100vw, 50vw"
                       />
                       <img
                         src={SERVICES_HUB_DATA.heroImageUrl}
                         alt={SERVICES_HUB_DATA.heroImageAlt}
-                        width={1376}
-                        height={768}
+                        width={heroAsset.width}
+                        height={heroAsset.height}
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"
@@ -580,6 +607,14 @@ export function ServicesHubView({
                     >
                       {idx === 0 && <BorderBeam durationSec={9} />}
                       <div>
+                        <ResponsivePicture
+                          asset={SERVICES_HUB_TRACK_VISUALS[track.id] ?? STUDIO_IMAGES.wpArchitecture}
+                          priority="lazy"
+                          aspectClass="aspect-[16/10]"
+                          sizes="(max-width: 1024px) 100vw, 40vw"
+                          caption={false}
+                          figureClassName="mb-5 group/img rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                        />
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex items-center gap-2 text-xs font-mono">
                             <span className="font-bold text-[#00749c] tabular-nums">
@@ -626,12 +661,13 @@ export function ServicesHubView({
                           {track.standards}
                         </span>
                         <a
-                          href={track.routePath || '#'}
+                          href={track.routePath || '/services/'}
+                          onMouseEnter={() => prefetchRoute(track.routePath || '/services/')}
+                          onFocus={() => prefetchRoute(track.routePath || '/services/')}
+                          onPointerDown={() => prefetchRoute(track.routePath || '/services/')}
                           onClick={(e) => {
-                            if (track.routePath) {
-                              e.preventDefault();
-                              onNavigatePath(track.routePath);
-                            }
+                            e.preventDefault();
+                            onNavigatePath(track.routePath || '/services/');
                           }}
                           className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                         >
@@ -720,6 +756,9 @@ export function ServicesHubView({
                         >
                           <a
                             href={item.href}
+                            onMouseEnter={() => prefetchRoute(item.href!)}
+                            onFocus={() => prefetchRoute(item.href!)}
+                            onPointerDown={() => prefetchRoute(item.href!)}
                             onClick={(e) => {
                               e.preventDefault();
                               onNavigatePath(item.href!);

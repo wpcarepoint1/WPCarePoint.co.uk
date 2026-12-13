@@ -2,6 +2,7 @@ import { useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { ArrowRight, Mail, MapPin } from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { BRAND_INFO } from '../../data/homepageData';
+import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { AnimatedCopyButton } from './AnimatedCopyButton';
 import { BorderBeam } from './BorderBeam';
@@ -67,6 +68,8 @@ export function CtaSection({
               {contactRouteHref && contactRouteLabel && (
                 <Button
                   href={contactRouteHref}
+                  onMouseEnter={() => prefetchRoute(contactRouteHref)}
+                  onFocus={() => prefetchRoute(contactRouteHref)}
                   onClick={(e: ReactMouseEvent<HTMLAnchorElement>) => {
                     if (onNavigatePath) {
                       e.preventDefault();

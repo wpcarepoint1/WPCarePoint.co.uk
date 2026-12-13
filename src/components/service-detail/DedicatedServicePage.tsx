@@ -2,7 +2,12 @@ import { useEffect } from 'react';
 import type {
   DedicatedServicePageConfig,
   DedicatedServiceSectionKey,
-} from '../../data/dedicatedServicePagesData';
+} from '../../data/servicePageTypes';
+import {
+  buildImageObjectJsonLd,
+  getImageAssetByUrl,
+  getServiceSecondaryVisualAsset,
+} from '../../data/imageSeoData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { CtaSection } from '../ui/CtaSection';
 import { ServicePageHero } from './ServicePageHero';
@@ -41,7 +46,10 @@ export function DedicatedServicePage({
   onNavigateHome,
   onNavigatePath,
 }: DedicatedServicePageProps) {
-  // Sync page metadata, canonical links, and verified Service/Breadcrumb/FAQ JSON-LD
+  const heroAsset = getImageAssetByUrl(page.hero.imageUrl);
+  const secondaryAsset = getServiceSecondaryVisualAsset(page.routePath);
+
+  // Sync page metadata, canonical links, and verified Service/Breadcrumb/FAQ/ImageObject JSON-LD
   useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -55,7 +63,7 @@ export function DedicatedServicePage({
             ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         });
       });
-    } else {
+    } else if (window.scrollY > 0) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
@@ -63,6 +71,7 @@ export function DedicatedServicePage({
       title: page.metaTitle,
       description: page.metaDescription,
       canonicalUrl: page.canonicalUrl,
+      image: heroAsset,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -71,6 +80,9 @@ export function DedicatedServicePage({
             name: page.serviceSchemaName,
             url: page.canonicalUrl,
             description: page.metaDescription,
+            image: {
+              '@id': `${page.canonicalUrl}#primaryimage`,
+            },
             areaServed: { '@type': 'Country', name: 'United Kingdom' },
             provider: {
               '@type': 'Organization',
@@ -79,6 +91,14 @@ export function DedicatedServicePage({
               email: 'contact@wpcarepoint.co.uk',
             },
           },
+          buildImageObjectJsonLd(heroAsset, page.canonicalUrl, {
+            customAlt: page.hero.imageAlt,
+            customCaption: page.hero.imageCaption,
+          }),
+          buildImageObjectJsonLd(secondaryAsset, page.canonicalUrl, {
+            idSuffix: 'secondaryimage',
+            representativeOfPage: false,
+          }),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -116,7 +136,7 @@ export function DedicatedServicePage({
         ],
       },
     });
-  }, [page]);
+  }, [page, heroAsset, secondaryAsset]);
 
   const jumpToSection = (targetId: string) => {
     const cleanId = targetId.replace(/^#/, '');
@@ -219,6 +239,7 @@ export function DedicatedServicePage({
       <ServiceProcessAndTrustSection
         process={page.processSection}
         whyChoose={page.whyChooseSection}
+        secondaryImage={secondaryAsset}
       />
 
       <ServiceFaqAndRelatedSection

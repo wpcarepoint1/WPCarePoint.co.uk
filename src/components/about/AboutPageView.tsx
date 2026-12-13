@@ -2,6 +2,11 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Layers } from 'lucide-react';
 import { ABOUT_PAGE_DATA } from '../../data/aboutPageData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
+import {
+  STUDIO_IMAGES,
+  buildImageObjectJsonLd,
+  getImageAssetByUrl,
+} from '../../data/imageSeoData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { buildWebpSrcSet } from '../../utils/responsiveImage';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
@@ -9,6 +14,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
@@ -24,6 +30,7 @@ export function AboutPageView({
 }: AboutPageViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [activeStage, setActiveStage] = useState(0);
+  const heroAsset = getImageAssetByUrl(ABOUT_PAGE_DATA.heroImageUrl);
 
   useEffect(() => {
     const prefersReduced =
@@ -46,6 +53,7 @@ export function AboutPageView({
       title: ABOUT_PAGE_DATA.metaTitle,
       description: ABOUT_PAGE_DATA.metaDescription,
       canonicalUrl: ABOUT_PAGE_DATA.canonicalUrl,
+      image: heroAsset,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -55,6 +63,9 @@ export function AboutPageView({
             url: ABOUT_PAGE_DATA.canonicalUrl,
             description: ABOUT_PAGE_DATA.metaDescription,
             inLanguage: 'en-GB',
+            primaryImageOfPage: {
+              '@id': `${ABOUT_PAGE_DATA.canonicalUrl}#primaryimage`,
+            },
             mainEntity: {
               '@type': 'Organization',
               name: BRAND_INFO.name,
@@ -70,6 +81,18 @@ export function AboutPageView({
               },
             },
           },
+          buildImageObjectJsonLd(heroAsset, ABOUT_PAGE_DATA.canonicalUrl, {
+            customAlt: ABOUT_PAGE_DATA.heroImageAlt,
+            customCaption: ABOUT_PAGE_DATA.heroImageCaption,
+          }),
+          buildImageObjectJsonLd(
+            STUDIO_IMAGES.surreyOfficeExterior,
+            ABOUT_PAGE_DATA.canonicalUrl,
+            {
+              idSuffix: 'secondaryimage',
+              representativeOfPage: false,
+            }
+          ),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -90,7 +113,7 @@ export function AboutPageView({
         ],
       },
     });
-  }, []);
+  }, [heroAsset]);
 
   return (
     <article>
@@ -213,14 +236,14 @@ export function AboutPageView({
                     <picture>
                       <source
                         type="image/webp"
-                        srcSet={buildWebpSrcSet(ABOUT_PAGE_DATA.heroImageUrl, 1376)}
+                        srcSet={buildWebpSrcSet(ABOUT_PAGE_DATA.heroImageUrl, heroAsset.width)}
                         sizes="(max-width: 1024px) 100vw, 50vw"
                       />
                       <img
                         src={ABOUT_PAGE_DATA.heroImageUrl}
                         alt={ABOUT_PAGE_DATA.heroImageAlt}
-                        width={1376}
-                        height={768}
+                        width={heroAsset.width}
+                        height={heroAsset.height}
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"
@@ -288,7 +311,14 @@ export function AboutPageView({
             </div>
           </ScrollReveal>
 
-          <Reveal delay={0.05} variant="right" className="lg:col-span-5">
+          <Reveal delay={0.05} variant="right" className="lg:col-span-5 space-y-6">
+            <ResponsivePicture
+              asset={STUDIO_IMAGES.surreyOfficeExterior}
+              priority="lazy"
+              aspectClass="aspect-[4/3]"
+              sizes="(max-width: 1024px) 100vw, 40vw"
+              figureClassName="group rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]"
+            />
             <SpotlightCard
               as="aside"
               className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-5 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]"

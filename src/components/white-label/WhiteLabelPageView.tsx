@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
 import { BRAND_INFO } from '../../data/homepageData';
+import { STUDIO_IMAGES, buildImageObjectJsonLd } from '../../data/imageSeoData';
 import { WHITE_LABEL_PAGE_DATA } from '../../data/whiteLabelPageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 
 interface WhiteLabelPageViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -20,6 +22,7 @@ export function WhiteLabelPageView({
       title: WHITE_LABEL_PAGE_DATA.metaTitle,
       description: WHITE_LABEL_PAGE_DATA.metaDescription,
       canonicalUrl: WHITE_LABEL_PAGE_DATA.canonicalUrl,
+      image: STUDIO_IMAGES.whiteLabelStudio,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -29,6 +32,9 @@ export function WhiteLabelPageView({
             serviceType: 'White-Label WordPress Maintenance & Agency Support',
             url: WHITE_LABEL_PAGE_DATA.canonicalUrl,
             description: WHITE_LABEL_PAGE_DATA.metaDescription,
+            image: {
+              '@id': `${WHITE_LABEL_PAGE_DATA.canonicalUrl}#primaryimage`,
+            },
             provider: {
               '@type': 'ProfessionalService',
               name: BRAND_INFO.name,
@@ -37,6 +43,18 @@ export function WhiteLabelPageView({
             },
             areaServed: { '@type': 'Country', name: 'United Kingdom' },
           },
+          buildImageObjectJsonLd(
+            STUDIO_IMAGES.whiteLabelStudio,
+            WHITE_LABEL_PAGE_DATA.canonicalUrl
+          ),
+          buildImageObjectJsonLd(
+            STUDIO_IMAGES.wpSecurityLab,
+            WHITE_LABEL_PAGE_DATA.canonicalUrl,
+            {
+              idSuffix: 'secondaryimage',
+              representativeOfPage: false,
+            }
+          ),
           {
             '@type': 'FAQPage',
             mainEntity: WHITE_LABEL_PAGE_DATA.faqs.map((faq) => ({
@@ -109,36 +127,51 @@ export function WhiteLabelPageView({
             <span className="text-[#003b4f] font-semibold">White-Label Support</span>
           </nav>
 
-          <div className="max-w-3xl space-y-5">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
-              {WHITE_LABEL_PAGE_DATA.eyebrow}
-            </p>
-            <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#003b4f] leading-[1.08]">
-              {WHITE_LABEL_PAGE_DATA.headline}
-            </h1>
-            <p className="text-base sm:text-lg text-[#57626c] leading-relaxed">
-              {WHITE_LABEL_PAGE_DATA.description}
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-3.5">
-              <a
-                href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
-                  'White-Label Agency Partnership Enquiry'
-                )}`}
-                className="inline-flex items-center gap-2 min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-6 py-3 text-sm font-semibold transition-colors"
-              >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                <span>Request Sample Report &amp; Partner Terms</span>
-              </a>
-              <a
-                href="/services/website-care-support/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigatePath('/services/website-care-support/');
-                }}
-                className="inline-flex items-center gap-2 min-h-[44px] rounded-full border border-[#b9ccd6] bg-white hover:border-[#00749c] px-5 py-3 text-sm font-semibold text-[#003b4f] transition-colors"
-              >
-                <span>Direct Website Care Plans</span>
-              </a>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-5">
+              <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+                {WHITE_LABEL_PAGE_DATA.eyebrow}
+              </p>
+              <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#003b4f] leading-[1.08]">
+                {WHITE_LABEL_PAGE_DATA.headline}
+              </h1>
+              <p className="text-base sm:text-lg text-[#57626c] leading-relaxed">
+                {WHITE_LABEL_PAGE_DATA.description}
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-3.5">
+                <a
+                  href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
+                    'White-Label Agency Partnership Enquiry'
+                  )}`}
+                  className="inline-flex items-center gap-2 min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-6 py-3 text-sm font-semibold transition-colors"
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Request Sample Report &amp; Partner Terms</span>
+                </a>
+                <a
+                  href="/services/website-care-support/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath('/services/website-care-support/');
+                  }}
+                  className="inline-flex items-center gap-2 min-h-[44px] rounded-full border border-[#b9ccd6] bg-white hover:border-[#00749c] px-5 py-3 text-sm font-semibold text-[#003b4f] transition-colors"
+                >
+                  <span>Direct Website Care Plans</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <ResponsivePicture
+                asset={STUDIO_IMAGES.whiteLabelStudio}
+                priority="eager"
+                aspectClass="aspect-[16/10]"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                figureClassName="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
+                captionClassName="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                withTilt
+                withBeam
+              />
             </div>
           </div>
         </div>
@@ -271,6 +304,14 @@ export function WhiteLabelPageView({
 
             <div className="lg:col-span-5 rounded-3xl border border-[#dde6eb] bg-white p-7 flex flex-col justify-between gap-6">
               <div className="space-y-4">
+                <ResponsivePicture
+                  asset={STUDIO_IMAGES.wpSecurityLab}
+                  priority="lazy"
+                  aspectClass="aspect-[16/9]"
+                  sizes="(max-width: 1024px) 100vw, 40vw"
+                  figureClassName="group rounded-2xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                  captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                />
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
                   Monthly Client Report
                 </p>

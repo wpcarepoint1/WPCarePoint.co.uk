@@ -9,6 +9,7 @@ import {
 import { ArrowRight, ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { NAV_ITEMS, NAV_SERVICE_DROPDOWN } from '../../data/homepageData';
+import { prefetchRoute, prefetchServiceShell } from '../../routeLoader';
 import { useScrolled } from '../MotionPrimitives';
 import { Button } from '../ui/Button';
 
@@ -68,6 +69,36 @@ export function SiteHeader({
   const openedViaHoverRef = useRef<boolean>(false);
   const prevMobileOpenRef = useRef<boolean>(false);
   const prevBodyOverflowRef = useRef<string>('');
+  const spotlightRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (spotlightRafRef.current !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(spotlightRafRef.current);
+      }
+    };
+  }, []);
+
+  const handleRailMouseMove = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const el = headerContainerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      return;
+    }
+
+    const clientX = event.clientX;
+    const clientY = event.clientY;
+    if (spotlightRafRef.current !== null) {
+      window.cancelAnimationFrame(spotlightRafRef.current);
+    }
+    spotlightRafRef.current = window.requestAnimationFrame(() => {
+      spotlightRafRef.current = null;
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--header-spot-x', `${Math.round(clientX - rect.left)}px`);
+      el.style.setProperty('--header-spot-y', `${Math.round(clientY - rect.top)}px`);
+    });
+  }, []);
 
   const isHomeActive = isSameRoute(currentPath, '/');
   const isServiceSectionActive =
@@ -274,7 +305,7 @@ export function SiteHeader({
           aria-hidden="true"
           data-testid="mobile-nav-backdrop"
           onClick={() => closeMobileDrawer({ restoreFocus: true })}
-          className="fixed inset-0 z-30 bg-[#002837]/30 backdrop-blur-[2px] lg:hidden"
+          className="wpc-backdrop-fade fixed inset-0 z-30 bg-[#002837]/30 backdrop-blur-[2px] lg:hidden"
         />
       )}
 
@@ -285,10 +316,11 @@ export function SiteHeader({
       >
         <div
           ref={headerContainerRef}
+          onMouseMove={handleRailMouseMove}
           data-scrolled={scrolled ? 'true' : 'false'}
           className="relative wpc-header-rail pointer-events-auto max-w-7xl mx-auto rounded-2xl bg-white/85 backdrop-blur-xl text-[#003b4f] border border-[#dde6eb]/90 shadow-[0_12px_32px_-16px_rgba(0,59,79,0.16)]"
         >
-          <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+          <div className="wpc-header-inner px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
             {/* Zone 1: Brand Wordmark */}
             <a
               href="/"
@@ -300,11 +332,12 @@ export function SiteHeader({
                 closeMobileDrawer({ restoreFocus: false });
                 onNavigateHome();
               }}
-              className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-xl py-1"
+              style={{ '--wpc-nav-index': 0 } as CSSProperties}
+              className="wpc-header-nav-item group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-xl py-1"
             >
               <span
                 aria-hidden="true"
-                className="h-8 w-8 rounded-xl bg-[#003b4f] flex items-center justify-center font-mono text-xs font-bold tracking-tight text-white transition-transform duration-200 ease-out group-hover:scale-105 group-focus-visible:scale-105"
+                className="wpc-brand-badge h-8 w-8 rounded-xl bg-[#003b4f] flex items-center justify-center font-mono text-xs font-bold tracking-tight text-white"
               >
                 WP
               </span>
@@ -318,14 +351,16 @@ export function SiteHeader({
               aria-label="Primary Navigation"
               className="hidden lg:flex items-center gap-5 xl:gap-7"
             >
-              {primaryNavItems.map((item) => {
+              {primaryNavItems.map((item, idx) => {
                 if (item.hasDropdown) {
                   return (
                     <div
                       key={item.label}
                       ref={dropdownRef}
-                      className="relative flex items-center gap-0.5"
+                      style={{ '--wpc-nav-index': idx + 1 } as CSSProperties}
+                      className="wpc-header-nav-item relative flex items-center gap-0.5"
                       onMouseEnter={() => {
+                        prefetchServiceShell();
                         setServicesOpen((prev) => {
                           if (!prev) {
                             openedViaHoverRef.current = true;
@@ -351,6 +386,17 @@ export function SiteHeader({
                           isSameRoute(currentPath, '/services/') ? 'page' : undefined
                         }
                         data-active={isServiceSectionActive ? 'true' : 'false'}
+                        onMouseEnter={() => {
+                          prefetchServiceShell();
+                          prefetchRoute(item.routePath || '/services/');
+                        }}
+                        onFocus={() => {
+                          prefetchServiceShell();
+                          prefetchRoute(item.routePath || '/services/');
+                        }}
+                        onPointerDown={() => {
+                          prefetchRoute(item.routePath || '/services/');
+                        }}
                         onClick={(e) => {
                           e.preventDefault();
                           handleRouteClick(item.routePath || '/services/', '#services-overview');
@@ -370,7 +416,9 @@ export function SiteHeader({
                         aria-controls="desktop-services-menu"
                         aria-haspopup="true"
                         aria-label="Toggle Services menu"
+                        onFocus={() => prefetchServiceShell()}
                         onClick={() => {
+                          prefetchServiceShell();
                           setServicesOpen((prev) => {
                             if (prev && openedViaHoverRef.current) {
                               openedViaHoverRef.current = false;
@@ -405,6 +453,9 @@ export function SiteHeader({
                               aria-current={
                                 isSameRoute(currentPath, '/services/') ? 'page' : undefined
                               }
+                              onMouseEnter={() => prefetchRoute('/services/')}
+                              onFocus={() => prefetchRoute('/services/')}
+                              onPointerDown={() => prefetchRoute('/services/')}
                               onClick={(e) => {
                                 e.preventDefault();
                                 handleRouteClick('/services/', '#services-overview');
@@ -424,22 +475,29 @@ export function SiteHeader({
                           <ul className="grid grid-cols-2 gap-1.5">
                             {NAV_SERVICE_DROPDOWN.map((svc, idx) => {
                               const activeSvc = isSameRoute(currentPath, svc.routePath);
+                              const targetRoute =
+                                svc.routePath ||
+                                (svc.serviceSlug ? `/services/${svc.serviceSlug}/` : '');
                               const isTrailingFullRow =
                                 NAV_SERVICE_DROPDOWN.length % 2 === 1 &&
                                 idx === NAV_SERVICE_DROPDOWN.length - 1;
                               return (
                                 <li
                                   key={svc.label}
-                                  className={
+                                  style={{ '--wpc-mega-index': idx } as CSSProperties}
+                                  className={`wpc-mega-item${
                                     isTrailingFullRow
-                                      ? 'col-span-2 pt-1.5 mt-0.5 border-t border-[#e9eff2]'
-                                      : undefined
-                                  }
+                                      ? ' col-span-2 pt-1.5 mt-0.5 border-t border-[#e9eff2]'
+                                      : ''
+                                  }`}
                                 >
                                   <a
                                     href={svc.routePath || svc.href}
                                     tabIndex={servicesOpen ? 0 : -1}
                                     aria-current={activeSvc ? 'page' : undefined}
+                                    onMouseEnter={() => targetRoute && prefetchRoute(targetRoute)}
+                                    onFocus={() => targetRoute && prefetchRoute(targetRoute)}
+                                    onPointerDown={() => targetRoute && prefetchRoute(targetRoute)}
                                     onClick={(e) => {
                                       e.preventDefault();
                                       handleDropdownItemClick(svc);
@@ -494,11 +552,15 @@ export function SiteHeader({
                       href={item.routePath}
                       aria-current={activeRoute ? 'page' : undefined}
                       data-active={activeRoute ? 'true' : 'false'}
+                      onMouseEnter={() => prefetchRoute(item.routePath!)}
+                      onFocus={() => prefetchRoute(item.routePath!)}
+                      onPointerDown={() => prefetchRoute(item.routePath!)}
                       onClick={(e) => {
                         e.preventDefault();
                         handleRouteClick(item.routePath!);
                       }}
-                      className={`wpc-nav-link text-sm font-medium transition-colors whitespace-nowrap shrink-0 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md ${
+                      style={{ '--wpc-nav-index': idx + 1 } as CSSProperties}
+                      className={`wpc-header-nav-item wpc-nav-link text-sm font-medium transition-colors whitespace-nowrap shrink-0 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md ${
                         activeRoute
                           ? 'text-[#00749c]'
                           : 'text-[#2e2e2e] hover:text-[#00749c]'
@@ -518,7 +580,8 @@ export function SiteHeader({
                       e.preventDefault();
                       handleAnchorClick(item.href);
                     }}
-                    className="wpc-nav-link text-sm font-medium text-[#2e2e2e] hover:text-[#00749c] transition-colors whitespace-nowrap shrink-0 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                    style={{ '--wpc-nav-index': idx + 1 } as CSSProperties}
+                    className="wpc-header-nav-item wpc-nav-link text-sm font-medium text-[#2e2e2e] hover:text-[#00749c] transition-colors whitespace-nowrap shrink-0 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                   >
                     {item.label}
                   </a>
@@ -528,10 +591,16 @@ export function SiteHeader({
 
             {/* Zone 3: Single Primary Action + Mobile Trigger */}
             <div className="flex items-center gap-3 shrink-0">
-              <div className="hidden lg:block">
+              <div
+                style={{ '--wpc-nav-index': primaryNavItems.length + 1 } as CSSProperties}
+                className="wpc-header-nav-item hidden lg:block"
+              >
                 <Button
                   href="/contact/"
                   aria-current={isContactActive ? 'page' : undefined}
+                  onMouseEnter={() => prefetchRoute('/contact/')}
+                  onFocus={() => prefetchRoute('/contact/')}
+                  onPointerDown={() => prefetchRoute('/contact/')}
                   onClick={(e: ReactMouseEvent<HTMLAnchorElement>) => {
                     e.preventDefault();
                     handleContactAction();
@@ -560,6 +629,7 @@ export function SiteHeader({
                   if (mobileOpen) {
                     closeMobileDrawer({ restoreFocus: false });
                   } else {
+                    prefetchServiceShell();
                     onMobileMenuOpenChange?.(true);
                     setMobileServicesOpen(false);
                     setMobileOpen(true);
@@ -567,11 +637,18 @@ export function SiteHeader({
                 }}
                 className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] transition-all duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
               >
-                {mobileOpen ? (
-                  <X className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <Menu className="h-5 w-5" aria-hidden="true" />
-                )}
+                <span aria-hidden="true" className="relative flex h-5 w-5 items-center justify-center">
+                  <Menu
+                    className={`absolute h-5 w-5 transition-all duration-200 ease-out ${
+                      mobileOpen ? 'opacity-0 rotate-90 scale-75' : 'opacity-100 rotate-0 scale-100'
+                    }`}
+                  />
+                  <X
+                    className={`absolute h-5 w-5 transition-all duration-200 ease-out ${
+                      mobileOpen ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75'
+                    }`}
+                  />
+                </span>
               </button>
             </div>
           </div>
@@ -589,6 +666,8 @@ export function SiteHeader({
                 href="/"
                 aria-current={isHomeActive ? 'page' : undefined}
                 data-active={isHomeActive ? 'true' : 'false'}
+                onPointerDown={() => prefetchRoute('/')}
+                onFocus={() => prefetchRoute('/')}
                 onClick={(e) => {
                   e.preventDefault();
                   handleRouteClick('/');
@@ -618,7 +697,11 @@ export function SiteHeader({
                   aria-expanded={mobileServicesOpen}
                   aria-controls="mobile-services-submenu"
                   data-active={isServiceSectionActive ? 'true' : 'false'}
-                  onClick={() => setMobileServicesOpen((prev) => !prev)}
+                  onClick={() => {
+                    prefetchServiceShell();
+                    prefetchRoute('/services/');
+                    setMobileServicesOpen((prev) => !prev);
+                  }}
                   className={`flex w-full min-h-[44px] items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                     isServiceSectionActive
                       ? 'bg-[#f2f7f9] text-[#00749c] border-[#00749c]/25'
@@ -655,6 +738,8 @@ export function SiteHeader({
                         tabIndex={mobileServicesOpen ? 0 : -1}
                         aria-current={isSameRoute(currentPath, '/services/') ? 'page' : undefined}
                         data-active={isSameRoute(currentPath, '/services/') ? 'true' : 'false'}
+                        onPointerDown={() => prefetchRoute('/services/')}
+                        onFocus={() => prefetchRoute('/services/')}
                         onClick={(e) => {
                           e.preventDefault();
                           handleRouteClick('/services/', '#services-overview');
@@ -671,6 +756,9 @@ export function SiteHeader({
 
                       {NAV_SERVICE_DROPDOWN.map((svc) => {
                         const activeSvc = isSameRoute(currentPath, svc.routePath);
+                        const targetRoute =
+                          svc.routePath ||
+                          (svc.serviceSlug ? `/services/${svc.serviceSlug}/` : '');
                         return (
                           <a
                             key={svc.label}
@@ -678,6 +766,8 @@ export function SiteHeader({
                             tabIndex={mobileServicesOpen ? 0 : -1}
                             aria-current={activeSvc ? 'page' : undefined}
                             data-active={activeSvc ? 'true' : 'false'}
+                            onPointerDown={() => targetRoute && prefetchRoute(targetRoute)}
+                            onFocus={() => targetRoute && prefetchRoute(targetRoute)}
                             onClick={(e) => {
                               e.preventDefault();
                               handleDropdownItemClick(svc);
@@ -717,6 +807,8 @@ export function SiteHeader({
                       href={item.routePath || `/${item.href}`}
                       aria-current={activeRoute ? 'page' : undefined}
                       data-active={activeRoute ? 'true' : 'false'}
+                      onPointerDown={() => item.routePath && prefetchRoute(item.routePath)}
+                      onFocus={() => item.routePath && prefetchRoute(item.routePath)}
                       onClick={(e) => {
                         e.preventDefault();
                         if (item.routePath) {
@@ -760,6 +852,8 @@ export function SiteHeader({
               <Button
                 href="/contact/"
                 aria-current={isContactActive ? 'page' : undefined}
+                onPointerDown={() => prefetchRoute('/contact/')}
+                onFocus={() => prefetchRoute('/contact/')}
                 onClick={(e: ReactMouseEvent<HTMLAnchorElement>) => {
                   e.preventDefault();
                   handleContactAction();

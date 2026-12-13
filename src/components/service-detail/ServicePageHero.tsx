@@ -1,6 +1,8 @@
-import { useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowLeft, ArrowRight, Layers } from 'lucide-react';
-import type { DedicatedServicePageConfig } from '../../data/dedicatedServicePagesData';
+import type { DedicatedServicePageConfig } from '../../data/servicePageTypes';
+import { getImageAssetByUrl } from '../../data/imageSeoData';
+import { prefetchRoute } from '../../routeLoader';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
@@ -20,6 +22,11 @@ export function ServicePageHero({
   onJumpToSection,
 }: ServicePageHeroProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const heroAsset = getImageAssetByUrl(page.hero.imageUrl);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [page.hero.imageUrl]);
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
@@ -51,6 +58,8 @@ export function ServicePageHero({
           <span aria-hidden="true">/</span>
           <a
             href="/services/"
+            onMouseEnter={() => prefetchRoute('/services/')}
+            onFocus={() => prefetchRoute('/services/')}
             onClick={(e) => {
               e.preventDefault();
               if (onNavigatePath) {
@@ -92,14 +101,14 @@ export function ServicePageHero({
             </h1>
 
             <p
-              style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
+              style={{ '--wpc-hero-delay': '40ms' } as CSSProperties}
               className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
             >
               {page.hero.description}
             </p>
 
             <div
-              style={{ '--wpc-hero-delay': '130ms' } as CSSProperties}
+              style={{ '--wpc-hero-delay': '75ms' } as CSSProperties}
               className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
             >
               <Button
@@ -135,11 +144,13 @@ export function ServicePageHero({
             </div>
 
             <div
-              style={{ '--wpc-hero-delay': '180ms' } as CSSProperties}
+              style={{ '--wpc-hero-delay': '105ms' } as CSSProperties}
               className="wpc-hero-stagger mt-5"
             >
               <a
                 href="/services/"
+                onMouseEnter={() => prefetchRoute('/services/')}
+                onFocus={() => prefetchRoute('/services/')}
                 onClick={(e) => {
                   e.preventDefault();
                   if (onNavigatePath) {
@@ -160,7 +171,7 @@ export function ServicePageHero({
           </div>
 
           <div
-            style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
+            style={{ '--wpc-hero-delay': '50ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-6"
           >
             <InteractiveTiltFrame
@@ -175,23 +186,23 @@ export function ServicePageHero({
                     <p className="text-xs font-medium text-center">{page.hero.imageAlt}</p>
                   </div>
                 ) : (
-                  <picture>
+                  <picture key={page.hero.imageUrl}>
                     <source
                       type="image/webp"
-                      srcSet={buildWebpSrcSet(page.hero.imageUrl, 1376)}
+                      srcSet={buildWebpSrcSet(page.hero.imageUrl, heroAsset.width)}
                       sizes="(max-width: 1024px) 100vw, 50vw"
                     />
                     <img
                       src={page.hero.imageUrl}
                       alt={page.hero.imageAlt}
-                      width={1376}
-                      height={768}
+                      width={heroAsset.width}
+                      height={heroAsset.height}
                       loading="eager"
                       decoding="async"
                       fetchPriority="high"
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                     />
                   </picture>
                 )}
@@ -208,7 +219,7 @@ export function ServicePageHero({
           {page.hero.standards.map((item, idx) => (
             <div
               key={item.label}
-              style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
+              style={{ '--wpc-hero-delay': `${80 + idx * 30}ms` } as CSSProperties}
               className="wpc-hero-stagger wpc-ledger-row pb-3.5 border-b border-[#e9eff2] transition-colors"
             >
               <dt className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#57626c]">

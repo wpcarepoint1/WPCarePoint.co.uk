@@ -1,5 +1,6 @@
 import { ArrowUp, Mail, MapPin } from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { prefetchRoute } from '../../routeLoader';
 import {
   FadeInUpOnScroll,
   StaggerItem,
@@ -106,6 +107,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/services/"
+                  onMouseEnter={() => prefetchRoute('/services/')}
+                  onFocus={() => prefetchRoute('/services/')}
+                  onPointerDown={() => prefetchRoute('/services/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/services/', '#services-overview');
@@ -118,6 +122,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/services/website-development/"
+                  onMouseEnter={() => prefetchRoute('/services/website-development/')}
+                  onFocus={() => prefetchRoute('/services/website-development/')}
+                  onPointerDown={() => prefetchRoute('/services/website-development/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/services/website-development/', '#website-development');
@@ -130,6 +137,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/wordpress-speed-optimisation/"
+                  onMouseEnter={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                  onFocus={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                  onPointerDown={() => prefetchRoute('/wordpress-speed-optimisation/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/wordpress-speed-optimisation/', '#seo-ai-search');
@@ -142,6 +152,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/services/ecommerce-development/"
+                  onMouseEnter={() => prefetchRoute('/services/ecommerce-development/')}
+                  onFocus={() => prefetchRoute('/services/ecommerce-development/')}
+                  onPointerDown={() => prefetchRoute('/services/ecommerce-development/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/services/ecommerce-development/', '#ecommerce-development');
@@ -154,6 +167,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/services/ai-business-automation/"
+                  onMouseEnter={() => prefetchRoute('/services/ai-business-automation/')}
+                  onFocus={() => prefetchRoute('/services/ai-business-automation/')}
+                  onPointerDown={() => prefetchRoute('/services/ai-business-automation/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/services/ai-business-automation/', '#ai-automation');
@@ -166,6 +182,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/services/website-care-support/"
+                  onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
+                  onFocus={() => prefetchRoute('/services/website-care-support/')}
+                  onPointerDown={() => prefetchRoute('/services/website-care-support/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/services/website-care-support/', '#website-care');
@@ -178,6 +197,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/services/ai-search-optimisation/"
+                  onMouseEnter={() => prefetchRoute('/services/ai-search-optimisation/')}
+                  onFocus={() => prefetchRoute('/services/ai-search-optimisation/')}
+                  onPointerDown={() => prefetchRoute('/services/ai-search-optimisation/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/services/ai-search-optimisation/', '#seo-ai-search');
@@ -199,6 +221,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/about/"
+                  onMouseEnter={() => prefetchRoute('/about/')}
+                  onFocus={() => prefetchRoute('/about/')}
+                  onPointerDown={() => prefetchRoute('/about/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/about/', '#why-wpcarepoint');
@@ -211,6 +236,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/white-label-wordpress-support-uk/"
+                  onMouseEnter={() => prefetchRoute('/white-label-wordpress-support-uk/')}
+                  onFocus={() => prefetchRoute('/white-label-wordpress-support-uk/')}
+                  onPointerDown={() => prefetchRoute('/white-label-wordpress-support-uk/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/white-label-wordpress-support-uk/', '#website-care');
@@ -223,6 +251,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/blog/"
+                  onMouseEnter={() => prefetchRoute('/blog/')}
+                  onFocus={() => prefetchRoute('/blog/')}
+                  onPointerDown={() => prefetchRoute('/blog/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/blog/', '#services-overview');
@@ -316,6 +347,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/book-appointment/"
+                  onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                  onFocus={() => prefetchRoute('/book-appointment/')}
+                  onPointerDown={() => prefetchRoute('/book-appointment/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/book-appointment/', '#contact');
@@ -328,6 +362,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/contact/"
+                  onMouseEnter={() => prefetchRoute('/contact/')}
+                  onFocus={() => prefetchRoute('/contact/')}
+                  onPointerDown={() => prefetchRoute('/contact/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/contact/', '#contact');
@@ -340,6 +377,9 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <li>
                 <a
                   href="/site-map/"
+                  onMouseEnter={() => prefetchRoute('/site-map/')}
+                  onFocus={() => prefetchRoute('/site-map/')}
+                  onPointerDown={() => prefetchRoute('/site-map/')}
                   onClick={(e) => {
                     e.preventDefault();
                     handleRoute('/site-map/', '#services-overview');

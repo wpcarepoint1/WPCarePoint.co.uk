@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check, Layers } from 'lucide-react';
 import type { PortfolioShowcaseItem } from '../../data/homepageData';
+import { getImageAssetByUrl } from '../../data/imageSeoData';
 import { SpotlightCard } from './SpotlightCard';
 import { buildWebpSrcSet } from '../../utils/responsiveImage';
 
@@ -10,6 +11,7 @@ interface PortfolioCardProps {
 
 export function PortfolioCard({ item }: PortfolioCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const asset = getImageAssetByUrl(item.imageUrl);
 
   return (
     <SpotlightCard
@@ -17,7 +19,14 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
       className="group wpc-studio-card h-full rounded-2xl border border-[#dde6eb] bg-white overflow-hidden flex flex-col justify-between hover:border-[#00749c]"
     >
       <div>
-        <div className="aspect-[16/10] bg-[#eef3f6] overflow-hidden border-b border-[#e9eff2]">
+        <a
+          href={item.externalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-hidden="true"
+          tabIndex={-1}
+          className="block aspect-[16/10] bg-[#eef3f6] overflow-hidden border-b border-[#e9eff2] focus-visible:outline-none"
+        >
           {imgFailed ? (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-[#57626c]">
               <Layers className="h-7 w-7 mb-2 text-[#00749c]" aria-hidden="true" />
@@ -27,14 +36,14 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
             <picture>
               <source
                 type="image/webp"
-                srcSet={buildWebpSrcSet(item.imageUrl, 1200)}
+                srcSet={buildWebpSrcSet(item.imageUrl, asset.width)}
                 sizes="(max-width: 1024px) 100vw, 50vw"
               />
               <img
                 src={item.imageUrl}
                 alt={item.imageAlt}
-                width={1200}
-                height={896}
+                width={asset.width}
+                height={asset.height}
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
@@ -43,7 +52,7 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
               />
             </picture>
           )}
-        </div>
+        </a>
 
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">

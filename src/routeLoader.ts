@@ -1,11 +1,10 @@
 import type { ComponentType } from 'react';
-import type { DedicatedServicePageConfig } from './data/dedicatedServicePagesData';
+import type { DedicatedServicePageConfig } from './data/servicePageTypes';
 import {
   isKnownServicePath,
   loadDedicatedServicePage,
   normalizeAppPath,
 } from './data/servicePageLoader';
-import { getBlogPostByPath, isKnownBlogPostPath } from './lib/blogContent';
 import type { ParsedBlogPost } from './lib/markdownParser';
 
 export type ResolvedRouteBundle =
@@ -69,7 +68,9 @@ export type ResolvedRouteBundle =
   | {
       kind: 'blog-index';
       path: '/blog/';
+      posts: ParsedBlogPost[];
       Component: ComponentType<{
+        initialPosts?: ParsedBlogPost[];
         onNavigateHome: (hash?: string) => void;
         onNavigatePath: (path: string) => void;
       }>;
@@ -108,17 +109,128 @@ export type ResolvedRouteBundle =
       }>;
     };
 
+const ROUTE_HERO_IMAGE_MAP: Record<string, string> = {
+  '/services/': '/src/assets/images/hero_wp_studio_1795994143557.jpg',
+  '/about/': '/src/assets/images/ai_automation_desk_1795994146398.jpg',
+  '/book-appointment/': '/src/assets/images/uk_wordpress_booking_desk_1796933284829.jpg',
+  '/white-label-wordpress-support-uk/':
+    '/src/assets/images/white_label_agency_studio_1796933255376.jpg',
+  '/services/website-development/':
+    '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
+  '/wordpress-speed-optimisation/':
+    '/src/assets/images/wp_speed_analytics_1795994146824.jpg',
+  '/services/ecommerce-development/':
+    '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
+  '/services/ai-business-automation/':
+    '/src/assets/images/ai_automation_desk_1795994146398.jpg',
+  '/services/website-care-support/':
+    '/src/assets/images/wp_care_support_desk_1795994146455.jpg',
+  '/services/ai-search-optimisation/':
+    '/src/assets/images/seo_ai_search_graph_1796933257258.jpg',
+  '/services/search-engine-optimisation/':
+    '/src/assets/images/seo_ai_search_graph_1796933257258.jpg',
+  '/services/custom-web-solutions-integrations/':
+    '/src/assets/images/wp_security_staging_lab_1796933257458.jpg',
+  '/services/ai-powered-website-development/':
+    '/src/assets/images/ai_automation_desk_1795994146398.jpg',
+  '/services/branding-brand-identity/':
+    '/src/assets/images/gutenberg_block_system_1796933257519.jpg',
+  '/services/digital-marketing-online-growth/':
+    '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
+};
+
+const resolvedRouteCache = new Map<string, ResolvedRouteBundle>();
+const inFlightRoutePromises = new Map<string, Promise<ResolvedRouteBundle>>();
+const prefetchedRoutes = new Set<string>();
+const prefetchedHeroImages = new Set<string>();
+let serviceShellWarmed = false;
+
 export function cleanRawPathname(pathname: string): string {
-  const cleaned = pathname.trim().toLowerCase();
+  const pathOnly = pathname.split('#')[0].split('?')[0];
+  const cleaned = pathOnly.trim().toLowerCase();
   return cleaned === '' ? '/' : cleaned;
 }
 
-export async function resolveRouteBundle(
-  pathname: string
-): Promise<ResolvedRouteBundle> {
-  const rawPath = cleanRawPathname(pathname);
-  const norm = normalizeAppPath(rawPath);
+export function getCachedRouteBundle(pathname: string): ResolvedRouteBundle | undefined {
+  const norm = normalizeAppPath(cleanRawPathname(pathname));
+  return resolvedRouteCache.get(norm);
+}
 
+function canPrefetchNetworkAssets(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  if (nav.connection?.saveData) {
+    return false;
+  }
+  const eff = nav.connection?.effectiveType;
+  if (eff === '2g' || eff === 'slow-2g') {
+    return false;
+  }
+  return true;
+}
+
+function warmRouteHeroImage(normalizedPath: string): void {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') {
+    return;
+  }
+  const jpgUrl = ROUTE_HERO_IMAGE_MAP[normalizedPath];
+  if (!jpgUrl || !jpgUrl.startsWith('/src/assets/images/') || !jpgUrl.endsWith('.jpg')) {
+    return;
+  }
+  const base = jpgUrl.slice(0, -4);
+  const targetWebpUrl = window.innerWidth < 1024 ? `${base}-800.webp` : `${base}.webp`;
+  if (prefetchedHeroImages.has(targetWebpUrl)) {
+    return;
+  }
+  prefetchedHeroImages.add(targetWebpUrl);
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = targetWebpUrl;
+}
+
+export function prefetchServiceShell(): void {
+  if (!canPrefetchNetworkAssets() || serviceShellWarmed) {
+    return;
+  }
+  serviceShellWarmed = true;
+  void import('./components/service-detail/DedicatedServicePage').catch(() => {
+    serviceShellWarmed = false;
+  });
+  void import('./components/services-hub/ServicesHubView').catch(() => {
+    // Non-blocking warm-up
+  });
+}
+
+export function prefetchRoute(rawPathname: string): void {
+  if (!canPrefetchNetworkAssets()) {
+    return;
+  }
+  const trimmed = rawPathname.trim();
+  if (!trimmed || trimmed.startsWith('#')) {
+    return;
+  }
+  const norm = normalizeAppPath(cleanRawPathname(trimmed));
+  if (norm === '/69admin/') {
+    return;
+  }
+  warmRouteHeroImage(norm);
+  if (resolvedRouteCache.has(norm) || prefetchedRoutes.has(norm)) {
+    return;
+  }
+  prefetchedRoutes.add(norm);
+  void resolveRouteBundle(norm).catch(() => {
+    prefetchedRoutes.delete(norm);
+  });
+}
+
+async function resolveRouteBundleUncached(
+  rawPath: string,
+  norm: string
+): Promise<ResolvedRouteBundle> {
   if (norm === '/') {
     const mod = await import('./components/home/HomePageView');
     return { kind: 'home', path: '/', Component: mod.HomePageView };
@@ -183,24 +295,31 @@ export async function resolveRouteBundle(
   }
 
   if (norm === '/blog/') {
-    const mod = await import('./components/blog/BlogIndexView');
+    const [mod, blogMod] = await Promise.all([
+      import('./components/blog/BlogIndexView'),
+      import('./lib/blogContent'),
+    ]);
     return {
       kind: 'blog-index',
       path: '/blog/',
+      posts: blogMod.getMergedBlogPosts(),
       Component: mod.BlogIndexView,
     };
   }
 
-  if (isKnownBlogPostPath(norm)) {
-    const post = getBlogPostByPath(norm);
-    if (post) {
-      const mod = await import('./components/blog/BlogPostView');
-      return {
-        kind: 'blog-post',
-        path: norm,
-        post,
-        Component: mod.BlogPostView,
-      };
+  if (norm.startsWith('/blog/') && norm !== '/blog/') {
+    const blogMod = await import('./lib/blogContent');
+    if (blogMod.isKnownBlogPostPath(norm)) {
+      const post = blogMod.getBlogPostByPath(norm);
+      if (post) {
+        const mod = await import('./components/blog/BlogPostView');
+        return {
+          kind: 'blog-post',
+          path: norm,
+          post,
+          Component: mod.BlogPostView,
+        };
+      }
     }
   }
 
@@ -225,4 +344,35 @@ export async function resolveRouteBundle(
     path: rawPath,
     Component: notFoundMod.NotFoundPageView,
   };
+}
+
+export async function resolveRouteBundle(
+  pathname: string
+): Promise<ResolvedRouteBundle> {
+  const rawPath = cleanRawPathname(pathname);
+  const norm = normalizeAppPath(rawPath);
+
+  const cached = resolvedRouteCache.get(norm);
+  if (cached) {
+    return cached;
+  }
+
+  const existingPromise = inFlightRoutePromises.get(norm);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const promise = resolveRouteBundleUncached(rawPath, norm)
+    .then((bundle) => {
+      if (bundle.kind !== 'not-found') {
+        resolvedRouteCache.set(norm, bundle);
+      }
+      return bundle;
+    })
+    .finally(() => {
+      inFlightRoutePromises.delete(norm);
+    });
+
+  inFlightRoutePromises.set(norm, promise);
+  return promise;
 }

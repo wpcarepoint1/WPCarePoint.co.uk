@@ -39,6 +39,15 @@ import {
   tokeniseInlineMarkdown,
   type ParsedBlogPost,
 } from './src/lib/markdownParser';
+import {
+  STUDIO_IMAGES,
+  buildImageObjectJsonLd,
+  getAbsoluteImageUrl,
+  getBlogPostImageAsset,
+  getImageAssetByUrl,
+  getServiceSecondaryVisualAsset,
+  type ImageSeoAsset,
+} from './src/data/imageSeoData';
 
 const BLOG_INDEX_META = {
   routePath: '/blog/',
@@ -105,6 +114,65 @@ function serializeSafeJsonLd(payload: unknown): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
+function applyRouteImageMeta(
+  html: string,
+  asset: ImageSeoAsset,
+  customAlt?: string
+): string {
+  const absUrl = escapeHtml(getAbsoluteImageUrl(asset.imageUrl));
+  const altText = escapeHtml(customAlt || asset.alt);
+  return html
+    .replace(
+      /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:image" content="${absUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:image:secure_url" content="${absUrl}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:type"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:image:type" content="image/jpeg" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:image:width" content="${asset.width}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:image:height" content="${asset.height}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:image:alt" content="${altText}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:image" content="${absUrl}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/,
+      `<meta name="twitter:image:alt" content="${altText}" />`
+    );
+}
+
+function stripImageMeta(html: string): string {
+  return html
+    .replace(
+      /<meta\s+property="og:image(?::secure_url|:type|:width|:height|:alt)?"\s+content="[^"]*"\s*\/?>\s*/g,
+      ''
+    )
+    .replace(/<meta\s+name="twitter:image(?::alt)?"\s+content="[^"]*"\s*\/?>\s*/g, '');
+}
+
+function renderPrerenderFigure(
+  asset: ImageSeoAsset,
+  customAlt?: string,
+  customCaption?: string
+): string {
+  return `<figure><img src="${escapeHtml(asset.imageUrl)}" alt="${escapeHtml(customAlt || asset.alt)}" width="${asset.width}" height="${asset.height}" /><figcaption>${escapeHtml(customCaption || asset.caption)}</figcaption></figure>`;
+}
+
 function buildHomePrerenderBody(): string {
   const dedicatedLinksHtml = [
     WEBSITE_DEVELOPMENT_PAGE_DATA,
@@ -136,6 +204,7 @@ function buildHomePrerenderBody(): string {
           <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
           <p>WPCarePoint delivers UK WordPress design, WooCommerce engineering, Core Web Vitals speed optimisation, AI workflow automation, structured website care, and SEO &amp; AI search optimisation—built cleanly so clients own their code and hosting.</p>
           <p>Based in Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}) beside Redhill and close to Gatwick and Crawley, supporting organisations across Surrey, London, and the UK remotely · Email: ${escapeHtml(BRAND_INFO.email)}</p>
+          ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio)}
         </section>
         <section>
           <h2>Core Services</h2>
@@ -143,12 +212,15 @@ function buildHomePrerenderBody(): string {
           ${dedicatedLinksHtml}
           <li><a href="/white-label-wordpress-support-uk/">White-Label WordPress Support UK</a>: Confidential WordPress development, maintenance, WooCommerce support, and branded reporting for UK agencies.</li>
           </ul>
+          ${renderPrerenderFigure(STUDIO_IMAGES.wpArchitecture)}
+          ${renderPrerenderFigure(STUDIO_IMAGES.seoAiSearchGraph)}
         </section>
         <section>
           <h2>Website Care &amp; Technical Support</h2>
           <ul>
           ${carePlansHtml}
           </ul>
+          ${renderPrerenderFigure(STUDIO_IMAGES.wpSecurityLab)}
         </section>
         <section>
           <h2>UK Technical Guides &amp; Blog</h2>
@@ -161,6 +233,7 @@ function buildHomePrerenderBody(): string {
         <section>
           <h2>Official Fiverr Portfolio &amp; Client Reviews</h2>
           <p>Inspect real WordPress and WooCommerce work on <a href="${escapeHtml(FIVERR_PROOF_LINKS.portfolioUrl)}" target="_blank" rel="noopener noreferrer">our official Fiverr portfolio</a> and read client reviews on <a href="${escapeHtml(FIVERR_PROOF_LINKS.profileUrl)}" target="_blank" rel="noopener noreferrer">our Fiverr profile (@hdhiren)</a>.</p>
+          ${renderPrerenderFigure(STUDIO_IMAGES.surreyOfficeExterior)}
         </section>
         <section>
           <h2>Frequently Asked Questions</h2>
@@ -173,6 +246,9 @@ function buildDedicatedServicePrerenderHtml(
   templateHtml: string,
   page: DedicatedServicePageConfig
 ): string {
+  const heroAsset = getImageAssetByUrl(page.hero.imageUrl);
+  const secondaryAsset = getServiceSecondaryVisualAsset(page.routePath);
+
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -181,6 +257,7 @@ function buildDedicatedServicePrerenderHtml(
         name: page.serviceSchemaName,
         url: page.canonicalUrl,
         description: page.metaDescription,
+        image: { '@id': `${page.canonicalUrl}#primaryimage` },
         areaServed: { '@type': 'Country', name: 'United Kingdom' },
         provider: {
           '@type': 'Organization',
@@ -189,6 +266,16 @@ function buildDedicatedServicePrerenderHtml(
           email: 'contact@wpcarepoint.co.uk',
         },
       },
+      buildImageObjectJsonLd(heroAsset, page.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+        customAlt: page.hero.imageAlt || heroAsset.alt,
+        customCaption: page.hero.imageCaption || heroAsset.caption,
+      }),
+      buildImageObjectJsonLd(secondaryAsset, page.canonicalUrl, {
+        idSuffix: 'secondaryimage',
+        representativeOfPage: false,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -259,6 +346,7 @@ function buildDedicatedServicePrerenderHtml(
           <p>${escapeHtml(page.hero.eyebrow)}</p>
           <h1>${escapeHtml(page.hero.headline)}</h1>
           <p>${escapeHtml(page.hero.description)}</p>
+          ${renderPrerenderFigure(heroAsset, page.hero.imageAlt || heroAsset.alt, page.hero.imageCaption || heroAsset.caption)}
           <section>
             <h2>${escapeHtml(page.introSection.title)}</h2>
             ${page.introSection.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
@@ -277,6 +365,7 @@ function buildDedicatedServicePrerenderHtml(
           <section>
             <h2>${escapeHtml(page.processSection.title)}</h2>
             <ol>${page.processSection.steps.map((st) => `<li><strong>${escapeHtml(st.title)}</strong>: ${escapeHtml(st.summary)}</li>`).join('')}</ol>
+            ${renderPrerenderFigure(secondaryAsset)}
           </section>
           ${whyChooseHtml}
           <section>
@@ -286,56 +375,61 @@ function buildDedicatedServicePrerenderHtml(
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.metaTitle)}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(page.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${page.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${page.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${page.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${page.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(page.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(page.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(page.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(page.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace(
-      '</head>',
-      `${buildWebpPreloadTag(page.hero.imageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.metaTitle)}</title>`)
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(page.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${page.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${page.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${page.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${page.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(page.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(page.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(page.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(page.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(page.hero.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset,
+    page.hero.imageAlt || heroAsset.alt
+  );
 }
 
 function buildContactPrerenderHtml(templateHtml: string): string {
+  const heroAsset = getImageAssetByUrl(CONTACT_PAGE_DATA.imageUrl);
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -344,6 +438,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
         name: CONTACT_PAGE_DATA.metaTitle,
         url: CONTACT_PAGE_DATA.canonicalUrl,
         description: CONTACT_PAGE_DATA.metaDescription,
+        primaryImageOfPage: { '@id': `${CONTACT_PAGE_DATA.canonicalUrl}#primaryimage` },
         mainEntity: {
           '@type': 'Organization',
           name: 'WPCarePoint',
@@ -359,6 +454,16 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           },
         },
       },
+      buildImageObjectJsonLd(heroAsset, CONTACT_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+        customAlt: CONTACT_PAGE_DATA.imageAlt || heroAsset.alt,
+        customCaption: CONTACT_PAGE_DATA.imageCaption || heroAsset.caption,
+      }),
+      buildImageObjectJsonLd(STUDIO_IMAGES.surreyOfficeExterior, CONTACT_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'studioexterior',
+        representativeOfPage: false,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -396,10 +501,12 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(CONTACT_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(CONTACT_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(CONTACT_PAGE_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset, CONTACT_PAGE_DATA.imageAlt || heroAsset.alt, CONTACT_PAGE_DATA.imageCaption || heroAsset.caption)}
           <section>
             <h2>Official Contact Details</h2>
             <p>Email: <a href="mailto:contact@wpcarepoint.co.uk">contact@wpcarepoint.co.uk</a> (Email enquiries only)</p>
             <address>${escapeHtml(BRAND_INFO.address)}</address>
+            ${renderPrerenderFigure(STUDIO_IMAGES.surreyOfficeExterior)}
           </section>
           <section>
             <h2>Enquiry Guidance by Service Track</h2>
@@ -412,56 +519,61 @@ function buildContactPrerenderHtml(templateHtml: string): string {
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(CONTACT_PAGE_DATA.metaTitle)}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(CONTACT_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${CONTACT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${CONTACT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${CONTACT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${CONTACT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(CONTACT_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(CONTACT_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(CONTACT_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(CONTACT_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace(
-      '</head>',
-      `${buildWebpPreloadTag(CONTACT_PAGE_DATA.imageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(CONTACT_PAGE_DATA.metaTitle)}</title>`)
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(CONTACT_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${CONTACT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${CONTACT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${CONTACT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${CONTACT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(CONTACT_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(CONTACT_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(CONTACT_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(CONTACT_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(CONTACT_PAGE_DATA.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset,
+    CONTACT_PAGE_DATA.imageAlt || heroAsset.alt
+  );
 }
 
 function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
+  const heroAsset = STUDIO_IMAGES.ukBookingDesk;
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -470,6 +582,7 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
         name: BOOKING_PAGE_DATA.metaTitle,
         url: BOOKING_PAGE_DATA.canonicalUrl,
         description: BOOKING_PAGE_DATA.metaDescription,
+        primaryImageOfPage: { '@id': `${BOOKING_PAGE_DATA.canonicalUrl}#primaryimage` },
         potentialAction: {
           '@type': 'ReserveAction',
           target: {
@@ -482,6 +595,10 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
           },
         },
       },
+      buildImageObjectJsonLd(heroAsset, BOOKING_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -519,6 +636,7 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(BOOKING_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(BOOKING_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(BOOKING_PAGE_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset)}
           <section>
             <h2>Consultation Sessions</h2>
             <ul>${CONSULTATION_TRACKS.map((t) => `<li><strong>${escapeHtml(t.title)} (${t.durationMinutes} mins)</strong>: ${escapeHtml(t.description)}</li>`).join('')}</ul>
@@ -535,52 +653,60 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${BOOKING_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}</title>`)
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${BOOKING_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(BOOKING_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(BOOKING_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(heroAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset
+  );
 }
 
 function buildServicesHubPrerenderHtml(templateHtml: string): string {
+  const heroAsset = getImageAssetByUrl(SERVICES_HUB_DATA.heroImageUrl);
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -590,6 +716,7 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
         url: SERVICES_HUB_DATA.canonicalUrl,
         description: SERVICES_HUB_DATA.metaDescription,
         inLanguage: 'en-GB',
+        primaryImageOfPage: { '@id': `${SERVICES_HUB_DATA.canonicalUrl}#primaryimage` },
         isPartOf: {
           '@type': 'WebSite',
           name: 'WPCarePoint',
@@ -616,6 +743,12 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
           })),
         },
       },
+      buildImageObjectJsonLd(heroAsset, SERVICES_HUB_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+        customAlt: SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt,
+        customCaption: SERVICES_HUB_DATA.heroImageCaption || heroAsset.caption,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -653,6 +786,7 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(SERVICES_HUB_DATA.eyebrow)}</p>
           <h1>${escapeHtml(SERVICES_HUB_DATA.headline)}</h1>
           <p>${escapeHtml(SERVICES_HUB_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset, SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt, SERVICES_HUB_DATA.heroImageCaption || heroAsset.caption)}
           <section>
             <h2>Five Core Service Categories</h2>
             <ul>${SERVICES_HUB_DATA.coreTracksSection.tracks
@@ -687,59 +821,64 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(SERVICES_HUB_DATA.metaTitle)}</title>`
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(SERVICES_HUB_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${SERVICES_HUB_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${SERVICES_HUB_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${SERVICES_HUB_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${SERVICES_HUB_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(SERVICES_HUB_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(SERVICES_HUB_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(SERVICES_HUB_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(SERVICES_HUB_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace(
-      '</head>',
-      `${buildWebpPreloadTag(SERVICES_HUB_DATA.heroImageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(SERVICES_HUB_DATA.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(SERVICES_HUB_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${SERVICES_HUB_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${SERVICES_HUB_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${SERVICES_HUB_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${SERVICES_HUB_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(SERVICES_HUB_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(SERVICES_HUB_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(SERVICES_HUB_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(SERVICES_HUB_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(SERVICES_HUB_DATA.heroImageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset,
+    SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt
+  );
 }
 
 function buildAboutPrerenderHtml(templateHtml: string): string {
+  const heroAsset = getImageAssetByUrl(ABOUT_PAGE_DATA.heroImageUrl);
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -749,6 +888,7 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
         url: ABOUT_PAGE_DATA.canonicalUrl,
         description: ABOUT_PAGE_DATA.metaDescription,
         inLanguage: 'en-GB',
+        primaryImageOfPage: { '@id': `${ABOUT_PAGE_DATA.canonicalUrl}#primaryimage` },
         mainEntity: {
           '@type': 'Organization',
           name: 'WPCarePoint',
@@ -764,6 +904,16 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
           },
         },
       },
+      buildImageObjectJsonLd(heroAsset, ABOUT_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+        customAlt: ABOUT_PAGE_DATA.heroImageAlt || heroAsset.alt,
+        customCaption: ABOUT_PAGE_DATA.heroImageCaption || heroAsset.caption,
+      }),
+      buildImageObjectJsonLd(STUDIO_IMAGES.surreyOfficeExterior, ABOUT_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'studioexterior',
+        representativeOfPage: false,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -790,9 +940,11 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(ABOUT_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(ABOUT_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(ABOUT_PAGE_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset, ABOUT_PAGE_DATA.heroImageAlt || heroAsset.alt, ABOUT_PAGE_DATA.heroImageCaption || heroAsset.caption)}
           <section>
             <h2>${escapeHtml(ABOUT_PAGE_DATA.storySection.title)}</h2>
             ${ABOUT_PAGE_DATA.storySection.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+            ${renderPrerenderFigure(STUDIO_IMAGES.surreyOfficeExterior)}
           </section>
           <section>
             <h2>${escapeHtml(ABOUT_PAGE_DATA.whatWeDoSection.title)}</h2>
@@ -819,60 +971,65 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(ABOUT_PAGE_DATA.metaTitle)}</title>`
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(ABOUT_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${ABOUT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${ABOUT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${ABOUT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${ABOUT_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(ABOUT_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(ABOUT_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(ABOUT_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(ABOUT_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace(
-      '</head>',
-      `${buildWebpPreloadTag(ABOUT_PAGE_DATA.heroImageUrl, '(max-width: 1024px) 100vw, 50vw', 1376)}\n  </head>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(ABOUT_PAGE_DATA.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(ABOUT_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${ABOUT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${ABOUT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${ABOUT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${ABOUT_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(ABOUT_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(ABOUT_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(ABOUT_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(ABOUT_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(ABOUT_PAGE_DATA.heroImageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset,
+    ABOUT_PAGE_DATA.heroImageAlt || heroAsset.alt
+  );
 }
 
 function buildSiteMapPrerenderHtml(templateHtml: string): string {
   const allEntries = SITE_MAP_PAGE_DATA.categories.flatMap((cat) => cat.entries);
+  const heroAsset = STUDIO_IMAGES.surreyOfficeExterior;
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -882,6 +1039,7 @@ function buildSiteMapPrerenderHtml(templateHtml: string): string {
         url: SITE_MAP_PAGE_DATA.canonicalUrl,
         description: SITE_MAP_PAGE_DATA.metaDescription,
         inLanguage: 'en-GB',
+        primaryImageOfPage: { '@id': `${SITE_MAP_PAGE_DATA.canonicalUrl}#primaryimage` },
         isPartOf: {
           '@type': 'WebSite',
           name: 'WPCarePoint',
@@ -898,6 +1056,10 @@ function buildSiteMapPrerenderHtml(templateHtml: string): string {
           })),
         },
       },
+      buildImageObjectJsonLd(heroAsset, SITE_MAP_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -939,59 +1101,69 @@ function buildSiteMapPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(SITE_MAP_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(SITE_MAP_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(SITE_MAP_PAGE_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset)}
           ${categoriesHtml}
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(SITE_MAP_PAGE_DATA.metaTitle)}</title>`
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(SITE_MAP_PAGE_DATA.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${SITE_MAP_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(SITE_MAP_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(heroAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset
+  );
 }
 
 function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
+  const heroAsset = STUDIO_IMAGES.whiteLabelStudio;
+  const secondaryAsset = STUDIO_IMAGES.wpSecurityLab;
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -1001,6 +1173,7 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
         serviceType: 'White-Label WordPress Maintenance & Agency Support',
         url: WHITE_LABEL_PAGE_DATA.canonicalUrl,
         description: WHITE_LABEL_PAGE_DATA.metaDescription,
+        image: { '@id': `${WHITE_LABEL_PAGE_DATA.canonicalUrl}#primaryimage` },
         provider: {
           '@type': 'ProfessionalService',
           name: BRAND_INFO.name,
@@ -1009,6 +1182,14 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
         },
         areaServed: {'@type': 'Country', name: 'United Kingdom'},
       },
+      buildImageObjectJsonLd(heroAsset, WHITE_LABEL_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+      }),
+      buildImageObjectJsonLd(secondaryAsset, WHITE_LABEL_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'reportpreview',
+        representativeOfPage: false,
+      }),
       {
         '@type': 'FAQPage',
         mainEntity: WHITE_LABEL_PAGE_DATA.faqs.map((faq) => ({
@@ -1059,6 +1240,7 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(WHITE_LABEL_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset)}
           <section>
             <h2>What every white-label WordPress partnership includes</h2>
             <ul>${WHITE_LABEL_PAGE_DATA.pillars.map((p) => `<li><strong>${escapeHtml(p.title)}</strong>: ${escapeHtml(p.summary)}</li>`).join('')}</ul>
@@ -1077,6 +1259,7 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
             <ol>${WHITE_LABEL_PAGE_DATA.onboardingWorkflow.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.summary)}</li>`).join('')}</ol>
             <h3>What your agency receives each month</h3>
             <ul>${WHITE_LABEL_PAGE_DATA.monthlyReportSections.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+            ${renderPrerenderFigure(secondaryAsset)}
             <p><a href="/blog/wordpress-maintenance-checklist-uk/">Inspect our full UK WordPress Maintenance Checklist</a></p>
           </section>
           <section>
@@ -1086,58 +1269,66 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}</title>`
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${WHITE_LABEL_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(WHITE_LABEL_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(heroAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset
+  );
 }
 
 function buildBlogIndexPrerenderHtml(
   templateHtml: string,
   posts: ParsedBlogPost[]
 ): string {
+  const heroAsset = STUDIO_IMAGES.wpCareDesk;
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -1147,6 +1338,7 @@ function buildBlogIndexPrerenderHtml(
         url: BLOG_INDEX_META.canonicalUrl,
         description: BLOG_INDEX_META.metaDescription,
         inLanguage: 'en-GB',
+        image: { '@id': `${BLOG_INDEX_META.canonicalUrl}#primaryimage` },
         publisher: {
           '@type': 'ProfessionalService',
           name: 'WPCarePoint',
@@ -1159,8 +1351,15 @@ function buildBlogIndexPrerenderHtml(
           datePublished: post.datePublished,
           dateModified: post.dateModified,
           description: post.description,
+          image: getAbsoluteImageUrl(
+            getBlogPostImageAsset(post.slug, post.category).imageUrl
+          ),
         })),
       },
+      buildImageObjectJsonLd(heroAsset, BLOG_INDEX_META.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -1198,64 +1397,74 @@ function buildBlogIndexPrerenderHtml(
           <h1>${escapeHtml(BLOG_INDEX_META.headline)}</h1>
           <p>${escapeHtml(BLOG_INDEX_META.description)}</p>
           <p><a href="/rss.xml">Subscribe via RSS (/rss.xml)</a></p>
+          ${renderPrerenderFigure(heroAsset)}
         </header>
         <section>
           ${postsHtml}
         </section>
       </main>`;
 
-  return templateHtml
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(BLOG_INDEX_META.metaTitle)}</title>`
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${BLOG_INDEX_META.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${BLOG_INDEX_META.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${BLOG_INDEX_META.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${BLOG_INDEX_META.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(BLOG_INDEX_META.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(BLOG_INDEX_META.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(BLOG_INDEX_META.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${BLOG_INDEX_META.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${BLOG_INDEX_META.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${BLOG_INDEX_META.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${BLOG_INDEX_META.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(BLOG_INDEX_META.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(BLOG_INDEX_META.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(BLOG_INDEX_META.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(heroAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset
+  );
 }
 
 function buildBlogPostPrerenderHtml(
   templateHtml: string,
   post: ParsedBlogPost
 ): string {
+  const postAsset = getBlogPostImageAsset(post.slug, post.category);
+  const postCaption = `${post.title} — ${postAsset.caption}`;
   const jsonLd = serializeSafeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -1268,6 +1477,7 @@ function buildBlogPostPrerenderHtml(
         datePublished: post.datePublished,
         dateModified: post.dateModified,
         articleSection: post.category,
+        image: { '@id': `${post.canonicalUrl}#primaryimage` },
         author: {
           '@type': 'Organization',
           name: post.author,
@@ -1283,6 +1493,12 @@ function buildBlogPostPrerenderHtml(
           '@id': post.canonicalUrl,
         },
       },
+      buildImageObjectJsonLd(postAsset, post.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+        customAlt: postAsset.alt,
+        customCaption: postCaption,
+      }),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -1349,6 +1565,7 @@ function buildBlogPostPrerenderHtml(
           <p>${escapeHtml(post.category)} · ${escapeHtml(post.datePublished)} · ${escapeHtml(post.readingTime)}</p>
           <h1>${escapeHtml(post.title)}</h1>
           <p>${escapeHtml(post.description)}</p>
+          ${renderPrerenderFigure(postAsset, postAsset.alt, postCaption)}
           ${summaryHtml}
           ${blocksHtml}
           ${companionHtml}
@@ -1356,52 +1573,59 @@ function buildBlogPostPrerenderHtml(
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(post.metaTitle)}</title>`
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(post.description)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="canonical" href="${post.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="en-gb" href="${post.canonicalUrl}" />`
-    )
-    .replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
-      `<link rel="alternate" hreflang="x-default" href="${post.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${post.canonicalUrl}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(post.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(post.description)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(post.metaTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(post.description)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(post.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(post.description)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${post.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${post.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${post.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${post.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(post.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(post.description)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(post.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(post.description)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(postAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', postAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    postAsset
+  );
 }
 
 function buildRssXml(posts: ParsedBlogPost[]): string {
@@ -1445,40 +1669,43 @@ function buildNotFoundPrerenderHtml(templateHtml: string): string {
         </article>
       </main>`;
 
-  return templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
-    .replace(
-      /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
-      '<meta name="robots" content="noindex, nofollow" />'
-    )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(description)}" />`
-    )
-    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
-    .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
-    .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(title)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(description)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(title)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(description)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+  return stripImageMeta(
+    templateHtml
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
+      .replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
+        '<meta name="robots" content="noindex, nofollow" />'
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(description)}" />`
+      )
+      .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
+      .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
+      .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(title)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(description)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(title)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(description)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
+      )
+      .replace(/\s*<script[^>]+src="\/wpc-clarity\.js"[^>]*><\/script>\s*/gi, '\n')
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`)
+  );
 }
 
 function buildAdminPrerenderHtml(templateHtml: string): string {
@@ -1493,40 +1720,56 @@ function buildAdminPrerenderHtml(templateHtml: string): string {
         </section>
       </main>`;
 
-  return templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
-    .replace(
-      /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
-      '<meta name="robots" content="noindex, nofollow" />'
+  return stripImageMeta(
+    templateHtml
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
+      .replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
+        '<meta name="robots" content="noindex, nofollow" />'
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(description)}" />`
+      )
+      .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
+      .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
+      .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(title)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(description)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(title)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(description)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
+      )
+      .replace(/\s*<script[^>]+src="\/wpc-clarity\.js"[^>]*><\/script>\s*/gi, '\n')
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`)
+  );
+}
+
+function renderSitemapImages(images: ImageSeoAsset[]): string {
+  return images
+    .map(
+      (img) => `    <image:image>
+      <image:loc>${escapeHtml(getAbsoluteImageUrl(img.imageUrl))}</image:loc>
+      <image:title>${escapeHtml(img.title)}</image:title>
+      <image:caption>${escapeHtml(img.caption)}</image:caption>
+      <image:geo_location>${escapeHtml(img.geoLocation)}</image:geo_location>
+    </image:image>`
     )
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeHtml(description)}" />`
-    )
-    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
-    .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
-    .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeHtml(title)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeHtml(description)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:title" content="${escapeHtml(title)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${escapeHtml(description)}" />`
-    )
-    .replace(
-      /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
-    )
-    .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`);
+    .join('\n');
 }
 
 function buildCanonicalSitemapXml(
@@ -1540,54 +1783,87 @@ function buildCanonicalSitemapXml(
     lastmod: string;
     changefreq: string;
     priority: string;
+    images: ImageSeoAsset[];
   }> = [
     {
       loc: 'https://wpcarepoint.co.uk/',
       lastmod: defaultLastmod,
       changefreq: 'weekly',
       priority: '1.0',
+      images: [
+        STUDIO_IMAGES.heroStudio,
+        STUDIO_IMAGES.wpArchitecture,
+        STUDIO_IMAGES.ecommerceStudio,
+        STUDIO_IMAGES.aiAutomation,
+        STUDIO_IMAGES.wpCareDesk,
+        STUDIO_IMAGES.seoAiSearchGraph,
+        STUDIO_IMAGES.wpSecurityLab,
+        STUDIO_IMAGES.surreyOfficeExterior,
+        STUDIO_IMAGES.whiteLabelStudio,
+        STUDIO_IMAGES.wpSpeedAnalytics,
+      ],
     },
     {
       loc: SERVICES_HUB_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'weekly',
       priority: '0.9',
+      images: [
+        getImageAssetByUrl(SERVICES_HUB_DATA.heroImageUrl),
+        STUDIO_IMAGES.wpArchitecture,
+        STUDIO_IMAGES.ecommerceStudio,
+        STUDIO_IMAGES.aiAutomation,
+        STUDIO_IMAGES.wpCareDesk,
+        STUDIO_IMAGES.seoAiSearchGraph,
+      ],
     },
     {
       loc: ABOUT_PAGE_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority: '0.8',
+      images: [
+        getImageAssetByUrl(ABOUT_PAGE_DATA.heroImageUrl),
+        STUDIO_IMAGES.surreyOfficeExterior,
+      ],
     },
     {
       loc: BOOKING_PAGE_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'weekly',
       priority: '0.8',
+      images: [STUDIO_IMAGES.ukBookingDesk],
     },
     {
       loc: CONTACT_PAGE_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority: '0.8',
+      images: [
+        getImageAssetByUrl(CONTACT_PAGE_DATA.imageUrl),
+        STUDIO_IMAGES.surreyOfficeExterior,
+      ],
     },
     {
       loc: WHITE_LABEL_PAGE_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority: '0.9',
+      images: [STUDIO_IMAGES.whiteLabelStudio, STUDIO_IMAGES.wpSecurityLab],
     },
     {
       loc: BLOG_INDEX_META.canonicalUrl,
       lastmod: latestBlogLastmod,
       changefreq: 'weekly',
       priority: '0.8',
+      images: [STUDIO_IMAGES.wpCareDesk],
     },
     {
       loc: SITE_MAP_PAGE_DATA.canonicalUrl,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority: '0.5',
+      images: [STUDIO_IMAGES.surreyOfficeExterior],
     },
     ...serviceConfigs.map((cfg) => ({
       loc: cfg.canonicalUrl,
@@ -1602,12 +1878,17 @@ function buildCanonicalSitemapXml(
         cfg.routePath === '/services/ai-search-optimisation/'
           ? '0.9'
           : '0.8',
+      images: [
+        getImageAssetByUrl(cfg.hero.imageUrl),
+        getServiceSecondaryVisualAsset(cfg.routePath),
+      ],
     })),
     ...blogPosts.map((post) => ({
       loc: post.canonicalUrl,
       lastmod: post.dateModified,
       changefreq: 'monthly',
       priority: '0.7',
+      images: [getBlogPostImageAsset(post.slug, post.category)],
     })),
   ];
 
@@ -1618,12 +1899,14 @@ function buildCanonicalSitemapXml(
     <lastmod>${escapeHtml(u.lastmod)}</lastmod>
     <changefreq>${u.changefreq}</changefreq>
     <priority>${u.priority}</priority>
+${renderSitemapImages(u.images)}
   </url>`
     )
     .join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${entries}
 </urlset>
 `;
@@ -1707,7 +1990,10 @@ export default defineConfig(({command}) => {
               id.includes('src/components/ui/SpotlightCard') ||
               id.includes('src/components/ui/InteractiveTiltFrame') ||
               id.includes('src/components/ui/AnimatedCopyButton') ||
-              id.includes('src/utils/responsiveImage')
+              id.includes('src/components/ui/ResponsivePicture') ||
+              id.includes('src/data/imageSeoData') ||
+              id.includes('src/utils/responsiveImage') ||
+              id.includes('src/utils/routeSeo')
             ) {
               return 'ui-shared';
             }
@@ -1782,57 +2068,57 @@ export default defineConfig(({command}) => {
           fs.mkdirSync(servicesOutDir, {recursive: true});
           const dedicatedServiceSlugs: Array<{
             slug: string;
-            dataChunk: 'dedicatedServicePagesData' | 'supportingServicePagesData';
+            dataChunk: string;
             config: DedicatedServicePageConfig;
           }> = [
             {
               slug: 'website-development',
-              dataChunk: 'dedicatedServicePagesData',
+              dataChunk: 'website-development',
               config: WEBSITE_DEVELOPMENT_PAGE_DATA,
             },
             {
               slug: 'ecommerce-development',
-              dataChunk: 'dedicatedServicePagesData',
+              dataChunk: 'ecommerce-development',
               config: ECOMMERCE_DEVELOPMENT_PAGE_DATA,
             },
             {
               slug: 'ai-business-automation',
-              dataChunk: 'dedicatedServicePagesData',
+              dataChunk: 'ai-business-automation',
               config: AI_AUTOMATION_PAGE_DATA,
             },
             {
               slug: 'website-care-support',
-              dataChunk: 'dedicatedServicePagesData',
+              dataChunk: 'website-care-support',
               config: WEBSITE_CARE_SUPPORT_PAGE_DATA,
             },
             {
               slug: 'ai-search-optimisation',
-              dataChunk: 'dedicatedServicePagesData',
+              dataChunk: 'ai-search-optimisation',
               config: AI_SEARCH_OPTIMISATION_PAGE_DATA,
             },
             {
               slug: 'search-engine-optimisation',
-              dataChunk: 'supportingServicePagesData',
+              dataChunk: 'search-engine-optimisation',
               config: SEARCH_ENGINE_OPTIMISATION_PAGE_DATA,
             },
             {
               slug: 'custom-web-solutions-integrations',
-              dataChunk: 'supportingServicePagesData',
+              dataChunk: 'custom-web-solutions-integrations',
               config: CUSTOM_WEB_SOLUTIONS_PAGE_DATA,
             },
             {
               slug: 'ai-powered-website-development',
-              dataChunk: 'supportingServicePagesData',
+              dataChunk: 'ai-powered-website-development',
               config: AI_POWERED_WEBSITE_DEV_PAGE_DATA,
             },
             {
               slug: 'branding-brand-identity',
-              dataChunk: 'supportingServicePagesData',
+              dataChunk: 'branding-brand-identity',
               config: BRANDING_IDENTITY_PAGE_DATA,
             },
             {
               slug: 'digital-marketing-online-growth',
-              dataChunk: 'supportingServicePagesData',
+              dataChunk: 'digital-marketing-online-growth',
               config: DIGITAL_MARKETING_GROWTH_PAGE_DATA,
             },
           ];
@@ -1859,7 +2145,7 @@ export default defineConfig(({command}) => {
           const speedDir = path.join(distDir, 'wordpress-speed-optimisation');
           fs.mkdirSync(speedDir, {recursive: true});
           const speedPreloaded = injectModulePreloads(serviceDetailTemplate, [
-            chunkByName.get('dedicatedServicePagesData') || '',
+            chunkByName.get('wordpress-speed-optimisation') || '',
           ]);
           const speedHtml = buildDedicatedServicePrerenderHtml(
             speedPreloaded,

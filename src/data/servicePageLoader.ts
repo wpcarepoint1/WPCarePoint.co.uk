@@ -1,4 +1,4 @@
-import type { DedicatedServicePageConfig } from './dedicatedServicePagesData';
+import type { DedicatedServicePageConfig } from './servicePageTypes';
 
 export function normalizeAppPath(pathname: string): string {
   const cleaned = pathname.trim().toLowerCase();
@@ -13,47 +13,47 @@ export async function loadDedicatedServicePage(
 
   switch (norm) {
     case '/services/website-development/': {
-      const mod = await import('./dedicatedServicePagesData');
+      const mod = await import('./services/website-development');
       return mod.WEBSITE_DEVELOPMENT_PAGE_DATA;
     }
     case '/wordpress-speed-optimisation/': {
-      const mod = await import('./dedicatedServicePagesData');
+      const mod = await import('./services/wordpress-speed-optimisation');
       return mod.WP_SPEED_OPTIMISATION_PAGE_DATA;
     }
     case '/services/ecommerce-development/': {
-      const mod = await import('./dedicatedServicePagesData');
+      const mod = await import('./services/ecommerce-development');
       return mod.ECOMMERCE_DEVELOPMENT_PAGE_DATA;
     }
     case '/services/ai-business-automation/': {
-      const mod = await import('./dedicatedServicePagesData');
+      const mod = await import('./services/ai-business-automation');
       return mod.AI_AUTOMATION_PAGE_DATA;
     }
     case '/services/website-care-support/': {
-      const mod = await import('./dedicatedServicePagesData');
+      const mod = await import('./services/website-care-support');
       return mod.WEBSITE_CARE_SUPPORT_PAGE_DATA;
     }
     case '/services/ai-search-optimisation/': {
-      const mod = await import('./dedicatedServicePagesData');
+      const mod = await import('./services/ai-search-optimisation');
       return mod.AI_SEARCH_OPTIMISATION_PAGE_DATA;
     }
     case '/services/search-engine-optimisation/': {
-      const mod = await import('./supportingServicePagesData');
+      const mod = await import('./services/search-engine-optimisation');
       return mod.SEARCH_ENGINE_OPTIMISATION_PAGE_DATA;
     }
     case '/services/custom-web-solutions-integrations/': {
-      const mod = await import('./supportingServicePagesData');
+      const mod = await import('./services/custom-web-solutions-integrations');
       return mod.CUSTOM_WEB_SOLUTIONS_PAGE_DATA;
     }
     case '/services/ai-powered-website-development/': {
-      const mod = await import('./supportingServicePagesData');
+      const mod = await import('./services/ai-powered-website-development');
       return mod.AI_POWERED_WEBSITE_DEV_PAGE_DATA;
     }
     case '/services/branding-brand-identity/': {
-      const mod = await import('./supportingServicePagesData');
+      const mod = await import('./services/branding-brand-identity');
       return mod.BRANDING_IDENTITY_PAGE_DATA;
     }
     case '/services/digital-marketing-online-growth/': {
-      const mod = await import('./supportingServicePagesData');
+      const mod = await import('./services/digital-marketing-online-growth');
       return mod.DIGITAL_MARKETING_GROWTH_PAGE_DATA;
     }
     default:

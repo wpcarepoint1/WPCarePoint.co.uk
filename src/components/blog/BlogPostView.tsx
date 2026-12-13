@@ -1,17 +1,38 @@
 import { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, Calendar, Clock, User } from 'lucide-react';
 import {
+  buildImageObjectJsonLd,
+  getBlogPostImageAsset,
+} from '../../data/imageSeoData';
+import {
   formatUkDate,
+  isStaticDocumentPath,
   tokeniseInlineMarkdown,
   type ParsedBlogPost,
 } from '../../lib/markdownParser';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { CtaSection } from '../ui/CtaSection';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 
 interface BlogPostViewProps {
   post: ParsedBlogPost;
   onNavigateHome: (hash?: string) => void;
   onNavigatePath: (path: string) => void;
+}
+
+const getScrollBehavior = (): ScrollBehavior =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth';
+
+function scrollToBlogHeading(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.scrollIntoView({ behavior: getScrollBehavior() });
+  if (typeof window !== 'undefined' && window.location.hash !== `#${id}`) {
+    window.history.replaceState({}, '', `${window.location.pathname}#${id}`);
+  }
 }
 
 function InlineText({
@@ -43,12 +64,17 @@ function InlineText({
           );
         }
         if (tok.type === 'link') {
-          const isInternal = tok.href.startsWith('/');
+          const isStaticDoc = isStaticDocumentPath(tok.href);
+          const isHashAnchor = tok.href.startsWith('#');
+          const isMailto = tok.href.startsWith('mailto:');
+          const isInternalSpaRoute =
+            tok.href.startsWith('/') && !tok.href.startsWith('//') && !isStaticDoc;
+
           return (
             <a
               key={idx}
               href={tok.href}
-              {...(isInternal
+              {...(isInternalSpaRoute
                 ? {
                     onClick: (e) => {
                       if (onNavigatePath) {
@@ -57,6 +83,15 @@ function InlineText({
                       }
                     },
                   }
+                : isHashAnchor
+                ? {
+                    onClick: (e) => {
+                      e.preventDefault();
+                      scrollToBlogHeading(tok.href.slice(1));
+                    },
+                  }
+                : isStaticDoc || isMailto
+                ? {}
                 : { target: '_blank', rel: 'noopener noreferrer' })}
               className="font-medium text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors rounded [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
@@ -75,11 +110,14 @@ export function BlogPostView({
   onNavigateHome,
   onNavigatePath,
 }: BlogPostViewProps) {
+  const postAsset = getBlogPostImageAsset(post.slug, post.category);
+
   useEffect(() => {
     applyRouteSeo({
       title: post.metaTitle,
       description: post.description,
       canonicalUrl: post.canonicalUrl,
+      image: postAsset,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -92,6 +130,9 @@ export function BlogPostView({
             datePublished: post.datePublished,
             dateModified: post.dateModified,
             articleSection: post.category,
+            image: {
+              '@id': `${post.canonicalUrl}#primaryimage`,
+            },
             author: {
               '@type': 'Organization',
               name: post.author,
@@ -107,6 +148,9 @@ export function BlogPostView({
               '@id': post.canonicalUrl,
             },
           },
+          buildImageObjectJsonLd(postAsset, post.canonicalUrl, {
+            customCaption: `${post.title} — ${postAsset.caption}`,
+          }),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -133,11 +177,20 @@ export function BlogPostView({
         ],
       },
     });
-  }, [post]);
+  }, [post, postAsset]);
 
   const headings = post.blocks.filter(
     (b): b is { type: 'h2'; id: string; text: string } => b.type === 'h2'
   );
+
+  const companionIsSpa = Boolean(
+    post.companionPostPath &&
+      post.companionPostPath.startsWith('/') &&
+      !isStaticDocumentPath(post.companionPostPath)
+  );
+  const serviceIsSpa =
+    post.relatedServicePath.startsWith('/') &&
+    !isStaticDocumentPath(post.relatedServicePath);
 
   return (
     <>
@@ -204,13 +257,23 @@ export function BlogPostView({
 
       <section className="bg-[#f7f9fa] py-14 lg:py-20 border-b border-[#dde6eb]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-10">
+          <ResponsivePicture
+            asset={postAsset}
+            priority="eager"
+            aspectClass="aspect-[16/9]"
+            sizes="(max-width: 896px) 100vw, 896px"
+            caption={`${post.title} — ${postAsset.caption}`}
+            figureClassName="group rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]"
+            captionClassName="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+          />
+
           {post.summaryAnswer && (
-            <div className="rounded-2xl border border-[#b9ccd6] border-l-4 border-l-[#00749c] bg-white p-6">
+            <div className="rounded-2xl border border-[#00749c]/40 bg-white p-6">
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c] mb-2">
                 Quick Answer
               </p>
               <p className="text-sm sm:text-base text-[#003b4f] leading-relaxed">
-                {post.summaryAnswer}
+                <InlineText text={post.summaryAnswer} onNavigatePath={onNavigatePath} />
               </p>
             </div>
           )}
@@ -228,7 +291,11 @@ export function BlogPostView({
                   <li key={h.id}>
                     <a
                       href={`#${h.id}`}
-                      className="hover:text-[#00749c] underline-offset-4 hover:underline transition-colors"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        scrollToBlogHeading(h.id);
+                      }}
+                      className="hover:text-[#00749c] underline-offset-4 hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
                     >
                       {h.text}
                     </a>
@@ -245,7 +312,7 @@ export function BlogPostView({
                   <h2
                     key={idx}
                     id={block.id}
-                    className="scroll-mt-24 pt-5 first:pt-0 font-display text-2xl font-semibold tracking-tight text-[#003b4f]"
+                    className="scroll-mt-28 pt-5 first:pt-0 font-display text-2xl font-semibold tracking-tight text-[#003b4f]"
                   >
                     {block.text}
                   </h2>
@@ -256,7 +323,7 @@ export function BlogPostView({
                   <h3
                     key={idx}
                     id={block.id}
-                    className="scroll-mt-24 pt-3 font-display text-lg font-semibold text-[#003b4f]"
+                    className="scroll-mt-28 pt-3 font-display text-lg font-semibold text-[#003b4f]"
                   >
                     {block.text}
                   </h3>
@@ -291,7 +358,7 @@ export function BlogPostView({
                 return (
                   <blockquote
                     key={idx}
-                    className="rounded-r-2xl border-l-4 border-[#00749c] bg-[#f7f9fa] px-5 py-4 space-y-2 text-sm sm:text-base text-[#003b4f]"
+                    className="rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] px-5 py-4 space-y-2 text-sm sm:text-base text-[#003b4f]"
                   >
                     {block.lines.map((line, lineIdx) => (
                       <p key={lineIdx} className="leading-relaxed">
@@ -365,9 +432,13 @@ export function BlogPostView({
                 <a
                   href={post.companionPostPath}
                   onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePath(post.companionPostPath!);
+                    if (companionIsSpa) {
+                      e.preventDefault();
+                      onNavigatePath(post.companionPostPath!);
+                    }
                   }}
+                  target={!companionIsSpa && post.companionPostPath.startsWith('http') ? '_blank' : undefined}
+                  rel={!companionIsSpa && post.companionPostPath.startsWith('http') ? 'noopener noreferrer' : undefined}
                   className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors"
                 >
                   <span>{post.companionPostLabel}</span>
@@ -379,9 +450,13 @@ export function BlogPostView({
             <a
               href={post.relatedServicePath}
               onClick={(e) => {
-                e.preventDefault();
-                onNavigatePath(post.relatedServicePath);
+                if (serviceIsSpa) {
+                  e.preventDefault();
+                  onNavigatePath(post.relatedServicePath);
+                }
               }}
+              target={!serviceIsSpa && post.relatedServicePath.startsWith('http') ? '_blank' : undefined}
+              rel={!serviceIsSpa && post.relatedServicePath.startsWith('http') ? 'noopener noreferrer' : undefined}
               className="inline-flex items-center gap-2 min-h-[44px] rounded-full bg-[#00749c] hover:bg-[#00b2d4] text-white hover:text-[#003b4f] px-5 py-2.5 text-sm font-semibold transition-colors"
             >
               <span>{post.relatedServiceLabel}</span>

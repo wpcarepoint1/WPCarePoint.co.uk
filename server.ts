@@ -552,8 +552,8 @@ async function startServer() {
 
   const isProd = process.env.NODE_ENV === 'production';
   const cspHeader = isProd
-    ? "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
-    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
+    ? "default-src 'self'; script-src 'self' https://apis.google.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com wss://*.firebaseio.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
+    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -583,6 +583,28 @@ async function startServer() {
   });
 
   app.use(express.json({ limit: '64kb' }));
+
+  const GSC_VERIFICATION_PATH = '/googlee26c6675c81dcfd5.html';
+  const GSC_VERIFICATION_CONTENT = 'google-site-verification: googlee26c6675c81dcfd5.html';
+  const getEffectiveRequestHost = (req: Request): string => {
+    const forwardedHost = req.headers['x-forwarded-host'];
+    const rawHost = Array.isArray(forwardedHost)
+      ? forwardedHost[0]
+      : forwardedHost || req.headers.host || req.hostname || '';
+    const primaryHost = String(rawHost).split(',')[0]?.trim().toLowerCase() || '';
+    return primaryHost.replace(/:\d+$/, '');
+  };
+
+  app.get(GSC_VERIFICATION_PATH, (req, res) => {
+    if (getEffectiveRequestHost(req) !== 'wpcarepoint.co.uk') {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.status(200).type('html').send(GSC_VERIFICATION_CONTENT);
+  });
 
   app.get('/api/diagnose', async (req, res) => {
     const rawDomain = typeof req.query.domain === 'string' ? req.query.domain : '';
@@ -967,7 +989,8 @@ async function startServer() {
           .replace(
             /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
             '<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Page Not Found (404) | WPCarePoint"}</script>'
-          );
+          )
+          .replace(/\s*<script[^>]+src="\/wpc-clarity\.js"[^>]*><\/script>\s*/gi, '\n');
         res
           .status(404)
           .setHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -1003,6 +1026,44 @@ async function startServer() {
       '.webmanifest': 'application/manifest+json; charset=utf-8',
     };
 
+    interface CachedStaticAsset {
+      mtimeMs: number;
+      contentType: string;
+      raw: Buffer;
+      br?: Buffer;
+      gzip?: Buffer;
+    }
+    const staticAssetCache = new Map<string, CachedStaticAsset>();
+    const MAX_STATIC_CACHE_ENTRIES = 256;
+
+    const getCachedStaticAsset = (
+      fullPath: string,
+      contentType: string
+    ): CachedStaticAsset | null => {
+      if (!fs.existsSync(fullPath)) {
+        return null;
+      }
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) {
+        return null;
+      }
+      const existing = staticAssetCache.get(fullPath);
+      if (existing && existing.mtimeMs === stat.mtimeMs) {
+        return existing;
+      }
+      const entry: CachedStaticAsset = {
+        mtimeMs: stat.mtimeMs,
+        contentType,
+        raw: fs.readFileSync(fullPath),
+      };
+      if (staticAssetCache.size >= MAX_STATIC_CACHE_ENTRIES) {
+        const firstKey = staticAssetCache.keys().next().value;
+        if (firstKey) staticAssetCache.delete(firstKey);
+      }
+      staticAssetCache.set(fullPath, entry);
+      return entry;
+    };
+
     const setAssetCacheHeader = (res: ExpressResponse, urlPath: string) => {
       if (urlPath.startsWith('/assets/')) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -1017,39 +1078,42 @@ async function startServer() {
       }
     };
 
-    const sendCompressed = (
+    const sendCompressedAsset = (
       req: Request,
       res: ExpressResponse,
-      payload: Buffer,
-      contentType: string,
+      entry: CachedStaticAsset,
       statusCode = 200
     ) => {
       res.status(statusCode);
-      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Type', entry.contentType);
       res.setHeader('Vary', 'Accept-Encoding');
 
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
-      if (payload.length >= 1024 && /\bbr\b/i.test(acceptEncoding)) {
-        const compressed = zlib.brotliCompressSync(payload, {
-          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
-        });
+      if (entry.raw.length >= 1024 && /\bbr\b/i.test(acceptEncoding)) {
+        if (!entry.br) {
+          entry.br = zlib.brotliCompressSync(entry.raw, {
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+          });
+        }
         res.setHeader('Content-Encoding', 'br');
-        res.setHeader('Content-Length', compressed.length);
-        res.end(compressed);
+        res.setHeader('Content-Length', entry.br.length);
+        res.end(req.method === 'HEAD' ? undefined : entry.br);
         return;
       }
-      if (payload.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
-        const compressed = zlib.gzipSync(payload, { level: 6 });
+      if (entry.raw.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+        if (!entry.gzip) {
+          entry.gzip = zlib.gzipSync(entry.raw, { level: 6 });
+        }
         res.setHeader('Content-Encoding', 'gzip');
-        res.setHeader('Content-Length', compressed.length);
-        res.end(compressed);
+        res.setHeader('Content-Length', entry.gzip.length);
+        res.end(req.method === 'HEAD' ? undefined : entry.gzip);
         return;
       }
-      res.setHeader('Content-Length', payload.length);
-      res.end(payload);
+      res.setHeader('Content-Length', entry.raw.length);
+      res.end(req.method === 'HEAD' ? undefined : entry.raw);
     };
 
-    // Serve compressible static assets with brotli/gzip + long-term cache headers
+    // Serve compressible static assets with cached brotli/gzip + long-term cache headers
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         next();
@@ -1062,27 +1126,20 @@ async function startServer() {
       }
       const safeRel = path.normalize(req.path).replace(/^(\.\.[/\\])+/, '').replace(/^[/\\]+/, '');
       const fullPath = path.resolve(distPath, safeRel);
-      if (!fullPath.startsWith(distPath + path.sep) || !fs.existsSync(fullPath)) {
+      if (!fullPath.startsWith(distPath + path.sep)) {
         next();
         return;
       }
-      const stat = fs.statSync(fullPath);
-      if (!stat.isFile()) {
+      const entry = getCachedStaticAsset(
+        fullPath,
+        MIME_BY_EXT[ext] || 'application/octet-stream'
+      );
+      if (!entry) {
         next();
         return;
       }
       setAssetCacheHeader(res, req.path);
-      if (req.method === 'HEAD') {
-        res.setHeader('Content-Type', MIME_BY_EXT[ext] || 'application/octet-stream');
-        res.status(200).end();
-        return;
-      }
-      sendCompressed(
-        req,
-        res,
-        fs.readFileSync(fullPath),
-        MIME_BY_EXT[ext] || 'application/octet-stream'
-      );
+      sendCompressedAsset(req, res, entry, 200);
     });
 
     app.use(
@@ -1102,22 +1159,28 @@ async function startServer() {
       if (canonicalRoute === ADMIN_ROUTE_PATH) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         res.setHeader('Cache-Control', 'no-store');
-        const adminFile = path.join(distPath, '69admin', 'index.html');
-        if (!fs.existsSync(adminFile)) {
+        const adminEntry = getCachedStaticAsset(
+          path.join(distPath, '69admin', 'index.html'),
+          'text/html; charset=utf-8'
+        );
+        if (!adminEntry) {
           res.status(404).send('Not found');
           return;
         }
-        sendCompressed(req, res, fs.readFileSync(adminFile), 'text/html; charset=utf-8', 200);
+        sendCompressedAsset(req, res, adminEntry, 200);
         return;
       }
 
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
 
       if (!APPROVED_CANONICAL_PATHS.has(canonicalRoute)) {
-        const notFoundFile = path.join(distPath, '404.html');
+        const notFoundEntry = getCachedStaticAsset(
+          path.join(distPath, '404.html'),
+          'text/html; charset=utf-8'
+        );
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-        if (fs.existsSync(notFoundFile)) {
-          sendCompressed(req, res, fs.readFileSync(notFoundFile), 'text/html; charset=utf-8', 404);
+        if (notFoundEntry) {
+          sendCompressedAsset(req, res, notFoundEntry, 404);
           return;
         }
         res.status(404).send('Not found');
@@ -1129,12 +1192,13 @@ async function startServer() {
           ? path.join(distPath, 'index.html')
           : path.join(distPath, canonicalRoute.replace(/^\/|\/$/g, ''), 'index.html');
 
-      if (!fs.existsSync(targetFile)) {
+      const pageEntry = getCachedStaticAsset(targetFile, 'text/html; charset=utf-8');
+      if (!pageEntry) {
         res.status(404).send('Not found');
         return;
       }
 
-      sendCompressed(req, res, fs.readFileSync(targetFile), 'text/html; charset=utf-8', 200);
+      sendCompressedAsset(req, res, pageEntry, 200);
     });
   }
 

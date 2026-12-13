@@ -1,4 +1,8 @@
 import { BLOG_INDEX_SEO, BLOG_POSTS } from './blogContent';
+import {
+  CORE_PROTECTED_ROUTES,
+  CORE_PROTECTED_ROUTE_SET,
+} from './coreProtectedRoutes';
 import { BOOKING_PAGE_DATA } from '../data/bookingPageData';
 import type { PageSeoDoc } from './adminTypes';
 
@@ -257,11 +261,7 @@ const STATIC_ROUTE_CATALOG: CanonicalRouteSeoEntry[] = [
   },
 ];
 
-export const CORE_PROTECTED_ROUTE_SET = new Set<string>(
-  STATIC_ROUTE_CATALOG.filter((entry) => entry.coreProtected).map(
-    (entry) => entry.routePath
-  )
-);
+export { CORE_PROTECTED_ROUTES, CORE_PROTECTED_ROUTE_SET };
 
 export function getCanonicalRouteCatalog(): CanonicalRouteSeoEntry[] {
   const blogEntries: CanonicalRouteSeoEntry[] = BLOG_POSTS.map((post) => ({

@@ -25,6 +25,7 @@ import {
   type ConsultationTrack,
 } from '../../data/bookingPageData';
 import { BRAND_INFO } from '../../data/homepageData';
+import { STUDIO_IMAGES, buildImageObjectJsonLd } from '../../data/imageSeoData';
 import { useSiteContent } from '../../context/SiteContentContext';
 import type {
   AppointmentDoc,
@@ -53,6 +54,7 @@ import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { FaqAccordion } from '../ui/FaqAccordion';
+import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -172,6 +174,7 @@ export function BookAppointmentPageView({
       title: BOOKING_PAGE_DATA.metaTitle,
       description: BOOKING_PAGE_DATA.metaDescription,
       canonicalUrl: BOOKING_PAGE_DATA.canonicalUrl,
+      image: STUDIO_IMAGES.ukBookingDesk,
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
@@ -180,6 +183,10 @@ export function BookAppointmentPageView({
             name: BOOKING_PAGE_DATA.metaTitle,
             url: BOOKING_PAGE_DATA.canonicalUrl,
             description: BOOKING_PAGE_DATA.metaDescription,
+            inLanguage: 'en-GB',
+            primaryImageOfPage: {
+              '@id': `${BOOKING_PAGE_DATA.canonicalUrl}#primaryimage`,
+            },
             potentialAction: {
               '@type': 'ReserveAction',
               target: {
@@ -192,6 +199,10 @@ export function BookAppointmentPageView({
               },
             },
           },
+          buildImageObjectJsonLd(
+            STUDIO_IMAGES.ukBookingDesk,
+            BOOKING_PAGE_DATA.canonicalUrl
+          ),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -424,8 +435,8 @@ export function BookAppointmentPageView({
             </span>
           </nav>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
-            <div className="lg:col-span-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-6">
               <div
                 style={{ '--wpc-hero-delay': '0ms' } as CSSProperties}
                 className="wpc-hero-stagger inline-flex items-center gap-3"
@@ -439,7 +450,7 @@ export function BookAppointmentPageView({
               <h1
                 className="wpc-hero-h1 font-semibold tracking-[-0.03em] text-[#003b4f] mt-3.5 text-balance"
                 style={{
-                  fontSize: 'clamp(2.1rem, 4vw, 3.4rem)',
+                  fontSize: 'clamp(2.1rem, 4vw, 3.35rem)',
                   lineHeight: 1.07,
                 }}
               >
@@ -452,36 +463,52 @@ export function BookAppointmentPageView({
               >
                 {BOOKING_PAGE_DATA.description}
               </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-4">
+                <a
+                  href="/contact/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath('/contact/');
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#dde6eb] bg-white px-4 py-2.5 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                >
+                  <Mail className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
+                  <span>Prefer written email instead?</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </a>
+
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateHome();
+                  }}
+                  className="group inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                >
+                  <ArrowLeft
+                    className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>Return to homepage</span>
+                </a>
+              </div>
             </div>
 
-            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-end gap-3">
-              <a
-                href="/contact/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigatePath('/contact/');
-                }}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#dde6eb] bg-white px-4 py-2.5 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-              >
-                <Mail className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
-                <span>Prefer written email instead?</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              </a>
-
-              <a
-                href="/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateHome();
-                }}
-                className="group inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#00749c] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
-              >
-                <ArrowLeft
-                  className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
-                  aria-hidden="true"
-                />
-                <span>Return to homepage</span>
-              </a>
+            <div
+              style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
+              className="wpc-hero-visual lg:col-span-6"
+            >
+              <ResponsivePicture
+                asset={STUDIO_IMAGES.ukBookingDesk}
+                priority="eager"
+                aspectClass="aspect-[16/10]"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                figureClassName="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
+                captionClassName="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                withTilt
+                withBeam
+              />
             </div>
           </div>
 
