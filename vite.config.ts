@@ -58,7 +58,7 @@ const BLOG_INDEX_META = {
   eyebrow: 'Technical Guides · WPCarePoint UK',
   headline: 'WordPress, WooCommerce & Performance Guides',
   description:
-    'Honest, engineering-led guides written in British English for UK business owners and partner agencies. Published from Markdown with an RSS feed and zero fluff.',
+    'Concise UK WordPress, WooCommerce, and Core Web Vitals engineering guides in Markdown with an RSS feed.',
 };
 
 function loadBlogPostsFromDisk(): ParsedBlogPost[] {
@@ -202,8 +202,8 @@ function buildHomePrerenderBody(): string {
         <header><a href="/">WPCarePoint</a> · <a href="/services/">Services</a> · <a href="/about/">About</a> · <a href="/blog/">Blog</a> · <a href="/book-appointment/">Book Appointment</a> · <a href="/contact/">Contact</a> · <a href="/site-map/">Site Map</a></header>
         <section>
           <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
-          <p>WPCarePoint delivers UK WordPress design, WooCommerce engineering, Core Web Vitals speed optimisation, AI workflow automation, structured website care, and SEO &amp; AI search optimisation—built cleanly so clients own their code and hosting.</p>
-          <p>Based in Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}) beside Redhill and close to Gatwick and Crawley, supporting organisations across Surrey, London, and the UK remotely · Email: ${escapeHtml(BRAND_INFO.email)}</p>
+          <p>WPCarePoint delivers UK WordPress builds, WooCommerce stores, Core Web Vitals speed, AI workflow automation, staging-first website care, and AI search readiness—with 100% client code and hosting ownership.</p>
+          <p>Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}), near Redhill, Gatwick &amp; Crawley · Serving London &amp; the UK · Email: ${escapeHtml(BRAND_INFO.email)}</p>
           ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio)}
         </section>
         <section>
@@ -1776,7 +1776,7 @@ function buildCanonicalSitemapXml(
   serviceConfigs: DedicatedServicePageConfig[],
   blogPosts: ParsedBlogPost[]
 ): string {
-  const defaultLastmod = '2026-12-10';
+  const defaultLastmod = '2026-12-15';
   const latestBlogLastmod = blogPosts[0]?.dateModified || defaultLastmod;
   const urls: Array<{
     loc: string;

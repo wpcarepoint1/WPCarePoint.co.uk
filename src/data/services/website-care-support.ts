@@ -13,14 +13,14 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: '04 · Website Care & Technical Support',
     headline: 'Proactive website care keeping WordPress updated and protected.',
     description:
-      'Staging-tested updates, encrypted off-site backups, malware cleanup triage, plus one-off WordPress Quick Fixes.',
+      'Staging-tested updates, encrypted off-site backups, malware cleanup, and standalone WordPress Quick Fixes.',
     primaryCtaLabel: 'Book a Care Consultation',
     secondaryCtaLabel: 'View Care Tiers',
     secondaryCtaTargetId: 'care-plan-tiers',
     imageUrl: '/src/assets/images/wp_care_support_desk_1795994146455.jpg',
     imageAlt:
       'Developer workstation showing WordPress staging dashboard, automated cloud backup checks, and clean code maintenance',
-    imageCaption: 'Staging-first updates · Encrypted off-site backups · Direct email support',
+    imageCaption: 'Staging updates · Encrypted off-site backups · UK email support',
     standards: [
       { label: 'Update Workflow', value: 'Tested on Staging First' },
       { label: 'Backup Discipline', value: 'Encrypted Off-Site Copies' },
@@ -42,58 +42,54 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Why Ongoing Website Maintenance Matters',
     title: 'Preventing WordPress decay costs far less than emergency recovery.',
     paragraphs: [
-      'Blind "Update All" clicks on live sites often break forms, styling, or checkouts mid-week.',
-      'We test updates on staging first, maintain independent encrypted off-site backups, monitor uptime, and handle standalone bug or security triage by email.',
+      'Blind live "Update All" clicks regularly break themes, contact forms, or WooCommerce baskets.',
+      'We test updates on staging first, keep independent encrypted off-site backups, monitor uptime, and scope standalone Quick Fixes by email.',
     ],
     asideEyebrow: 'Honest Stewardship Standard',
     asideTitle: 'Clear terms without invented SLA gimmicks',
     asidePoints: [
       {
         title: 'No Arbitrary Response Promises',
-        detail:
-          'Support hours and scope boundaries are confirmed transparently in writing—never invented "24/7" claims.',
+        detail: 'Hours and scope are confirmed in writing—zero fake round-the-clock SLA slogans.',
       },
       {
         title: 'Fair Scope-Led Pricing',
-        detail:
-          'Brochure sites and active WooCommerce shops receive tailored backup and testing schedules.',
+        detail: 'Brochure sites and WooCommerce shops get right-sized backup and QA cycles.',
       },
       {
         title: 'Emergency Help by Availability',
-        detail:
-          'Urgent faults or malware requests are assessed directly via contact@wpcarepoint.co.uk.',
+        detail: 'Urgent faults or malware requests assessed via contact@wpcarepoint.co.uk.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'care-capabilities',
     eyebrow: 'Maintenance, Security & Support Capabilities',
-    title: 'Comprehensive technical care built to protect uptime, data integrity, and peace of mind.',
-    description:
-      'Every core layer—from routine plugin patching and encrypted restore points to bug investigation—is handled systematically.',
+    title: 'Technical care protecting uptime, backups, and daily peace of mind.',
+    description: 'Patching, off-site restore points, hardening, and PHP error debugging handled systematically.',
     items: [
       {
         index: '01.',
         title: 'WordPress Maintenance & Staging Updates',
         subtitle: 'Core · Themes · Vetted Plugins',
         summary:
-          'Managed updates verified in an isolated staging environment before deployment so visual layouts, menus, and forms never break silently in production.',
+          'Updates verified on staging before live release so layouts, forms, and checkouts stay intact.',
         points: [
-          'WordPress core, theme, and plugin update cycles validated on staging',
-          'Functional inspection of key pages, forms, and checkout routes post-update',
-          'PHP version compatibility tracking alongside your UK hosting environment',
+          'Core, theme, and plugin updates validated in staging',
+          'Visual and form regression checks post-update',
+          'PHP compatibility tracked with your UK host',
         ],
       },
       {
         index: '02.',
         title: 'Website Security & Hardening',
-        subtitle: 'Access Hygiene · Firewall · Cleanup Readiness',
+        subtitle: 'Access Hygiene · Firewall · Cleanup',
         summary:
-          'Practical security layers reducing common WordPress attack vectors across login endpoints, file permissions, and vulnerable extensions.',
+          'Practical hardening closing common login, permission, and plugin attack vectors.',
         points: [
-          'Hardened wp-admin access controls, user role audits, and XML-RPC review',
-          'Malware, injected spam file, and integrity scanning hygiene',
-          'Cloudflare edge security alignment and SSL certificate verification',
+          'Hardened wp-admin logins, role audits, and XML-RPC locks',
+          'Malware, spam injection, and file integrity checks',
+          'Cloudflare edge rules and SSL certificate checks',
         ],
       },
       {
@@ -101,23 +97,23 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Encrypted Off-Site Backups & Recovery',
         subtitle: 'Independent Storage · Tested Restores',
         summary:
-          'Your backup should never live solely on the same hosting account as your live site. We maintain independent encrypted restore points for files and databases.',
+          'Encrypted file and database backups stored off-host with verified restore paths.',
         points: [
-          'Scheduled off-site encrypted backups separated from primary host storage',
-          'Higher-frequency database snapshots available for WooCommerce stores',
-          'Documented restoration workflow ready if hosting or code failures occur',
+          'Scheduled off-site backups isolated from primary host',
+          'High-frequency DB snapshots for WooCommerce orders',
+          'Tested restore process if server faults occur',
         ],
       },
       {
         index: '04.',
         title: 'Monitoring, Bug Fixes & Troubleshooting',
-        subtitle: 'Uptime Checks · Error Diagnosis · Emergency Scope',
+        subtitle: 'Uptime Checks · Error Logs · Triage',
         summary:
-          'Ongoing availability checks paired with direct engineering debugging when plugin conflicts, fatal PHP errors, or unexpected site faults occur.',
+          'Continuous uptime alerting paired with code-level PHP, plugin, and caching debugging.',
         points: [
-          'Continuous uptime checks and broken certificate alerting',
-          'Troubleshooting white-screen errors, layout regressions, and form issues',
-          'Priority incident and WordPress emergency support subject to verified capacity',
+          'Uptime monitoring and SSL expiry alerts',
+          'Fixing white-screen errors, layout breaks, and form failures',
+          'Emergency triage subject to verified capacity',
         ],
       },
     ],
@@ -125,67 +121,65 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
   carePlansSection: {
     id: 'care-plan-tiers',
     eyebrow: 'Essential, Advanced & Elite Care Overview',
-    title: 'Three structured stewardship tiers—scoped fairly around your platform.',
-    description:
-      'All ongoing plans are billed cleanly with transparent written scopes. Request tailored pricing for your website rather than paying arbitrary one-size-fits-all rates.',
+    title: 'Three structured stewardship tiers—scoped around your platform.',
+    description: 'Transparent written scopes matched to your site size rather than bloated flat retainers.',
     plans: [
       {
         id: 'essential',
         name: 'Essential Care',
-        audience: 'For brochure websites & small UK businesses',
+        audience: 'For brochure sites & small UK businesses',
         pricingLabel: 'Enquire for Pricing',
         summary:
-          'Core security hygiene, scheduled off-site backups, and tested staging updates to keep business websites dependable.',
+          'Core security hardening, off-site backups, and staging-tested updates.',
         highlights: [
-          'Off-site encrypted backups with structured restore points',
-          'Core, theme, and plugin updates tested before deployment',
-          'Continuous availability checks and security hardening',
-          'Direct email technical support from WPCarePoint',
+          'Encrypted off-site backups and restore points',
+          'Staging-tested core, theme, and plugin updates',
+          'Uptime monitoring and security hardening',
+          'Direct email engineering support',
         ],
       },
       {
         id: 'advanced',
         name: 'Advanced Care',
-        audience: 'For growing service companies & lead-gen sites',
+        audience: 'For growing service & lead-gen websites',
         pricingLabel: 'Enquire for Pricing',
         highlighted: true,
         summary:
-          'Proactive speed oversight, priority incident remediation, and recurring engineering time for continuous site improvements.',
+          'More frequent backups, Core Web Vitals oversight, and monthly engineering time.',
         highlights: [
-          'More frequent encrypted off-site backups and staging checks',
-          'WordPress performance tuning and Core Web Vitals review',
-          'Priority malware investigation and clean site remediation',
-          'Dedicated monthly engineering hours for content or UI updates',
+          'Higher-frequency encrypted off-site backups',
+          'WordPress speed checks and Core Web Vitals care',
+          'Priority malware triage and clean remediation',
+          'Monthly engineering hours for UI or content edits',
         ],
       },
       {
         id: 'elite',
         name: 'Elite Care',
-        audience: 'For WooCommerce stores & business-critical platforms',
+        audience: 'For WooCommerce stores & critical platforms',
         pricingLabel: 'Enquire for Pricing',
         summary:
-          'Comprehensive technical governance, transactional checkout checks, and tailored roadmap support for revenue-critical sites.',
+          'High-frequency DB snapshots, checkout regression QA, and tailored roadmap hours.',
         highlights: [
-          'High-frequency database snapshots for active eCommerce orders',
-          'Checkout, payment gateway, and critical-path regression checks',
-          'Structured monthly engineering allocation for feature delivery',
-          'Bespoke retainer scope agreed around operational requirements',
+          'Frequent database backups for live eCommerce orders',
+          'Basket, Stripe checkout, and critical-path QA checks',
+          'Structured monthly allocation for ongoing builds',
+          'Bespoke retainer terms agreed in writing',
         ],
       },
     ],
     quickFixEyebrow: 'One-Off WordPress Fixes',
     quickFixTitle: 'Need a standalone fix without an ongoing Care Plan?',
     quickFixDescription:
-      'Whether dealing with a critical plugin conflict, broken layout, SSL certificate warning, database connection error, or post-migration fault, you can commission a single scoped WordPress Quick Fix directly by email.',
+      'Commission a single scoped WordPress Quick Fix by email for plugin conflicts, broken layouts, SSL warnings, or database errors—zero ongoing tie-in.',
     quickFixButtonLabel: 'Enquire About a Quick Fix',
     quickFixSubject: 'One-Off WordPress Quick Fix Enquiry',
   },
   technicalSection: {
     id: 'care-safeguards',
     eyebrow: 'Operational & Support Safeguards',
-    title: 'How we protect live business websites during routine maintenance and urgent repairs.',
-    description:
-      'Clarity on staging workflow, emergency assistance boundaries, and handover independence.',
+    title: 'Protecting live business websites during routine care and urgent repairs.',
+    description: 'Staging discipline, triage boundaries, and zero agency lock-in.',
     pillars: [
       {
         id: 'care-staging',
@@ -193,15 +187,15 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Staging-First Update Discipline',
         title: 'Testing plugin and theme updates away from public visitors',
         summary:
-          'Blind updates inside the live WordPress dashboard remain the most common cause of sudden website breakage. Our care workflow enforces isolation first.',
+          'Staging isolation catches broken CSS, forms, or gateways before visitors ever see them.',
         bullets: [
-          'Full backup taken immediately prior to staging update cycles',
-          'Visual inspection of homepage, header navigation, and mobile menus',
-          'Contact page, search, and WooCommerce basket verification on test copy',
-          'Controlled production rollout with quick-rollback readiness',
+          'Off-site backup taken before every update cycle',
+          'Visual check of homepage, header, and mobile menus',
+          'Form, search, and WooCommerce cart checks on staging',
+          'Controlled live rollout with rapid rollback path',
         ],
         calloutLabel: 'Update Safety',
-        calloutText: 'Zero blind "Update All" clicks on live business websites.',
+        calloutText: 'Zero blind "Update All" clicks on live sites.',
       },
       {
         id: 'care-emergency',
@@ -209,32 +203,31 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Emergency & Malware Triage',
         title: 'Structured triage when a site goes down or faces suspected malware',
         summary:
-          'When a fatal PHP fault, redirect hack, or security incident hits, methodical triage matters more than empty marketing slogans. Urgent requests are assessed by email against verified engineering capacity.',
+          'Urgent PHP crashes or redirect hacks are assessed rapidly by email against current capacity.',
         bullets: [
-          'Email contact@wpcarepoint.co.uk with your website URL, error code, and host context',
-          'Immediate forensic snapshot preservation before touching affected files or databases',
-          'Root-cause isolation across error logs, injected scripts, plugins, DNS, or host rules',
-          'Clean remediation and post-incident hardening notes delivered clearly in writing',
+          'Email URL, symptoms, and host details to contact@wpcarepoint.co.uk',
+          'Forensic snapshot preserved before modifying files or DB',
+          'Root-cause check across logs, scripts, plugins, and DNS',
+          'Clean file removal and written hardening summary',
         ],
         calloutLabel: 'Availability Clarity',
-        calloutText:
-          'Emergency & Malware Triage is provided subject to verified engineering availability and written scope confirmation.',
+        calloutText: 'Subject to verified capacity and written scope.',
       },
       {
         id: 'care-monitoring',
         index: '03.',
         eyebrow: 'Monitoring, Backups & Host Coordination',
-        title: 'Independent off-site resilience paired with clear UK hosting visibility',
+        title: 'Independent off-site resilience paired with UK hosting visibility',
         summary:
-          'If your web host has a hardware fault or billing hiccup, an external backup copy protects your business continuity.',
+          'External backups keep your site recoverable even during primary host hardware faults.',
         bullets: [
-          'Automated uptime alerts notifying engineering on extended outages',
-          'Off-site encrypted archive copies retained outside single-host failure zones',
-          'Coordinating calmly with UK hosts (20i, Krystal, SiteGround UK, Cloudflare) if server-side issues arise',
-          'Periodic checks verifying expired domains or DNS mismatches do not slip unnoticed',
+          'Automated outage and SSL expiry alerting',
+          'Off-site encrypted archives outside host storage',
+          'Direct liaison with UK hosts (20i, Krystal, SiteGround UK, Cloudflare)',
+          'Routine DNS and domain expiry health checks',
         ],
         calloutLabel: 'Data Residency',
-        calloutText: 'Backups and restoration procedures are agreed clearly in your onboarding scope.',
+        calloutText: 'Backup schedules confirmed clearly at onboarding.',
       },
       {
         id: 'care-quickfix',
@@ -242,88 +235,78 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'One-Off Fixes & Transparent Exit',
         title: 'No captive contracts—commission standalone repairs or step away cleanly',
         summary:
-          'Good stewardship earns trust through reliability, not restrictive cancellation hurdles. Both one-off fixes and monthly plans respect full ownership.',
+          'Standalone fixes and monthly Care Plans both preserve 100% client code and host access.',
         bullets: [
-          'Standalone WordPress Quick Fixes scoped in writing before repair work begins',
-          'Zero proprietary plugins holding site layouts hostage if you cancel',
-          'Written summary after technical interventions documenting what changed and why',
-          'Direct pathway to combine Care Plans with WordPress Speed or SEO improvements',
+          'Written Quick Fix scope agreed before work starts',
+          'Zero proprietary lock-in plugins tied to retainers',
+          'Plain-English notes documenting every change made',
+          'Easy pairing with WordPress Speed or SEO tracks',
         ],
         calloutLabel: 'Zero Lock-In',
-        calloutText: 'Your hosting, backups, and codebase stay fully accessible to your business.',
+        calloutText: 'Hosting, backups, and code remain fully yours.',
       },
     ],
   },
   processSection: {
     id: 'delivery-process',
     eyebrow: 'Care Onboarding & Maintenance Cycle',
-    title: 'Four methodical steps from technical onboarding audit to steady monthly care.',
-    description:
-      'Whether joining a Care Plan or commissioning a one-off WordPress fix, everything starts with a verified baseline.',
+    title: 'Four methodical steps from onboarding audit to steady monthly care.',
+    description: 'Every plan or Quick Fix begins with a verified baseline and safe backup.',
     steps: [
       {
         step: '01.',
         title: 'Baseline Audit & Access Check',
-        summary:
-          'We verify WordPress, plugin, PHP, SSL, and hosting health while establishing encrypted off-site backups before touching any code.',
-        deliverable: 'Written site health & risk summary',
+        summary: 'Inspect core, plugins, PHP, SSL, and take an encrypted backup before any changes.',
+        deliverable: 'Site health & risk summary',
       },
       {
         step: '02.',
         title: 'Clean Staging & Security Setup',
-        summary:
-          'We establish isolated staging workflow rules, clean stale plugins/users, and verify monitoring and backup restoration paths.',
-        deliverable: 'Active backup & staging pipeline',
+        summary: 'Configure staging workflow, remove stale users/plugins, and test backup restores.',
+        deliverable: 'Staging & backup pipeline',
       },
       {
         step: '03.',
         title: 'Managed Updates & Regression QA',
-        summary:
-          'Scheduled core, theme, and plugin updates run on staging first, checked across mobile/desktop layouts, forms, and checkouts.',
-        deliverable: 'Tested live maintenance updates',
+        summary: 'Test core, theme, and plugin updates on staging across key views, forms, and checkouts.',
+        deliverable: 'Tested live updates',
       },
       {
         step: '04.',
         title: 'Ongoing Support & Troubleshooting',
-        summary:
-          'Direct email technical support handles troubleshooting, minor engineering updates (on eligible scopes), and speed/security hygiene.',
-        deliverable: 'Written update notes & direct support',
+        summary: 'Handle email support, included engineering updates, and ongoing speed/security checks.',
+        deliverable: 'Update logs & direct email support',
       },
     ],
   },
   whyChooseSection: {
     id: 'why-wpcarepoint-care',
     eyebrow: 'Why Trust WPCarePoint With Maintenance',
-    title: 'Direct senior engineering support without bloated support queues.',
-    description:
-      'When something breaks, you communicate directly with engineers who build and debug WordPress code every day.',
+    title: 'Direct senior engineering support without bloated helpdesk queues.',
+    description: 'Communicate directly with the WordPress engineers debugging your codebase.',
     items: [
       {
         index: '01.',
         title: 'No Unverified SLA Marketing Gimmicks',
-        summary:
-          'We confirm honest support coverage, hours, and terms clearly in writing rather than overpromising unrealistic 24/7 response guarantees.',
+        summary: 'Clear written support hours and scope—never fake round-the-clock SLA slogans.',
         standard: 'Transparent Written Terms',
       },
       {
         index: '02.',
         title: 'Real Engineering Debugging',
-        summary:
-          'Rather than merely re-installing plugins, we inspect PHP logs, database autoloads, theme hooks, and edge caching rules cleanly.',
+        summary: 'Inspect PHP logs, wp_options autoloads, hooks, and cache rules instead of guessing.',
         standard: 'Code-Level Troubleshooting',
       },
       {
         index: '03.',
         title: 'Fair Scope-Led Pricing',
-        summary:
-          'Brochure websites, lead-gen hubs, and busy WooCommerce stores receive right-sized stewardship without overpaying for unused extras.',
+        summary: 'Right-sized plans for brochure sites, lead-gen hubs, and active WooCommerce shops.',
         standard: 'Enquire for Accurate Scoping',
       },
       {
         index: '04.',
         title: 'Unified Speed & Security Oversight',
-        summary:
-          'Maintenance pairs cleanly with Core Web Vitals speed engineering and technical SEO protection so your site stays fast as well as safe.',
+        summary: 'Maintenance integrates directly with Core Web Vitals speed and technical SEO.',
         standard: 'Care · Speed · Stability',
       },
     ],
@@ -332,56 +315,55 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'service-faq',
     eyebrow: 'Website Care & Support FAQ',
     title: 'Clear answers about Care Plans, Quick Fixes, backups, and pricing.',
-    description:
-      'Transparent expectations on how WPCarePoint maintains UK WordPress and WooCommerce sites.',
+    description: 'Transparent expectations for UK WordPress and WooCommerce maintenance.',
     faqs: [
       {
         id: 'wc-faq-1',
         question: 'Why do Essential, Advanced, and Elite Care show "Enquire for Pricing"?',
         answer:
-          'Website care requirements vary significantly between a compact 5-page WordPress site, a custom multi-API platform, and an active WooCommerce store needing checkout regression testing and frequent database backups. Scoping in writing ensures transparent pricing without hidden extras.',
+          'Needs differ sharply between a 5-page brochure site and a busy WooCommerce store requiring checkout QA and frequent DB backups. Written scoping keeps pricing fair with zero hidden fees.',
       },
       {
         id: 'wc-faq-2',
         question: 'Do you guarantee 24/7 phone support or a fixed 30-minute SLA?',
         answer:
-          'No. We do not publish unverified 24/7 support claims, call-centre phone lines, or fixed minute-by-minute SLA promises. All technical communication runs by email at contact@wpcarepoint.co.uk with clear written scope agreements tailored to your site tier.',
+          'No. We do not publish unverified round-the-clock phone claims or minute-by-minute SLA gimmicks. Support runs directly via contact@wpcarepoint.co.uk with honest written terms.',
       },
       {
         id: 'wc-faq-3',
         question: 'Can we book a one-off WordPress fix without joining a monthly Care Plan?',
         answer:
-          'Yes. If you have an urgent error, broken plugin update, SSL issue, or layout bug, email your website URL and symptoms to contact@wpcarepoint.co.uk for standalone Quick Fix scoping with zero ongoing tie-in.',
+          'Yes. Email your website URL and symptoms to contact@wpcarepoint.co.uk for a standalone WordPress Quick Fix scoped cleanly in writing with zero ongoing tie-in.',
       },
       {
         id: 'wc-faq-4',
         question: 'Are updates tested on staging before touching our live website?',
         answer:
-          'Yes. Prior to updating production WordPress core, themes, or plugins, we secure an off-site backup and validate updates cleanly so menus, forms, and WooCommerce checkouts remain intact.',
+          'Yes. We capture an encrypted off-site backup and validate WordPress core, theme, and plugin updates on staging so forms and checkouts stay intact.',
       },
       {
         id: 'wc-faq-5',
         question: 'Can you help if our WordPress website has already been compromised or hacked?',
         answer:
-          'Yes, subject to verified engineering assessment and capacity. Email your domain and symptoms to contact@wpcarepoint.co.uk—we preserve forensic snapshots, audit injected files/spam URLs, clean the codebase, harden access, and advise on Google indexing recovery.',
+          'Yes, subject to verified capacity. Email your domain to contact@wpcarepoint.co.uk—we take forensic snapshots, remove injected malware/spam paths, harden logins, and check indexing.',
       },
       {
         id: 'wc-faq-6',
         question: 'What happens if we already host with 20i, Krystal, SiteGround UK, or Cloudflare?',
         answer:
-          'We work comfortably alongside all major UK hosting providers and Cloudflare DNS setups. You keep full account ownership while we manage backups, staging checks, and security hygiene.',
+          'We work seamlessly alongside 20i, Krystal, SiteGround UK, Cloudflare, and all standard UK hosts while you retain 100% account ownership.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Related Care & Engineering Services',
-    title: 'Pair ongoing stewardship with performance and architecture improvements',
+    title: 'Pair ongoing stewardship with performance and partner support',
     items: [
       {
         eyebrow: 'Performance Engineering',
         title: 'WordPress Speed Optimisation',
         description:
-          'Standalone bottleneck audits, WebP media conversion, database cleanup, and Core Web Vitals tuning on staging.',
+          'One-off bottleneck audits, WebP media conversion, database cleanup, and Core Web Vitals tuning.',
         ctaLabel: 'Explore Speed Optimisation',
         targetType: 'route',
         href: '/wordpress-speed-optimisation/',
@@ -390,7 +372,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'UK Agency Partners',
         title: 'White-Label WordPress Support UK',
         description:
-          'Confidential NDA-backed maintenance, staging updates, and branded client reporting built for UK digital agencies.',
+          'Confidential NDA maintenance, staging updates, and unbranded reports for UK agencies.',
         ctaLabel: 'Explore Agency Partnerships',
         targetType: 'route',
         href: '/white-label-wordpress-support-uk/',
@@ -399,7 +381,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Technical Guide',
         title: 'UK WordPress Maintenance Checklist',
         description:
-          'Our engineering checklist covering encrypted off-site backups, staging clones, smoke tests, and security hygiene.',
+          'Step-by-step guide to off-site backups, staging clones, smoke tests, and hardening.',
         ctaLabel: 'Read Maintenance Guide',
         targetType: 'route',
         href: '/blog/wordpress-maintenance-checklist-uk/',
@@ -410,7 +392,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Enquire About Website Care or Quick Fixes',
     headline: 'Keep your WordPress or WooCommerce site updated, backed up, and dependable.',
     description:
-      'Email your website URL, hosting setup, and whether you are looking for Essential/Advanced/Elite Care or a one-off fix to contact@wpcarepoint.co.uk.',
+      'Email your URL, UK host, and chosen Care tier or Quick Fix issue to contact@wpcarepoint.co.uk.',
     mailtoSubject: 'Website Care & Technical Support Enquiry',
     primaryButtonLabel: 'Enquire by Email',
   },

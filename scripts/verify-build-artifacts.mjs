@@ -278,6 +278,18 @@ if (!fs.existsSync(DIST_DIR)) {
   if (fs.existsSync(path.join(DIST_DIR, 'src', 'assets', 'fonts'))) {
     fail('dist/src/assets/fonts should not exist alongside bundled dist/assets/*.woff2 fonts.');
   }
+  if (fs.existsSync(path.join(DIST_DIR, 'assets', 'aistudio'))) {
+    fail('dist/assets/aistudio/ should not exist in production builds (unreferenced prompt attachment bloat).');
+  }
+  const brokenRestListRe = /\/(?:services|carePlans|faqs|portfolio|seoPages)\?pageSize=/;
+  for (const assetFile of distAssetFiles) {
+    if (assetFile.endsWith('.js')) {
+      const jsBody = fs.readFileSync(path.join(distAssetsDir, assetFile), 'utf-8');
+      if (brokenRestListRe.test(jsBody)) {
+        fail(`dist/assets/${assetFile} contains broken Firestore REST GET ?pageSize= collection query instead of POST :runQuery.`);
+      }
+    }
+  }
 
   // Verify sitemap.xml integrity
   const distSitemapPath = path.join(DIST_DIR, 'sitemap.xml');
@@ -403,6 +415,26 @@ if (fs.existsSync(deployWorkflowPath)) {
   }
 }
 
+// Verify dist/.htaccess exists, serves /404.html cleanly without SPA soft-404 catch-all, and gates GSC verification file
+const distHtaccessPath = path.join(DIST_DIR, '.htaccess');
+if (!fs.existsSync(distHtaccessPath)) {
+  fail('dist/.htaccess is missing.');
+} else {
+  const htaccess = fs.readFileSync(distHtaccessPath, 'utf-8');
+  if (!/ErrorDocument\s+404\s+\/404\.html/i.test(htaccess)) {
+    fail('dist/.htaccess is missing "ErrorDocument 404 /404.html".');
+  }
+  if (/RewriteRule\s+\.\s+\/index\.html/i.test(htaccess)) {
+    fail('dist/.htaccess must NOT contain catch-all "RewriteRule . /index.html" soft-404 rewrite.');
+  }
+  if (
+    !/RewriteCond\s+%\{HTTP_HOST\}\s+!\^wpcarepoint\\\.co\\\.uk\$\s+\[NC\]/i.test(htaccess) ||
+    !/RewriteRule\s+\^googlee26c6675c81dcfd5\\\.html\$\s+-\s+\[R=404,L\]/i.test(htaccess)
+  ) {
+    fail('dist/.htaccess must retain strict wpcarepoint.co.uk host gating for googlee26c6675c81dcfd5.html.');
+  }
+}
+
 if (errors.length > 0) {
   console.error('❌ Build artifact verification FAILED:');
   for (const err of errors) {
@@ -412,5 +444,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `✅ Build artifact verification PASSED: ${APPROVED_ROUTES.length} routes, preserved noindex dist/404.html, ${APPROVED_ROUTES.length}-URL sitemap parity, zero staging/internal leaks, and safe deploy workflow.`
+  `✅ Build artifact verification PASSED: ${APPROVED_ROUTES.length} routes, preserved noindex dist/404.html, safe dist/.htaccess, ${APPROVED_ROUTES.length}-URL sitemap parity, zero staging/internal leaks, and safe deploy workflow.`
 );

@@ -13,15 +13,14 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     eyebrow: 'Supporting Service · Search Engine Optimisation (UK)',
     headline: 'Search Engine Optimisation rooted in clean technical foundations.',
     description:
-      'Crawlable URLs, logical headings, fast mobile delivery, and honest page copy built for UK buyers—with zero fake ranking promises.',
+      'Crawlable URLs, semantic headings, fast mobile delivery, and crisp UK copy—zero fake ranking claims.',
     primaryCtaLabel: 'Request SEO Review',
     secondaryCtaLabel: 'Who This Suits',
     secondaryCtaTargetId: 'seo-suitability',
     imageUrl: '/src/assets/images/seo_ai_search_graph_1796933257258.jpg',
     imageAlt:
       'Minimalist studio monitor showing structured Schema.org entity graph and clean UK search crawl architecture',
-    imageCaption:
-      'Technical SEO, SXO & semantic HTML discipline · UK Search Console led',
+    imageCaption: 'Technical SEO, SXO & semantic HTML · Search Console led',
     standards: [
       { label: 'Core Focus', value: 'Technical · On-Page · SXO' },
       { label: 'Markup Discipline', value: 'Validated Schema.org JSON-LD' },
@@ -53,56 +52,48 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     eyebrow: 'Search Engineering Perspective',
     title: 'Replacing superficial plugin scores with solid site structure.',
     paragraphs: [
-      'Green SEO plugin lights mean little when templates output duplicate archives, broken canonicals, or slow mobile payloads.',
-      'We fix crawl paths in code, structure clean British English (en-GB) service pages, and implement Schema.org JSON-LD without fabricated ranking promises.',
+      'Green SEO plugin lights cannot fix duplicate archives, broken canonicals, or slow mobile templates.',
+      'We repair crawl paths in code, structure British English (en-GB) service pages, and deploy validated Schema.org JSON-LD without fabricated ranking promises.',
     ],
     asideEyebrow: 'Realistic Scope Boundaries',
     asideTitle: 'What SEO engineering delivers',
     asidePoints: [
       {
         title: 'Evidence Before Adjustments',
-        detail:
-          'Priorities come from live template structure and Search Console diagnostics.',
+        detail: 'Priorities come from live templates and Search Console data.',
       },
       {
         title: 'Honest Commercial Language',
-        detail:
-          'We eliminate verifiable technical obstacles without promising #1 spots.',
+        detail: 'Remove verifiable crawl blocks without claiming #1 spots.',
       },
       {
         title: 'Connected to AI Search (AIO / GEO)',
-        detail:
-          'Clean SEO structure forms the essential base for modern AI discovery.',
+        detail: 'Clean SEO hygiene builds the base for AI discovery.',
       },
     ],
   },
   suitabilitySection: {
     id: 'seo-suitability',
     eyebrow: 'Who This Service Is Suitable For',
-    title: 'Right-sized Search Engine Optimisation for UK organisations investing in durable foundations.',
-    description:
-      'Understanding whether technical SEO, AI search visibility, or speed engineering solves your immediate bottleneck first.',
+    title: 'Right-sized Search Engine Optimisation for UK organisations.',
+    description: 'Matching technical SEO, AI search readiness, or speed tuning to your primary bottleneck.',
     goodFitTitle: 'Ideal for businesses needing:',
     goodFit: [
       {
-        title: 'Established WordPress & Business Sites Losing Visibility',
-        detail:
-          'Sites experiencing declining impressions, unindexed service pages, duplicate URLs, or messy historical redirects after earlier agency handovers.',
+        title: 'Established Sites Losing Visibility',
+        detail: 'Unindexed service pages, duplicate URLs, or messy redirects after redesigns.',
       },
       {
         title: 'Websites Preparing for a Redesign or Domain Change',
-        detail:
-          'Organisations planning new page URLs that require mapped single-hop 301 redirects and canonical hygiene before going live.',
+        detail: 'Mapped single-hop 301 redirects and canonical hygiene before launch.',
       },
       {
-        title: 'B2B, Trade & Retail Teams Clarifying Service Hierarchy',
-        detail:
-          'Businesses whose core capabilities are buried across thin, overlapping pages or vague brochure copy that fails UK buyer intent.',
+        title: 'B2B, Trade & Retail Teams Clarifying Hierarchy',
+        detail: 'Consolidate thin, competing pages into clear UK buyer intent tracks.',
       },
       {
-        title: 'Teams Seeking Engineering-Level Fixes Over Monthly Fluff',
-        detail:
-          'Owners who want structural HTML, Schema, sitemap, and Core Web Vitals issues fixed directly in code rather than receiving repetitive checklists.',
+        title: 'Engineering Fixes Over Monthly Fluff',
+        detail: 'HTML, Schema.org, sitemap, and Core Web Vitals fixes written directly in code.',
       },
     ],
     considerOtherTitle: 'When a companion service fits better:',
@@ -110,73 +101,68 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
       {
         label: 'SEO & AI Search Optimisation (AIO / GEO)',
         routePath: '/services/ai-search-optimisation/',
-        note: 'Choose this track when your primary goal is entity clarity and generative answer discoverability across ChatGPT, Gemini, and Claude.',
+        note: 'Focus on entity clarity and generative answers for ChatGPT, Gemini, and Claude.',
       },
       {
         label: 'WordPress Speed Optimisation',
         routePath: '/wordpress-speed-optimisation/',
-        note: 'Start here if slow Core Web Vitals (LCP, INP, CLS) or server response latency are clearly hurting user engagement.',
+        note: 'Start here when slow Core Web Vitals (LCP, INP, CLS) or TTFB hurt UX.',
       },
       {
         label: 'Digital Marketing & Online Growth',
         routePath: '/services/digital-marketing-online-growth/',
-        note: 'Explore this track when you want landing architecture, search visibility, and enquiry conversion steps aligned together.',
+        note: 'Align search visibility with conversion-focused landing pages and CTAs.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'seo-capabilities',
     eyebrow: 'Core SEO Capabilities & Deliverables',
-    title: 'Four structured layers strengthening how search engines crawl, understand, and rank pages.',
-    description:
-      'Every deliverable targets clean indexation, unambiguous relevance, and confident user progression toward an enquiry.',
+    title: 'Four structured layers strengthening crawling, relevance, and conversions.',
+    description: 'Clean indexation, unambiguous page scope, and clear enquiry routes.',
     items: [
       {
         index: '01.',
         title: 'Technical SEO & Crawl Governance',
         subtitle: 'Indexation · Canonicals · Sitemaps · Status Codes',
-        summary:
-          'Diagnosing and repairing the underlying server, template, and metadata signals that determine which pages Google indexes cleanly.',
+        summary: 'Repair server, template, and metadata signals governing how Google UK indexes URLs.',
         points: [
-          'Reviewing XML sitemaps, robots.txt directives, and meta-robots indexing rules',
-          'Resolving duplicate parameter URLs, tag archive bloat, and conflicting canonicals',
-          'Checking single-hop 301 redirect chains and clean 410 Gone responses for dead paths',
+          'XML sitemap, robots.txt, and meta-robots hygiene',
+          'Canonical fixes for parameter URLs and tag archive bloat',
+          'Single-hop 301 redirects and HTTP 410 Gone cleanup',
         ],
       },
       {
         index: '02.',
         title: 'On-Page Architecture & Heading Discipline',
         subtitle: 'HTML Semantics · Meta Titles · Topic Grouping',
-        summary:
-          'Structuring individual pages so headings, body explanations, and title metadata match how real UK searchers look for specific services.',
+        summary: 'Align titles, single H1s, H2/H3 outlines, and copy with real UK buyer queries.',
         points: [
-          'Strict single-H1 and clean H2/H3 outline across landing, service, and category templates',
-          'Distinct non-duplicated meta titles and compelling descriptive summaries',
-          'Consolidating overlapping or competing service URLs causing internal cannibalisation',
+          'Single H1 and logical H2/H3 outline on every template',
+          'Unique titles and meta descriptions within pixel limits',
+          'Merge overlapping pages to stop keyword cannibalisation',
         ],
       },
       {
         index: '03.',
         title: 'Content & Search Experience Optimisation (SXO)',
         subtitle: 'Search Intent · Readability · Enquiry Flow',
-        summary:
-          'Aligning written explanations, scannable checklists, FAQs, and internal navigation so clicks convert cleanly into informed enquiries.',
+        summary: 'Pair concise copy, clear FAQs, and internal links so organic clicks turn into leads.',
         points: [
-          'Structuring UK buyer questions cleanly without repetitive keyword stuffing',
-          'Tightening internal link pathways between Services Hub, core tracks, and Contact',
-          'Removing mobile UX friction and confusing navigation traps on key entry pages',
+          'Direct en-GB answers without repetitive keyword stuffing',
+          'Clear hub-to-service and contact internal linking',
+          'Remove mobile layout friction on key entry pages',
         ],
       },
       {
         index: '04.',
         title: 'Schema.org JSON-LD & AI Visibility Alignment',
         subtitle: 'Structured Entities · Visible Parity · AIO Ready',
-        summary:
-          'Implementing validated JSON-LD markup reflecting genuine business identity, services, breadcrumbs, and visible page facts.',
+        summary: 'Deploy validated JSON-LD matching rendered UK business facts and FAQs 1:1.',
         points: [
-          'Organisation, Service, BreadcrumbList, and visible FAQPage Schema graphs',
-          '1:1 factual parity between structured data properties and rendered UK business details',
-          'Clean handover readiness into our SEO & AI Search Optimisation track',
+          'Organisation, Service, BreadcrumbList, and FAQPage graphs',
+          'Strict 1:1 parity with visible page content',
+          'Zero deceptive review markup violating Google spam rules',
         ],
       },
     ],
@@ -184,46 +170,37 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
   problemsSection: {
     id: 'seo-problems',
     eyebrow: 'Common SEO Problems We Address',
-    title: 'Diagnosing why well-built websites still underperform in organic search.',
-    description:
-      'Practical problem-to-solution breakdown showing how structural technical faults restrict organic visibility—and how we resolve them safely.',
+    title: 'Fixing structural faults that hold organic visibility back.',
+    description: 'Concrete technical defects and how we resolve them cleanly.',
     layout: 'comparison-rows',
     items: [
       {
         index: '01.',
         problem: 'Index Bloat & Duplicate Archive URLs',
-        impact:
-          'WordPress author archives, media attachment pages, and query parameters dilute crawl focus away from commercial service pages.',
-        solution:
-          'Tighten canonical URLs, prune thin archives from XML sitemaps, and apply accurate noindex directives cleanly.',
-        boundaryNote: 'Verified safely in Search Console',
+        impact: 'Author archives, attachment pages, and parameters waste Googlebot crawl budget.',
+        solution: 'Enforce canonicals, prune thin sitemaps, and apply accurate noindex tags.',
+        boundaryNote: 'Verified in Search Console',
       },
       {
         index: '02.',
         problem: 'Broken Redirects & Unmapped Site Rebuilds',
-        impact:
-          'Changing URL structures without matching 301 maps leaves established UK backlinks hitting 404 errors or lazy homepage catch-alls.',
-        solution:
-          'Map legacy URLs carefully to closest relevant replacements via direct single-hop 301 rules—or return clean 410 Gone statuses for genuine obsolete spam.',
-        boundaryNote: 'Preserves domain equity safely',
+        impact: 'Unmapped URL changes drop established UK backlinks onto 404 errors.',
+        solution: 'Map single-hop 301s to closest targets and serve 410 Gone for obsolete spam.',
+        boundaryNote: 'Protects domain equity',
       },
       {
         index: '03.',
         problem: 'Service Overlap & Unclear Page Intent',
-        impact:
-          'Multiple thin pages chasing similar terms confuse Google UK on which URL should rank, lowering click clarity for prospects.',
-        solution:
-          'Establish distinct commercial scope per page with clear internal cross-links guiding buyers naturally.',
-        boundaryNote: 'Aligned to actual capabilities',
+        impact: 'Competing thin pages confuse Google UK and lower buyer click confidence.',
+        solution: 'Assign one clear commercial scope per URL with structured cross-links.',
+        boundaryNote: 'Aligned to capabilities',
       },
       {
         index: '04.',
         problem: 'Slow Mobile Rendering & Layout Instability',
-        impact:
-          'Heavy page-builder CSS and uncropped photography degrade Core Web Vitals, pushing visitors back to search results within seconds.',
-        solution:
-          'Trim render-blocking assets and coordinate responsive media delivery alongside SXO layout fixes.',
-        boundaryNote: 'Pairs with Speed Optimisation',
+        impact: 'Heavy builder CSS and uncropped images degrade Core Web Vitals and bounce users.',
+        solution: 'Trim render-blocking assets and pair responsive images with SXO fixes.',
+        boundaryNote: 'Pairs with Speed service',
       },
     ],
   },
@@ -231,38 +208,35 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     id: 'seo-technical',
     eyebrow: 'How Technical SEO Integrates With Engineering',
     title: 'Built directly into themes, templates, and deployment pipelines.',
-    description:
-      'Rather than bolting patches on top of broken code, technical SEO sits alongside theme engineering, hosting headers, and content hierarchy.',
+    description: 'Code-level execution across semantic HTML, speed headers, and UK entity signals.',
     pillars: [
       {
         id: 'crawl-render-clarity',
         index: '01.',
         eyebrow: 'Crawlability & Clean Code',
         title: 'Fast HTML delivery that crawlers parse effortlessly',
-        summary:
-          'Search engines and modern crawlers favour clean semantic HTML over bloated client-only wrappers or deeply nested builder DOM trees.',
+        summary: 'Static or server-rendered semantic HTML beats bloated client-only DOM wrappers.',
         bullets: [
-          'Accessible navigation, semantic landmarks, and proper link elements instead of click-handler divs',
-          'Static or server-rendered HTML parity ensuring primary copy and Schema load immediately',
-          'Consistent hreflang ("en-gb") and canonical host normalisation (HTTPS / non-www or www consistency)',
+          'Semantic landmarks and native anchor links everywhere',
+          'Full copy and JSON-LD shipped in initial static HTML',
+          'Consistent en-GB hreflang and HTTPS/host canonicals',
         ],
         calloutLabel: 'Structural Hygiene',
-        calloutText: 'Crawlers see crisp heading levels and complete copy in the initial HTML payload.',
+        calloutText: 'Full content visible in the initial HTML payload.',
       },
       {
         id: 'uk-local-entity',
         index: '02.',
         eyebrow: 'UK Geographic & Service Signals',
         title: 'Clear UK positioning without spammy doorway pages',
-        summary:
-          'We avoid churning out thin cloned city pages. Instead, we reinforce genuine British address, terminology, and commercial context cleanly.',
+        summary: 'Reinforce real British address and service coverage instead of cloned town spam.',
         bullets: [
-          'Accurate UK location metadata (Nutfield, Surrey · serving England, Scotland, Wales & Northern Ireland)',
-          'Consistent spelling and currency conventions (en-GB, GBP £, UK GDPR)',
-          'Genuine service descriptions structured around how British buyers assess partners',
+          'Verified base in Nutfield, Surrey serving all UK nations',
+          'Consistent en-GB spelling, GBP (£), and UK GDPR context',
+          'Clear descriptions built for how British buyers evaluate teams',
         ],
         calloutLabel: 'Quality Over Volume',
-        calloutText: 'Durable authority beats thin automated location-swap pages.',
+        calloutText: 'Authentic UK entities beat automated city-swap pages.',
       },
     ],
   },
@@ -270,35 +244,30 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     id: 'delivery-process',
     eyebrow: 'Our SEO Working Approach',
     title: 'Four methodical steps prioritised around practical impact.',
-    description:
-      'Every SEO engagement starts with honest diagnostics, runs safely through staging verification, and leaves clean documentation for your team.',
+    description: 'Honest diagnostics first, staging verification second, clean documentation on handover.',
     steps: [
       {
         step: '01.',
         title: 'Technical & Content Audit',
-        summary:
-          'We review Search Console data, URL indexation, page speed behaviour, template markup, and service page intent across your domain.',
-        deliverable: 'Prioritised technical audit brief',
+        summary: 'Inspect Search Console indexing, speed metrics, template markup, and page intent.',
+        deliverable: 'Prioritised audit brief',
       },
       {
         step: '02.',
         title: 'Structure & URL Planning',
-        summary:
-          'We agree target page structure, metadata rewrites, Schema graph updates, and redirect rules in writing before editing live templates.',
+        summary: 'Confirm URL hierarchy, metadata rewrites, Schema graphs, and 301 maps in writing.',
         deliverable: 'Agreed URL & metadata plan',
       },
       {
         step: '03.',
         title: 'Staging Implementation',
-        summary:
-          'On-page copy refinements, semantic HTML fixes, structured data, and speed adjustments are implemented and verified safely on staging.',
-        deliverable: 'Staging QA & markup validation',
+        summary: 'Apply semantic HTML, copy edits, JSON-LD, and speed fixes safely on staging.',
+        deliverable: 'Staging QA & markup checks',
       },
       {
         step: '04.',
         title: 'Live Rollout & Index Check',
-        summary:
-          'Live sitemaps, canonical headers, and response codes are checked immediately on deployment alongside practical handover notes.',
+        summary: 'Verify live XML sitemaps, canonicals, and HTTP status codes at release.',
         deliverable: 'Live verification summary',
       },
     ],
@@ -307,35 +276,30 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     id: 'why-wpcarepoint-seo',
     eyebrow: 'Why Work With WPCarePoint',
     title: 'Real engineering implementation paired with transparent search ethics.',
-    description:
-      'You get direct access to technical people who understand code, speed, WordPress internals, and modern search behaviour together.',
+    description: 'Direct access to engineers fluent in WordPress internals, speed, and search.',
     items: [
       {
         index: '01.',
         title: 'Fixes Implemented, Not Just Listed',
-        summary:
-          'Instead of leaving you with an intimidating 60-page audit spreadsheet, we actually write the clean template, Schema, and redirect fixes.',
+        summary: 'We write the clean templates, Schema.org, and redirects—not just a 60-page PDF.',
         standard: 'End-to-End Execution',
       },
       {
         index: '02.',
         title: 'Transparent Reporting Without Hype',
-        summary:
-          'Clear discussion of crawl hygiene, indexing coverage, and conversion clarity without fabricated guarantees or vanity charts.',
+        summary: 'Clear focus on crawl health, index coverage, and conversion clarity without vanity metrics.',
         standard: 'Honest UK Practice',
       },
       {
         index: '03.',
         title: 'Built-In Speed & Accessibility Care',
-        summary:
-          'SEO edits always respect Core Web Vitals speed and WCAG 2.2 AA readability—never bloating pages with heavy tracking bloat.',
+        summary: 'Every SEO update respects Core Web Vitals and WCAG 2.2 AA readability.',
         standard: 'Performance Safe',
       },
       {
         index: '04.',
         title: 'Seamless AI Search Integration',
-        summary:
-          'Your SEO foundations feed naturally into structured entity clarity for ChatGPT, Gemini, and modern search synthesis tools.',
+        summary: 'Clean SEO foundations feed directly into entity clarity for ChatGPT and Gemini.',
         standard: 'SEO + AIO / GEO Ready',
       },
     ],
@@ -344,50 +308,49 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     id: 'service-faq',
     eyebrow: 'Search Engine Optimisation FAQ',
     title: 'Straightforward questions about our UK SEO approach.',
-    description:
-      'Honest expectations on timelines, guarantees, WordPress SEO plugins, and how this connects to AI Search.',
+    description: 'Honest expectations on guarantees, SEO plugins, AI search, and audits.',
     faqs: [
       {
         id: 'seo-svc-faq-1',
         question: 'Can you guarantee first-page Google rankings or exact organic traffic targets?',
         answer:
-          'No. Google rankings depend on external algorithm updates, competitor activity, backlink history, and market demand that no agency controls. We guarantee thorough technical execution, clean crawl hygiene, accurate structured data, and clear service pages aligned with genuine UK search intent.',
+          'No. Google algorithms and market competition sit outside any agency’s control. We guarantee clean technical execution, crawl hygiene, Schema.org accuracy, and buyer-focused UK pages.',
       },
       {
         id: 'seo-svc-faq-2',
         question: 'How does this Search Engine Optimisation page differ from SEO & AI Search Optimisation?',
         answer:
-          'Search Engine Optimisation focuses comprehensively on traditional technical SEO, crawl governance, on-page heading and content structure, and SXO enquiry clarity. SEO & AI Search Optimisation goes deeper on consolidated entity structure, AIO, and Generative Engine Optimisation (GEO) for AI assistants. Both tracks reinforce each other cleanly.',
+          'This page covers technical crawlability, on-page structure, and SXO conversion clarity. Our AI Search track deepens entity markup, AIO, and GEO for generative search tools.',
       },
       {
         id: 'seo-svc-faq-3',
         question: 'Do we need a separate plugin like Yoast or Rank Math, or is that enough on its own?',
         answer:
-          'WordPress SEO plugins help editors edit titles, descriptions, and sitemaps easily, which can be very useful. However, plugins alone cannot repair slow themes, thin page copy, broken heading hierarchies, duplicate URL generation, or poor server response times. We fix both the underlying code and plugin configuration cleanly.',
+          'Yoast or Rank Math help manage titles and sitemaps, but plugins alone cannot fix slow themes, duplicate URLs, broken headings, or thin copy. We address both code and settings.',
       },
       {
         id: 'seo-svc-faq-4',
         question: 'Do you offer one-off technical SEO audits and cleanups without monthly contracts?',
         answer:
-          'Yes. Many clients commission a standalone technical SEO audit and remediation project—especially around migrations, redesigns, or recovering from historical errors—and then decide independently whether ongoing support makes sense.',
+          'Yes. Many UK clients commission a standalone technical audit and migration cleanup first, with zero mandatory monthly tie-in.',
       },
       {
         id: 'seo-svc-faq-5',
         question: 'How do we request an SEO assessment for our existing website?',
         answer:
-          'Email your domain URL, core commercial services, and any known Search Console or migration concerns to contact@wpcarepoint.co.uk. We review your public pages and respond directly in writing.',
+          'Email your website URL, core services, and Search Console concerns to contact@wpcarepoint.co.uk for direct written feedback.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Related Services & Next Steps',
-    title: 'Connect search visibility with AI discovery, speed, and growth alignment',
+    title: 'Connect search visibility with AI discovery, speed, and growth',
     items: [
       {
         eyebrow: 'AI Visibility Track',
         title: 'SEO & AI Search Optimisation',
         description:
-          'Consolidated AIO & GEO optimisation ensuring ChatGPT, Gemini, and modern search engines interpret your UK services accurately.',
+          'AIO & GEO entity optimisation helping ChatGPT, Gemini, and Claude interpret your brand accurately.',
         ctaLabel: 'Explore AI Search Readiness',
         targetType: 'route',
         href: '/services/ai-search-optimisation/',
@@ -396,7 +359,7 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
         eyebrow: 'Core Web Vitals',
         title: 'WordPress Speed Optimisation',
         description:
-          'Diagnose and resolve slow TTFB, render-blocking scripts, and image weight supporting Google page-experience signals.',
+          'Fix slow TTFB, script bloat, and uncropped images supporting Google page experience.',
         ctaLabel: 'Explore Speed Optimisation',
         targetType: 'route',
         href: '/wordpress-speed-optimisation/',
@@ -405,7 +368,7 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
         eyebrow: 'Broader Growth',
         title: 'Digital Marketing & Online Growth',
         description:
-          'Align organic search visibility with conversion-focused landing pages and clear user enquiry pathways.',
+          'Align organic search visibility with conversion-focused UK landing pages.',
         ctaLabel: 'Explore Online Growth',
         targetType: 'route',
         href: '/services/digital-marketing-online-growth/',
@@ -416,7 +379,7 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     eyebrow: 'Request a Practical SEO Review',
     headline: 'Identify and resolve the structural bottlenecks holding back search clarity.',
     description:
-      'Send your domain URL, core commercial services, and any migration or indexing concerns to contact@wpcarepoint.co.uk. We respond directly in writing with honest observations.',
+      'Email your URL, services, and indexing or migration notes to contact@wpcarepoint.co.uk for honest review.',
     mailtoSubject: 'Search Engine Optimisation (SEO) Enquiry',
     primaryButtonLabel: 'Send SEO Enquiry',
   },

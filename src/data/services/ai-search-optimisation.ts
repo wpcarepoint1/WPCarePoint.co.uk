@@ -13,15 +13,14 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: '05 · SEO & AI Search Optimisation',
     headline: 'Search clarity built for Google UK crawlers and AI assistants.',
     description:
-      'Technical SEO, validated Schema.org data, Search Experience (SXO), and AIO / GEO clarity—with zero fabricated ranking guarantees.',
+      'Technical SEO, Schema.org JSON-LD, Search Experience (SXO), and AIO/GEO clarity—with zero fake guarantees.',
     primaryCtaLabel: 'Request Search Audit Scope',
     secondaryCtaLabel: 'SEO, AIO, GEO & SXO Explained',
     secondaryCtaTargetId: 'service-intro',
     imageUrl: '/src/assets/images/seo_ai_search_graph_1796933257258.jpg',
     imageAlt:
       'Minimalist studio monitor showing structured Schema.org entity graph and clean UK search crawl architecture',
-    imageCaption:
-      'Clean Schema.org JSON-LD entity hierarchy, crawl clarity, and AI search optimisation (AIO & GEO)',
+    imageCaption: 'Schema.org JSON-LD entities · Google UK & AI search readiness',
     standards: [
       { label: 'Core Foundations', value: 'Technical SEO & Crawlability' },
       { label: 'Modern Discovery', value: 'AIO · GEO · Schema.org' },
@@ -42,46 +41,42 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Introduction to Modern Search Visibility',
     title: 'Clear architecture helps both classic search engines and AI systems read your business.',
     paragraphs: [
-      'Search crawlers and AI tools (ChatGPT, Gemini, Perplexity, Claude) rely on accessible HTML, verified Schema entities, clean internal linking, and unambiguous canonicals.',
-      'We focus strictly on what engineering controls: crawl hygiene, Schema.org JSON-LD, concise British English copy, fast Core Web Vitals, and single-hop 301 governance.',
+      'Google UK and AI assistants (ChatGPT, Gemini, Perplexity, Claude) rely on accessible HTML, verified Schema.org entities, and clean canonical URLs.',
+      'We engineer crawl hygiene, JSON-LD entity graphs, concise British English (en-GB) answers, fast Core Web Vitals, and single-hop 301 governance.',
     ],
     asideEyebrow: 'Terminology Explained Plainly',
     asideTitle: 'How Technical SEO, SXO, AIO, and GEO work together',
     asidePoints: [
       {
         title: 'Technical & On-Page SEO',
-        detail:
-          'Clean crawling, rendering, canonicals, and indexation without 404 loops or duplicate tags.',
+        detail: 'Clean crawling, rendering, canonicals, and indexation without 404 loops.',
       },
       {
         title: 'SXO (Search Experience)',
-        detail:
-          'Matching page clarity, speed, and enquiry flows to real searcher intent.',
+        detail: 'Fast, scannable pages matching real UK buyer intent.',
       },
       {
         title: 'AIO & GEO (AI Search)',
-        detail:
-          'Unambiguous brand, service, and FAQ entities formatted clearly via Schema.org.',
+        detail: 'Unambiguous brand, service, and FAQ entities formatted via Schema.org.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'search-disciplines',
     eyebrow: 'Core SEO & Structured Data Foundations',
-    title: 'Four technical search disciplines establishing clean authority across Google UK.',
-    description:
-      'Strong AI visibility is impossible on top of broken indexing or thin duplicate templates—we secure core search foundations first.',
+    title: 'Four technical search disciplines supporting authority across Google UK.',
+    description: 'Solid indexing, semantic structure, and Schema markup before AI layers.',
     items: [
       {
         index: '01.',
         title: 'Technical SEO & Crawl Governance',
         subtitle: 'Architecture · Canonicals · 301 & 410 Hygiene',
         summary:
-          'Diagnosing and fixing crawl waste, redirect chains, broken canonical tags, conflicting hreflang signals, and leftover spam URLs hurting site trust.',
+          'Fix crawl waste, redirect chains, broken canonicals, and legacy spam URLs hurting trust.',
         points: [
-          'Single-hop 301 redirect rules protecting historical equity during rebuilds',
-          'Clean XML sitemaps containing solely canonical, indexable HTTP 200 URLs',
-          'Proper HTTP 410 removal strategy for permanently retired or compromised URLs',
+          'Single-hop 301 redirects preserving historical equity',
+          'Clean XML sitemaps limited to indexable HTTP 200 URLs',
+          'HTTP 410 Gone handling for permanently retired spam paths',
         ],
       },
       {
@@ -89,11 +84,11 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'On-Page SEO & Content Structure',
         subtitle: 'Semantic HTML · Heading Hierarchy · UK Copy',
         summary:
-          'Structuring page titles, meta descriptions, single H1 anchors, logical H2/H3 sections, and descriptive internal anchor text without awkward keyword stuffing.',
+          'Structure metadata, single H1s, H2/H3 outlines, and concise UK copy without keyword stuffing.',
         points: [
-          'Clear topic alignment per page preventing service URLs competing against each other',
-          'Readable British English (en-GB) service prose answering real buyer questions',
-          'Clean internal linking connecting overview hubs to dedicated service pages',
+          'Distinct commercial scope eliminating service cannibalisation',
+          'Natural British English (en-GB) answering buyer questions',
+          'Clean internal links between hubs and service tracks',
         ],
       },
       {
@@ -101,11 +96,11 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Website Indexing & Crawlability',
         subtitle: 'Rendering · Robots · Search Console Evidence',
         summary:
-          'Ensuring critical commercial copy is present in initial server/prerendered HTML rather than locked inside client-side scripts crawlers delay or miss.',
+          'Ensure key copy ships in initial static/prerendered HTML rather than delayed client scripts.',
         points: [
-          'Inspection of Search Console indexing anomalies, soft-404s, and canonical drift',
-          'Verification of robots.txt directives and meta-robots tag accuracy',
-          'Clean pagination and archive rules preventing low-value tag bloat',
+          'Search Console soft-404 and canonical drift inspection',
+          'Verified robots.txt and meta-robots indexing rules',
+          'Clean pagination and archive pruning',
         ],
       },
       {
@@ -113,11 +108,11 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Structured Data & Schema.org',
         subtitle: 'JSON-LD Graphs · Strict Visible Parity',
         summary:
-          'Implementing validated JSON-LD graphs (Organization, LocalBusiness / ProfessionalService, Service, BreadcrumbList, FAQPage) matching visible page content 1:1.',
+          'Deploy validated JSON-LD (ProfessionalService, Service, BreadcrumbList, FAQPage) matching visible text 1:1.',
         points: [
-          'Accurate UK business location, contact channel, and service-area entities',
-          'FAQPage JSON-LD synced directly to genuine, non-promotional visible FAQs',
-          'Zero spammy or misleading fake review/rating markup violating Google policies',
+          'Accurate UK address, contact channel, and service-area graph',
+          'FAQPage JSON-LD synced directly to visible non-promotional Q&As',
+          'Zero spammy or fake rating markup violating Google policy',
         ],
       },
     ],
@@ -125,9 +120,8 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   technicalSection: {
     id: 'aio-geo-pillars',
     eyebrow: 'SXO, AIO, GEO, Content Intent & Core Web Vitals',
-    title: 'Bridging human reading quality, structured AI comprehension, and fast mobile delivery.',
-    description:
-      'Every technical and editorial refinement supports discoverability without compromising credibility or page speed.',
+    title: 'Bridging human reading quality, AI comprehension, and mobile speed.',
+    description: 'Every refinement raises discoverability without sacrificing speed or honesty.',
     pillars: [
       {
         id: 'sxo-intent',
@@ -135,15 +129,15 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Search Experience Optimisation (SXO) & Intent',
         title: 'Turning search impressions into clear, confident enquiries',
         summary:
-          'Ranking means very little if a visitor lands on a vague wall of filler copy or hits slow mobile friction. SXO aligns page structure directly with buyer intent.',
+          'SXO pairs fast mobile loading with clear above-the-fold scope so visitors never bounce on filler walls.',
         bullets: [
-          'Immediate above-the-fold clarity confirming service scope and UK location focus',
-          'Scannable subsections, bullet specifications, and transparent process steps',
-          'Distraction-free navigation and credible email enquiry pathways',
-          'Tailoring copy depth to search intent—technical answers over repetitive filler',
+          'Immediate clarity on service scope and UK coverage',
+          'Scannable subsections, bullet specs, and clear process steps',
+          'Distraction-free navigation and email enquiry paths',
+          'Concise technical answers over repetitive filler prose',
         ],
         calloutLabel: 'Human First',
-        calloutText: 'Pages written for actual UK decision-makers perform better over the long run.',
+        calloutText: 'Pages built for UK decision-makers convert better long term.',
       },
       {
         id: 'aio-structure',
@@ -151,15 +145,15 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'AI Optimisation (AIO)',
         title: 'Helping AI crawlers extract unambiguous facts about your business',
         summary:
-          'Modern AI search tools parse entities, capabilities, geographic coverage, and explicit boundaries. Ambiguous marketing fluff leads models to skip or misrepresent services.',
+          'Clear entities, boundaries, and semantic HTML prevent AI models from skipping or misstating services.',
         bullets: [
-          'Concise plain-language factual statements mapping services, regions, and constraints',
-          'Clean HTML semantics (article, section, dl/dt/dd, nav) aiding automated extraction',
-          'Consistent naming of company details (WPCarePoint, Nutfield RH1 4HW, contact@wpcarepoint.co.uk)',
-          'Reviewing AI crawler access and clean non-spam site architecture',
+          'Concise factual statements on services, regions, and constraints',
+          'Semantic HTML landmarks (article, section, dl, nav)',
+          'Consistent NAP data (WPCarePoint, Nutfield RH1 4HW, contact@wpcarepoint.co.uk)',
+          'Clean llms.txt and non-spam crawler architecture',
         ],
         calloutLabel: 'Factual Precision',
-        calloutText: 'Clear documentation ensures assistants summarise your verified capabilities accurately.',
+        calloutText: 'Clear entities help AI assistants summarise services accurately.',
       },
       {
         id: 'geo-readiness',
@@ -167,105 +161,94 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Generative Engine Optimisation (GEO)',
         title: 'Structuring authoritative answers for generative search summaries',
         summary:
-          'GEO focuses on making complex service explanations self-contained, balanced, and trustworthy so synthesis engines find coherent substance rather than vague slogans.',
+          'Self-contained Q&As, direct comparisons, and UK specifics give synthesis engines verified substance.',
         bullets: [
-          'Dedicated Q&A sections addressing nuance, edge cases, and honest trade-offs',
-          'Clear comparisons (e.g. WordPress vs React/Next.js or WooCommerce vs bespoke builds)',
-          'Consistent cross-page entity reinforcement between homepage and dedicated services',
-          'Zero fabricated statistics—only grounded facts and defensible engineering reasoning',
+          'Answer-first FAQs covering nuance, scope limits, and edge cases',
+          'Clear stack comparisons (WordPress vs React, WooCommerce vs bespoke)',
+          'Consistent entity reinforcement across homepage and services',
+          'Zero invented statistics—only verifiable engineering reasoning',
         ],
         calloutLabel: 'Realistic Standard',
-        calloutText:
-          'We never promise guaranteed AI citations or featured placements—we build authentic technical eligibility.',
+        calloutText: 'We build technical eligibility—never guaranteed AI citations.',
       },
       {
         id: 'cwv-performance',
         index: '04.',
         eyebrow: 'Performance & Core Web Vitals',
-        title: 'Supporting search crawl efficiency and user experience through speed',
+        title: 'Supporting search crawl efficiency and UX through speed',
         summary:
-          'Google uses Core Web Vitals (LCP, INP, CLS) as real page-experience signals, while bloated pages slow down crawl budgets on larger websites.',
+          'Core Web Vitals (LCP, INP, CLS) aid Google page-experience signals and efficient crawling.',
         bullets: [
-          'Evaluating Largest Contentful Paint, layout stability, and mobile responsiveness',
-          'Eliminating render-blocking theme assets and oversized uncompressed imagery',
-          'Clean server caching and CDN headers reducing Time to First Byte across UK nodes',
-          'Direct integration with dedicated WordPress Speed Optimisation where needed',
+          'Tuning LCP, layout stability (CLS), and INP responsiveness',
+          'Removing render-blocking CSS/JS and oversized images',
+          'Clean UK caching and CDN headers lowering TTFB',
+          'Direct alignment with WordPress Speed Optimisation',
         ],
         calloutLabel: 'Connected Engineering',
-        calloutText: 'Technical SEO and WordPress Speed improvements reinforce one another cleanly.',
+        calloutText: 'Technical SEO and WordPress Speed reinforce one another.',
       },
     ],
   },
   processSection: {
     id: 'delivery-process',
     eyebrow: 'SEO & AI Search Improvement Process',
-    title: 'Four methodical stages rooted in Search Console evidence rather than automated PDF scores.',
-    description:
-      'Every change is prioritised around technical impact, indexing safety, and realistic commercial value.',
+    title: 'Four methodical stages rooted in Search Console evidence.',
+    description: 'Prioritised by technical impact, indexing safety, and commercial clarity.',
     steps: [
       {
         step: '01.',
         title: 'Technical, Indexing & Content Audit',
-        summary:
-          'We inspect crawl behaviour, existing Search Console coverage, canonical consistency, Schema.org markup, page speed, and service overlap.',
-        deliverable: 'Written technical SEO & AIO/GEO audit',
+        summary: 'Review crawl logs, Search Console coverage, canonicals, Schema.org, speed, and overlap.',
+        deliverable: 'Technical SEO & AIO/GEO audit',
       },
       {
         step: '02.',
         title: 'URL Mapping & Structure Refinement',
-        summary:
-          'Target page architecture, heading hierarchy, internal link pathways, and single-hop 301/410 migration plans are documented safely before edits.',
-        deliverable: 'Prioritised implementation roadmap',
+        summary: 'Document target URLs, heading outlines, internal links, and single-hop 301/410 plans.',
+        deliverable: 'Prioritised URL roadmap',
       },
       {
         step: '03.',
         title: 'On-Page, Schema & Speed Implementation',
-        summary:
-          'Clean metadata, structured JSON-LD graphs, British English copy refinements, and Core Web Vitals improvements are tested cleanly on staging.',
-        deliverable: 'Staging verification & schema checks',
+        summary: 'Deploy metadata, JSON-LD graphs, concise UK copy, and Core Web Vitals fixes on staging.',
+        deliverable: 'Staging QA & schema checks',
       },
       {
         step: '04.',
         title: 'Controlled Release & Indexing Review',
-        summary:
-          'Live XML sitemaps, canonical headers, and post-launch crawl behaviour are checked cleanly to confirm clean search engine discovery.',
-        deliverable: 'Verified live release & baseline notes',
+        summary: 'Verify live XML sitemaps, canonical headers, and post-launch crawl behaviour.',
+        deliverable: 'Verified live release notes',
       },
     ],
   },
   whyChooseSection: {
     id: 'why-wpcarepoint-seo',
     eyebrow: 'Why Choose WPCarePoint for Search',
-    title: 'Engineers fixing real structural problems rather than sending automated audit PDFs.',
-    description:
-      'Because we understand themes, servers, routing, and Schema code directly, fixes actually get implemented cleanly.',
+    title: 'Engineers fixing real code problems rather than sending audit PDFs.',
+    description: 'Direct template, server, routing, and Schema.org fixes built cleanly in code.',
     items: [
       {
         index: '01.',
         title: 'Honesty Over Empty Ranking Promises',
-        summary:
-          'We explain openly why no trustworthy consultancy guarantees #1 Google spots, traffic surges, or guaranteed AI assistant citations.',
+        summary: 'No trustworthy agency guarantees #1 Google spots, traffic surges, or AI citations.',
         standard: 'Transparent Ethics',
       },
       {
         index: '02.',
         title: 'Built Directly Into Code & Markup',
-        summary:
-          'Instead of dropping a heavy plugin with generic settings, we engineer clean semantic HTML, JSON-LD, and edge redirects properly.',
+        summary: 'Clean semantic HTML, JSON-LD graphs, and server redirects instead of plugin bloat.',
         standard: 'Developer-Grade SEO',
       },
       {
         index: '03.',
         title: 'Migration & Recovery Experience',
-        summary:
-          'Careful .co.uk redirect governance and spam-URL cleanup protect hard-earned domain authority during site rebuilds or post-incident recoveries.',
+        summary: '.co.uk 301 redirect governance and spam-URL 410 cleanup protect domain authority.',
         standard: '301 / 410 Governance',
       },
       {
         index: '04.',
         title: 'Unified Speed, Content & SXO',
-        summary:
-          'Technical crawlability, Core Web Vitals performance, and human conversion clarity work together seamlessly under one team.',
+        summary: 'Crawlability, Core Web Vitals, and buyer clarity aligned under one engineering team.',
         standard: 'SEO · SXO · AIO · GEO',
       },
     ],
@@ -274,56 +257,55 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'service-faq',
     eyebrow: 'SEO & AI Search FAQ',
     title: 'Plain-English answers on SEO, AIO, GEO, SXO, and realistic outcomes.',
-    description:
-      'Clear expectations before commissioning search optimisation work.',
+    description: 'Clear expectations before commissioning search optimisation work.',
     faqs: [
       {
         id: 'seo-faq-1',
         question: 'Can you guarantee top Google rankings, AI citations, or exact traffic growth?',
         answer:
-          'No. Google algorithms, SERP layouts, and AI model outputs (ChatGPT, Gemini, Claude) are outside any agency’s control, and market competition shifts continuously. Anyone promising guaranteed rankings or guaranteed AI citations is misleading you. We commit to sound technical architecture, verified Schema markup, clean crawlability, and clear content aligned with user intent.',
+          'No. Google algorithms and AI models (ChatGPT, Gemini, Claude) sit outside any agency’s control. We guarantee clean technical SEO, verified Schema.org, crawlability, and intent-aligned copy.',
       },
       {
         id: 'seo-faq-2',
         question: 'What is the difference between Technical SEO, AIO, GEO, and SXO?',
         answer:
-          'Technical SEO ensures search engines can crawl, render, and index pages cleanly without errors. SXO (Search Experience Optimisation) improves how helpful and intuitive the page feels once a user clicks through. AIO (AI Optimisation) and GEO (Generative Engine Optimisation) extend strong SEO foundations by making entity facts, service boundaries, Schema.org data, and balanced Q&As straightforward for AI systems to parse accurately.',
+          'Technical SEO secures crawling and indexing. SXO improves post-click speed and UX. AIO and GEO structure clear entities, Schema.org data, and concise Q&As so AI engines parse your brand accurately.',
       },
       {
         id: 'seo-faq-3',
         question: 'Why did WPCarePoint combine GEO and AIO onto one service page?',
         answer:
-          'In practice, optimising factual service structure, entity Schema, and clear Q&A content serves both AI search discovery (AIO) and generative answer synthesis (GEO) together. Keeping one unified AI Search Optimisation page alongside broader Technical SEO eliminates duplicate keyword cannibalisation and keeps navigation concise.',
+          'Structured entities, Schema.org JSON-LD, and concise Q&As power both AI search discovery (AIO) and generative answer synthesis (GEO), avoiding keyword cannibalisation across duplicate pages.',
       },
       {
         id: 'seo-faq-4',
         question: 'Can you clean up old hacked URLs or protect rankings during a WordPress rebuild?',
         answer:
-          'Yes. We map historical Search Console and backlink URLs carefully, implementing single-hop 301 redirects solely where genuine relevant pages exist and returning clean HTTP 410 Gone statuses for confirmed legacy spam paths rather than blindly redirecting everything to the homepage.',
+          'Yes. We audit Search Console URLs, apply single-hop 301 redirects solely to relevant matching pages, and return HTTP 410 Gone for confirmed legacy spam paths.',
       },
       {
         id: 'seo-faq-5',
         question: 'How does WordPress speed affect SEO and AI search visibility?',
         answer:
-          'Fast, clean pages support Core Web Vitals page-experience signals, lower mobile bounce rates (strengthening SXO), and make HTML crawling more efficient for both search spiders and AI fetchers.',
+          'Fast pages strengthen Core Web Vitals signals, reduce mobile bounces (SXO), and let search bots and AI fetchers index clean HTML quickly.',
       },
       {
         id: 'seo-faq-6',
         question: 'How do we request a Technical SEO or AI Search review?',
         answer:
-          'Email your website URL, target UK services or markets, and any known indexing or migration concerns to contact@wpcarepoint.co.uk. We review your setup directly and respond in writing with clear next steps.',
+          'Email your website URL, UK target services, and any indexing or migration questions to contact@wpcarepoint.co.uk for written feedback.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Connected Visibility & Speed Services',
-    title: 'Reinforce AI search readiness with technical SEO, speed, and growth alignment',
+    title: 'Reinforce AI search readiness with technical SEO and speed',
     items: [
       {
         eyebrow: 'Foundational Search',
         title: 'Search Engine Optimisation (SEO)',
         description:
-          'Dedicated technical crawl governance, on-page structure, SXO clarity, and single-hop 301 redirect hygiene.',
+          'Crawl governance, heading hierarchy, SXO clarity, and single-hop 301 redirect hygiene.',
         ctaLabel: 'Explore SEO Service',
         targetType: 'route',
         href: '/services/search-engine-optimisation/',
@@ -332,7 +314,7 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Core Web Vitals',
         title: 'WordPress Speed Optimisation',
         description:
-          'Eliminate render-blocking bloat, oversized imagery, and server TTFB bottlenecks supporting search performance.',
+          'Fix render-blocking assets, oversized imagery, and server TTFB slowdowns.',
         ctaLabel: 'Explore Speed Optimisation',
         targetType: 'route',
         href: '/wordpress-speed-optimisation/',
@@ -341,7 +323,7 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Online Conversion',
         title: 'Digital Marketing & Online Growth',
         description:
-          'Align organic search visibility with conversion-focused service landing pages and clear user enquiry paths.',
+          'Pair organic search clarity with conversion-focused service landing pages.',
         ctaLabel: 'Explore Online Growth',
         targetType: 'route',
         href: '/services/digital-marketing-online-growth/',
@@ -352,7 +334,7 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Request Search & AI Visibility Review',
     headline: 'Ensure search engines and AI systems read your business accurately.',
     description:
-      'Send your website URL, core commercial priorities, and any migration or indexing questions to contact@wpcarepoint.co.uk for direct written feedback.',
+      'Email your URL, commercial goals, and indexing concerns to contact@wpcarepoint.co.uk for candid written feedback.',
     mailtoSubject: 'SEO & AI Search Optimisation Enquiry',
     primaryButtonLabel: 'Send Search Enquiry',
   },

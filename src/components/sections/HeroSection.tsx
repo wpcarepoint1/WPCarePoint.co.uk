@@ -89,9 +89,8 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
               className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
             >
-              UK WordPress design, WooCommerce engineering, Core Web Vitals speed
-              optimisation, and staging-first website care—built cleanly so you
-              own your code, hosting, and growth.
+              UK WordPress builds, WooCommerce stores, Core Web Vitals speed, and
+              staging-first care—with 100% code and hosting ownership.
             </p>
 
             <div
@@ -350,7 +349,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   Verified Fiverr Portfolio &amp; Reviews
                 </p>
                 <p className="text-xs text-[#57626c] leading-relaxed">
-                  Inspect delivered work and reviews on Fiverr.
+                  Delivered work &amp; client reviews at source.
                 </p>
               </div>
             </SpotlightCard>

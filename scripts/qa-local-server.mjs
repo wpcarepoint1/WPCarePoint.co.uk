@@ -292,6 +292,12 @@ async function runHttpChecks() {
   });
   assert(gscPreviewRes.status === 404, `Expected HTTP 404 for /googlee26c6675c81dcfd5.html on preview host, got ${gscPreviewRes.status}`);
 
+  const gscWwwRes = await fetch(`${BASE_URL}/googlee26c6675c81dcfd5.html`, {
+    redirect: 'manual',
+    headers: { 'X-Forwarded-Host': 'www.wpcarepoint.co.uk' },
+  });
+  assert(gscWwwRes.status === 404, `Expected HTTP 404 for /googlee26c6675c81dcfd5.html on www host, got ${gscWwwRes.status}`);
+
   const gscLiveRes = await fetch(`${BASE_URL}/googlee26c6675c81dcfd5.html`, {
     redirect: 'manual',
     headers: { 'X-Forwarded-Host': 'wpcarepoint.co.uk' },
@@ -1408,6 +1414,33 @@ async function runPlaywrightChecks() {
       `Expected all blog cards to have clickable thumbnail, title, and Read guide links, got ${JSON.stringify(blogCardCheck)}`
     );
 
+    // Verify category filter buttons narrow the visible guide cards and restore cleanly
+    const filterButtons = linksPage.locator(
+      '[role="group"][aria-label="Filter guides by category"] button[aria-pressed]'
+    );
+    const filterCount = await filterButtons.count();
+    assert(filterCount >= 2, `Expected at least 2 blog category filter buttons, got ${filterCount}`);
+    assert(
+      (await filterButtons.first().getAttribute('aria-pressed')) === 'true',
+      'Expected All Guides filter active initially'
+    );
+    await filterButtons.nth(1).click();
+    assert(
+      (await filterButtons.nth(1).getAttribute('aria-pressed')) === 'true',
+      'Expected clicked blog category button aria-pressed="true"'
+    );
+    const filteredCardCount = await linksPage.locator('#main-content article').count();
+    assert(
+      filteredCardCount >= 1 && filteredCardCount < blogCardCheck.totalCards,
+      `Expected category filter to show between 1 and ${blogCardCheck.totalCards - 1} guides, got ${filteredCardCount}`
+    );
+    await filterButtons.first().click();
+    const restoredCardCount = await linksPage.locator('#main-content article').count();
+    assert(
+      restoredCardCount === blogCardCheck.totalCards,
+      `Expected All Guides filter to restore ${blogCardCheck.totalCards} cards, got ${restoredCardCount}`
+    );
+
     // Click the first blog card thumbnail directly to verify SPA navigation
     const firstThumbHref = await linksPage.locator('#main-content article a:has(figure)').first().getAttribute('href');
     await linksPage.locator('#main-content article a:has(figure)').first().click();
@@ -1433,7 +1466,7 @@ async function runPlaywrightChecks() {
     const llmsResponse = await llmsResponsePromise;
     assert(llmsResponse.status() === 200, `Expected HTTP 200 when clicking /llms.txt inside blog post`);
 
-    // Verify homepage discovery cards have clickable images & PortfolioCards have clickable images
+    // Verify homepage discovery cards have clickable images, PortfolioCards have clickable images, and desktop Services mega-menu routes cleanly
     await linksPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
     const homeImageLinks = await linksPage.evaluate(() => ({
       whiteLabelThumb: Boolean(document.querySelector('#main-content a[href="/white-label-wordpress-support-uk/"] > figure')),
@@ -1443,6 +1476,26 @@ async function runPlaywrightChecks() {
     assert(
       homeImageLinks.whiteLabelThumb && homeImageLinks.blogThumb && homeImageLinks.portfolioThumb,
       `Expected clickable discovery and portfolio card visuals on /, got ${JSON.stringify(homeImageLinks)}`
+    );
+
+    const desktopServicesBtn = linksPage.getByRole('button', { name: /Toggle Services menu/i });
+    await desktopServicesBtn.click();
+    assert(
+      (await linksPage.locator('#desktop-services-menu').getAttribute('data-open')) === 'true',
+      'Expected desktop Services mega-menu to open cleanly'
+    );
+    const dropdownLinkCount = await linksPage.locator('#desktop-services-menu a[href]').count();
+    assert(
+      dropdownLinkCount === 8,
+      `Expected 8 clickable service links in desktop Services menu, got ${dropdownLinkCount}`
+    );
+    await linksPage.locator('#desktop-services-menu a[href="/wordpress-speed-optimisation/"]').click();
+    await linksPage.waitForURL('**/wordpress-speed-optimisation/');
+    await linksPage.waitForFunction(
+      () =>
+        document.querySelector('link[rel="canonical"]')?.getAttribute('href') ===
+          'https://wpcarepoint.co.uk/wordpress-speed-optimisation/' &&
+        Boolean(document.querySelector('#main-content h1')?.textContent?.trim())
     );
 
     await linksCtx.close();

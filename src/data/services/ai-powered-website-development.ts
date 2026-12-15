@@ -13,14 +13,14 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Supporting Service · Scoped AI Website Features (UK)',
     headline: 'Practical AI website features built with human guardrails.',
     description:
-      'Selective AI capabilities—such as grounded site search and structured brief triage—anchored strictly to your approved documentation.',
+      'Grounded site search and structured brief triage—bound strictly to approved UK docs.',
     primaryCtaLabel: 'Discuss AI Feature Scope',
     secondaryCtaLabel: 'View AI Boundaries',
     secondaryCtaTargetId: 'ai-web-guardrails',
     imageUrl: '/src/assets/images/ai_automation_desk_1795994146398.jpg',
     imageAlt:
       'Two WPCarePoint UK engineers collaborating over grounded AI search prompts and structured workflow diagrams',
-    imageCaption: 'Grounded AI website capabilities · UK GDPR discipline & human sign-off',
+    imageCaption: 'Grounded AI web features · UK GDPR & human sign-off',
     standards: [
       { label: 'Core Principle', value: 'Grounded in Approved Copy' },
       { label: 'Governance Rule', value: 'Human Approval Gates' },
@@ -51,51 +51,44 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Sensible AI on Modern Websites',
     title: 'Useful assistance without hallucinations or loss of control.',
     paragraphs: [
-      'Clean UX outperforms gimmicky chat bubbles every time. Where AI genuinely helps—such as searching large product catalogues or organising multi-step project briefs—we bind it strictly to verified source documents.',
-      'AI capabilities are individually scoped add-ons, never forced into standard brochure builds.',
+      'Clean UX beats generic chat bubbles. Where AI genuinely helps—searching large catalogues or structuring multi-step briefs—we bind responses strictly to verified documents.',
+      'AI modules are individually scoped add-ons, never forced into lean brochure builds.',
     ],
     asideEyebrow: 'Responsible Development Policy',
     asideTitle: 'Clear governance across every AI feature',
     asidePoints: [
       {
         title: 'No Unmonitored Promises',
-        detail:
-          'Outputs stay grounded in verified copy and never make binding pricing claims.',
+        detail: 'Answers stay grounded in approved docs—zero invented pricing.',
       },
       {
         title: 'Not Every Site Needs AI',
-        detail:
-          'If crisp FAQs or deterministic filters serve visitors faster, we say so upfront.',
+        detail: 'Where crisp FAQs or deterministic filters work faster, we say so.',
       },
       {
         title: 'Protected Server API Calls',
-        detail:
-          'Keys, rate caps, and prompts stay secured server-side under UK GDPR limits.',
+        detail: 'Keys, rate limits, and prompts stay secured under UK GDPR rules.',
       },
     ],
   },
   suitabilitySection: {
     id: 'ai-web-suitability',
     eyebrow: 'Where AI Website Features Make Sense',
-    title: 'Distinguishing high-value interactive guidance from unnecessary novelty.',
-    description:
-      'Evaluating whether a scoped AI website feature genuinely helps UK visitors reach clear outcomes faster.',
+    title: 'Separating useful interactive guidance from novelty.',
+    description: 'Adding scoped AI only where it measurably helps UK buyers or editors.',
     goodFitTitle: 'Valuable use cases we support:',
     goodFit: [
       {
-        title: 'Large Documentation, Policy, or Specification Libraries',
-        detail:
-          'Websites where customers hunt through extensive PDFs, technical sheets, or support articles and benefit from grounded semantic search with source links.',
+        title: 'Large Documentation or Specification Libraries',
+        detail: 'Grounded semantic search with direct page citations across dense docs.',
       },
       {
         title: 'Complex Multi-Parameter Project Briefs',
-        detail:
-          'Service firms whose prospects struggle to describe technical needs cleanly—assisted by structured guided brief preparation reviewed before submission.',
+        detail: 'Guided scope prep turning vague notes into structured written enquiries.',
       },
       {
         title: 'Editorial Drafting & Content Triage Helpers',
-        detail:
-          'Internal admin helpers assisting staff with summary generation, tagging, or draft structuring subject to human sign-off prior to publishing.',
+        detail: 'Internal admin helpers summarising or tagging drafts before human review.',
       },
     ],
     considerOtherTitle: 'Compare related WPCarePoint services:',
@@ -103,62 +96,53 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
       {
         label: 'AI & Business Automation',
         routePath: '/services/ai-business-automation/',
-        note: 'Choose this track for back-office CRM workflows, email triage, and operational integrations rather than frontend UX features.',
+        note: 'Best for back-office CRM workflows, email triage, and operational syncs.',
       },
       {
         label: 'SEO & AI Search Optimisation',
         routePath: '/services/ai-search-optimisation/',
-        note: 'Explore how external AI tools (ChatGPT, Gemini, Claude) read and cite your website content accurately.',
+        note: 'How external AI tools (ChatGPT, Gemini, Claude) read and cite your website.',
       },
       {
         label: 'Custom Web Solutions & Integrations',
         routePath: '/services/custom-web-solutions-integrations/',
-        note: 'Best when deterministic calculators, filters, or clean REST API workflows solve the problem faster without an LLM.',
+        note: 'Use deterministic calculators, filters, or REST APIs when no LLM is needed.',
       },
     ],
   },
   problemsSection: {
     id: 'ai-web-guardrails',
     eyebrow: 'Risks & Practical Guardrails',
-    title: 'Designing out common AI website pitfalls before writing a line of code.',
-    description:
-      'Public-facing AI tools carry reputational and compliance risks if engineered carelessly. Every feature addresses four clear controls.',
+    title: 'Designing out common AI website pitfalls upfront.',
+    description: 'Four mandatory controls built into every client-facing AI tool.',
     layout: 'guardrail-cards',
     items: [
       {
         index: '01.',
         problem: 'Inaccurate Answers & Invented Commitments',
-        impact:
-          'Unbounded language models may invent nonexistent services, wrong VAT rules, or false lead times that create commercial disputes.',
-        solution:
-          'Restrict knowledge tools strictly to grounded approved documents with explicit citations and safe fallback prompts to contact@wpcarepoint.co.uk.',
-        boundaryNote: 'Grounded retrieval + safe fallback',
+        impact: 'Unbounded models invent false services, wrong VAT rules, or fake timelines.',
+        solution: 'Bind retrieval to approved pages with citations and fallback to contact@wpcarepoint.co.uk.',
+        boundaryNote: 'Grounded retrieval + fallback',
       },
       {
         index: '02.',
         problem: 'UK GDPR & Excess Personal Data Leakage',
-        impact:
-          'Encouraging users to paste confidential files or personal records into unvetted external widgets breaches data minimisation hygiene.',
-        solution:
-          'Scope inputs cleanly to non-sensitive query criteria, apply PII filtering rules, and configure enterprise API settings excluding model training.',
-        boundaryNote: 'UK GDPR data minimisation',
+        impact: 'Pasting private records into unvetted widgets violates data minimisation.',
+        solution: 'Filter personal data inputs and enforce zero-training enterprise API settings.',
+        boundaryNote: 'UK GDPR minimisation',
       },
       {
         index: '03.',
         problem: 'Runaway Token Costs & Widget Performance Drag',
-        impact:
-          'Unthrottled chat widgets slow down mobile First Contentful Paint and leave API billing exposed to automated bot scraping.',
-        solution:
-          'Load interactive components asynchronously on user intent and enforce strict server-side rate limits and cost caps.',
+        impact: 'Heavy chat scripts slow mobile FCP and expose APIs to bot scraping.',
+        solution: 'Lazy-load widgets on user intent behind strict server rate and spend caps.',
         boundaryNote: 'Core Web Vitals protected',
       },
       {
         index: '04.',
         problem: 'Autonomous Publishing Without Editorial Sign-Off',
-        impact:
-          'Allowing automated content generators to push unchecked articles live hurts tone, British spelling accuracy, and search quality.',
-        solution:
-          'Keep every content or workflow output strictly in draft/review status requiring explicit human approval.',
+        impact: 'Auto-published AI text hurts tone, en-GB spelling, and search trust.',
+        solution: 'Lock every generated output in draft mode pending human approval.',
         boundaryNote: 'Human-in-the-loop required',
       },
     ],
@@ -166,56 +150,51 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
   capabilitiesSection: {
     id: 'ai-web-capabilities',
     eyebrow: 'Practical Capabilities We Engineer',
-    title: 'Four bounded AI-supported website capabilities tailored to real briefs.',
-    description:
-      'Each capability is scoped transparently around approved content sources, API limits, and deterministic fallbacks.',
+    title: 'Four bounded AI-supported website capabilities.',
+    description: 'Scoped explicitly around approved sources, API quotas, and clean fallbacks.',
     items: [
       {
         index: '01.',
         title: 'Grounded Website Knowledge & Product Search',
         subtitle: 'Citation-Linked Retrieval · Approved Content Only',
-        summary:
-          'Helping visitors query structured FAQs, technical guides, or product attributes and receive concise answers linked directly to source pages.',
+        summary: 'Search FAQs, technical guides, or catalogues with direct links to source URLs.',
         points: [
-          'Scoped strictly to verified website markdown, pages, or documentation sets',
-          'Direct links back to canonical pages so users read complete context',
-          'Honest "not found — email our team" fallback rather than guessing',
+          'Restricted strictly to verified pages or markdown docs',
+          'Clickable citations to canonical source pages',
+          'Honest "not found — email our team" fallback',
         ],
       },
       {
         index: '02.',
         title: 'Structured Enquiry & Brief Assistants',
         subtitle: 'Guided Qualification · Clean Summary Output',
-        summary:
-          'Helping prospective UK buyers clarify website scope, goals, or support symptoms into a structured written summary ready for review.',
+        summary: 'Turn vague prospect notes into clear written project briefs reviewed before sending.',
         points: [
-          'Conversational or stepped UI guiding vague notes into actionable technical fields',
-          'Visitor previews and confirms their summary prior to emailing or submitting',
-          'Clear human handling once received—no fake human personas',
+          'Stepped prompts capturing goals, URL, and key scope',
+          'Visitor edits and confirms summary before submission',
+          'Direct human email handling—zero fake bot personas',
         ],
       },
       {
         index: '03.',
         title: 'Internal Team & Editorial Drafting Tools',
         subtitle: 'Role-Scoped Helpers · Human Sign-Off',
-        summary:
-          'Custom admin utilities helping internal editors summarise long technical notes, check tone consistency, or structure metadata drafts.',
+        summary: 'Admin helpers summarising notes or drafting metadata under British English rules.',
         points: [
-          'Strict draft-only workflows enforcing human review before publishing',
-          'Tailored British English (en-GB) style rules and terminology checks',
-          'Clean separation between internal tooling and public visitor pages',
+          'Draft-only workflow enforcing staff sign-off before publish',
+          'en-GB spelling and terminology enforcement',
+          'Strictly separated from public customer pages',
         ],
       },
       {
         index: '04.',
         title: 'Hybrid WordPress & React / Next.js Integration',
         subtitle: 'Server API Routes · Deterministic Fallbacks',
-        summary:
-          'Embedding lightweight interactive AI features cleanly inside modern React/Next.js frontends or custom WordPress integrations without slowing initial loads.',
+        summary: 'Embed lightweight server-backed AI tools cleanly into WordPress or React.',
         points: [
-          'On-demand loading protecting Core Web Vitals and accessibility',
-          'Configurable server-side quotas, timeouts, and clean degraded states',
-          'No proprietary lock-in to closed third-party SaaS platforms',
+          'On-demand loading protecting Core Web Vitals',
+          'Server-side rate quotas, timeouts, and clean fallbacks',
+          'Zero proprietary SaaS widget lock-in',
         ],
       },
     ],
@@ -224,38 +203,35 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'ai-web-technical',
     eyebrow: 'Engineering & Transparency Standards',
     title: 'Built cleanly on deterministic code, clear disclosure, and controllable APIs.',
-    description:
-      'When visitors interact with an AI-assisted helper, honesty and fallback reliability come first.',
+    description: 'Honest visitor disclosure and predictable operational cost caps.',
     pillars: [
       {
         id: 'clear-ai-disclosure',
         index: '01.',
         eyebrow: 'Transparent User Experience',
         title: 'Clear labelling, keyboard accessibility, and instant human routes',
-        summary:
-          'Visitors should always know when an interactive tool uses automated assistance—and always have an immediate direct route to email contact@wpcarepoint.co.uk.',
+        summary: 'Automated helpers are clearly labelled alongside direct email routes.',
         bullets: [
-          'Unambiguous interface labelling without pretending to be a live human operator',
-          'Full WCAG 2.2 AA keyboard focus, screen-reader landmarks, and clear status cues',
-          'Deterministic links to core services and direct email alongside every helper',
+          'Clear AI disclosure—never pretending to be live staff',
+          'WCAG 2.2 AA keyboard focus and screen-reader roles',
+          'Direct links to core services and contact@wpcarepoint.co.uk',
         ],
         calloutLabel: 'Visitor Trust',
-        calloutText: 'Transparency and human fallback build confidence cleanly.',
+        calloutText: 'Clear disclosure and instant human email fallback.',
       },
       {
         id: 'controllable-model-layer',
         index: '02.',
         eyebrow: 'Modular Architecture',
         title: 'Swappable model endpoints with usage controls and logging',
-        summary:
-          'API ecosystems evolve rapidly. We isolate model adapters on server endpoints so providers, quotas, and prompts remain easy to update or pause.',
+        summary: 'Server-side adapters keep providers, prompts, and daily spend caps under control.',
         bullets: [
-          'Clean abstraction layer avoiding deep lock-in to one model version',
-          'Hard daily/monthly rate limits preventing unexpected API spend spikes',
-          'Feature toggle allowing immediate disabling back to standard deterministic UI',
+          'Clean model abstraction preventing vendor lock-in',
+          'Hard daily and monthly rate/spend limits',
+          'Instant feature switch falling back to static UI',
         ],
         calloutLabel: 'Cost & Risk Control',
-        calloutText: 'Bounded usage caps and instant fallback keep operational risk low.',
+        calloutText: 'Bounded usage caps keep token costs predictable.',
       },
     ],
   },
@@ -263,36 +239,31 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'delivery-process',
     eyebrow: 'Implementation Workflow',
     title: 'Four disciplined stages from feasibility check to supervised release.',
-    description:
-      'Every AI website feature begins by verifying whether AI is genuinely needed—then validating accuracy safely before launch.',
+    description: 'Validate whether AI fits first, then stress-test guardrails on staging.',
     steps: [
       {
         step: '01.',
         title: 'Use-Case & Data Audit',
-        summary:
-          'We assess the visitor problem, source documents available, UK GDPR boundaries, and whether a simpler deterministic UI works better.',
-        deliverable: 'Written feasibility & risk note',
+        summary: 'Assess visitor need, approved docs, UK GDPR limits, or simpler non-AI alternatives.',
+        deliverable: 'Feasibility & risk brief',
       },
       {
         step: '02.',
         title: 'Guardrail & Prompt Architecture',
-        summary:
-          'Knowledge boundaries, strict fallback rules, rate caps, and human approval steps are specified clearly before building.',
+        summary: 'Define grounding rules, fallback prompts, rate caps, and staff approval steps.',
         deliverable: 'Guardrail & API spec',
       },
       {
         step: '03.',
         title: 'Staging Build & Adversarial QA',
-        summary:
-          'We test valid queries, out-of-scope questions, edge inputs, and API timeouts in staging to confirm polite, safe behaviour.',
+        summary: 'Test valid queries, out-of-scope questions, edge prompts, and API timeouts.',
         deliverable: 'Adversarial QA sign-off',
       },
       {
         step: '04.',
         title: 'Monitored Launch & Controls',
-        summary:
-          'Features launch cleanly with documentation showing team editors how to update source content or adjust limits safely.',
-        deliverable: 'Live integration & handover guide',
+        summary: 'Deploy with usage logs and clear docs on updating approved knowledge sources.',
+        deliverable: 'Live module & handover guide',
       },
     ],
   },
@@ -300,35 +271,30 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'why-wpcarepoint-ai-web',
     eyebrow: 'Why Trust WPCarePoint',
     title: 'Measured digital agency realism instead of inflated AI promises.',
-    description:
-      'We build maintainable websites first—adding focused AI tools only where they measurably improve clarity and service quality.',
+    description: 'Maintainable websites first—adding AI only where it improves clarity.',
     items: [
       {
         index: '01.',
         title: 'Zero Fictional "Autonomous Platform" Claims',
-        summary:
-          'We never oversell closed proprietary AI platforms as turnkey live products—everything built is concrete, verifiable engineering for your own site.',
+        summary: 'Only concrete, verifiable engineering built cleanly for your own site.',
         standard: 'Honest Scope Only',
       },
       {
         index: '02.',
         title: 'Human Governance Built In',
-        summary:
-          'Approval gates, grounded citations, and visible fallback contacts protect brand reputation and client accuracy.',
+        summary: 'Draft approvals, grounded citations, and visible email fallback.',
         standard: 'Human-Approved Outputs',
       },
       {
         index: '03.',
         title: 'Core Web Vitals Safe',
-        summary:
-          'AI widgets never block initial landing page paint or inflate mobile JavaScript bundles unnecessarily.',
+        summary: 'Interactive widgets load on demand without slowing mobile paint.',
         standard: 'Fast First Paint Preserved',
       },
       {
         index: '04.',
         title: 'Full UK Regulatory Awareness',
-        summary:
-          'Data minimisation, privacy disclosures, and WCAG 2.2 AA accessibility come built into the specification.',
+        summary: 'UK GDPR minimisation, disclosure, and WCAG 2.2 AA built in.',
         standard: 'UK GDPR & WCAG 2.2 AA',
       },
     ],
@@ -337,50 +303,49 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'service-faq',
     eyebrow: 'AI-Powered Website Development FAQ',
     title: 'Clear questions on practical AI features, costs, and safeguards.',
-    description:
-      'Direct answers separating sensible engineering from industry hype.',
+    description: 'Direct facts separating grounded engineering from AI hype.',
     faqs: [
       {
         id: 'aiweb-faq-1',
         question: 'Does every website built by WPCarePoint include live AI features automatically?',
         answer:
-          'No. Standard business and eCommerce websites should stay lean, predictable, and focused on clarity and speed. AI-assisted features—such as grounded site search or structured enquiry helpers—are individually scoped only when they serve a clear, practical purpose for your visitors or team.',
+          'No. Standard business and WooCommerce websites stay lean and predictable. Scoped AI tools—such as grounded search or guided briefs—are added only where genuinely useful.',
       },
       {
         id: 'aiweb-faq-2',
         question: 'How do you stop a website AI assistant from making up false answers or prices?',
         answer:
-          'We bind retrieval features strictly to curated, approved website content, enforce explicit system rules forbidding speculation outside source material, display direct page citations, and configure immediate fallback prompts to email contact@wpcarepoint.co.uk when a question sits outside verified scope.',
+          'We bind retrieval to approved pages, enforce strict rules against speculation, cite source URLs, and fall back to emailing contact@wpcarepoint.co.uk when outside scope.',
       },
       {
         id: 'aiweb-faq-3',
         question: 'Are ongoing AI API usage fees included in website development?',
         answer:
-          'Third-party model API usage is billed directly under your own nominated provider account with clear rate limits configured in code, ensuring complete transparency and zero hidden markup.',
+          'No. Model API usage runs under your own nominated provider account with hard code-level rate limits for complete cost transparency.',
       },
       {
         id: 'aiweb-faq-4',
         question: 'Can you add a scoped AI search or enquiry helper to an existing WordPress site?',
         answer:
-          'Yes, in many cases via a clean custom endpoint integrated alongside WordPress without replacing your entire theme—subject to inspecting your current hosting and technical setup first.',
+          'Yes, typically via a clean server endpoint integrated alongside WordPress without rebuilding your whole theme, after checking hosting compatibility.',
       },
       {
         id: 'aiweb-faq-5',
         question: 'How should we evaluate whether AI fits our upcoming website project?',
         answer:
-          'Email your website URL and describe the specific visitor bottleneck or content workflow you hope to improve to contact@wpcarepoint.co.uk. We will give an honest view on whether deterministic UI or a scoped AI tool is the cleaner choice.',
+          'Email your URL and the user bottleneck you want solved to contact@wpcarepoint.co.uk for an honest comparison between deterministic UI and scoped AI.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Connected AI & Web Services',
-    title: 'See how AI features fit into broader automation and search clarity',
+    title: 'See how AI features connect with automation and search clarity',
     items: [
       {
         eyebrow: 'Operational Workflows',
         title: 'AI & Business Automation',
         description:
-          'Connect website enquiries, CRM pipelines, and back-office admin safely with human approval checkpoints.',
+          'Sync enquiries, CRM pipelines, and admin workflows safely with human checkpoints.',
         ctaLabel: 'Explore Business Automation',
         targetType: 'route',
         href: '/services/ai-business-automation/',
@@ -389,7 +354,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Bespoke Code',
         title: 'Custom Web Solutions & Integrations',
         description:
-          'Deterministic REST API bridges, interactive calculators, and tailored WordPress or React modules.',
+          'Deterministic REST APIs, interactive calculators, and custom WordPress or React modules.',
         ctaLabel: 'Explore Custom Solutions',
         targetType: 'route',
         href: '/services/custom-web-solutions-integrations/',
@@ -398,7 +363,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'External Discovery',
         title: 'SEO & AI Search Optimisation',
         description:
-          'Help external AI assistants (ChatGPT, Gemini, Claude) and Google understand your services accurately.',
+          'Help external AI tools (ChatGPT, Gemini, Claude) and Google understand your site.',
         ctaLabel: 'Explore AI Search Readiness',
         targetType: 'route',
         href: '/services/ai-search-optimisation/',
@@ -409,7 +374,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Explore a Scoped AI Feature',
     headline: 'Test whether a bounded AI capability genuinely fits your website.',
     description:
-      'Send your website URL and the specific user journey or content search challenge to contact@wpcarepoint.co.uk for candid engineering feedback.',
+      'Email your URL and target user journey to contact@wpcarepoint.co.uk for candid engineering feedback.',
     mailtoSubject: 'AI-Powered Website Development Enquiry',
     primaryButtonLabel: 'Send AI Scope Enquiry',
   },

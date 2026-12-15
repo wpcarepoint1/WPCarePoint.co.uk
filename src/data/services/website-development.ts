@@ -13,14 +13,14 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: '01 · Website Design & Development',
     headline: 'Custom websites engineered for clarity, speed, and full ownership.',
     description:
-      'Bespoke WordPress block builds and React or Next.js platforms—built lean without page-builder bloat.',
+      'Lean WordPress block themes and React or Next.js builds for UK firms—zero page-builder bloat.',
     primaryCtaLabel: 'Book a Consultation',
     secondaryCtaLabel: 'Explore What We Build',
     secondaryCtaTargetId: 'service-intro',
     imageUrl: '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
     imageAlt:
       'Laptop and smartphone displaying a custom responsive UK agency website engineered in WPCarePoint coastal teal palette',
-    imageCaption: 'Tailored UK business web platforms · WordPress & TypeScript architecture',
+    imageCaption: 'Tailored UK web platforms · WordPress & TypeScript',
     standards: [
       { label: 'Core Platforms', value: 'WordPress · React · Next.js' },
       { label: 'Design Standard', value: 'WCAG 2.2 AA & Mobile-First' },
@@ -41,70 +41,66 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Approach to Modern Web Builds',
     title: 'Web platforms shaped around how UK teams actually publish and grow.',
     paragraphs: [
-      'Many business sites slow down beneath multipurpose themes, heavy page builders, and conflicting plugins that break on routine updates.',
-      'We build lean WordPress Gutenberg themes for teams publishing regularly, and React or Next.js platforms when custom portals or logic are required—tested on staging and owned outright by your company.',
+      'Multipurpose themes and heavy page builders bloat Core Web Vitals and break on routine updates.',
+      'We build native WordPress Gutenberg themes for regular publishers and React/Next.js platforms for custom portals—tested on staging and 100% client-owned.',
     ],
     asideEyebrow: 'Built for Long-Term Stewardship',
     asideTitle: 'Consistent standards on every build',
     asidePoints: [
       {
         title: 'Clean Semantic HTML & Hierarchy',
-        detail:
-          'Logical headings and fast-rendering templates built for Google UK and AI search.',
+        detail: 'Logical headings and fast templates built for Google UK and AI search.',
       },
       {
         title: 'Unrestricted Editorial Control',
-        detail:
-          'Edit pages, copy, and imagery cleanly without developer retainers for routine updates.',
+        detail: 'Update pages and media directly without developer retainers.',
       },
       {
         title: 'Zero Proprietary Lock-In',
-        detail:
-          'Domains, repositories, themes, and hosting stay registered in your company name.',
+        detail: 'Domains, repositories, and hosting stay in your UK company name.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'website-types',
     eyebrow: 'Types of Websites We Develop',
-    title: 'Right-sized architecture matched to your business model and technical needs.',
-    description:
-      'We avoid one-size-fits-all templates, selecting the cleanest technical stack for your content workflow, integrations, and operational roadmap.',
+    title: 'Right-sized architecture matched to your business model.',
+    description: 'Clean technical stacks selected for your content workflow and integrations.',
     items: [
       {
         index: '01.',
         title: 'UK Business & Corporate Websites',
         subtitle: 'Service Firms · B2B · Professional Practices',
         summary:
-          'Clear, conversion-focused websites that communicate complex services concisely, establish credibility across British markets, and direct prospects into structured enquiries.',
+          'Fast, accessible websites turning complex B2B propositions into clear UK enquiries.',
         points: [
-          'Service hierarchy tailored to UK buyer search behaviour',
+          'Service hierarchy aligned to UK buyer intent',
           'Accessible typography and distraction-free enquiry flows',
-          'Structured Schema.org and OpenGraph social metadata',
+          'Schema.org JSON-LD and OpenGraph social metadata',
         ],
       },
       {
         index: '02.',
         title: 'Custom WordPress Block Websites',
-        subtitle: 'Native Gutenberg · Lightweight Custom Themes',
+        subtitle: 'Native Gutenberg · Lightweight Themes',
         summary:
-          'Purpose-built WordPress themes using native block editor components instead of heavy drag-and-drop page builders—keeping administration familiar and pages lean.',
+          'Purpose-built Gutenberg block themes without sluggish drag-and-drop page-builder overhead.',
         points: [
-          'Reusable branded block patterns locked to design consistency',
-          'Minimal, vetted plugin footprint reducing security exposure',
-          'Staging-tested theme updates with simple team handover guides',
+          'Branded block patterns locked to design consistency',
+          'Vetted, minimal plugin stack reducing attack surface',
+          'Staging-tested updates with plain-English editor guides',
         ],
       },
       {
         index: '03.',
         title: 'React, Next.js & Custom Web Applications',
-        subtitle: 'TypeScript · Frontend Portals · Bespoke UI',
+        subtitle: 'TypeScript · Portals · Bespoke UI',
         summary:
-          'Modern TypeScript web platforms and frontend applications built when an organisation needs custom interactive tools, client portals, dashboards, or headless content architecture.',
+          'TypeScript frontends built for interactive calculators, client portals, and headless CMS workflows.',
         points: [
-          'Component-driven UI libraries engineered for fast interaction',
-          'Interactive scoping tools, calculators, and bespoke customer journeys',
-          'Clean REST or GraphQL connectivity to backend systems',
+          'Component UI engineered for sub-second INP interaction',
+          'Interactive scoping tools and custom user journeys',
+          'Authenticated REST or GraphQL backend integration',
         ],
       },
       {
@@ -112,11 +108,11 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Website Rebuilds & Legacy .co.uk Recoveries',
         subtitle: 'Migration Governance · 301 Protection',
         summary:
-          'Replacing outdated, slow, or compromised websites without discarding historical search value—carefully mapping URLs, cleaning broken assets, and protecting live indexing.',
+          'Modernise slow or outdated sites while safeguarding existing Google UK indexing and backlinks.',
         points: [
-          'Audit of existing Search Console URLs and historical backlink paths',
-          'Single-hop server-level 301 redirect rules preventing 404 drops',
-          'Controlled DNS cut-over with SSL and post-launch crawl checks',
+          'Search Console URL audit and backlink path mapping',
+          'Single-hop server 301 redirects preventing 404 drops',
+          'Controlled DNS cut-over with SSL and crawl checks',
         ],
       },
     ],
@@ -124,9 +120,8 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
   technicalSection: {
     id: 'technical-depth',
     eyebrow: 'Engineering & Craft Standards',
-    title: 'Four technical pillars behind dependable, high-trust UK business websites.',
-    description:
-      'From WordPress internals and third-party APIs to accessibility and structural redesigns, every layer works as a cohesive system.',
+    title: 'Four technical pillars behind dependable UK business websites.',
+    description: 'WordPress internals, integrations, accessibility, and migrations built as one system.',
     pillars: [
       {
         id: 'wordpress-expertise',
@@ -134,15 +129,15 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'WordPress Design & Development',
         title: 'Custom WordPress engineering without fragile plugin clutter',
         summary:
-          'WordPress remains one of the most practical publishing platforms for UK organisations when engineered properly. We avoid bloated commercial multipurpose themes and stack custom PHP/block modules cleanly.',
+          'We replace bloated commercial themes with clean custom PHP and native Gutenberg block modules.',
         bullets: [
-          'Custom post types and structured fields built cleanly for your services',
-          'Curated, security-reviewed plugin stack rather than unnecessary add-ons',
-          'Clean separation between layout presentation, custom logic, and media assets',
-          'Editor training documentation so your team manages day-to-day publishing easily',
+          'Custom post types and structured fields for UK services',
+          'Security-reviewed, minimal plugin stack',
+          'Clear separation of layout, logic, and media assets',
+          'Editor handover guides for non-technical teams',
         ],
         calloutLabel: 'Core WordPress Benefit',
-        calloutText: 'Faster editing, cleaner updates, and noticeably lighter frontend payloads.',
+        calloutText: 'Faster editing, safer updates, lighter payloads.',
       },
       {
         id: 'custom-integrations',
@@ -150,84 +145,83 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Custom Functionality & Integrations',
         title: 'Connecting your website cleanly to CRM, finance, and operations',
         summary:
-          'Your website should never sit in isolation as a digital brochure. We build reliable server-side integrations and bespoke modules linking enquiries directly to existing business systems.',
+          'Server-side integrations sync website enquiries directly into your active business tools.',
         bullets: [
-          'Two-way CRM and pipeline integrations including HubSpot and structured webhooks',
-          'Accounting, quoting, and payment system hooks such as Xero and Stripe UK',
-          'Scoped AI workflow tools and grounded knowledge search where operationally useful',
-          'Signed requests, input validation, and private credential handling on server boundaries',
+          'Two-way CRM syncs including HubSpot and webhooks',
+          'UK finance and payment hooks such as Xero and Stripe',
+          'Scoped AI tools grounded in verified documentation',
+          'Server-side token isolation and strict payload validation',
         ],
         calloutLabel: 'Operational Reliability',
-        calloutText: 'Auditable API workflows built with retry safety and clear error alerts.',
+        calloutText: 'Auditable APIs with retry safety and error alerts.',
       },
       {
         id: 'responsive-accessibility',
         index: '03.',
         eyebrow: 'Responsive Design & Accessibility',
-        title: 'Readable across desktop monitors, tablets, and narrow UK mobile viewports',
+        title: 'Readable across desktops, tablets, and narrow UK smartphones',
         summary:
-          'Over half of UK commercial research starts on mobile devices. We build responsive layouts tested across real viewport sizes while treating accessibility as a fundamental engineering requirement.',
+          'Responsive layouts verified from 1440px monitors to 320px handsets under WCAG 2.2 AA rules.',
         bullets: [
-          'Layout verification from 1440px wide desktops down to 320px narrow handsets',
-          'WCAG 2.2 AA alignment for contrast ratios, focus states, and logical heading order',
-          'Keyboard-accessible menus, accordions, and generous mobile tap targets (>= 44px)',
-          'Respects user prefers-reduced-motion settings cleanly without hiding content',
+          'Tested across 320px to 1440px viewports',
+          'WCAG 2.2 AA colour contrast and logical heading order',
+          'Keyboard-accessible navigation and 44px touch targets',
+          'Honours user prefers-reduced-motion settings',
         ],
         calloutLabel: 'Design Standard',
-        calloutText: 'WCAG 2.2 AA and UK GDPR/PECR discipline embedded directly into UI code.',
+        calloutText: 'WCAG 2.2 AA and UK GDPR/PECR built into UI code.',
       },
       {
         id: 'redesign-improvement',
         index: '04.',
         eyebrow: 'Website Redesign & Continuous Improvement',
-        title: 'Upgrading underperforming or outdated websites with zero guesswork',
+        title: 'Upgrading underperforming websites without risking domain equity',
         summary:
-          'Not every business needs to throw away its domain equity to modernise UX. We audit existing page performance, content clarity, mobile usability, and technical SEO before redesigning.',
+          'We audit live speed, mobile UX, and indexing before redesigning—preserving ranking URLs.',
         bullets: [
-          'Technical diagnosis isolating layout friction, script bottlenecks, and dead links',
-          'Clearer messaging hierarchy written in crisp, natural British English (en-GB)',
-          'Seamless URL slug preservation and tested 301 redirect mappings on launch',
-          'Direct follow-on support for WordPress Speed Optimisation or ongoing Care Plans',
+          'Diagnosis isolating script bloat and broken links',
+          'Concise British English (en-GB) buyer messaging',
+          'Slug preservation and single-hop 301 redirect rules',
+          'Optional WordPress Speed or Care Plan handover',
         ],
         calloutLabel: 'Transition Safety',
-        calloutText: 'Staging previews allow your team to review every page before DNS cut-over.',
+        calloutText: 'Review every page on staging before DNS cut-over.',
       },
     ],
   },
   processSection: {
     id: 'delivery-process',
     eyebrow: 'Our Development Process',
-    title: 'Staging-first engineering from discovery through controlled UK release.',
-    description:
-      'Every milestone is verified in writing and previewed on an isolated staging link before anything changes on your live domain.',
+    title: 'Staging-first engineering from discovery through UK release.',
+    description: 'Verified on an isolated staging link before anything changes on your live domain.',
     steps: [
       {
         step: '01.',
         title: 'Discovery & Technical Audit',
         summary:
-          'We inspect your commercial goals, existing URLs, UK hosting setup (such as 20i, Krystal, SiteGround UK, or Cloudflare), and integration requirements to confirm the cleanest build stack.',
-        deliverable: 'Written technical scope & sitemap',
+          'Inspect commercial goals, URLs, UK hosting (20i, Krystal, SiteGround UK, Cloudflare), and API scope.',
+        deliverable: 'Written scope & sitemap',
       },
       {
         step: '02.',
         title: 'UX Structure & Visual Design',
         summary:
-          'Key page templates, service hierarchies, responsive grid proportions, and brand typography are refined around user clarity and effortless enquiry paths.',
-        deliverable: 'Interactive UI design direction',
+          'Refine page hierarchy, responsive grids, and accessible typography around clear enquiry paths.',
+        deliverable: 'UI direction & wireframes',
       },
       {
         step: '03.',
         title: 'Modular Staging Development',
         summary:
-          'We engineer clean WordPress blocks or React / TypeScript components on a private staging server, integrating custom APIs, SEO metadata, and compressed assets cleanly.',
-        deliverable: 'Full interactive staging website',
+          'Build WordPress blocks or React/TypeScript views on staging with Schema.org JSON-LD and WebP media.',
+        deliverable: 'Interactive staging site',
       },
       {
         step: '04.',
         title: 'QA, Launch & Handover',
         summary:
-          'Cross-device responsiveness, WCAG contrast, SSL certificates, 301 redirects, and core speed hygiene are tested prior to coordinated DNS cut-over and editor handover.',
-        deliverable: 'Live UK website & team documentation',
+          'Verify WCAG contrast, SSL, 301 redirects, and Core Web Vitals prior to DNS cut-over and training.',
+        deliverable: 'Live UK site & editor guide',
       },
     ],
   },
@@ -235,81 +229,79 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'why-wpcarepoint-dev',
     eyebrow: 'Why Businesses Choose WPCarePoint',
     title: 'Senior engineering discipline built for long-term commercial trust.',
-    description:
-      'We focus on transparent written communication, durable codebases, and honest recommendations without inflated agency layers.',
+    description: 'Direct communication, durable codebases, and honest scope without agency layers.',
     items: [
       {
         index: '01.',
         title: 'Platform Independence Without Bias',
         summary:
-          'Because we engineer cleanly in both WordPress and React / Next.js, we recommend the right tool for your team rather than forcing every brief into one template.',
-        standard: 'WordPress · React · Next.js · TypeScript',
+          'We build cleanly in WordPress and React/Next.js—matching the stack strictly to your workflow.',
+        standard: 'WordPress · React · Next.js',
       },
       {
         index: '02.',
         title: 'No Heavy Page-Builder Debt',
         summary:
-          'Avoiding nested shortcodes and unnecessary builder wrappers keeps mobile rendering fast, security patching straightforward, and future redesigns painless.',
-        standard: 'Clean DOM · Core Web Vitals Focus',
+          'Zero nested shortcodes or builder wrappers—keeping mobile rendering fast and patching simple.',
+        standard: 'Clean DOM · Core Web Vitals',
       },
       {
         index: '03.',
         title: 'Complete Code & Account Ownership',
         summary:
-          'Domains, Nominet .co.uk records, hosting, repositories, and WordPress assets belong cleanly to your company from launch day onwards.',
+          'Domains, Nominet .co.uk records, hosting, and code belong cleanly to your company.',
         standard: '100% Client Ownership',
       },
       {
         index: '04.',
         title: 'Ongoing Support When Needed',
         summary:
-          'After launch, you can run independently or pair your new website with WPCarePoint Website Care, WordPress Speed Optimisation, or SEO & AI Search growth.',
-        standard: 'Direct Email Engineering Support',
+          'Run independently after launch or pair with WPCarePoint Website Care, Speed, or SEO.',
+        standard: 'Direct Engineering Support',
       },
     ],
   },
   faqSection: {
     id: 'service-faq',
     eyebrow: 'Website Development FAQ',
-    title: 'Practical questions from UK business owners planning a new build or redesign.',
-    description:
-      'Straightforward answers on platform choice, timelines, content ownership, and migration care.',
+    title: 'Practical answers for UK businesses planning a build or redesign.',
+    description: 'Direct facts on platforms, scoping, SEO migrations, and ownership.',
     faqs: [
       {
         id: 'wd-faq-1',
         question: 'Should we choose WordPress or a custom React / Next.js build?',
         answer:
-          'For service websites and company marketing platforms where your team regularly edits copy, case notes, or articles in a familiar dashboard, custom WordPress block architecture is usually ideal. When you require bespoke interactive dashboards, authenticated client portals, or custom software workflows, React, Next.js, and TypeScript provide cleaner structure and speed.',
+          'Choose custom WordPress Gutenberg blocks if your team edits pages and articles regularly. Choose React or Next.js for custom portals, interactive tools, or headless workflows.',
       },
       {
         id: 'wd-faq-2',
         question: 'Do you use pre-made commercial themes or drag-and-drop page builders?',
         answer:
-          'No. Multipurpose themes and heavy page builders add excess CSS, JavaScript, and maintenance fragility. We build clean custom WordPress block layouts and bespoke TypeScript components tailored specifically around your pages.',
+          'No. Multipurpose themes and visual builders bloat CSS and slow mobile loads. We build lean custom WordPress block themes and bespoke TypeScript components.',
       },
       {
         id: 'wd-faq-3',
         question: 'How do you handle pricing and project scoping?',
         answer:
-          'Every website build is scoped transparently in writing before work begins, based on page architecture, design complexity, custom integrations, and migration requirements. Email your brief or existing URL to contact@wpcarepoint.co.uk for a clear written proposal.',
+          'Every build is scoped in writing before work starts, based on page templates, integrations, and migration needs. Email contact@wpcarepoint.co.uk for a clear written proposal.',
       },
       {
         id: 'wd-faq-4',
         question: 'Can you protect our existing Google UK rankings during a website redesign?',
         answer:
-          'Yes. Before replacing an existing site, we audit active indexed URLs, preserve matching URL slugs wherever possible, implement clean single-hop 301 redirects for changed routes, and verify XML sitemaps and Schema.org graphs on launch.',
+          'Yes. We audit active URLs, retain matching slugs, implement single-hop 301 redirects for changed routes, and verify XML sitemaps and Schema.org at launch.',
       },
       {
         id: 'wd-faq-5',
         question: 'Will our team be able to update text, photos, and pages ourselves?',
         answer:
-          'Yes. We structure editable regions cleanly and provide straightforward handover guidance so non-technical team members can publish routine updates safely without breaking page layouts.',
+          'Yes. Editable block areas are structured cleanly with handover documentation so your team updates pages safely without breaking layouts.',
       },
       {
         id: 'wd-faq-6',
         question: 'What happens after launch if we need updates or ongoing maintenance?',
         answer:
-          'Every codebase belongs to you with zero lock-in. You can manage it in-house, request one-off improvements, or transition seamlessly onto a WPCarePoint Website Care Plan for staging-tested updates and encrypted off-site backups.',
+          'You own 100% of the codebase with zero lock-in. Manage updates in-house, book one-off improvements, or join a WPCarePoint Care Plan.',
       },
     ],
   },
@@ -321,7 +313,7 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Online Retail',
         title: 'eCommerce & WooCommerce Development',
         description:
-          'GBP (£) pricing, UK VAT tax logic, Stripe UK SCA checkouts, and Royal Mail / DPD delivery configurations engineered for mobile speed.',
+          'GBP (£) pricing, UK VAT logic, Stripe SCA checkouts, and Royal Mail/DPD delivery rules.',
         ctaLabel: 'Explore eCommerce Builds',
         targetType: 'route',
         href: '/services/ecommerce-development/',
@@ -330,7 +322,7 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Performance Engineering',
         title: 'WordPress Speed Optimisation',
         description:
-          'Dedicated bottleneck diagnosis, Core Web Vitals tuning, image compression, caching, and database optimisation for existing WordPress websites.',
+          'Staging-tested Core Web Vitals tuning, WebP compression, caching, and database cleanup.',
         ctaLabel: 'Explore Speed Optimisation',
         targetType: 'route',
         href: '/wordpress-speed-optimisation/',
@@ -339,7 +331,7 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Ongoing Protection',
         title: 'Website Care & Technical Support',
         description:
-          'Staging-tested updates, encrypted off-site backups, and standalone WordPress Quick Fix remediation without long-term lock-in.',
+          'Staging-first updates, encrypted off-site backups, and one-off WordPress Quick Fixes.',
         ctaLabel: 'Explore Website Care',
         targetType: 'route',
         href: '/services/website-care-support/',
@@ -350,7 +342,7 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Website Project',
     headline: 'Ready to build or modernise your UK website with clean engineering?',
     description:
-      'Send your current website URL (if redesigning), key commercial objectives, and required integrations to contact@wpcarepoint.co.uk. We review every brief directly and respond in writing.',
+      'Email your current URL, objectives, and integration needs to contact@wpcarepoint.co.uk for a written scope.',
     mailtoSubject: 'Website Design & Development Scope Enquiry',
     primaryButtonLabel: 'Send Project Enquiry',
   },

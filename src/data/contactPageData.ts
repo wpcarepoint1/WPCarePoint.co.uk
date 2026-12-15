@@ -23,12 +23,12 @@ export const CONTACT_PAGE_DATA = {
   eyebrow: 'Contact WPCarePoint · United Kingdom',
   headline: 'Direct scoping by email—with zero sales queues.',
   description:
-    'Commissioning a WordPress or Next.js build, tuning WooCommerce speed, or booking Care or a Quick Fix? Write directly to engineering.',
+    'Scope a WordPress or Next.js build, WooCommerce tuning, or Care & Quick Fixes straight with engineering.',
   imageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
   imageAlt:
     'WPCarePoint Surrey workspace showing agency web UI design and clean code editor side by side',
   imageCaption:
-    'Nutfield, Surrey (RH1 4HW) · Remote UK delivery for Surrey, Redhill, Gatwick, Crawley & London',
+    'Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley, London & UK',
   standards: [
     { label: 'Official Email', value: BRAND_INFO.email },
     { label: 'Contact Channel', value: 'Email Enquiries Only' },
@@ -39,37 +39,34 @@ export const CONTACT_PAGE_DATA = {
     {
       index: '01.',
       title: 'Website Design, WooCommerce & Speed Optimisation',
-      description:
-        'Share your existing URL, platform goals, and required integrations.',
+      description: 'Send your URL, platform goals, and target integrations.',
       mailtoSubject: 'Website / WooCommerce / Speed Project Enquiry',
       suggestedPoints: [
-        'Existing website URL or staging link',
+        'Current website URL or staging link',
         'WordPress / WooCommerce vs React / Next.js goals',
-        'Required integrations (Stripe, Xero, HubSpot, shipping)',
+        'Required integrations (Stripe, Xero, HubSpot, couriers)',
       ],
     },
     {
       index: '02.',
       title: 'Website Care Plans & One-Off WordPress Fixes',
-      description:
-        'Request Care Plan scoping or describe an urgent WordPress error or security concern.',
+      description: 'Request Care Plan pricing or report an urgent WordPress fault.',
       mailtoSubject: 'Website Care / WordPress Quick Fix Enquiry',
       suggestedPoints: [
-        'Website URL and current UK host (e.g. 20i, Krystal)',
-        'Ongoing monthly care vs one-off Quick Fix',
-        'Specific error symptoms or plugin issues noticed',
+        'Website URL and UK host (e.g. 20i, Krystal)',
+        'Monthly Care Plan vs standalone Quick Fix',
+        'Error messages or plugin conflicts noticed',
       ],
     },
     {
       index: '03.',
       title: 'AI Workflows, Technical SEO & AI Search Optimisation',
-      description:
-        'Share workflow bottlenecks, CRM targets, or search audit priorities.',
+      description: 'Share manual bottlenecks, CRM tools, or search indexing goals.',
       mailtoSubject: 'AI Automation / SEO & AI Search Enquiry',
       suggestedPoints: [
-        'Primary tools or CRM systems involved',
-        'Manual process or crawl issue to address',
-        'UK GDPR and human-approval boundaries',
+        'Software or CRM platforms involved',
+        'Manual task or Search Console issue to fix',
+        'UK GDPR and human sign-off limits',
       ],
     },
   ] as ContactEnquiryGuide[],
@@ -87,20 +84,17 @@ Best regards,
     {
       step: '01.',
       title: 'Send Your Brief by Email',
-      summary:
-        'Email contact@wpcarepoint.co.uk with your URL, objectives, or technical fault.',
+      summary: 'Write to contact@wpcarepoint.co.uk with your URL and priorities.',
     },
     {
       step: '02.',
       title: 'Direct Engineering Review',
-      summary:
-        'We inspect live site structure, hosting setup, plugins, and commercial goals.',
+      summary: 'We check your live setup, hosting, plugins, and commercial brief.',
     },
     {
       step: '03.',
       title: 'Written Scope & Next Steps',
-      summary:
-        'Receive clear written technical options, deliverables, and next-stage milestones.',
+      summary: 'Receive written technical options, deliverables, and clear pricing.',
     },
   ] as ContactExpectationStep[],
   faqs: [
@@ -108,49 +102,46 @@ Best regards,
       id: 'contact-faq-1',
       question: 'Why does WPCarePoint communicate by email instead of telephone?',
       answer:
-        'URL audits, error logs, and written scopes require precision. Email at contact@wpcarepoint.co.uk keeps technical requirements clear on record.',
+        'URL checks, error logs, and written scopes require precision. Email at contact@wpcarepoint.co.uk keeps every technical requirement documented.',
     },
     {
       id: 'contact-faq-2',
       question: 'Why is there no embedded web form on this page?',
       answer:
-        'We use direct mailto correspondence rather than web forms so enquiries reach our inbox directly with zero lost submissions.',
+        'Direct mailto email ensures enquiries land straight in our inbox without broken form scripts or lost submissions.',
     },
     {
       id: 'contact-faq-3',
       question: 'Do you scope fixed pricing for Care Plans or builds over email?',
       answer:
-        'Yes. Written pricing follows inspection of your platform size, WooCommerce complexity, and support needs.',
+        'Yes. Written quotes follow a brief review of your site size, WooCommerce complexity, and support needs.',
     },
     {
       id: 'contact-faq-4',
       question: 'Which UK regions do you support?',
       answer:
-        'Based in Nutfield, Surrey (RH1 4HW)—adjacent to Redhill and close to Gatwick and Crawley—we work remotely with organisations across Surrey, London, Manchester, Birmingham, Edinburgh, and the wider UK.',
+        'From Nutfield, Surrey (RH1 4HW)—beside Redhill, Gatwick, and Crawley—we work remotely with UK businesses across London, Manchester, Birmingham, and Edinburgh.',
     },
   ] as FaqEntry[],
   relatedLinks: [
     {
       eyebrow: 'Core Web Builds',
       title: 'Website Design & Development',
-      description:
-        'Custom WordPress blocks and React / Next.js platforms built for full ownership.',
+      description: 'Lean WordPress blocks and React/Next.js builds with 100% ownership.',
       ctaLabel: 'Explore Web Development',
       href: '/services/website-development/',
     },
     {
       eyebrow: 'Ongoing Support',
       title: 'Website Care & Technical Support',
-      description:
-        'Staging updates, encrypted off-site backups, Care Plans, and Quick Fixes.',
+      description: 'Staging updates, off-site backups, Care Plans, and Quick Fixes.',
       ctaLabel: 'Explore Website Care',
       href: '/services/website-care-support/',
     },
     {
       eyebrow: 'Core Web Vitals',
       title: 'WordPress Speed Optimisation',
-      description:
-        'Targeted fixes for images, caching, scripts, databases, and UK hosting.',
+      description: 'Staging-safe fixes for media, scripts, database bloat, and TTFB.',
       ctaLabel: 'Explore Speed Optimisation',
       href: '/wordpress-speed-optimisation/',
     },

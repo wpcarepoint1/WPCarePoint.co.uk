@@ -188,6 +188,38 @@ async function fetchJsonSilent<T>(url: string, init?: RequestInit): Promise<T | 
   }
 }
 
+async function runPublicQuery(
+  collectionId: string,
+  limitCount: number,
+  whereEquals?: { fieldPath: string; stringValue: string }
+): Promise<FirestoreRestDoc[]> {
+  const structuredQuery: Record<string, unknown> = {
+    from: [{ collectionId }],
+    limit: limitCount,
+  };
+  if (whereEquals) {
+    structuredQuery.where = {
+      fieldFilter: {
+        field: { fieldPath: whereEquals.fieldPath },
+        op: 'EQUAL',
+        value: { stringValue: whereEquals.stringValue },
+      },
+    };
+  }
+  const rows = await fetchJsonSilent<Array<{ document?: FirestoreRestDoc }>>(
+    `${REST_BASE}:runQuery`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery }),
+    }
+  );
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((row) => row.document)
+    .filter((d): d is FirestoreRestDoc => Boolean(d?.name && d?.fields));
+}
+
 const isLocalQaHost = (): boolean => {
   if (typeof window === 'undefined') return true;
   const host = window.location.hostname;
@@ -386,45 +418,16 @@ export function SiteContentProvider({
   }, []);
 
   const refreshSiteContent = useCallback(async () => {
-    const [brandRes, servicesRes, plansRes, faqsRes, portfolioRes, botRes, seoRes, blogRes] =
+    const [brandRes, serviceDocs, planDocs, faqDocs, portfolioDocs, botRes, seoDocs, blogDocs] =
       await Promise.all([
         fetchJsonSilent<FirestoreRestDoc>(`${REST_BASE}/siteSettings/brand`),
-        fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
-          `${REST_BASE}/services?pageSize=25`
-        ),
-        fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
-          `${REST_BASE}/carePlans?pageSize=12`
-        ),
-        fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
-          `${REST_BASE}/faqs?pageSize=40`
-        ),
-        fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
-          `${REST_BASE}/portfolio?pageSize=20`
-        ),
+        runPublicQuery('services', 25),
+        runPublicQuery('carePlans', 12),
+        runPublicQuery('faqs', 40),
+        runPublicQuery('portfolio', 20),
         fetchJsonSilent<FirestoreRestDoc>(`${REST_BASE}/carebotConfig/uk`),
-        fetchJsonSilent<{ documents?: FirestoreRestDoc[] }>(
-          `${REST_BASE}/seoPages?pageSize=60`
-        ),
-        fetchJsonSilent<Array<{ document?: FirestoreRestDoc }>>(
-          `${REST_BASE}:runQuery`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              structuredQuery: {
-                from: [{ collectionId: 'blogPosts' }],
-                where: {
-                  fieldFilter: {
-                    field: { fieldPath: 'status' },
-                    op: 'EQUAL',
-                    value: { stringValue: 'published' },
-                  },
-                },
-                limit: 60,
-              },
-            }),
-          }
-        ),
+        runPublicQuery('seoPages', 60),
+        runPublicQuery('blogPosts', 60, { fieldPath: 'status', stringValue: 'published' }),
       ]);
 
     if (brandRes?.fields) {
@@ -451,9 +454,9 @@ export function SiteContentProvider({
       });
     }
 
-    if (servicesRes?.documents && servicesRes.documents.length > 0) {
+    if (serviceDocs.length > 0) {
       applyServicesOverride(
-        servicesRes.documents.map((d) => ({
+        serviceDocs.map((d) => ({
           id: docIdFromName(d.name),
           index: strVal(d.fields, 'index', '01.'),
           title: strVal(d.fields, 'title', ''),
@@ -471,9 +474,9 @@ export function SiteContentProvider({
       );
     }
 
-    if (plansRes?.documents && plansRes.documents.length > 0) {
+    if (planDocs.length > 0) {
       applyCarePlansOverride(
-        plansRes.documents.map((d) => ({
+        planDocs.map((d) => ({
           id: docIdFromName(d.name),
           name: strVal(d.fields, 'name', ''),
           audience: strVal(d.fields, 'audience', ''),
@@ -489,9 +492,9 @@ export function SiteContentProvider({
       );
     }
 
-    if (faqsRes?.documents && faqsRes.documents.length > 0) {
+    if (faqDocs.length > 0) {
       applyFaqsOverride(
-        faqsRes.documents.map((d) => ({
+        faqDocs.map((d) => ({
           id: docIdFromName(d.name),
           question: strVal(d.fields, 'question', ''),
           answer: strVal(d.fields, 'answer', ''),
@@ -504,9 +507,9 @@ export function SiteContentProvider({
       );
     }
 
-    if (portfolioRes?.documents && portfolioRes.documents.length > 0) {
+    if (portfolioDocs.length > 0) {
       applyPortfolioOverride(
-        portfolioRes.documents.map((d) => ({
+        portfolioDocs.map((d) => ({
           id: docIdFromName(d.name),
           eyebrow: strVal(d.fields, 'eyebrow', ''),
           scope: strVal(d.fields, 'scope', ''),
@@ -542,9 +545,9 @@ export function SiteContentProvider({
       });
     }
 
-    if (seoRes?.documents && seoRes.documents.length > 0) {
+    if (seoDocs.length > 0) {
       applySeoPagesOverride(
-        seoRes.documents.map((d) => ({
+        seoDocs.map((d) => ({
           id: docIdFromName(d.name),
           routePath: strVal(d.fields, 'routePath', '/'),
           pageLabel: strVal(d.fields, 'pageLabel', ''),
@@ -560,11 +563,9 @@ export function SiteContentProvider({
       );
     }
 
-    if (Array.isArray(blogRes)) {
-      const docs = blogRes
-        .map((row) => row.document)
-        .filter((d): d is FirestoreRestDoc => Boolean(d?.fields))
-        .map(
+    if (blogDocs.length > 0) {
+      applyBlogPostsOverride(
+        blogDocs.map(
           (d): BlogArticleDoc => ({
             id: docIdFromName(d.name),
             slug: strVal(d.fields, 'slug', docIdFromName(d.name)),
@@ -590,10 +591,8 @@ export function SiteContentProvider({
             updatedAt: strVal(d.fields, 'updatedAt', ''),
             updatedBy: strVal(d.fields, 'updatedBy', ''),
           })
-        );
-      if (docs.length > 0) {
-        applyBlogPostsOverride(docs);
-      }
+        )
+      );
     }
   }, [
     applyBlogPostsOverride,

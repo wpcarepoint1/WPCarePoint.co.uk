@@ -13,14 +13,14 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'WordPress Performance Engineering · UK',
     headline: 'WordPress speed optimisation driven by real diagnostics.',
     description:
-      'We trace genuine slowdowns across your theme, plugins, media, database, and UK hosting—fixing bottlenecks safely on staging.',
+      'Trace bottlenecks across themes, plugins, media, MySQL, and UK hosting—fixed safely on staging.',
     primaryCtaLabel: 'Book a Speed Consultation',
     secondaryCtaLabel: 'Why Speed Matters',
     secondaryCtaTargetId: 'why-speed-matters',
     imageUrl: '/src/assets/images/wp_speed_analytics_1795994146824.jpg',
     imageAlt:
       'Studio monitor displaying Web Performance Dashboard with Core Web Vitals, waterfall charts, and LCP/CLS telemetry',
-    imageCaption: 'Staging-tested speed engineering · Safe for business sites & WooCommerce',
+    imageCaption: 'Staging-tested Core Web Vitals · Safe for WooCommerce',
     standards: [
       { label: 'Core Web Vitals', value: 'LCP · INP · CLS Focus' },
       { label: 'Engineering Safety', value: 'Backup & Staging First' },
@@ -41,46 +41,42 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Why WordPress Website Speed Matters',
     title: 'Fast loading keeps mobile visitors engaged and protects conversions.',
     paragraphs: [
-      'Stacking extra caching plugins rarely fixes slow TTFB, uncropped images, or autoloaded SQL bloat—and often breaks forms or WooCommerce baskets.',
-      'We profile what actually delays your pages on UK mobile connections, apply clean fixes on staging, and document every change in plain English.',
+      'Stacking caching plugins cannot fix slow TTFB, uncropped imagery, or wp_options autoload bloat—and often breaks checkouts.',
+      'We profile bottlenecks on UK mobile connections, apply clean staging fixes, and report verified speed gains in plain English.',
     ],
     asideEyebrow: 'Honest Engineering Standards',
     asideTitle: 'Measured progress without artificial score tricks',
     asidePoints: [
       {
         title: 'No Brittle Script-Delay Hacks',
-        detail:
-          'We never break menus, consent banners, or real UX just to game synthetic lab scores.',
+        detail: 'Never break menus or consent banners just to game synthetic scores.',
       },
       {
         title: 'Plain-English Diagnostics',
-        detail:
-          'We pinpoint whether delays stem from oversized media, plugins, or server TTFB.',
+        detail: 'Separate media, plugin, database, and server TTFB bottlenecks.',
       },
       {
         title: 'Realistic Outcomes',
-        detail:
-          'Verifiable technical speed gains reported transparently without fabricated guarantees.',
+        detail: 'Verifiable Core Web Vitals progress without fake 100/100 claims.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'common-issues',
     eyebrow: 'Common WordPress Performance Issues',
-    title: 'Four frequent culprits that slow down established UK WordPress websites.',
-    description:
-      'Over months of updates and marketing additions, clean sites accumulate quiet overhead. Here is where performance typically degrades first.',
+    title: 'Four frequent culprits slowing down established UK WordPress sites.',
+    description: 'Where page speed typically degrades across themes, assets, databases, and servers.',
     items: [
       {
         index: '01.',
         title: 'Unoptimised Images & Oversized Media',
         subtitle: 'Heavy JPEGs/PNGs · Missing Dimensions',
         summary:
-          'Multi-megabyte photographs uploaded straight from cameras or stock libraries inflate mobile downloads and cause sudden layout jumps as images finally paint.',
+          'Raw camera photos inflate UK mobile downloads and trigger layout jumps (CLS) on paint.',
         points: [
-          'Large desktop banners served unchanged to 390px mobile screens',
-          'Missing explicit width/height attributes causing Layout Shift (CLS)',
-          'Legacy JPEG/PNG payloads where WebP or AVIF halves transfer weight',
+          'Oversized desktop banners served unchanged to 390px screens',
+          'Missing width/height attributes causing Layout Shift (CLS)',
+          'Legacy JPEG/PNG files where WebP/AVIF halves weight',
         ],
       },
       {
@@ -88,11 +84,11 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Render-Blocking CSS, Fonts & Script Bloat',
         subtitle: 'Page Builders · Unused Plugin Assets',
         summary:
-          'Many WordPress themes and builders load dozens of stylesheets, icon packs, and JavaScript libraries on every single page—even where those widgets are never used.',
+          'Themes and builders firing unused stylesheets, icon fonts, and trackers across every URL.',
         points: [
-          'Contact-form, slider, or WooCommerce assets firing globally on brochure pages',
-          'Unoptimised external font families blocking initial headline text visibility',
-          'Heavy third-party marketing trackers queuing work on the browser main thread',
+          'Form, slider, and cart scripts loading on simple pages',
+          'Unoptimised web fonts blocking initial text paint',
+          'Heavy third-party trackers stalling browser main threads',
         ],
       },
       {
@@ -100,11 +96,11 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Database Overhead & Autoload Bloat',
         subtitle: 'wp_options · Stale Transients · Revisions',
         summary:
-          'Even deleted plugins often leave scheduled tasks and oversized configuration rows inside wp_options, forcing MySQL to load redundant megabytes on every page request.',
+          'Leftover wp_options rows and expired transients force MySQL to load megabytes per request.',
         points: [
-          'Excessive autoloaded rows stalling PHP execution before HTML renders',
-          'Thousands of unpruned post revisions, orphan metadata, and expired transients',
-          'WooCommerce action-scheduler queues or unindexed legacy order tables',
+          'Bloated autoloaded options stalling PHP HTML generation',
+          'Unpruned post revisions, orphan meta, and dead transients',
+          'Unindexed legacy WooCommerce order and scheduler tables',
         ],
       },
       {
@@ -112,11 +108,11 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Missing Caching or Hosting Bottlenecks',
         subtitle: 'High TTFB · Outdated PHP · Conflicting Rules',
         summary:
-          'Without aligned server caching, OPcache, modern PHP execution, or CDN edge rules, WordPress rebuilds identical HTML from scratch for every single visitor.',
+          'Missing page cache, OPcache, or outdated PHP forces WordPress to rebuild HTML on every hit.',
         points: [
-          'Slow Time to First Byte (TTFB) from overloaded shared hosting plans',
-          'Legacy PHP versions missing modern memory and performance gains',
-          'Misconfigured cache rules breaking logged-in sessions or shopping baskets',
+          'High TTFB on overloaded shared UK hosting tiers',
+          'Legacy PHP versions missing modern speed gains',
+          'Misconfigured cache breaking logged-in users or baskets',
         ],
       },
     ],
@@ -124,9 +120,8 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   technicalSection: {
     id: 'optimisation-layers',
     eyebrow: 'WordPress Speed Optimisation Services',
-    title: 'Targeted optimisation across every technical layer—from Core Web Vitals to server response.',
-    description:
-      'Each layer is profiled, applied on an isolated staging copy, and regression-tested alongside interactive forms and checkouts.',
+    title: 'Targeted tuning across Core Web Vitals, media, caching, and database.',
+    description: 'Profiled, implemented on staging, and tested alongside forms and WooCommerce.',
     pillars: [
       {
         id: 'cwv-tuning',
@@ -134,16 +129,15 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Core Web Vitals & Performance Discipline',
         title: 'Addressing Largest Contentful Paint (LCP), INP, and CLS cleanly',
         summary:
-          'Google evaluates real visitor responsiveness through Core Web Vitals. We fix how pages deliver critical above-the-fold elements without compromising visual stability or accessibility.',
+          'Optimise real above-the-fold delivery and input responsiveness without breaking accessibility.',
         bullets: [
-          'Prioritising above-the-fold hero imagery (fetchpriority="high", zero lazy-load traps)',
-          'Reserving explicit media and embed space to minimise Cumulative Layout Shift (CLS)',
-          'Trimming heavy DOM nesting and main-thread JavaScript stalling Interaction to Next Paint (INP)',
-          'Auditing third-party chat, booking, or embed scripts that degrade mobile responsiveness',
+          'Hero fetchpriority="high" without lazy-load delay traps',
+          'Explicit media aspect boxes preventing CLS jumps',
+          'Trimming heavy DOM nesting and main-thread JS for INP',
+          'Auditing chat, booking, and map script impact',
         ],
         calloutLabel: 'Transparency Note',
-        calloutText:
-          'Real-world field speed depends on user device and network—never trust blanket "guaranteed 100/100" claims.',
+        calloutText: 'Real field speed varies by device—never trust "100/100" guarantees.',
       },
       {
         id: 'image-media',
@@ -151,15 +145,15 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Image & Media Optimisation',
         title: 'Faster visual delivery through WebP / AVIF and responsive sizing',
         summary:
-          'Images typically represent the largest byte weight on business websites. We standardise asset dimensions and modern encoding formats without visibly degrading photography.',
+          'Halve visual byte weight via modern encoding and responsive srcset dimensions.',
         bullets: [
-          'Batch and automated conversion to WebP (and AVIF where supported cleanly)',
-          'Generating accurate WordPress srcset thumbnails for desktop, tablet, and mobile viewports',
-          'Ensuring appropriate lazy loading below the fold while keeping hero images immediate',
-          'Replacing heavy animated media or oversized vector payloads cleanly',
+          'WebP (and AVIF) conversion with crisp retina sharpness',
+          'Accurate WordPress srcset sizing per viewport',
+          'Below-the-fold lazy loading with eager hero priority',
+          'Replacing heavy animated GIFs and oversized SVGs',
         ],
         calloutLabel: 'Visual Fidelity',
-        calloutText: 'Sharp retina clarity retained alongside smaller UK mobile payloads.',
+        calloutText: 'Crisp imagery retained with smaller UK mobile downloads.',
       },
       {
         id: 'caching-cdn',
@@ -167,15 +161,15 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Caching & Edge Configuration',
         title: 'Clean page caching, asset rules, and Cloudflare alignment',
         summary:
-          'Effective caching cuts repeat server work drastically when configured cleanly around WordPress login states, nonce tokens, and WooCommerce baskets.',
+          'Page caching cut server load sharply while protecting nonces, forms, and live carts.',
         bullets: [
-          'Configured full-page HTML caching with safe WooCommerce cart/checkout exclusions',
-          'Long-lived browser cache headers for immutable CSS, JavaScript, and font assets',
-          'Brotli / Gzip text compression and HTTP/2–HTTP/3 verification via Cloudflare CDN',
-          'Eliminating duplicate or conflicting caching plugins fighting over .htaccess rules',
+          'Full-page cache with strict WooCommerce cart exclusions',
+          'Long-lived browser cache headers for CSS, JS, and fonts',
+          'Brotli/Gzip compression and HTTP/2–3 via Cloudflare',
+          'Removing conflicting caching plugins fighting .htaccess',
         ],
         calloutLabel: 'Safe Exclusions',
-        calloutText: 'Forms, nonces, and basket sessions are tested after every cache adjustment.',
+        calloutText: 'Forms, nonces, and baskets tested after every change.',
       },
       {
         id: 'database-code-hosting',
@@ -183,53 +177,47 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Database, Code & Hosting Considerations',
         title: 'Trimming internal bloat and advising honestly on UK hosting constraints',
         summary:
-          'Software tuning reaches a natural ceiling if server CPU, PHP workers, or database I/O are underspecified. We clean WordPress internals and give clear hosting guidance where warranted.',
+          'Clean SQL autoloads and give candid advice when shared hosting CPU limits cap performance.',
         bullets: [
-          'Auditing slow plugins, wp_options autoload size, post revisions, and stale cron jobs',
-          'Enabling WooCommerce High-Performance Order Storage (HPOS) where appropriate',
-          'Reviewing PHP version compatibility (e.g. PHP 8.2 / 8.3+), OPcache, and object cache options',
-          'Honest advice across hosts such as 20i, Krystal, SiteGround UK, or Cloudflare without forced upsells',
+          'Pruning wp_options autoloads, revisions, and stale cron jobs',
+          'Enabling WooCommerce HPOS where appropriate',
+          'Checking PHP 8.2/8.3+, OPcache, and Redis object cache',
+          'Honest advice across 20i, Krystal, SiteGround UK, or Cloudflare',
         ],
         calloutLabel: 'Right-Sized Advice',
-        calloutText:
-          'If hosting hardware is the real bottleneck, we tell you plainly rather than billing for endless tweaks.',
+        calloutText: 'If hosting caps speed, we tell you plainly upfront.',
       },
     ],
   },
   processSection: {
     id: 'speed-process',
     eyebrow: 'Our Optimisation Process',
-    title: 'Four controlled steps protecting live uptime and checkout stability.',
-    description:
-      'No blind live-site edits. Every speed engagement runs from an encrypted backup through isolated staging verification before release.',
+    title: 'Four controlled steps protecting uptime and checkout stability.',
+    description: 'Encrypted backup first, staging implementation second, regression QA before launch.',
     steps: [
       {
         step: '01.',
         title: 'Baseline Audit & Full Backup',
-        summary:
-          'We benchmark key templates across mobile and desktop, inspect server TTFB, profile slow plugins and SQL queries, and take an encrypted backup before changing anything.',
-        deliverable: 'Written bottleneck diagnosis',
+        summary: 'Benchmark mobile/desktop waterfalls, TTFB, and SQL queries, then secure a backup.',
+        deliverable: 'Bottleneck diagnosis brief',
       },
       {
         step: '02.',
         title: 'Isolated Staging Optimisation',
-        summary:
-          'Image compression, script dequeuing, database hygiene, and caching configuration are implemented safely on staging—keeping your live site untouched.',
-        deliverable: 'Staging build for verification',
+        summary: 'Apply WebP compression, asset dequeuing, DB cleanup, and cache rules on staging.',
+        deliverable: 'Verified staging build',
       },
       {
         step: '03.',
         title: 'Functional & Vital Regression QA',
-        summary:
-          'Navigation menus, responsive layouts, enquiry forms, search, and WooCommerce checkouts are tested alongside Core Web Vitals checks to verify zero broken features.',
-        deliverable: 'Before / after technical summary',
+        summary: 'Test menus, forms, and WooCommerce checkouts alongside Core Web Vitals metrics.',
+        deliverable: 'Before / after comparison',
       },
       {
         step: '04.',
         title: 'Deployment & Ongoing Hygiene Options',
-        summary:
-          'Approved changes roll out cleanly to production with documented cache/plugin rules so future editors do not reintroduce heavy media bloat.',
-        deliverable: 'Clean live deployment & summary',
+        summary: 'Deploy safely to live with editor media guidelines preventing future asset bloat.',
+        deliverable: 'Live rollout & summary notes',
       },
     ],
   },
@@ -237,93 +225,87 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'why-wpcarepoint-speed',
     eyebrow: 'Why Trust WPCarePoint With Speed',
     title: 'Measured engineering rather than automated plugin checklists.',
-    description:
-      'Every WordPress installation has different themes, plugins, and commercial risks—we tune specifically for reliability and speed together.',
+    description: 'Tuned around your actual theme, plugins, forms, and revenue risk.',
     items: [
       {
         index: '01.',
         title: 'Diagnostics Before Prescriptions',
-        summary:
-          'We inspect actual waterfalls, SQL queries, and script execution rather than applying identical default presets to every site.',
+        summary: 'Inspect real waterfalls, SQL queries, and script execution—never blind presets.',
         standard: 'Evidence-Led Tuning',
       },
       {
         index: '02.',
         title: 'Safe for WooCommerce & Forms',
-        summary:
-          'Aggressive script minification frequently breaks dynamic baskets or CSRF tokens; we configure strict exceptions and test every form live.',
+        summary: 'Strict exclusions and live QA protect dynamic carts, nonces, and payments.',
         standard: 'Checkout & Form Integrity',
       },
       {
         index: '03.',
         title: 'One-Off Available — Zero Lock-In',
-        summary:
-          'Commission a standalone WordPress Speed Optimisation audit and cleanup whenever needed, with optional transition to ongoing Care Plans.',
-        standard: 'One-Off or Care Plan Eligible',
+        summary: 'Book a standalone speed cleanup anytime, or add ongoing Care Plans later.',
+        standard: 'One-Off or Care Plan',
       },
       {
         index: '04.',
         title: 'Connected SEO & Build Expertise',
-        summary:
-          'Where structural theme rebuilds or technical SEO / Schema improvements make more sense than patching legacy code, we handle both under one roof.',
-        standard: 'Speed · Code · Technical SEO',
+        summary: 'Where theme rebuilds or technical SEO beat patching legacy debt, we handle both.',
+        standard: 'Speed · Code · SEO',
       },
     ],
   },
   faqSection: {
     id: 'service-faq',
     eyebrow: 'WordPress Speed FAQ',
-    title: 'Clear answers for business owners evaluating WordPress speed work.',
-    description:
-      'Realistic expectations around scores, safety, plugins, hosting, and pricing structure.',
+    title: 'Clear answers for UK businesses evaluating speed optimisation.',
+    description: 'Direct facts on PageSpeed scores, staging safety, plugins, hosting, and pricing.',
     faqs: [
       {
         id: 'ws-faq-1',
         question: 'Can you guarantee a specific PageSpeed Insights score or Google ranking jump?',
         answer:
-          'No honest agency can guarantee an exact PageSpeed score (such as 100/100) or guaranteed Google rankings. Lab scores fluctuate based on required third-party scripts (such as payment tools, maps, or consent banners) and server latency, while search rankings depend on competition and content relevance. What we guarantee is systematic elimination of genuine WordPress, asset, database, and caching bottlenecks verified cleanly.',
+          'No honest agency guarantees exact PageSpeed scores (like 100/100) or Google rankings. Scores vary with third-party embeds and network latency; we guarantee verified removal of real bottlenecks.',
       },
       {
         id: 'ws-faq-2',
         question: 'Will speed optimisation break my site layout, contact forms, or WooCommerce checkout?',
         answer:
-          'Not when handled carefully. All work is performed after creating a full off-site backup and testing inside an isolated staging copy first. We keep dynamic pages, login sessions, baskets, and checkout routes properly excluded from aggressive page caching and test forms directly before release.',
+          'No. All tuning runs after an off-site backup inside isolated staging, with dynamic sessions, baskets, and checkouts excluded from page caching and tested before release.',
       },
       {
         id: 'ws-faq-3',
         question: 'Can you just install a caching plugin instead of manual speed work?',
         answer:
-          'Caching plugins help deliver pre-built HTML faster, but they cannot fix oversized uncropped hero images, bloated autoloaded database tables, conflicting third-party scripts, slow shared PHP servers, or heavy page-builder DOM structures. We tune both the underlying bottleneck and the caching layer cleanly together.',
+          'Caching plugins cannot fix oversized hero images, bloated wp_options database tables, slow shared PHP, or heavy page builders. We fix both the underlying bottlenecks and caching together.',
       },
       {
         id: 'ws-faq-4',
         question: 'Do we have to sign up for a monthly Care Plan to book WordPress Speed Optimisation?',
         answer:
-          'No. WordPress Speed Optimisation can be requested as a standalone one-off engagement by emailing your URL to contact@wpcarepoint.co.uk. If you later want proactive monthly updates, encrypted backups, and recurring speed reviews, any of our Website Care tiers can be added cleanly.',
+          'No. Email your URL to contact@wpcarepoint.co.uk for a standalone one-off speed engagement, with optional Care Plans available later if wanted.',
       },
       {
         id: 'ws-faq-5',
         question: 'What if our hosting server itself is causing slow response times (TTFB)?',
         answer:
-          'Our baseline diagnostic separates WordPress theme/plugin overhead from server response timing. If your current UK hosting plan lacks adequate CPU, memory, or modern PHP support, we explain the findings transparently and outline practical hosting options before recommending a move.',
+          'Our audit isolates WordPress code overhead from server TTFB. If shared hosting CPU or PHP limits hold speed back, we explain options transparently before suggesting any move.',
       },
       {
         id: 'ws-faq-6',
         question: 'How do we get a quote or start a WordPress speed review?',
         answer:
-          'Email your website URL and main performance symptoms to contact@wpcarepoint.co.uk. We review the site structure and respond directly in writing with clear next steps and transparent scoping.',
+          'Email your website URL and performance symptoms to contact@wpcarepoint.co.uk. We inspect your setup and reply in writing with transparent scope.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Connected WPCarePoint Services',
-    title: 'When speed pairs with structural rebuilds or technical SEO',
+    title: 'Pair speed with WooCommerce builds or ongoing care',
     items: [
       {
         eyebrow: 'Online Retail',
         title: 'eCommerce & WooCommerce Development',
         description:
-          'GBP (£), UK VAT, WooCommerce HPOS, and Stripe SCA stores built lean alongside clean mobile checkout speed.',
+          'GBP (£), UK VAT, WooCommerce HPOS, and Stripe SCA stores built lean for mobile checkout.',
         ctaLabel: 'Explore eCommerce Builds',
         targetType: 'route',
         href: '/services/ecommerce-development/',
@@ -332,7 +314,7 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Monthly Stewardship',
         title: 'Website Care & Technical Support',
         description:
-          'Ongoing staging-tested updates, encrypted off-site backups, and recurring Core Web Vitals oversight tailored around your platform.',
+          'Staging-tested updates, off-site backups, and recurring Core Web Vitals checks.',
         ctaLabel: 'Explore Website Care',
         targetType: 'route',
         href: '/services/website-care-support/',
@@ -341,7 +323,7 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Technical Guide',
         title: 'WooCommerce Core Web Vitals Guide UK',
         description:
-          'Step-by-step staging checklist for LCP, INP, CLS, and cache exclusions without breaking cart or Stripe SCA.',
+          'Staging checklist for LCP, INP, CLS, and cache rules without breaking Stripe checkouts.',
         ctaLabel: 'Read Speed Guide',
         targetType: 'route',
         href: '/blog/woocommerce-core-web-vitals-guide-uk/',
@@ -352,7 +334,7 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Request a WordPress Speed Review',
     headline: 'Identify what is genuinely slowing down your WordPress site.',
     description:
-      'Send your website URL and any noticeable performance or checkout symptoms to contact@wpcarepoint.co.uk. Every audit enquiry is reviewed directly by engineering—no automated bots or pressure sales calls.',
+      'Email your website URL and symptoms to contact@wpcarepoint.co.uk for direct engineering review.',
     mailtoSubject: 'WordPress Speed Optimisation Enquiry',
     primaryButtonLabel: 'Send Speed Enquiry',
   },

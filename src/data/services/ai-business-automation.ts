@@ -13,14 +13,14 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: '03 · AI & Business Process Automation',
     headline: 'Practical workflows connecting your site, CRM, and operations.',
     description:
-      'Cut manual copy-pasting using reliable APIs and scoped AI workflows built around UK GDPR limits and human sign-off.',
+      'Replace manual re-keying with reliable APIs and scoped AI built under UK GDPR limits and human sign-off.',
     primaryCtaLabel: 'Request Automation Consultation',
     secondaryCtaLabel: 'How We Approach Automation',
     secondaryCtaTargetId: 'service-intro',
     imageUrl: '/src/assets/images/ai_automation_desk_1795994146398.jpg',
     imageAlt:
       'WPCarePoint Surrey team reviewing automated CRM workflow architecture and API diagrams on laptops',
-    imageCaption: 'Structured API pipelines · Scoped AI assistance with human checkpoints',
+    imageCaption: 'Deterministic APIs · Human-approved AI workflows',
     standards: [
       { label: 'Core Focus', value: 'APIs · CRM · Task Automation' },
       { label: 'Governance Model', value: 'Human Approval Checkpoints' },
@@ -41,82 +41,78 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Introduction to Practical Business Automation',
     title: 'Useful automation begins with clear workflows—not AI hype.',
     paragraphs: [
-      'Before introducing any AI model, we automate repeatable data handoffs cleanly via deterministic APIs, webhooks, and validation rules.',
-      'Where language AI adds value—such as enquiry triage or draft summaries—outputs stay grounded and gated behind explicit staff approval.',
+      'Deterministic APIs, webhooks, and validation handle repeatable data syncs faster and cheaper than an LLM.',
+      'Where AI helps—such as enquiry triage or draft summaries—outputs stay grounded and require human approval before client or live action.',
     ],
     asideEyebrow: 'Responsible Automation Principles',
     asideTitle: 'Why structured governance beats unchecked autonomy',
     asidePoints: [
       {
         title: 'Deterministic Rules First',
-        detail:
-          'Core syncs run via reliable API code; AI assists selectively with triage and drafting.',
+        detail: 'Core syncs run via reliable API code; AI assists triage and drafting.',
       },
       {
         title: 'Human Approval Gates',
-        detail:
-          'Customer replies, quotes, and live database changes stay behind staff sign-off.',
+        detail: 'Client replies, quotes, and DB writes wait for staff sign-off.',
       },
       {
         title: 'Clear Failure Logs',
-        detail:
-          'Every API sync records readable statuses and failure alerts for rapid recovery.',
+        detail: 'Every sync records readable statuses and alerts for fast recovery.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'automation-capabilities',
     eyebrow: 'Automation & Integration Capabilities',
-    title: 'Practical workflow improvements delivering measurable daily time savings.',
-    description:
-      'Every automation is scoped around your existing tools, security requirements, and real operational bottlenecks.',
+    title: 'Practical workflow improvements delivering daily time savings.',
+    description: 'Scoped around your existing tools, security rules, and real bottlenecks.',
     items: [
       {
         index: '01.',
         title: 'AI-Powered Business Workflows',
-        subtitle: 'Enquiry Triage · Draft Preparation · Grounded Search',
+        subtitle: 'Enquiry Triage · Draft Prep · Grounded Search',
         summary:
-          'Targeted AI workflows that read incoming documents, classify service requests, draft structured summaries, and surface verified reference details for your staff.',
+          'Scoped AI tools that classify service requests, draft summaries, and search approved company docs.',
         points: [
-          'Structured brief categorisation tagging urgency, service line, and missing info',
-          'Drafting consistent internal summaries and response outlines for human review',
-          'Internal knowledge lookup grounded strictly in verified company documentation',
+          'Brief triage tagging service line, urgency, and missing fields',
+          'Draft internal summaries and replies for staff review',
+          'Grounded internal lookup limited strictly to verified docs',
         ],
       },
       {
         index: '02.',
         title: 'CRM & Lead Management Automation',
-        subtitle: 'HubSpot · Structured Webhooks · Follow-Up Hygiene',
+        subtitle: 'HubSpot · Webhooks · Follow-Up Hygiene',
         summary:
-          'Connecting website touchpoints cleanly into CRM records so prospects are logged accurately without duplicate entries or forgotten tasks.',
+          'Sync website enquiries cleanly into CRM pipelines without duplicate contacts or lost leads.',
         points: [
-          'Automated lead creation and field validation into systems such as HubSpot',
-          'Deduplication checks preventing messy contact records across channels',
-          'Internal notification routing alerting the right specialist cleanly',
+          'Validated lead creation into CRMs such as HubSpot',
+          'Deduplication checks across enquiry channels',
+          'Direct specialist routing alerts on new submissions',
         ],
       },
       {
         index: '03.',
         title: 'API & Third-Party System Integrations',
-        subtitle: 'REST · GraphQL · Accounting & Store Syncs',
+        subtitle: 'REST · GraphQL · Finance & Store Syncs',
         summary:
-          'Bespoke middleware bridging WordPress, WooCommerce, Next.js apps, finance software, and internal back-office systems reliably.',
+          'Reliable middleware linking WordPress, WooCommerce, Next.js apps, finance tools, and back-office APIs.',
         points: [
-          'Scoped billing or invoice triggers linking stores/portals to tools like Xero',
-          'Idempotent webhook receivers eliminating duplicate processing on retries',
-          'Server-side secret isolation keeping API tokens invisible to browsers',
+          'Scoped invoice triggers linking stores to tools like Xero',
+          'Idempotent webhooks preventing duplicate retry actions',
+          'Server-side token storage isolated from browsers',
         ],
       },
       {
         index: '04.',
         title: 'Repetitive Task & Process Improvement',
-        subtitle: 'Reporting · Onboarding Checklists · Content Prep',
+        subtitle: 'Reporting · Checklists · Data Prep',
         summary:
-          'Removing routine manual admin across project onboarding, recurring operational reports, and multi-step checklist handoffs.',
+          'Remove manual copy-pasting across onboarding tasks, digests, and messy spreadsheet handoffs.',
         points: [
-          'Automating standard project kick-off folders, tasks, and written templates',
-          'Scheduled summary digests pulling metrics cleanly into readable updates',
-          'Streamlining messy spreadsheet handoffs into reliable validated workflows',
+          'Automated project kick-off folders and checklist templates',
+          'Scheduled metric digests formatted for team review',
+          'Validated workflows replacing error-prone manual sheets',
         ],
       },
     ],
@@ -125,24 +121,23 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
     id: 'automation-governance',
     eyebrow: 'Human Oversight, Privacy & Technical Safeguards',
     title: 'Four essential guardrails embedded into every automation workflow.',
-    description:
-      'Trustworthy business automation depends on strict boundaries around permissions, personal data, and auditability.',
+    description: 'Clear permission limits, UK GDPR data discipline, and full auditability.',
     pillars: [
       {
         id: 'human-in-the-loop',
         index: '01.',
         eyebrow: 'Human Approval & Responsible AI Use',
-        title: 'Clear approval gates keep staff in command of every important outcome',
+        title: 'Clear approval gates keep staff in command of every outcome',
         summary:
-          'Automation should assist team decision-making rather than bypass accountability. We build explicit human-in-the-loop checkpoints wherever actions affect clients, finances, or live websites.',
+          'Human-in-the-loop checkpoints gate every client message, billing event, or live site update.',
         bullets: [
-          'Draft-and-review workflows instead of unmonitored automated client emails',
-          'Staging previews and explicit confirmation prior to production website or DB updates',
-          'Transparent source citations so reviewers verify facts before acting on AI summaries',
-          'Easy manual override and pause controls if an underlying business rule changes',
+          'Draft-and-review steps instead of auto-sent client emails',
+          'Staging previews before production DB or site changes',
+          'Source citations so staff verify AI summaries quickly',
+          'Instant manual pause and override switches',
         ],
         calloutLabel: 'Operational Control',
-        calloutText: 'No important customer, financial, or live publishing decision runs without human sign-off.',
+        calloutText: 'No key customer or financial action runs without sign-off.',
       },
       {
         id: 'privacy-security',
@@ -150,15 +145,15 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Data Privacy & Security Considerations',
         title: 'UK GDPR discipline, data minimisation, and strict credential boundaries',
         summary:
-          'Sending raw client databases blindly to external tools creates avoidable compliance risks. We structure workflows around UK GDPR minimisation and least-privilege access.',
+          'Workflows filter out excess personal data and enforce least-privilege API scopes.',
         bullets: [
-          'Data minimisation: only fields strictly needed for the task leave your primary system',
-          'Zero hardcoded API keys and scoped least-privilege permissions per integration',
-          'Respecting provider zero-retention/no-training configurations where AI APIs are used',
-          'Keeping marketing consent, operational logs, and sensitive records strictly separated',
+          'UK GDPR minimisation sending only strictly required fields',
+          'Zero hardcoded keys and scoped token permissions',
+          'Zero-training / no-retention enterprise AI API modes',
+          'Clean separation of consent, logs, and client records',
         ],
         calloutLabel: 'Privacy Alignment',
-        calloutText: 'Designed around UK GDPR / PECR principles with documented data flow boundaries.',
+        calloutText: 'Built around UK GDPR / PECR data boundaries.',
       },
       {
         id: 'api-resilience',
@@ -166,15 +161,15 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Reliable Engineering & Error Recovery',
         title: 'Defensive API engineering built for real-world network conditions',
         summary:
-          'Third-party APIs rate-limit, time out, or reject malformed payloads. We engineer clean input validation, retries, and readable error alerts from day one.',
+          'Schema checks, controlled retries, and error alerts prevent silent data loss during outages.',
         bullets: [
-          'Strict payload schema validation before passing inputs to downstream APIs',
-          'Controlled backoff retries and dead-letter logs instead of silent dropped tasks',
-          'Clear alert routing so technical admins see exactly which step failed and why',
-          'Staging/sandbox testing harnesses using synthetic test data prior to launch',
+          'Strict input schema validation before downstream calls',
+          'Backoff retries and dead-letter logs for failed jobs',
+          'Clear admin alerts pinpointing exact failing steps',
+          'Sandbox testing with synthetic data before launch',
         ],
         calloutLabel: 'Zero Silent Drops',
-        calloutText: 'Predictable error paths ensure enquiries or orders are never lost quietly.',
+        calloutText: 'Enquiries and orders never vanish quietly.',
       },
       {
         id: 'process-redesign',
@@ -182,88 +177,78 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Business Process Improvement Before Code',
         title: 'Simplifying steps before automating ensures durable ROI',
         summary:
-          'Automating a confusing manual process simply creates confusion faster. We work with your team to tidy ownership, naming rules, and edge cases first.',
+          'We tidy triggers, naming rules, and ownership before writing automation code.',
         bullets: [
-          'Process audit isolating redundant approval loops and duplicate data entry',
-          'Clear definition of triggers, exceptions, and owner responsibilities',
-          'Documentation showing non-technical staff how the workflow operates',
-          'Clean modular architecture allowing future tool swaps without starting over',
+          'Process audit cutting redundant steps and double entry',
+          'Explicit trigger, exception, and owner definitions',
+          'Plain-English runbooks for non-technical staff',
+          'Modular connectors easy to swap as tools evolve',
         ],
         calloutLabel: 'Long-Term Fit',
-        calloutText: 'Clean workflow specs your team can inspect, maintain, and extend safely.',
+        calloutText: 'Transparent specs your team can inspect and control.',
       },
     ],
   },
   processSection: {
     id: 'delivery-process',
     eyebrow: 'Implementation Process',
-    title: 'Four controlled phases from workflow mapping to audited production handover.',
-    description:
-      'Every integration and automation is scoped cleanly, built in an isolated test environment, and verified with realistic edge cases.',
+    title: 'Four phases from workflow mapping to audited handover.',
+    description: 'Scoped cleanly, built in sandbox, and tested against realistic edge cases.',
     steps: [
       {
         step: '01.',
         title: 'Process Mapping & Tool Audit',
-        summary:
-          'We examine the repetitive task, existing APIs or webhooks, data privacy boundaries, and exact points where human approval is required.',
-        deliverable: 'Written workflow & risk specification',
+        summary: 'Review the manual task, target APIs, privacy limits, and required human approvals.',
+        deliverable: 'Workflow & risk spec',
       },
       {
         step: '02.',
         title: 'Architecture & Permission Design',
-        summary:
-          'Data fields, validation schemas, scoped API credentials, retry safeguards, and reviewer approval steps are mapped cleanly before build.',
-        deliverable: 'API blueprint & privacy checklist',
+        summary: 'Define schemas, scoped tokens, retry rules, and reviewer sign-off steps.',
+        deliverable: 'API blueprint & privacy check',
       },
       {
         step: '03.',
         title: 'Staging Build & Synthetic Testing',
-        summary:
-          'We engineer the connectors and test normal, malformed, timeout, and duplicate inputs safely inside a sandbox environment.',
-        deliverable: 'Verified test run & audit log view',
+        summary: 'Build connectors and test valid, malformed, timeout, and duplicate inputs in sandbox.',
+        deliverable: 'Verified sandbox audit log',
       },
       {
         step: '04.',
         title: 'Controlled Rollout & Team Guide',
-        summary:
-          'Approved workflows go live with monitoring alerts, clear override switches, and plain-English team documentation.',
-        deliverable: 'Active workflow & operations handbook',
+        summary: 'Launch with monitoring alerts, override toggles, and plain-English runbooks.',
+        deliverable: 'Live flow & team handbook',
       },
     ],
   },
   whyChooseSection: {
     id: 'why-wpcarepoint-automation',
     eyebrow: 'Why Choose WPCarePoint for Automation',
-    title: 'Grounded software engineering rather than fragile no-code spaghetti.',
-    description:
-      'We build workflows your operations team can genuinely rely on, explain, and control.',
+    title: 'Grounded software engineering instead of fragile no-code spaghetti.',
+    description: 'Workflows your team can trust, inspect, and turn off cleanly.',
     items: [
       {
         index: '01.',
         title: 'Honest Scope Without Exaggeration',
-        summary:
-          'We distinguish clearly between reliable API automation and bounded AI drafting—never promising magical fully autonomous operations.',
+        summary: 'Clear split between reliable APIs and bounded AI—never fake full autonomy.',
         standard: 'Realistic Technical Fit',
       },
       {
         index: '02.',
         title: 'Web, eCommerce & API Continuity',
-        summary:
-          'Because we engineer WordPress, WooCommerce, and Next.js sites directly, automation connects cleanly with your frontend codebase.',
+        summary: 'Direct WordPress, WooCommerce, and Next.js integration under one codebase.',
         standard: 'End-to-End Integration',
       },
       {
         index: '03.',
         title: 'Security & Privacy by Design',
-        summary:
-          'Minimal data exposure, encrypted server credentials, and mandatory human approval gates protect your reputation and client trust.',
+        summary: 'Minimal data sharing, server secrets, and mandatory human approval gates.',
         standard: 'UK GDPR & Human Control',
       },
       {
         index: '04.',
         title: 'Clear Documentation & Handover',
-        summary:
-          'You receive clear technical documentation showing triggers, endpoints, and failure steps—never an undocumented black box.',
+        summary: 'Full visibility of triggers, endpoints, and error paths—zero black boxes.',
         standard: 'Full Client Visibility',
       },
     ],
@@ -271,57 +256,56 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
   faqSection: {
     id: 'service-faq',
     eyebrow: 'AI & Automation FAQ',
-    title: 'Straightforward questions on practical business automation and safeguards.',
-    description:
-      'Clarity on human oversight, data privacy, custom APIs, and realistic ROI.',
+    title: 'Direct answers on practical automation and safety controls.',
+    description: 'Clarity on human oversight, UK GDPR, APIs, and realistic outcomes.',
     faqs: [
       {
         id: 'ai-faq-1',
         question: 'Does WPCarePoint set up completely autonomous AI agents that act without oversight?',
         answer:
-          'No. For commercial safety, reputation protection, and data accuracy, we design workflows around bounded automation and human-in-the-loop approval checkpoints. AI can classify requests, summarise data, or prepare drafts, while important customer communications, billing actions, and live website edits remain under human control.',
+          'No. We use bounded automation and human approval gates. AI can triage requests or prepare drafts, while client replies, billing, and live site edits require staff sign-off.',
       },
       {
         id: 'ai-faq-2',
         question: 'Does every business workflow and automation step require AI?',
         answer:
-          'Not at all. Many of the highest-value improvements—such as syncing website enquiries cleanly to HubSpot, triggering verified Xero records, or deduplicating spreadsheets—work faster, cheaper, and more reliably using clean API code and validation rules without an LLM involved.',
+          'No. High-value tasks like syncing leads to HubSpot, triggering Xero invoices, or deduplicating records run faster and more reliably via deterministic API code without an LLM.',
       },
       {
         id: 'ai-faq-3',
         question: 'How do you protect business and client data privacy when using AI tools?',
         answer:
-          'We apply UK GDPR data minimisation principles: filtering out unnecessary personal identifiers before external calls, isolating credentials server-side, selecting enterprise API modes where inputs are not used to train public models, and agreeing clear data boundaries in writing upfront.',
+          'We apply UK GDPR data minimisation, strip unneeded identifiers, store API keys server-side, and configure enterprise API modes that never train public models on your data.',
       },
       {
         id: 'ai-faq-4',
         question: 'Which systems can you integrate with our website?',
         answer:
-          'We build clean REST, GraphQL, and webhook connections across WordPress, WooCommerce, React / Next.js applications, HubSpot CRM, Xero accounting, Stripe payments, and verified internal business APIs scoped to your exact tools.',
+          'We integrate WordPress, WooCommerce, React/Next.js apps, HubSpot, Xero, Stripe, and any platform offering documented REST, GraphQL, or webhook APIs.',
       },
       {
         id: 'ai-faq-5',
         question: 'What happens if a third-party service temporarily goes offline?',
         answer:
-          'Every integration is built defensively with schema validation, controlled retries, idempotency protection against duplicate actions, and readable error notifications so your team sees and recovers from interruptions cleanly.',
+          'Every bridge includes schema validation, backoff retries, idempotency keys against duplicates, and clear failure alerts so nothing drops silently.',
       },
       {
         id: 'ai-faq-6',
         question: 'How do we scope an automation or API integration project?',
         answer:
-          'Email a summary of the manual process, the software tools involved, and what output your team wants to simplify to contact@wpcarepoint.co.uk. We will review feasibility and respond in writing with clear next steps.',
+          'Email the manual task, tools involved, and desired output to contact@wpcarepoint.co.uk. We confirm API feasibility and reply in writing.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Connected WPCarePoint Services',
-    title: 'Pair workflow automation with custom integrations and scoped AI web features',
+    title: 'Pair workflow automation with custom APIs and search clarity',
     items: [
       {
         eyebrow: 'Systems Connectivity',
         title: 'Custom Web Solutions & Integrations',
         description:
-          'Bespoke REST/webhook connectors, WordPress modules, and tailored React functionality engineered cleanly.',
+          'Bespoke REST/webhook connectors, WordPress modules, and custom React UI.',
         ctaLabel: 'Explore Custom Solutions',
         targetType: 'route',
         href: '/services/custom-web-solutions-integrations/',
@@ -330,7 +314,7 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Scoped Web AI',
         title: 'AI-Powered Website Development',
         description:
-          'Grounded knowledge search and guided enquiry helpers with strict human guardrails and fallback routes.',
+          'Grounded knowledge search and guided enquiry helpers with strict fallback rules.',
         ctaLabel: 'Explore AI Web Features',
         targetType: 'route',
         href: '/services/ai-powered-website-development/',
@@ -339,7 +323,7 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Search & AI Visibility',
         title: 'SEO & AI Search Optimisation',
         description:
-          'Technical SEO, Schema.org entities, and GEO / AIO structure helping AI tools interpret your brand accurately.',
+          'Technical SEO, Schema.org entities, and AIO/GEO clarity for modern search.',
         ctaLabel: 'Explore SEO & AI Search',
         targetType: 'route',
         href: '/services/ai-search-optimisation/',
@@ -350,7 +334,7 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Automation Workflow',
     headline: 'Ready to replace repetitive manual admin with reliable workflows?',
     description:
-      'Email the business process you want to streamline and the software tools involved to contact@wpcarepoint.co.uk. We assess technical feasibility and data safeguards directly in writing.',
+      'Email the process and software tools you want to connect to contact@wpcarepoint.co.uk for written feasibility.',
     mailtoSubject: 'AI & Business Process Automation Consultation',
     primaryButtonLabel: 'Request Automation Consultation',
   },

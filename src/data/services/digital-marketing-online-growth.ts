@@ -13,14 +13,14 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Supporting Service · Digital Growth & Conversion Support (UK)',
     headline: 'Digital growth built on clear websites and honest measurement.',
     description:
-      'Align search structure, fast landing pages, and conversion-focused UK copy—without inflated ROI promises.',
+      'Align Technical SEO, fast UK landing pages, and PECR-safe tracking—zero inflated ROI claims.',
     primaryCtaLabel: 'Discuss Growth Support',
     secondaryCtaLabel: 'Challenges Addressed',
     secondaryCtaTargetId: 'growth-problems',
     imageUrl: '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
     imageAlt:
       'Laptop and tablet displaying a conversion-focused online store interface and clean basket journey',
-    imageCaption: 'Structured online growth · Conversion clarity, SEO alignment & PECR hygiene',
+    imageCaption: 'Structured online growth · Conversion clarity, SEO & PECR hygiene',
     standards: [
       { label: 'Core Strength', value: 'Search + Landing Conversion' },
       { label: 'Messaging Tone', value: 'Natural British English (en-GB)' },
@@ -52,71 +52,59 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Engineering-Led Growth Philosophy',
     title: 'Fixing website clarity before chasing traffic volume.',
     paragraphs: [
-      'Sending visitors to slow, confusing service pages wastes acquisition budget. Traffic converts when propositions are clear and mobile journeys feel effortless.',
-      'We align landing architecture, Technical SEO, AI Search readiness, and privacy-respecting analytics without fake lead multipliers.',
+      'Paying for clicks onto slow, vague pages wastes budget. Visitors convert when propositions read clearly and mobile steps feel effortless.',
+      'We align landing pages, Technical SEO, AI Search clarity, and PECR-safe analytics—never promising fake lead multipliers.',
     ],
     asideEyebrow: 'Transparent Growth Ethics',
     asideTitle: 'Practical web growth over marketing noise',
     asidePoints: [
       {
         title: 'Conversion-Ready Pages First',
-        detail:
-          'Every service page answers key buyer questions concisely with clear next steps.',
+        detail: 'Answer key buyer questions concisely with friction-free next steps.',
       },
       {
         title: 'Coordinated Across Disciplines',
-        detail:
-          'Technical SEO, visual clarity, and mobile speed pull in one direction.',
+        detail: 'Technical SEO, UI clarity, and mobile speed pull in unison.',
       },
       {
         title: 'UK GDPR & PECR Respect',
-        detail:
-          'Lightweight consent-aware measurement without bloated third-party scripts.',
+        detail: 'Lightweight consent-aware analytics without third-party script bloat.',
       },
     ],
   },
   problemsSection: {
     id: 'growth-problems',
     eyebrow: 'Growth Bottlenecks We Help Solve',
-    title: 'Turning disconnected website efforts into a coherent acquisition pathway.',
-    description:
-      'Addressing the everyday structural gaps that prevent capable UK businesses from converting online attention into enquiries.',
+    title: 'Turning disconnected website efforts into a coherent funnel.',
+    description: 'Fixing the common gaps that stop capable UK businesses converting visitors.',
     layout: 'comparison-rows',
     items: [
       {
         index: '01.',
         problem: 'Traffic Arriving on Vague or Slow Pages',
-        impact:
-          'Interested buyers bounce within seconds when landing pages fail to state services clearly, look dated, or lag on 4G mobile connections.',
-        solution:
-          'Rewrite and structure landing sections around immediate commercial clarity, supported by fast load hygiene and clean mobile hierarchy.',
+        impact: 'Visitors bounce fast when pages hide key services or lag on UK 4G.',
+        solution: 'Tighten above-the-fold propositions, load speed, and mobile scan order.',
         boundaryNote: 'Higher clarity per visit',
       },
       {
         index: '02.',
         problem: 'Disconnected Marketing & Technical SEO Efforts',
-        impact:
-          'New campaign URLs cannibalise core service pages, ignore canonicals, or launch with thin copy invisible to Google and AI assistants.',
-        solution:
-          'Plan landing architecture and content updates cohesively alongside core SEO & AI Search taxonomy.',
+        impact: 'Campaign URLs cannibalise main pages or miss canonical and Schema tags.',
+        solution: 'Align landing architecture with core SEO & AI Search taxonomy.',
         boundaryNote: 'Aligned with search structure',
       },
       {
         index: '03.',
         problem: 'Confusing or High-Friction Enquiry Paths',
-        impact:
-          'Prospects ready to buy cannot locate clear contact pathways, scoping expectations, or trustworthy email response cues.',
-        solution:
-          'Design distraction-free CTAs, honest pricing/scoping guidance, and intuitive cross-links directing qualified visitors cleanly to Contact.',
+        impact: 'Ready buyers hunt in vain for clear CTAs, scope expectations, or contact routes.',
+        solution: 'Add distraction-free CTAs, honest scoping notes, and clear email paths.',
         boundaryNote: 'Frictionless enquiry flows',
       },
       {
         index: '04.',
         problem: 'Bloated Third-Party Tracking & Consent Risks',
-        impact:
-          'Stacking heavy marketing pixels slows down Core Web Vitals and creates PECR consent non-compliance across UK visitors.',
-        solution:
-          'Keep measurement lightweight, intentional, and properly aligned with UK privacy consent boundaries.',
+        impact: 'Stacked tracking pixels hurt Core Web Vitals and break UK PECR rules.',
+        solution: 'Deploy lean, consent-aware analytics aligned with UK GDPR/PECR.',
         boundaryNote: 'Speed & privacy preserved',
       },
     ],
@@ -124,25 +112,21 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   suitabilitySection: {
     id: 'growth-suitability',
     eyebrow: 'Who This Service Suits Best',
-    title: 'Practical online growth support for B2B, local service, and eCommerce firms.',
-    description:
-      'Designed for UK teams seeking steady technical, search, and conversion alignment rather than reckless ad spend.',
+    title: 'Practical growth support for B2B, local service, and eCommerce firms.',
+    description: 'Steady technical, search, and conversion tuning instead of reckless ad spend.',
     goodFitTitle: 'Great fit when you want to:',
     goodFit: [
       {
-        title: 'Improve Enquiry Conversion From Existing Website Visits',
-        detail:
-          'Strengthen headlines, service breakdowns, FAQs, and calls to action so visitors understand why and how to work with you.',
+        title: 'Improve Enquiry Conversion From Existing Visits',
+        detail: 'Sharpen headlines, service cards, FAQs, and CTAs across key entry URLs.',
       },
       {
         title: 'Launch Focused Campaign or Service Landing Pages',
-        detail:
-          'Build fast, dedicated UK service or sector landing pages engineered cleanly inside your existing WordPress or React platform.',
+        detail: 'Ship fast, targeted UK landing pages inside WordPress or React.',
       },
       {
         title: 'Connect Organic Search, Copy & Store UX Cohesively',
-        detail:
-          'Unite SEO improvements, AI search readiness, and conversion UX under one engineering-literate partner.',
+        detail: 'Unite SEO, AI search readiness, and conversion UX under one team.',
       },
     ],
     considerOtherTitle: 'Specific specialist tracks inside WPCarePoint:',
@@ -150,73 +134,68 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
       {
         label: 'Search Engine Optimisation (SEO)',
         routePath: '/services/search-engine-optimisation/',
-        note: 'Deep dive into crawlability, technical indexation, SXO, and URL structure.',
+        note: 'Deep dive into crawl hygiene, technical indexation, and SXO structure.',
       },
       {
         label: 'SEO & AI Search Optimisation',
         routePath: '/services/ai-search-optimisation/',
-        note: 'Ensure modern AI tools and generative search surfaces interpret your capabilities accurately.',
+        note: 'Make entity facts crisp for ChatGPT, Gemini, Claude, and Google UK.',
       },
       {
         label: 'Website Design & Development',
         routePath: '/services/website-development/',
-        note: 'Re-architect an entire legacy site cleanly when structural limitations hold growth back.',
+        note: 'Rebuild an entire legacy site when template debt blocks growth.',
       },
     ],
   },
   capabilitiesSection: {
     id: 'growth-capabilities',
     eyebrow: 'Growth Capabilities & Deliverables',
-    title: 'Four aligned areas turning website presence into dependable business momentum.',
-    description:
-      'Each capability pairs practical marketing strategy with hands-on web implementation.',
+    title: 'Four aligned tracks turning attention into dependable enquiries.',
+    description: 'Practical conversion strategy backed directly by code implementation.',
     items: [
       {
         index: '01.',
         title: 'Conversion-Focused Landing & Service Architecture',
         subtitle: 'Value Propositions · Flow Clarity · Enquiry UX',
-        summary:
-          'Designing and writing structured service and campaign pages that answer practical buyer objections cleanly and guide prospects toward contacting your team.',
+        summary: 'Structured service pages answering buyer objections clearly and driving enquiries.',
         points: [
-          'Clear above-the-fold positioning tailored to UK decision-makers',
-          'Logical section pacing pairing capabilities, safeguards, and plain-English FAQs',
-          'Clean Contact CTAs and brief-preparation prompts raising enquiry quality',
+          'Above-the-fold clarity tailored to UK buyers',
+          'Concise specs, safeguards, and plain-English FAQs',
+          'Clean CTAs raising brief quality at Contact',
         ],
       },
       {
         index: '02.',
         title: 'Search, Content & Visibility Coordination',
         subtitle: 'Topic Planning · Internal Linking · AI Readiness',
-        summary:
-          'Coordinating practical content architecture and service-page improvements alongside Technical SEO and AIO/GEO best practices.',
+        summary: 'Coordinate topic architecture alongside Technical SEO and AIO/GEO entities.',
         points: [
-          'Mapping buyer search questions into clear, non-overlapping website pages',
-          'Strengthening internal cross-links across core and supporting services',
-          'Cohesive metadata, headings, and Schema alignment per new page',
+          'Non-overlapping service pages mapped to real intent',
+          'Cohesive internal links between hubs and core tracks',
+          'Matched titles, headings, and Schema.org JSON-LD',
         ],
       },
       {
         index: '03.',
         title: 'eCommerce Storefront & Basket Flow Refinements',
         subtitle: 'Category UX · Product Clarity · Checkout Hygiene',
-        summary:
-          'Supporting online retailers by removing mobile product discovery friction, clarifying shipping/VAT cues, and keeping checkouts fast.',
+        summary: 'Clear mobile product filters, transparent UK shipping/VAT cues, and fast carts.',
         points: [
-          'Clear UK delivery timelines, GBP pricing clarity, and mobile filter usability',
-          'Reducing unnecessary form steps or distracting banners inside checkout',
-          'Clean Schema.org Product data alignment supporting organic retail discovery',
+          'GBP (£) VAT clarity and accessible mobile filter bars',
+          'Remove distracting steps inside WooCommerce checkouts',
+          'Product & Offer Schema alignment for organic retail',
         ],
       },
       {
         index: '04.',
         title: 'Privacy-Aware Measurement & Iterative Updates',
         subtitle: 'PECR Discipline · Staging Checks · Steady Tuning',
-        summary:
-          'Reviewing genuine page engagement cleanly without invasive tracking bloat, followed by controlled staging refinements.',
+        summary: 'Consent-respecting insights followed by staging-tested page updates.',
         points: [
-          'Consent-respecting measurement setups protecting visitor trust and site speed',
-          'Practical quarterly or project-based conversion reviews in plain English',
-          'Direct technical execution of agreed page updates rather than slide decks',
+          'Lightweight analytics respecting UK PECR consent banners',
+          'Plain-English conversion reviews focused on real friction',
+          'Direct template and copy edits—no useless slide decks',
         ],
       },
     ],
@@ -224,112 +203,99 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   technicalSection: {
     id: 'growth-technical',
     eyebrow: 'Why Technical Quality Multiplies Growth',
-    title: 'Growth support grounded in fast code, clean structure, and compliance.',
-    description:
-      'Marketing initiatives perform better when page speed, accessibility, and regulatory compliance never act as afterthoughts.',
+    title: 'Growth support grounded in fast code, structure, and compliance.',
+    description: 'Speed, accessibility, and privacy compliance built directly into campaigns.',
     pillars: [
       {
         id: 'growth-speed-synergy',
         index: '01.',
         eyebrow: 'Speed & Mobile Responsiveness',
         title: 'Keeping campaign landing pages fast across UK 4G / 5G mobile connections',
-        summary:
-          'Heavy third-party landing-page builders and unoptimised scripts quietly kill mobile conversion rates. We build landing experiences directly in clean lightweight templates.',
+        summary: 'Lightweight custom landing templates avoid heavy builder drag on paid/organic clicks.',
         bullets: [
-          'Zero extra bloated landing-page plugins slowing down primary WordPress themes',
-          'Mobile-first layout discipline verified down to 320px handsets',
-          'Clean image sizing and deferred non-critical embeds protecting Core Web Vitals',
+          'Zero extra landing-page plugins slowing WordPress themes',
+          'Mobile-first grids verified down to 320px viewports',
+          'WebP imagery and deferred embeds protecting Core Web Vitals',
         ],
         calloutLabel: 'Performance Advantage',
-        calloutText: 'Faster landing pages keep paid and organic visitors reading instead of bouncing.',
+        calloutText: 'Faster landing pages keep UK mobile visitors reading.',
       },
       {
         id: 'growth-compliance-boundaries',
         index: '02.',
         eyebrow: 'UK Regulatory Alignment',
         title: 'Respecting UK GDPR, PECR, and honest advertising standards',
-        summary:
-          'Long-term growth relies on building credibility. We align copy claims, consent mechanics, and data collection cleanly with British standards.',
+        summary: 'Verifiable claims, proper cookie consent, and accessible UX earn durable buyer trust.',
         bullets: [
-          'Truthful, verifiable service descriptions with zero fabricated testimonials or stats',
-          'Clear UK GDPR notice and PECR cookie/analytics boundary respect',
-          'Accessible WCAG 2.2 AA forms and navigation welcoming every prospective customer',
+          'Honest copy with zero fabricated stats or fake reviews',
+          'Clean UK GDPR notices and PECR cookie/analytics boundaries',
+          'WCAG 2.2 AA forms and navigation welcoming every visitor',
         ],
         calloutLabel: 'Trusted Reputation',
-        calloutText: 'Compliant, candid communication attracts higher-calibre business enquiries.',
+        calloutText: 'Candid, compliant sites win higher-calibre enquiries.',
       },
     ],
   },
   processSection: {
     id: 'delivery-process',
     eyebrow: 'How Growth Support Runs',
-    title: 'Four structured phases turning audits into live website improvements.',
-    description:
-      'Agreed priorities are drafted, built cleanly in staging, and reviewed together before rollout.',
+    title: 'Four structured phases turning audits into live improvements.',
+    description: 'Reviewed together on staging before publishing to your live UK domain.',
     steps: [
       {
         step: '01.',
         title: 'Website & Funnel Review',
-        summary:
-          'We evaluate current landing clarity, search alignment, mobile usability, enquiry steps, and technical friction across key URLs.',
-        deliverable: 'Written growth & UX findings',
+        summary: 'Audit landing clarity, search alignment, mobile speed, and enquiry drop-offs.',
+        deliverable: 'Growth & UX audit brief',
       },
       {
         step: '02.',
         title: 'Priority Roadmap & Copy Spec',
-        summary:
-          'We agree which pages, structural changes, or new supporting service views deserve immediate focus—with clear written scope.',
+        summary: 'Confirm which pages, copy refinements, or landing views run first in writing.',
         deliverable: 'Prioritised improvement roadmap',
       },
       {
         step: '03.',
         title: 'Page Build & Conversion Refinement',
-        summary:
-          'Agreed copy, visual hierarchy, SEO metadata, and CTA updates are implemented cleanly inside your staging environment.',
-        deliverable: 'Staging pages ready for review',
+        summary: 'Build copy, layout hierarchy, metadata, and CTA updates cleanly on staging.',
+        deliverable: 'Staging pages for review',
       },
       {
         step: '04.',
         title: 'Release & Iterative Follow-Up',
-        summary:
-          'Approved improvements launch cleanly alongside post-release checks and practical guidance for future content or campaign steps.',
-        deliverable: 'Live updates & next-step notes',
+        summary: 'Deploy approved updates with post-launch checks and next-step notes.',
+        deliverable: 'Live updates & action notes',
       },
     ],
   },
   whyChooseSection: {
     id: 'why-wpcarepoint-growth',
     eyebrow: 'Why Partner With WPCarePoint',
-    title: 'Hands-on implementation combining web engineering, search, and clarity.',
-    description:
-      'One straightforward UK partner able to refine strategy, rewrite pages clearly, and implement every technical update cleanly.',
+    title: 'Hands-on execution combining web engineering, search, and clarity.',
+    description: 'One UK partner able to sharpen messaging, SEO, and code cleanly together.',
     items: [
       {
         index: '01.',
         title: 'Honest Expectations, Zero Empty Promises',
-        summary:
-          'We never dangle invented traffic multipliers or guaranteed conversion numbers—we build solid commercial clarity that earns trust.',
+        summary: 'No fake traffic multipliers or guaranteed leads—only stronger commercial clarity.',
         standard: 'Truthful UK Consulting',
       },
       {
         index: '02.',
         title: 'Strategy Backed By Actual Engineering',
-        summary:
-          'Improvements do not stall waiting on external developers—we write the semantic HTML, WordPress blocks, and Schema ourselves.',
+        summary: 'We write the semantic HTML, WordPress blocks, and Schema directly—no dev delays.',
         standard: 'Direct Code Execution',
       },
       {
         index: '03.',
         title: 'Aligned Across SEO, Brand & UX',
-        summary:
-          'Search structure, accessible visual design, and persuasive British English copy pull in the exact same direction.',
+        summary: 'Search structure, WCAG visual polish, and en-GB copy work in one direction.',
         standard: 'Unified Digital Foundations',
       },
       {
         index: '04.',
         title: 'Flexible Scoping Without Lock-In',
-        summary:
-          'Engage us for focused landing improvements or coordinate ongoing website growth alongside Care Plans.',
+        summary: 'Book focused landing projects or coordinate ongoing growth with Care Plans.',
         standard: 'Transparent Written Scope',
       },
     ],
@@ -337,51 +303,50 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   faqSection: {
     id: 'service-faq',
     eyebrow: 'Digital Marketing & Growth FAQ',
-    title: 'Clear answers on scope boundaries, metrics, and practical collaboration.',
-    description:
-      'Setting honest expectations around website conversion work and growth support.',
+    title: 'Clear answers on scope boundaries, metrics, and collaboration.',
+    description: 'Honest expectations for website conversion and growth projects.',
     faqs: [
       {
         id: 'growth-faq-1',
         question: 'Can you guarantee a certain number of leads, sales, or ROI percentage?',
         answer:
-          'No. Buyer budgets, competitive markets, pricing positioning, and seasonal demand lie outside any agency’s direct control. Any provider guaranteeing exact leads or revenue multipliers is guessing. We commit to sharpening website clarity, technical search eligibility, and conversion pathways cleanly.',
+          'No. Buyer budgets, competition, and pricing sit outside any agency’s control. We guarantee clearer value propositions, stronger technical search eligibility, and cleaner conversion paths.',
       },
       {
         id: 'growth-faq-2',
         question: 'Does WPCarePoint act primarily as a social media or paid-ads management agency?',
         answer:
-          'Our strength is website-anchored online growth: conversion-focused landing page design, Search Engine Optimisation, AI Search readiness, UX improvements, and privacy-respecting tracking alignment. If you run external outreach or ads alongside external specialists, we ensure the landing experience and technical structure convert cleanly.',
+          'No. We focus on website-anchored growth: conversion landing pages, Technical SEO, AI Search clarity, UX tuning, and PECR-safe analytics supporting any ad or outreach traffic.',
       },
       {
         id: 'growth-faq-3',
         question: 'How does Digital Marketing & Online Growth relate to your SEO & Branding pages?',
         answer:
-          'Branding ensures your website looks cohesive and trustworthy, SEO strengthens technical crawlability and search intent, and Online Growth connects those foundations to persuasive landing architecture and clear enquiry conversion journeys.',
+          'Branding builds visual trust, SEO strengthens technical crawlability and search intent, and Online Growth connects both to persuasive landing flow and enquiry conversion.',
       },
       {
         id: 'growth-faq-4',
         question: 'Do we have to sign a 12-month marketing retainer?',
         answer:
-          'No. We scope projects transparently in writing—whether a targeted overhaul of key service and landing pages or phased incremental improvements matched to your budget.',
+          'No. Every project is scoped transparently in writing—from targeted landing refreshes to phased improvements—with zero long-term lock-in.',
       },
       {
         id: 'growth-faq-5',
         question: 'What is the easiest way to start reviewing our website’s growth potential?',
         answer:
-          'Email your website URL, primary commercial goals, and where visitors currently seem to drop off to contact@wpcarepoint.co.uk. We review your public site directly and reply in writing.',
+          'Email your website URL, goals, and where visitors currently drop off to contact@wpcarepoint.co.uk for written feedback.',
       },
     ],
   },
   relatedSection: {
     eyebrow: 'Reinforcing Growth Foundations',
-    title: 'Connect landing conversion with search visibility, branding, and web engineering',
+    title: 'Connect landing conversion with search, branding, and engineering',
     items: [
       {
         eyebrow: 'Search Foundations',
         title: 'Search Engine Optimisation (SEO)',
         description:
-          'Technical crawl hygiene, on-page structure, and Search Experience Optimisation (SXO) driving relevant organic visitors.',
+          'Technical crawl hygiene, heading structure, and SXO bringing relevant UK searchers.',
         ctaLabel: 'Explore SEO Service',
         targetType: 'route',
         href: '/services/search-engine-optimisation/',
@@ -390,7 +355,7 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'Visual Trust',
         title: 'Branding & Brand Identity',
         description:
-          'WCAG-compliant colour palettes, typography hierarchy, and cohesive UI styling raising credibility on landing.',
+          'WCAG-checked colour palettes, crisp typography, and cohesive UI styling.',
         ctaLabel: 'Explore Brand Identity',
         targetType: 'route',
         href: '/services/branding-brand-identity/',
@@ -399,7 +364,7 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
         eyebrow: 'AI Visibility',
         title: 'SEO & AI Search Optimisation',
         description:
-          'Prepare entity clarity and structured answers so modern AI assistants represent your UK business accurately.',
+          'Structure entity clarity so Google UK and AI assistants cite your brand accurately.',
         ctaLabel: 'Explore AI Search',
         targetType: 'route',
         href: '/services/ai-search-optimisation/',
@@ -410,7 +375,7 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Online Growth Priorities',
     headline: 'Improve how visitors find, trust, and enquire through your website.',
     description:
-      'Send your website URL and key commercial goals by email to contact@wpcarepoint.co.uk. We review your current conversion flow and respond directly in writing.',
+      'Email your website URL and commercial goals to contact@wpcarepoint.co.uk for written feedback.',
     mailtoSubject: 'Digital Marketing & Online Growth Enquiry',
     primaryButtonLabel: 'Send Growth Enquiry',
   },

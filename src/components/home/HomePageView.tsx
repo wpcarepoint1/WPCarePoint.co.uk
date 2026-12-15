@@ -109,9 +109,7 @@ export function HomePageView({
                   White-Label WordPress Support UK
                 </h3>
                 <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4f5d69]">
-                  Confidential WordPress development, WooCommerce engineering,
-                  staging-first updates, and agency-branded reporting delivered
-                  behind NDA and strict no-poach terms.
+                  Confidential WordPress &amp; WooCommerce builds, staging updates, and branded reports under NDA.
                 </p>
               </div>
               <div className="mt-6 pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
@@ -158,8 +156,7 @@ export function HomePageView({
                   UK WordPress &amp; WooCommerce Guides
                 </h3>
                 <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4f5d69]">
-                  Practical checklists and performance documentation covering
-                  safe staging updates, Core Web Vitals, and UK eCommerce hygiene.
+                  Practical checklists for safe staging updates, Core Web Vitals, and UK eCommerce.
                 </p>
                 <ul className="mt-4 space-y-1.5 text-sm">
                   <li>

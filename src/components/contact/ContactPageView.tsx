@@ -397,8 +397,7 @@ export function ContactPageView({
                   Official Contact Details
                 </h2>
                 <p className="text-sm text-[#2e2e2e] mt-2 leading-relaxed">
-                  All initial enquiries, WordPress diagnostics, and scoping requests are
-                  handled directly in writing so nothing is missed across technical reviews.
+                  Enquiries, diagnostics, and scoping are handled directly in writing.
                 </p>
               </div>
 
@@ -468,8 +467,7 @@ export function ContactPageView({
                     aria-hidden="true"
                   />
                   <span>
-                    Email-first workflow only. No unverified telephone lines, WhatsApp
-                    channels, automated live chat bots, or web-form black boxes.
+                    Email-first workflow only—no unverified phone lines, bots, or web-form black boxes.
                   </span>
                 </div>
               </div>
@@ -494,7 +492,7 @@ export function ContactPageView({
               </div>
 
               <p className="text-xs text-[#57626c] leading-relaxed">
-                Select your scope below to generate a pre-structured outline for your email client or clipboard.
+                Select your scope to pre-fill an email or copy a clean brief.
               </p>
 
               <div className="space-y-4">
@@ -635,8 +633,7 @@ export function ContactPageView({
                 Helpful details to include when emailing our team.
               </h2>
               <p className="text-sm sm:text-base text-[#2e2e2e] mt-2 leading-relaxed">
-                Choose the closest subject line below to open your email application pre-filled,
-                or copy {contactEmail} directly.
+                Pick the closest topic below to pre-fill your email, or write to {contactEmail}.
               </p>
             </div>
 
@@ -702,7 +699,7 @@ export function ContactPageView({
             align="center"
             eyebrow="How We Respond"
             title="Transparent written scoping from first email to staging plan."
-            description="No pressured sales calls or inflated commitments—just clear technical feedback in writing."
+            description="No sales calls or inflated claims—just written technical feedback."
             tone="dark"
           />
 

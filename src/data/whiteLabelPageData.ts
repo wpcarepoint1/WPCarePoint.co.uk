@@ -9,130 +9,127 @@ export const WHITE_LABEL_PAGE_DATA = {
   eyebrow: 'Agency Partner Channel · WPCarePoint UK',
   headline: 'White-Label WordPress Support for UK Digital Agencies',
   description:
-    'Reliable, completely invisible WordPress and WooCommerce engineering behind your agency brand. We handle staging-tested updates, encrypted off-site backups, restore verification, and plain-English branded reporting while you keep full client ownership.',
+    'Invisible WordPress and WooCommerce engineering behind your brand—staging-first updates, off-site restore tests, and unbranded reports.',
   pillars: [
     {
       index: '01.',
       title: 'Staging-First Update Workflow',
       summary:
-        'Core, theme, and plugin updates are tested on staging clones before touching production—including WooCommerce cart and checkout verification.',
+        'Core, theme, and plugin updates tested on staging clones first, including WooCommerce carts.',
     },
     {
       index: '02.',
       title: 'Off-Site Daily Backups & Restore Tests',
       summary:
-        'Separate encrypted off-site archives paired with scheduled test restores so recoverability is verified rather than assumed.',
+        'Encrypted off-site archives paired with scheduled test restores so recovery is verified.',
     },
     {
       index: '03.',
       title: 'Mutual NDA & Strict No-Poach Clause',
       summary:
-        'Written confidentiality and non-solicitation commitments. We never contact your clients directly or place WPCarePoint branding in reports.',
+        'Written non-solicitation commitments—we never contact clients or brand reports.',
     },
     {
       index: '04.',
       title: 'Branded Monthly Client Reports',
       summary:
-        'Clean, agency-branded update logs detailing versions applied, backup verification status, security posture, and upcoming PHP/plugin notes.',
+        'Agency-branded logs covering plugin updates, backup checks, and PHP/security notes.',
     },
     {
       index: '05.',
       title: 'Written Response Expectations',
       summary:
-        'Agreed written triage priorities for urgent production faults, standard tickets, and routine changes—scoped clearly per partner agreement.',
+        'Clear written triage priorities for urgent faults and routine tickets per partner agreement.',
     },
     {
       index: '06.',
       title: 'Full Code & Access Ownership',
       summary:
-        'Zero proprietary lock-in plugins or opaque licences. Your agency and clients retain complete repository, hosting, and domain control.',
+        'Zero proprietary lock-in plugins—your agency and clients keep full repo and host control.',
     },
   ],
   volumeTiers: [
     {
       tier: 'Starter Partner',
       sites: '3–9 Client Sites',
-      workflow: 'Weekly staging-tested updates, off-site backups, uptime monitoring',
+      workflow: 'Weekly staging updates, off-site backups, uptime monitoring',
       reporting: 'Unbranded / agency-branded monthly summary',
       pricingLabel: 'Enquire for Partner Pricing',
     },
     {
       tier: 'Growth Partner',
       sites: '10–24 Client Sites',
-      workflow: 'Daily backups, WooCommerce update checks, scheduled restore tests, security hardening',
-      reporting: 'Custom-branded monthly report pack + quarterly tech review',
+      workflow: 'Daily backups, WooCommerce checks, restore tests, hardening',
+      reporting: 'Branded monthly pack + quarterly review',
       pricingLabel: 'Enquire for Partner Pricing',
     },
     {
       tier: 'Scale Partner',
       sites: '25+ Client Sites',
-      workflow: 'Dedicated maintenance windows, overflow dev support, priority triage',
-      reporting: 'Full white-label reporting + dedicated single point of contact',
+      workflow: 'Dedicated update windows, overflow builds, priority triage',
+      reporting: 'Full white-label reporting + single contact point',
       pricingLabel: 'Enquire for Partner Pricing',
     },
   ],
   checklist: [
-    'Mutual NDA signed prior to sharing any staging credentials or client URLs',
-    'Dedicated Git / staging / production workflow documented during onboarding',
-    'Direct email escalation channel for your account managers (never client-facing)',
-    'Clear written partner pricing agreed in GBP (£) following portfolio review',
-    'Optional overflow engineering for speed optimisation, WooCommerce, and Quick Fixes',
+    'Mutual NDA signed before sharing staging access or client URLs',
+    'Documented Git, staging, and production rollout workflow',
+    'Direct agency-only email escalation (never client-facing)',
+    'Transparent GBP (£) partner pricing agreed after portfolio audit',
+    'Optional overflow engineering for speed, WooCommerce, and Quick Fixes',
   ],
   onboardingWorkflow: [
     {
       step: '01.',
       title: 'Mutual NDA & Stack Audit',
-      summary:
-        'We execute your mutual NDA and review active client themes, plugins, hosting access, and WooCommerce requirements in writing.',
+      summary: 'Sign mutual NDA and audit themes, plugins, UK hosting, and WooCommerce stores.',
     },
     {
       step: '02.',
       title: 'Staging & Off-Site Backup Setup',
-      summary:
-        'Every partner site gets isolated staging testing, encrypted off-site backups, and documented rollback notes before routine changes run.',
+      summary: 'Configure isolated staging QA, encrypted off-site backups, and rollback notes.',
     },
     {
       step: '03.',
       title: 'Invisible Delivery & Agency Reporting',
-      summary:
-        'Routine updates and overflow builds ship on schedule while your account team receives clean unbranded or white-label monthly summaries.',
+      summary: 'Ship updates and overflow builds cleanly with unbranded monthly summaries.',
     },
   ],
   monthlyReportSections: [
-    'WordPress core, theme, and plugin update changelog with staging test outcomes',
-    'Encrypted off-site backup schedule and periodic test-restore status',
-    'Security audit notes, PHP compatibility advisories, and inactive plugin checks',
-    'Core Web Vitals speed or WooCommerce recommendations queued for agency approval',
+    'WordPress core, theme, and plugin changelog with staging QA status',
+    'Encrypted off-site backup log and periodic test-restore outcome',
+    'Security checks, PHP version advisories, and stale plugin flags',
+    'Core Web Vitals or WooCommerce improvements for agency sign-off',
   ],
   faqs: [
     {
       id: 'wl-contact',
       question: 'Will WPCarePoint ever contact our agency clients directly?',
       answer:
-        'No. Our white-label partnership agreements include a mutual NDA and explicit no-poach clause. All communication runs solely through your agency team, and monthly reports carry your branding only.',
+        'No. Our partner terms include a mutual NDA and explicit no-poach clause. All contact runs through your team under your agency branding.',
     },
     {
       id: 'wl-pricing',
       question: 'How is white-label partner pricing structured?',
       answer:
-        'Partner rates are quoted in GBP (£) on a written per-site ladder (3–9, 10–24, and 25+ sites) after we inspect site complexity, WooCommerce footprint, and hosting environment.',
+        'Rates are quoted in GBP (£) across 3–9, 10–24, and 25+ site tiers after reviewing site complexity and WooCommerce footprint.',
     },
     {
       id: 'wl-updates',
       question: 'Do you update live client sites directly?',
       answer:
-        'No. Routine WordPress core, theme, and plugin updates follow a staging-first workflow with verified off-site backups and post-release smoke tests covering forms and WooCommerce checkouts.',
+        'No. Core, theme, and plugin updates run on staging first with off-site backups and post-release form and checkout QA.',
     },
     {
       id: 'wl-hosting',
       question: 'Do our clients need to move to specific hosting?',
       answer:
-        'No. We work comfortably across your existing UK and managed WordPress hosts. If a specific server causes recurring bottlenecks, we document findings privately for your agency to decide.',
+        'No. We work on your existing UK and managed hosts and report any server bottlenecks privately to your agency.',
     },
     {
       id: 'wl-report',
       question: 'Can we review a sample white-label monthly report before committing?',
-      answer: `Yes. Email ${BRAND_INFO.email} with your agency name and approximate WordPress site count, and we will share a sample white-label maintenance report layout and onboarding summary.`,
+      answer: `Yes. Email ${BRAND_INFO.email} with your agency name and site count for a sample unbranded report and onboarding pack.`,
     },
   ],
 };

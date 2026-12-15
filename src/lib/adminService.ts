@@ -177,30 +177,30 @@ export async function loadAdminWorkspace(
     getDoc(doc(db, 'siteSettings', 'brand')).catch((e) =>
       handleFirestoreError(e, OperationType.GET, 'siteSettings/brand')
     ),
-    getDocs(query(collection(db, 'services'), orderBy('sortOrder', 'asc'))).catch(
+    getDocs(query(collection(db, 'services'), orderBy('sortOrder', 'asc'), limit(50))).catch(
       (e) => handleFirestoreError(e, OperationType.LIST, 'services')
     ),
-    getDocs(query(collection(db, 'carePlans'), orderBy('sortOrder', 'asc'))).catch(
+    getDocs(query(collection(db, 'carePlans'), orderBy('sortOrder', 'asc'), limit(30))).catch(
       (e) => handleFirestoreError(e, OperationType.LIST, 'carePlans')
     ),
-    getDocs(query(collection(db, 'faqs'), orderBy('sortOrder', 'asc'))).catch(
+    getDocs(query(collection(db, 'faqs'), orderBy('sortOrder', 'asc'), limit(100))).catch(
       (e) => handleFirestoreError(e, OperationType.LIST, 'faqs')
     ),
-    getDocs(query(collection(db, 'portfolio'), orderBy('sortOrder', 'asc'))).catch(
+    getDocs(query(collection(db, 'portfolio'), orderBy('sortOrder', 'asc'), limit(50))).catch(
       (e) => handleFirestoreError(e, OperationType.LIST, 'portfolio')
     ),
     getDoc(doc(db, 'carebotConfig', 'uk')).catch((e) =>
       handleFirestoreError(e, OperationType.GET, 'carebotConfig/uk')
     ),
     getDoc(doc(db, 'bookingSettings', 'schedule')).catch(() => null),
-    getDocs(query(collection(db, 'seoPages'), orderBy('routePath', 'asc'))).catch(
+    getDocs(query(collection(db, 'seoPages'), orderBy('routePath', 'asc'), limit(200))).catch(
       (err) => {
         console.error('Firestore Error Info:', JSON.stringify({ error: err instanceof Error ? err.message : String(err), operationType: OperationType.LIST, path: 'seoPages' }));
         missingCollections.push('seoPages');
         return null;
       }
     ),
-    getDocs(query(collection(db, 'blogPosts'), orderBy('datePublished', 'desc'))).catch(
+    getDocs(query(collection(db, 'blogPosts'), orderBy('datePublished', 'desc'), limit(200))).catch(
       (err) => {
         console.error('Firestore Error Info:', JSON.stringify({ error: err instanceof Error ? err.message : String(err), operationType: OperationType.LIST, path: 'blogPosts' }));
         missingCollections.push('blogPosts');
@@ -231,7 +231,7 @@ export async function loadAdminWorkspace(
         ).catch(() => null)
       : Promise.resolve(null),
     isAdmin
-      ? getDocs(collection(db, 'adminUsers')).catch((e) =>
+      ? getDocs(query(collection(db, 'adminUsers'), limit(100))).catch((e) =>
           handleFirestoreError(e, OperationType.LIST, 'adminUsers')
         )
       : Promise.resolve(null),

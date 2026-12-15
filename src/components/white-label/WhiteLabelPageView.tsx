@@ -219,7 +219,7 @@ export function WhiteLabelPageView({
               Structured for 3, 10, or 25+ client sites
             </h2>
             <p className="text-sm sm:text-base text-[#57626c]">
-              All white-label rates are confirmed in writing in GBP (£) following a brief review of your portfolio stack and hosting environments.
+              White-label rates are confirmed in GBP (£) after reviewing your client stack and hosting.
             </p>
           </div>
 
@@ -364,7 +364,7 @@ export function WhiteLabelPageView({
       <CtaSection
         eyebrow="Start A Confidential Conversation"
         headline="Need a dependable UK WordPress team behind your agency?"
-        description={`Email ${BRAND_INFO.email} with your approximate site count to receive our sample white-label report layout and NDA onboarding pack.`}
+        description={`Email ${BRAND_INFO.email} with your site count for our sample report and NDA onboarding pack.`}
         mailtoSubject="White-Label WordPress Partnership Enquiry"
         primaryButtonLabel="Email Partner Desk"
         contactRouteHref="/contact/"

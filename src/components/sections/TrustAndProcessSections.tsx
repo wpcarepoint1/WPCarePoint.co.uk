@@ -48,7 +48,7 @@ export function TrustAndProcessSections({
               revealMode="none"
               eyebrow="Why Choose WPCarePoint"
               title="Direct engineering without page-builder bloat or agency lock-in."
-              description="Work directly with senior UK engineers so your site stays fast and under your ownership."
+              description="Work directly with senior UK engineers while keeping 100% ownership."
             />
 
             <ResponsivePicture
@@ -207,7 +207,7 @@ export function TrustAndProcessSections({
             align="center"
             eyebrow="Portfolio & Client Reviews"
             title="Verified work and client reviews on our official Fiverr profile."
-            description="Review delivered WordPress and WooCommerce builds and genuine client feedback directly at source."
+            description="Inspect delivered WordPress and WooCommerce builds and client reviews at source."
           />
 
           <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
@@ -237,7 +237,7 @@ export function TrustAndProcessSections({
                   </h3>
 
                   <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                    Read unedited client feedback across WordPress builds, WooCommerce stores, and speed optimisation directly on Fiverr—with zero synthetic star widgets.
+                    Unedited client reviews across WordPress, WooCommerce, and speed work on Fiverr—zero synthetic star widgets.
                   </p>
                 </div>
 
@@ -298,7 +298,7 @@ export function TrustAndProcessSections({
             <SectionHeading
               eyebrow="Frequently Asked Questions"
               title="Clear answers on builds, care plans, and support."
-              description="Practical detail on platforms, email scoping, and how we work."
+              description="Clear rules on platforms, email scoping, and delivery."
             />
           </div>
 

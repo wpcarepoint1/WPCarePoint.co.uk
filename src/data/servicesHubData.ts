@@ -32,12 +32,11 @@ export const SERVICES_HUB_DATA = {
   eyebrow: 'Services Hub · WPCarePoint UK',
   headline: 'Web engineering, WooCommerce, automation & care—under one roof.',
   description:
-    'Five integrated disciplines engineered in WordPress, WooCommerce, React & Next.js—built for UK teams.',
+    'Five core tracks in WordPress, WooCommerce, React & Next.js—built for UK teams.',
   heroImageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
   heroImageAlt:
     'WPCarePoint Surrey workspace showing agency web UI design and clean code editor side by side',
-  heroImageCaption:
-    'Five core engineering tracks · Built for UK maintainability and ownership',
+  heroImageCaption: 'Five core engineering tracks · 100% client-owned code',
   standards: [
     { label: 'Core Specialisation', value: 'WordPress & WooCommerce' },
     { label: 'Modern Stack', value: 'React, Next.js & TypeScript' },
@@ -49,30 +48,27 @@ export const SERVICES_HUB_DATA = {
     eyebrow: 'Unified Technical Delivery',
     title: 'Clear architecture from initial build through ongoing care and search.',
     paragraphs: [
-      'WPCarePoint unifies design, online retail, automation, ongoing care, and technical SEO in one UK engineering workflow—keeping your code fast and cleanly under your ownership.',
+      'WPCarePoint unites builds, WooCommerce retail, automation, ongoing care, and Technical SEO in one UK team—with full code ownership.',
     ],
   },
   coreTracksSection: {
     id: 'core-services',
     eyebrow: 'Five Core Service Tracks',
     title: 'Select a capability track aligned with your priorities.',
-    description:
-      'Open any track for full deliverables, safeguards, and direct email scoping.',
+    description: 'Open any track for deliverables, safeguards, and email scoping.',
     tracks: CORE_SERVICE_TRACKS as CoreServiceTrack[],
   },
   supportingExpertiseSection: {
     id: 'supporting-expertise',
     eyebrow: 'Specialist Services',
     title: 'Focused tracks for speed, search visibility, integrations, and growth.',
-    description:
-      'Explore dedicated specialist pages addressing speed, technical SEO, custom integrations, and visual identity.',
+    description: 'Dedicated UK specifications for performance, SEO, APIs, and UI identity.',
     items: [
       {
         index: '01.',
         category: 'Performance · Dedicated Track',
         title: 'WordPress Speed Optimisation',
-        summary:
-          'Diagnostic fixes for slow TTFB, render-blocking scripts, heavy media, and database bloat—without score tricks.',
+        summary: 'Core Web Vitals tuning for TTFB, scripts, WebP media, and SQL autoloads.',
         href: '/wordpress-speed-optimisation/',
         ctaLabel: 'Explore WordPress Speed Optimisation',
       },
@@ -80,8 +76,7 @@ export const SERVICES_HUB_DATA = {
         index: '02.',
         category: 'Organic Search Foundations',
         title: 'Search Engine Optimisation (SEO)',
-        summary:
-          'Crawl governance, clean headings, single-hop 301 hygiene, Schema.org JSON-LD, and SXO clarity.',
+        summary: 'Crawl hygiene, semantic headings, single-hop 301s, Schema.org, and SXO.',
         href: '/services/search-engine-optimisation/',
         ctaLabel: 'Explore SEO Service',
       },
@@ -89,8 +84,7 @@ export const SERVICES_HUB_DATA = {
         index: '03.',
         category: 'Bespoke Systems Connectivity',
         title: 'Custom Web Solutions & Integrations',
-        summary:
-          'Tailored website modules, React interfaces, and server-side REST/webhook API connections.',
+        summary: 'Custom WordPress blocks, React UI, and signed REST/webhook API bridges.',
         href: '/services/custom-web-solutions-integrations/',
         ctaLabel: 'Explore Custom Solutions',
       },
@@ -98,8 +92,7 @@ export const SERVICES_HUB_DATA = {
         index: '04.',
         category: 'Scoped Website Intelligence',
         title: 'AI-Powered Website Development',
-        summary:
-          'Bounded AI site search and guided enquiry helpers engineered with human guardrails.',
+        summary: 'Grounded AI site search and brief helpers under UK GDPR guardrails.',
         href: '/services/ai-powered-website-development/',
         ctaLabel: 'Explore AI Web Development',
       },
@@ -107,8 +100,7 @@ export const SERVICES_HUB_DATA = {
         index: '05.',
         category: 'Digital Visual Systems',
         title: 'Branding & Brand Identity',
-        summary:
-          'Accessible WCAG 2.2 AA colour tokens, crisp typography scales, and cohesive web UI.',
+        summary: 'WCAG 2.2 AA colour tokens, fluid type scales, and consistent web UI.',
         href: '/services/branding-brand-identity/',
         ctaLabel: 'Explore Brand Identity',
       },
@@ -116,8 +108,7 @@ export const SERVICES_HUB_DATA = {
         index: '06.',
         category: 'Conversion Alignment',
         title: 'Digital Marketing & Online Growth',
-        summary:
-          'Conversion-focused landing pages, search alignment, and PECR-safe analytics.',
+        summary: 'Conversion landing pages, SEO alignment, and PECR-safe analytics.',
         href: '/services/digital-marketing-online-growth/',
         ctaLabel: 'Explore Online Growth',
       },
@@ -125,8 +116,7 @@ export const SERVICES_HUB_DATA = {
         index: '07.',
         category: 'Rapid Remediation',
         title: 'WordPress Bug Fixes & Recovery',
-        summary:
-          'Troubleshooting plugin conflicts, fatal PHP errors, broken layouts, and SSL or checkout faults.',
+        summary: 'Standalone fixes for plugin clashes, fatal PHP errors, SSL, and malware.',
         href: '/services/website-care-support/#one-off-fixes',
         ctaLabel: 'View Quick Fix Pathway',
       },
@@ -136,8 +126,7 @@ export const SERVICES_HUB_DATA = {
     id: 'how-we-work',
     eyebrow: 'How We Work',
     title: 'Four structured stages from technical audit to ongoing care.',
-    description:
-      'Every milestone runs through staging verification before touching your live domain.',
+    description: 'Every change is tested on staging before touching your live domain.',
     steps: [
       {
         step: '01.',
@@ -169,49 +158,42 @@ export const SERVICES_HUB_DATA = {
     id: 'why-wpcarepoint',
     eyebrow: 'Why Choose WPCarePoint',
     title: 'Straightforward UK engineering grounded in ownership and clarity.',
-    description:
-      'Maintainable codebases, clear written proposals, and direct senior engineering correspondence.',
+    description: 'Maintainable code, written scopes, and direct engineering support.',
     items: [
       {
         index: '01.',
         title: 'Clear Communication',
-        summary:
-          'Direct email correspondence with engineering—receiving clear written scopes and trade-offs with zero sales layers.',
+        summary: 'Direct email scoping with engineers—clear trade-offs, zero sales layers.',
         standard: 'Written Correspondence',
       },
       {
         index: '02.',
         title: 'Practical Stack Choices',
-        summary:
-          'WordPress Gutenberg for editorial control, WooCommerce for UK retail, and React/Next.js for custom apps.',
+        summary: 'WordPress blocks for publishing, WooCommerce for retail, Next.js for apps.',
         standard: 'Fit-for-Purpose Builds',
       },
       {
         index: '03.',
         title: 'Clean Maintainable Code',
-        summary:
-          'Semantic HTML, lean CSS, minimal plugins, and clear structure any competent engineer can maintain.',
+        summary: 'Semantic HTML, lean CSS, minimal plugins—easy for any dev to maintain.',
         standard: 'Zero Template Bloat',
       },
       {
         index: '04.',
         title: '100% Client Ownership',
-        summary:
-          'Your domain, hosting account, and code repositories remain registered strictly in your business name.',
+        summary: 'Domains, hosting, and code stay strictly in your UK company name.',
         standard: 'Business-Owned Assets',
       },
       {
         index: '05.',
         title: 'Transparent Written Scope',
-        summary:
-          'Deliverables, integrations, and boundaries are confirmed in writing before work begins.',
+        summary: 'Deliverables, APIs, and limits agreed in writing before work starts.',
         standard: 'Agreed Milestones',
       },
       {
         index: '06.',
         title: 'Responsible Implementation',
-        summary:
-          'WCAG 2.2 AA accessibility, UK GDPR boundaries, and human sign-off for AI workflows come built in.',
+        summary: 'WCAG 2.2 AA accessibility, UK GDPR limits, and human AI sign-off built in.',
         standard: 'UK GDPR · WCAG 2.2 AA',
       },
     ] as ServicesHubPrinciple[],
@@ -221,37 +203,37 @@ export const SERVICES_HUB_DATA = {
       id: 'hub-faq-1',
       question: 'Should we choose WordPress or a custom React / Next.js website?',
       answer:
-        'Custom WordPress block themes fit teams publishing regular pages; React and Next.js fit custom applications, portals, or specialised frontend tooling.',
+        'Choose WordPress block themes for frequent page publishing; choose React or Next.js for custom portals, tools, or headless frontends.',
     },
     {
       id: 'hub-faq-2',
       question: 'Can we start with a focused fix or speed audit first?',
       answer:
-        'Yes. Many clients start with WordPress Speed Optimisation or a one-off Quick Fix before planning a rebuild or Care Plan.',
+        'Yes. Book WordPress Speed Optimisation or a one-off Quick Fix first, with zero obligation to take a Care Plan.',
     },
     {
       id: 'hub-faq-3',
       question: 'How do you scope projects cleanly?',
       answer:
-        'Email your website URL and priorities to contact@wpcarepoint.co.uk. We inspect your setup and send a clear written proposal.',
+        'Email your website URL and priorities to contact@wpcarepoint.co.uk for a clear written proposal.',
     },
     {
       id: 'hub-faq-4',
       question: 'Can WPCarePoint preserve existing Google UK rankings during a redesign?',
       answer:
-        'Whilst rankings cannot be guaranteed, we map historical URLs, set single-hop 301 redirects, and verify canonicals and Schema before launch.',
+        'Yes. While no agency can guarantee rankings, we map active URLs, set single-hop 301 redirects, and verify canonicals and Schema before launch.',
     },
     {
       id: 'hub-faq-5',
       question: 'How do you handle AI automation safely for UK businesses?',
       answer:
-        'We build deterministic rules first, apply UK GDPR data minimisation, and keep human approval gates before customer-facing actions run.',
+        'Deterministic APIs run first, personal data stays minimal under UK GDPR, and human approval gates govern client-facing actions.',
     },
   ] as FaqEntry[],
   cta: {
     eyebrow: 'Ready to Scope Your Project?',
     headline: 'Discuss your website, WooCommerce store, or care scope.',
-    description: `Email ${BRAND_INFO.email} with your website URL and priorities for a clear written response.`,
+    description: `Email ${BRAND_INFO.email} with your URL and priorities for a direct written reply.`,
     mailtoSubject: 'WPCarePoint Services Enquiry',
     primaryButtonLabel: 'Visit Contact Page',
   },

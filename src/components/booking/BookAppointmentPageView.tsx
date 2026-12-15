@@ -548,8 +548,7 @@ export function BookAppointmentPageView({
                       Your UK consultation slot is reserved.
                     </h2>
                     <p className="text-sm sm:text-base text-[#2e2e2e] max-w-2xl leading-relaxed">
-                      We have logged your booking in our live engineering schedule. Download
-                      the calendar file below or add the session straight to Google Calendar.
+                      Your slot is booked. Download the `.ics` invite below or add it to Google Calendar.
                     </p>
                   </div>
 
@@ -1198,8 +1197,7 @@ export function BookAppointmentPageView({
                       aria-hidden="true"
                     />
                     <span>
-                      Atomic slot reservation prevents double-bookings. No unverified phone cold
-                      calls or obligation.
+                      Atomic reservation prevents double-bookings—zero cold calls or obligation.
                     </span>
                   </div>
                 </SpotlightCard>
@@ -1250,7 +1248,7 @@ export function BookAppointmentPageView({
             align="center"
             eyebrow="Booking Workflow"
             title="Clear UK scheduling from slot reservation to engineering prep."
-            description="Every appointment slot feeds directly into our technical inspection queue ahead of your consultation."
+            description="Every booking enters our technical audit queue before we meet."
             tone="dark"
           />
 
@@ -1309,7 +1307,7 @@ export function BookAppointmentPageView({
             <SectionHeading
               eyebrow="Booking FAQ"
               title="Practical questions about scheduling with WPCarePoint."
-              description="Everything you need to know about timezones, async written scoping, and calendar invites."
+              description="Key details on UK timezones, async scoping, and calendar invites."
             />
           </div>
 
