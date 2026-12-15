@@ -214,7 +214,7 @@ export const ABOUT_PAGE_DATA = {
       {
         index: '01.',
         title: 'Direct Engineering Correspondence',
-        summary: 'Written scoping at contact@wpcarepoint.co.uk—no sales scripts.',
+        summary: 'Written scoping at wpcarepoint@gmail.com—no sales scripts.',
       },
       {
         index: '02.',

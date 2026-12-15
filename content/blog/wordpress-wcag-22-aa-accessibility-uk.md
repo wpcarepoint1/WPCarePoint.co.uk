@@ -48,4 +48,4 @@ Building on clean native blocks—as explored in our [Gutenberg block themes gui
 - Never lock mobile zoom with `user-scalable=no` or `maximum-scale=1` inside the viewport meta tag.
 - Respect `prefers-reduced-motion: reduce` across CSS transitions, marquees, and scroll reveals—something equally critical during sensitive flows like [UK WooCommerce checkout](/blog/woocommerce-checkout-uk-vat-stripe-sca/).
 
-Want a practical engineering review of your WordPress theme's contrast, keyboard navigation, and mobile usability? Email `contact@wpcarepoint.co.uk` via our [contact page](/contact/) with your website URL.
+Want a practical engineering review of your WordPress theme's contrast, keyboard navigation, and mobile usability? Email `wpcarepoint@gmail.com` via our [contact page](/contact/) with your website URL.

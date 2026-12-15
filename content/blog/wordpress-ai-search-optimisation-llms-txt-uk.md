@@ -53,4 +53,4 @@ Answer engines quote pages cleanly when a concise direct answer appears near the
 2. Use explicit headings, tidy comparison tables, and scannable checklists instead of long walls of vague prose.
 3. Preserve historical authority during any site restructure using single-hop redirects as explained in our [WordPress 301 migration guide](/blog/wordpress-301-redirect-migration-guide-uk/).
 
-Looking to align your UK WordPress site cleanly for both Google UK and AI discovery? Email `contact@wpcarepoint.co.uk` via our [contact page](/contact/) for clear written scoping.
+Looking to align your UK WordPress site cleanly for both Google UK and AI discovery? Email `wpcarepoint@gmail.com` via our [contact page](/contact/) for clear written scoping.

@@ -281,7 +281,7 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'ws-faq-4',
         question: 'Do we have to sign up for a monthly Care Plan to book WordPress Speed Optimisation?',
         answer:
-          'No. Email your URL to contact@wpcarepoint.co.uk for a standalone one-off speed engagement, with optional Care Plans available later if wanted.',
+          'No. Email your URL to wpcarepoint@gmail.com for a standalone one-off speed engagement, with optional Care Plans available later if wanted.',
       },
       {
         id: 'ws-faq-5',
@@ -293,7 +293,7 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'ws-faq-6',
         question: 'How do we get a quote or start a WordPress speed review?',
         answer:
-          'Email your website URL and performance symptoms to contact@wpcarepoint.co.uk. We inspect your setup and reply in writing with transparent scope.',
+          'Email your website URL and performance symptoms to wpcarepoint@gmail.com. We inspect your setup and reply in writing with transparent scope.',
       },
     ],
   },
@@ -334,7 +334,7 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Request a WordPress Speed Review',
     headline: 'Identify what is genuinely slowing down your WordPress site.',
     description:
-      'Email your website URL and symptoms to contact@wpcarepoint.co.uk for direct engineering review.',
+      'Email your website URL and symptoms to wpcarepoint@gmail.com for direct engineering review.',
     mailtoSubject: 'WordPress Speed Optimisation Enquiry',
     primaryButtonLabel: 'Send Speed Enquiry',
   },

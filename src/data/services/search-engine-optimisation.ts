@@ -338,7 +338,7 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
         id: 'seo-svc-faq-5',
         question: 'How do we request an SEO assessment for our existing website?',
         answer:
-          'Email your website URL, core services, and Search Console concerns to contact@wpcarepoint.co.uk for direct written feedback.',
+          'Email your website URL, core services, and Search Console concerns to wpcarepoint@gmail.com for direct written feedback.',
       },
     ],
   },
@@ -379,7 +379,7 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     eyebrow: 'Request a Practical SEO Review',
     headline: 'Identify and resolve the structural bottlenecks holding back search clarity.',
     description:
-      'Email your URL, services, and indexing or migration notes to contact@wpcarepoint.co.uk for honest review.',
+      'Email your URL, services, and indexing or migration notes to wpcarepoint@gmail.com for honest review.',
     mailtoSubject: 'Search Engine Optimisation (SEO) Enquiry',
     primaryButtonLabel: 'Send SEO Enquiry',
   },

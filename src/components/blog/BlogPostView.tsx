@@ -469,7 +469,7 @@ export function BlogPostView({
       <CtaSection
         eyebrow="Work With WPCarePoint UK"
         headline="Have a WordPress or WooCommerce site you would like us to review?"
-        description="Email contact@wpcarepoint.co.uk with your website URL and priorities for straightforward written feedback."
+        description="Email wpcarepoint@gmail.com with your website URL and priorities for straightforward written feedback."
         mailtoSubject={`Technical Review Enquiry — ${post.metaTitle}`}
         contactRouteHref="/contact/"
         contactRouteLabel="Contact WPCarePoint"

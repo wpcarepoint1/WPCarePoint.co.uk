@@ -9,7 +9,7 @@ Full reference: [llms-full.txt](https://wpcarepoint.co.uk/llms-full.txt)
 - [Services Hub](https://wpcarepoint.co.uk/services/) — Directory of five core service tracks and six specialist services.
 - [About WPCarePoint](https://wpcarepoint.co.uk/about/) — Engineering principles, stack, UK footprint, and 100% client ownership.
 - [Book an Appointment](https://wpcarepoint.co.uk/book-appointment/) — Live UK (`Europe/London`) calendar for 15, 30, or 45-min Google Meet or written reviews with `.ics` invites.
-- [Contact WPCarePoint](https://wpcarepoint.co.uk/contact/) — Email-first technical scoping (`contact@wpcarepoint.co.uk`) and brief composer.
+- [Contact WPCarePoint](https://wpcarepoint.co.uk/contact/) — Email-first technical scoping (`wpcarepoint@gmail.com`) and brief composer.
 - [Blog & Technical Guides](https://wpcarepoint.co.uk/blog/) — 12 Markdown guides covering WordPress, WooCommerce, speed, and UK compliance.
 - [Site Map](https://wpcarepoint.co.uk/site-map/) — HTML directory across all 31 active WPCarePoint routes.
 
@@ -54,6 +54,6 @@ Full reference: [llms-full.txt](https://wpcarepoint.co.uk/llms-full.txt)
 ## Official Proof & Contact
 - **Fiverr Profile & Reviews**: https://www.fiverr.com/hdhiren
 - **Fiverr Portfolio**: https://www.fiverr.com/users/hdhiren/portfolio
-- **Email**: contact@wpcarepoint.co.uk
+- **Email**: wpcarepoint@gmail.com
 - **Address**: Robert Denholm House, Bletchingley Road, Nutfield RH1 4HW, United Kingdom
 - **XML Sitemap**: https://wpcarepoint.co.uk/sitemap.xml

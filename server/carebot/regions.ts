@@ -9,7 +9,7 @@ export const REGIONAL_CONFIGS: Record<RegionCode, RegionalSiteConfig> = {
     defaultLanguage: 'en',
     supportedLanguages: ['en'],
     currency: 'GBP (£)',
-    contactEmail: 'contact@wpcarepoint.co.uk',
+    contactEmail: 'wpcarepoint@gmail.com',
     contactPagePath: '/contact/',
     consultationPagePath: '/contact/',
     consultationUrl: 'https://wpcarepoint.co.uk/contact/',
@@ -19,7 +19,7 @@ export const REGIONAL_CONFIGS: Record<RegionCode, RegionalSiteConfig> = {
     verifiedOfficeAddress: true,
     verifiedPricingModel: 'enquire',
     bookingNotes:
-      'Direct written consultations and project scoping are handled via /contact/ or email at contact@wpcarepoint.co.uk. Every build, Care Plan tier (Essential, Advanced, Elite), and Quick Fix is scoped in writing after reviewing your site.',
+      'Direct written consultations and project scoping are handled via /contact/ or email at wpcarepoint@gmail.com. Every build, Care Plan tier (Essential, Advanced, Elite), and Quick Fix is scoped in writing after reviewing your site.',
   },
 };
 

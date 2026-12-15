@@ -55,6 +55,7 @@ const FORBIDDEN_DIST_PATTERNS = [
   { label: 'Internal evidence paste ref', regex: /Paste_November_23/i },
   { label: 'Analytics script ref', regex: /googletagmanager\.com|gtag\(|posthog|plausible\.io|cloudflareinsights/i },
   { label: 'External Google Fonts ref', regex: /fonts\.googleapis\.com|fonts\.gstatic\.com/i },
+  { label: 'Deprecated contact email ref', regex: /contact@wpcarepoint\.co\.uk/i },
 ];
 
 const errors = [];

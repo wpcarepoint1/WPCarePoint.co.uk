@@ -121,7 +121,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         index: '01.',
         problem: 'Inaccurate Answers & Invented Commitments',
         impact: 'Unbounded models invent false services, wrong VAT rules, or fake timelines.',
-        solution: 'Bind retrieval to approved pages with citations and fallback to contact@wpcarepoint.co.uk.',
+        solution: 'Bind retrieval to approved pages with citations and fallback to wpcarepoint@gmail.com.',
         boundaryNote: 'Grounded retrieval + fallback',
       },
       {
@@ -214,7 +214,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         bullets: [
           'Clear AI disclosure—never pretending to be live staff',
           'WCAG 2.2 AA keyboard focus and screen-reader roles',
-          'Direct links to core services and contact@wpcarepoint.co.uk',
+          'Direct links to core services and wpcarepoint@gmail.com',
         ],
         calloutLabel: 'Visitor Trust',
         calloutText: 'Clear disclosure and instant human email fallback.',
@@ -315,7 +315,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'aiweb-faq-2',
         question: 'How do you stop a website AI assistant from making up false answers or prices?',
         answer:
-          'We bind retrieval to approved pages, enforce strict rules against speculation, cite source URLs, and fall back to emailing contact@wpcarepoint.co.uk when outside scope.',
+          'We bind retrieval to approved pages, enforce strict rules against speculation, cite source URLs, and fall back to emailing wpcarepoint@gmail.com when outside scope.',
       },
       {
         id: 'aiweb-faq-3',
@@ -333,7 +333,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'aiweb-faq-5',
         question: 'How should we evaluate whether AI fits our upcoming website project?',
         answer:
-          'Email your URL and the user bottleneck you want solved to contact@wpcarepoint.co.uk for an honest comparison between deterministic UI and scoped AI.',
+          'Email your URL and the user bottleneck you want solved to wpcarepoint@gmail.com for an honest comparison between deterministic UI and scoped AI.',
       },
     ],
   },
@@ -374,7 +374,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Explore a Scoped AI Feature',
     headline: 'Test whether a bounded AI capability genuinely fits your website.',
     description:
-      'Email your URL and target user journey to contact@wpcarepoint.co.uk for candid engineering feedback.',
+      'Email your URL and target user journey to wpcarepoint@gmail.com for candid engineering feedback.',
     mailtoSubject: 'AI-Powered Website Development Enquiry',
     primaryButtonLabel: 'Send AI Scope Enquiry',
   },

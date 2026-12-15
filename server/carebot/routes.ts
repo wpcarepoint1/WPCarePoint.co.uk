@@ -60,7 +60,7 @@ export function registerCareBotRoutes(app: Express): void {
     if (!rate.allowed) {
       res.setHeader('Retry-After', String(rate.retryAfterSec));
       res.status(429).json({
-        error: 'Too many messages sent in a short window. Please wait a moment or email contact@wpcarepoint.co.uk.',
+        error: 'Too many messages sent in a short window. Please wait a moment or email wpcarepoint@gmail.com.',
       });
       return;
     }
@@ -114,7 +114,7 @@ export function registerCareBotRoutes(app: Express): void {
       const aiReady = hasGeminiApiKey();
       const status = aiReady ? 502 : 503;
       const errMsg = !aiReady
-        ? 'CareBot AI is currently in standby mode because the server Gemini key is not yet configured. You can still submit a scoping enquiry below or email contact@wpcarepoint.co.uk directly.'
+        ? 'CareBot AI is currently in standby mode because the server Gemini key is not yet configured. You can still submit a scoping enquiry below or email wpcarepoint@gmail.com directly.'
         : err instanceof Error
         ? `CareBot AI could not complete that response right now (${err.message}). Please retry or reach our team directly at ${site.contactEmail}.`
         : `CareBot AI is temporarily unavailable. Please contact ${site.contactEmail}.`;
@@ -136,7 +136,7 @@ export function registerCareBotRoutes(app: Express): void {
     if (!rate.allowed) {
       res.setHeader('Retry-After', String(rate.retryAfterSec));
       res.status(429).json({
-        error: 'Enquiry submission limit reached. Please email contact@wpcarepoint.co.uk directly.',
+        error: 'Enquiry submission limit reached. Please email wpcarepoint@gmail.com directly.',
       });
       return;
     }

@@ -287,7 +287,7 @@ export const ECOMMERCE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'ec-faq-5',
         question: 'How is an eCommerce website priced and scoped?',
         answer:
-          'Pricing depends on SKU count, shipping/VAT rules, trade tiers, migrations, and APIs. Email your brief or store URL to contact@wpcarepoint.co.uk for a written quote.',
+          'Pricing depends on SKU count, shipping/VAT rules, trade tiers, migrations, and APIs. Email your brief or store URL to wpcarepoint@gmail.com for a written quote.',
       },
       {
         id: 'ec-faq-6',
@@ -334,7 +334,7 @@ export const ECOMMERCE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Online Store',
     headline: 'Planning a new WooCommerce store or upgrading an underperforming shop?',
     description:
-      'Email your URL, SKU overview, postage rules, and integrations to contact@wpcarepoint.co.uk for written scoping.',
+      'Email your URL, SKU overview, postage rules, and integrations to wpcarepoint@gmail.com for written scoping.',
     mailtoSubject: 'eCommerce & WooCommerce Store Scope Enquiry',
     primaryButtonLabel: 'Send eCommerce Enquiry',
   },

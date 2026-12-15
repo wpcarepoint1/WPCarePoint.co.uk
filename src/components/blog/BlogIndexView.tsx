@@ -287,7 +287,7 @@ export function BlogIndexView({
       <CtaSection
         eyebrow="Need Hands-On Engineering Support?"
         headline="Turn technical checklists into a calm, staging-tested workflow."
-        description="Write directly to contact@wpcarepoint.co.uk with your WordPress or WooCommerce URL for clear, written UK scoping."
+        description="Write directly to wpcarepoint@gmail.com with your WordPress or WooCommerce URL for clear, written UK scoping."
         mailtoSubject="WPCarePoint UK Technical Guide Enquiry"
         contactRouteHref="/white-label-wordpress-support-uk/"
         contactRouteLabel="White-Label Agency Support"

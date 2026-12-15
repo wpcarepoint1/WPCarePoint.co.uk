@@ -755,7 +755,7 @@ export function AboutPageView({
         headline={ABOUT_PAGE_DATA.cta.headline}
         description={ABOUT_PAGE_DATA.cta.description}
         mailtoSubject={ABOUT_PAGE_DATA.cta.mailtoSubject}
-        primaryButtonLabel="Email contact@wpcarepoint.co.uk"
+        primaryButtonLabel="Email wpcarepoint@gmail.com"
         contactRouteHref="/contact/"
         contactRouteLabel={ABOUT_PAGE_DATA.cta.primaryButtonLabel}
         onNavigatePath={onNavigatePath}

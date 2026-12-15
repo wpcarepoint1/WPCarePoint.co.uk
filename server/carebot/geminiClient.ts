@@ -169,7 +169,7 @@ export async function generateStructuredCareBotReply(params: {
     answer:
       typeof parsed.answer === 'string' && parsed.answer.trim()
         ? parsed.answer.trim()
-        : "I can help you explore WPCarePoint's UK WordPress, WooCommerce, Care Plans, speed optimisation, and automation services, or connect you directly with our team at contact@wpcarepoint.co.uk.",
+        : "I can help you explore WPCarePoint's UK WordPress, WooCommerce, Care Plans, speed optimisation, and automation services, or connect you directly with our team at wpcarepoint@gmail.com.",
     detectedLanguage: 'en',
     recommendedPaths: Array.isArray(parsed.recommendedPaths)
       ? parsed.recommendedPaths.filter((p): p is string => typeof p === 'string').slice(0, 3)

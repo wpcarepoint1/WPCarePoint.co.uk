@@ -274,7 +274,7 @@ function buildDedicatedServicePrerenderHtml(
           '@type': 'Organization',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
-          email: 'contact@wpcarepoint.co.uk',
+          email: 'wpcarepoint@gmail.com',
         },
       },
       buildImageObjectJsonLd(heroAsset, page.canonicalUrl, {
@@ -454,7 +454,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           '@type': 'Organization',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
-          email: 'contact@wpcarepoint.co.uk',
+          email: 'wpcarepoint@gmail.com',
           address: {
             '@type': 'PostalAddress',
             streetAddress: 'Robert Denholm House, Bletchingley Road',
@@ -515,7 +515,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           ${renderPrerenderFigure(heroAsset, CONTACT_PAGE_DATA.imageAlt || heroAsset.alt, CONTACT_PAGE_DATA.imageCaption || heroAsset.caption, 'eager')}
           <section>
             <h2>Official Contact Details</h2>
-            <p>Email: <a href="mailto:contact@wpcarepoint.co.uk">contact@wpcarepoint.co.uk</a> (Email enquiries only)</p>
+            <p>Email: <a href="mailto:wpcarepoint@gmail.com">wpcarepoint@gmail.com</a> (Email enquiries only)</p>
             <address>${escapeHtml(BRAND_INFO.address)}</address>
             ${renderPrerenderFigure(STUDIO_IMAGES.surreyOfficeExterior)}
           </section>
@@ -660,7 +660,7 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
             <h2>Booking FAQ</h2>
             ${BOOKING_PAGE_DATA.faqs.map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`).join('')}
           </section>
-          <p>Prefer email scoping? <a href="/contact/">Contact WPCarePoint directly at contact@wpcarepoint.co.uk</a>.</p>
+          <p>Prefer email scoping? <a href="/contact/">Contact WPCarePoint directly at wpcarepoint@gmail.com</a>.</p>
         </article>
       </main>`;
 
@@ -904,7 +904,7 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
           '@type': 'Organization',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
-          email: 'contact@wpcarepoint.co.uk',
+          email: 'wpcarepoint@gmail.com',
           address: {
             '@type': 'PostalAddress',
             streetAddress: 'Robert Denholm House, Bletchingley Road',

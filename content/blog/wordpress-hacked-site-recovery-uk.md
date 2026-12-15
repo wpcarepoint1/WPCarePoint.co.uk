@@ -68,4 +68,4 @@ Once your production site serves clean HTML and verified canonical routes, repai
 
 Most UK WordPress compromises trace back to unpatched plugins, shared hosting without account isolation, or missing off-site backups. Pairing a clean rebuild with [Website Care & Technical Support](/services/website-care-support/) or standalone [WordPress Speed Optimisation](/wordpress-speed-optimisation/) keeps updates staging-tested and recoverable.
 
-Need calm technical recovery or a written malware audit? Email `contact@wpcarepoint.co.uk` via our [contact page](/contact/) with your domain URL for straightforward scoping.
+Need calm technical recovery or a written malware audit? Email `wpcarepoint@gmail.com` via our [contact page](/contact/) with your domain URL for straightforward scoping.

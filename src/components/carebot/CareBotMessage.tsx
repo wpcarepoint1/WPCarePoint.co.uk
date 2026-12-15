@@ -109,7 +109,7 @@ export function CareBotMessage({
         setLeadOpen(false);
       }
     } catch {
-      setLeadError('Network issue prevented submission. Please email contact@wpcarepoint.co.uk.');
+      setLeadError('Network issue prevented submission. Please email wpcarepoint@gmail.com.');
     } finally {
       setLeadBusy(false);
     }
@@ -196,13 +196,13 @@ export function CareBotMessage({
                 </button>
 
                 <a
-                  href={`mailto:${message.handoverDetails?.email || 'contact@wpcarepoint.co.uk'}?subject=${encodeURIComponent(
+                  href={`mailto:${message.handoverDetails?.email || 'wpcarepoint@gmail.com'}?subject=${encodeURIComponent(
                     'WPCarePoint Service Enquiry'
                   )}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#d4e0e6] bg-white hover:bg-[#f7f9fa] px-2.5 py-1.5 text-[11px] font-semibold text-[#00749c] transition-colors"
                 >
                   <Mail className="w-3 h-3" aria-hidden="true" />
-                  <span>{message.handoverDetails?.email || 'contact@wpcarepoint.co.uk'}</span>
+                  <span>{message.handoverDetails?.email || 'wpcarepoint@gmail.com'}</span>
                 </a>
 
                 {!leadSuccessRef && (
@@ -227,10 +227,10 @@ export function CareBotMessage({
                     <strong className="font-mono">{leadSuccessRef}</strong>. You can
                     also follow up at{' '}
                     <a
-                      href="mailto:contact@wpcarepoint.co.uk"
+                      href="mailto:wpcarepoint@gmail.com"
                       className="underline font-semibold"
                     >
-                      contact@wpcarepoint.co.uk
+                      wpcarepoint@gmail.com
                     </a>
                     .
                   </span>

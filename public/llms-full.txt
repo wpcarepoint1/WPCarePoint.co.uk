@@ -6,7 +6,7 @@
 - **RSS Feed**: https://wpcarepoint.co.uk/rss.xml
 - **Address**: Robert Denholm House, Bletchingley Road, Nutfield RH1 4HW, United Kingdom (near Redhill, Gatwick & Crawley)
 - **Service Area**: Surrey, London, Manchester, Birmingham, Edinburgh, Bristol, Leeds & UK-wide (remote)
-- **Email**: contact@wpcarepoint.co.uk
+- **Email**: wpcarepoint@gmail.com
 - **Booking**: https://wpcarepoint.co.uk/book-appointment/ (`Europe/London` GMT/BST, `.ics` calendar invites)
 - **Language**: English (United Kingdom — `en-GB`), currency GBP (`£`)
 
@@ -18,7 +18,7 @@
 3. **Care & Security**: Staging-first updates verified before live rollout, encrypted off-site backups in UK/EEA infrastructure, malware remediation.
 4. **Compliance**: WCAG 2.2 Level AA contrast/focus/ARIA clarity; UK GDPR data minimisation & PECR consent; human approval for AI workflows.
 5. **Ownership**: Clients keep 100% ownership of domains, hosting accounts, code repositories, and content. No vendor lock-in.
-6. **Transparency**: Written scoping in GBP (`£`) via `contact@wpcarepoint.co.uk`. Zero fabricated ranking guarantees, PageSpeed score promises, or unverified round-the-clock phone SLAs.
+6. **Transparency**: Written scoping in GBP (`£`) via `wpcarepoint@gmail.com`. Zero fabricated ranking guarantees, PageSpeed score promises, or unverified round-the-clock phone SLAs.
 
 ---
 
@@ -27,7 +27,7 @@
 - **Services Hub** (`https://wpcarepoint.co.uk/services/`): Directory of all 5 core tracks and 6 supporting technical services.
 - **About** (`https://wpcarepoint.co.uk/about/`): Engineering values, core technology stack, and ownership terms.
 - **Book Appointment** (`https://wpcarepoint.co.uk/book-appointment/`): Live UK calendar for 15, 30, or 45-min Google Meet or written scoping reviews.
-- **Contact** (`https://wpcarepoint.co.uk/contact/`): Direct written technical scoping (`contact@wpcarepoint.co.uk`) and interactive email brief composer.
+- **Contact** (`https://wpcarepoint.co.uk/contact/`): Direct written technical scoping (`wpcarepoint@gmail.com`) and interactive email brief composer.
 - **Blog** (`https://wpcarepoint.co.uk/blog/`): 12 Markdown guides with RSS feed (`https://wpcarepoint.co.uk/rss.xml`).
 - **Site Map** (`https://wpcarepoint.co.uk/site-map/`): Complete index of all 31 active URLs.
 

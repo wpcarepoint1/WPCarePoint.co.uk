@@ -334,7 +334,7 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'growth-faq-5',
         question: 'What is the easiest way to start reviewing our website’s growth potential?',
         answer:
-          'Email your website URL, goals, and where visitors currently drop off to contact@wpcarepoint.co.uk for written feedback.',
+          'Email your website URL, goals, and where visitors currently drop off to wpcarepoint@gmail.com for written feedback.',
       },
     ],
   },
@@ -375,7 +375,7 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Online Growth Priorities',
     headline: 'Improve how visitors find, trust, and enquire through your website.',
     description:
-      'Email your website URL and commercial goals to contact@wpcarepoint.co.uk for written feedback.',
+      'Email your website URL and commercial goals to wpcarepoint@gmail.com for written feedback.',
     mailtoSubject: 'Digital Marketing & Online Growth Enquiry',
     primaryButtonLabel: 'Send Growth Enquiry',
   },

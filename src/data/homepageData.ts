@@ -73,7 +73,7 @@ export const BRAND_INFO = {
   positioning: 'UK Digital Engineering · WordPress · eCommerce · AI',
   heroHeadline: 'Websites, WooCommerce & AI engineered for UK businesses.',
   tagline: 'Building, improving and supporting digital businesses.',
-  email: 'contact@wpcarepoint.co.uk',
+  email: 'wpcarepoint@gmail.com',
   address: 'Robert Denholm House, Bletchingley Road, Nutfield RH1 4HW, United Kingdom',
   channelNote: 'Direct written scoping by email—zero sales queues.',
   heroImageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
@@ -397,6 +397,6 @@ export const HOMEPAGE_FAQS: FaqEntry[] = [
     id: 'faq-contact',
     question: 'How do we start a consultation with WPCarePoint?',
     answer:
-      'Email contact@wpcarepoint.co.uk with your URL and priorities, or book a UK slot online via /book-appointment/.',
+      'Email wpcarepoint@gmail.com with your URL and priorities, or book a UK slot online via /book-appointment/.',
   },
 ];

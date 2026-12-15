@@ -149,7 +149,7 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         bullets: [
           'Concise factual statements on services, regions, and constraints',
           'Semantic HTML landmarks (article, section, dl, nav)',
-          'Consistent NAP data (WPCarePoint, Nutfield RH1 4HW, contact@wpcarepoint.co.uk)',
+          'Consistent NAP data (WPCarePoint, Nutfield RH1 4HW, wpcarepoint@gmail.com)',
           'Clean llms.txt and non-spam crawler architecture',
         ],
         calloutLabel: 'Factual Precision',
@@ -293,7 +293,7 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'seo-faq-6',
         question: 'How do we request a Technical SEO or AI Search review?',
         answer:
-          'Email your website URL, UK target services, and any indexing or migration questions to contact@wpcarepoint.co.uk for written feedback.',
+          'Email your website URL, UK target services, and any indexing or migration questions to wpcarepoint@gmail.com for written feedback.',
       },
     ],
   },
@@ -334,7 +334,7 @@ export const AI_SEARCH_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Request Search & AI Visibility Review',
     headline: 'Ensure search engines and AI systems read your business accurately.',
     description:
-      'Email your URL, commercial goals, and indexing concerns to contact@wpcarepoint.co.uk for candid written feedback.',
+      'Email your URL, commercial goals, and indexing concerns to wpcarepoint@gmail.com for candid written feedback.',
     mailtoSubject: 'SEO & AI Search Optimisation Enquiry',
     primaryButtonLabel: 'Send Search Enquiry',
   },

@@ -330,7 +330,7 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'brand-faq-5',
         question: 'How do we discuss a visual refresh for our existing website?',
         answer:
-          'Email your URL, existing guidelines, and what feels outdated to contact@wpcarepoint.co.uk for candid written feedback.',
+          'Email your URL, existing guidelines, and what feels outdated to wpcarepoint@gmail.com for candid written feedback.',
       },
     ],
   },
@@ -371,7 +371,7 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Visual Presence',
     headline: 'Give your UK website the visual clarity and consistency it deserves.',
     description:
-      'Email your website URL and brand notes to contact@wpcarepoint.co.uk for honest review.',
+      'Email your website URL and brand notes to wpcarepoint@gmail.com for honest review.',
     mailtoSubject: 'Branding & Brand Identity Enquiry',
     primaryButtonLabel: 'Send Branding Enquiry',
   },

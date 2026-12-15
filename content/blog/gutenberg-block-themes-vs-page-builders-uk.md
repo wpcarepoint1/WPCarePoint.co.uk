@@ -55,4 +55,4 @@ You do not always need an immediate full rebuild. If an existing builder site ge
 - **Rebuild key templates progressively**: Replace heavy homepage, service, or WooCommerce templates with clean block templates while preserving exact URLs and canonicals.
 - **Decouple shortcodes cleanly**: Strip residual builder shortcodes during content migration rather than leaving unrendered `[vc_...]` tokens inside post bodies.
 
-Planning a clean WordPress rebuild or retiring an ageing page builder? Email `contact@wpcarepoint.co.uk` via our [contact page](/contact/) with your website URL for straightforward engineering advice.
+Planning a clean WordPress rebuild or retiring an ageing page builder? Email `wpcarepoint@gmail.com` via our [contact page](/contact/) with your website URL for straightforward engineering advice.

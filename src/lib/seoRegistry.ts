@@ -75,7 +75,7 @@ const STATIC_ROUTE_CATALOG: CanonicalRouteSeoEntry[] = [
     schemaType: 'ContactPage + Organization',
     defaultTitle: 'Contact WPCarePoint — UK WordPress Enquiries',
     defaultDescription:
-      'Start a UK WordPress, WooCommerce or care plan enquiry at contact@wpcarepoint.co.uk. Direct written scoping from Surrey RH1 4HW. Get in touch.',
+      'Start a UK WordPress, WooCommerce or care plan enquiry at wpcarepoint@gmail.com. Direct written scoping from Surrey RH1 4HW. Get in touch.',
     coreProtected: true,
   },
   {

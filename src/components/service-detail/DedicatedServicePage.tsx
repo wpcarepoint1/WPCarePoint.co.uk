@@ -88,7 +88,7 @@ export function DedicatedServicePage({
               '@type': 'Organization',
               name: 'WPCarePoint',
               url: 'https://wpcarepoint.co.uk/',
-              email: 'contact@wpcarepoint.co.uk',
+              email: 'wpcarepoint@gmail.com',
             },
           },
           buildImageObjectJsonLd(heroAsset, page.canonicalUrl, {

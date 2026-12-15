@@ -58,7 +58,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
       },
       {
         title: 'Emergency Help by Availability',
-        detail: 'Urgent faults or malware requests assessed via contact@wpcarepoint.co.uk.',
+        detail: 'Urgent faults or malware requests assessed via wpcarepoint@gmail.com.',
       },
     ],
   },
@@ -205,7 +205,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         summary:
           'Urgent PHP crashes or redirect hacks are assessed rapidly by email against current capacity.',
         bullets: [
-          'Email URL, symptoms, and host details to contact@wpcarepoint.co.uk',
+          'Email URL, symptoms, and host details to wpcarepoint@gmail.com',
           'Forensic snapshot preserved before modifying files or DB',
           'Root-cause check across logs, scripts, plugins, and DNS',
           'Clean file removal and written hardening summary',
@@ -327,13 +327,13 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'wc-faq-2',
         question: 'Do you guarantee 24/7 phone support or a fixed 30-minute SLA?',
         answer:
-          'No. We do not publish unverified round-the-clock phone claims or minute-by-minute SLA gimmicks. Support runs directly via contact@wpcarepoint.co.uk with honest written terms.',
+          'No. We do not publish unverified round-the-clock phone claims or minute-by-minute SLA gimmicks. Support runs directly via wpcarepoint@gmail.com with honest written terms.',
       },
       {
         id: 'wc-faq-3',
         question: 'Can we book a one-off WordPress fix without joining a monthly Care Plan?',
         answer:
-          'Yes. Email your website URL and symptoms to contact@wpcarepoint.co.uk for a standalone WordPress Quick Fix scoped cleanly in writing with zero ongoing tie-in.',
+          'Yes. Email your website URL and symptoms to wpcarepoint@gmail.com for a standalone WordPress Quick Fix scoped cleanly in writing with zero ongoing tie-in.',
       },
       {
         id: 'wc-faq-4',
@@ -345,7 +345,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'wc-faq-5',
         question: 'Can you help if our WordPress website has already been compromised or hacked?',
         answer:
-          'Yes, subject to verified capacity. Email your domain to contact@wpcarepoint.co.uk—we take forensic snapshots, remove injected malware/spam paths, harden logins, and check indexing.',
+          'Yes, subject to verified capacity. Email your domain to wpcarepoint@gmail.com—we take forensic snapshots, remove injected malware/spam paths, harden logins, and check indexing.',
       },
       {
         id: 'wc-faq-6',
@@ -392,7 +392,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Enquire About Website Care or Quick Fixes',
     headline: 'Keep your WordPress or WooCommerce site updated, backed up, and dependable.',
     description:
-      'Email your URL, UK host, and chosen Care tier or Quick Fix issue to contact@wpcarepoint.co.uk.',
+      'Email your URL, UK host, and chosen Care tier or Quick Fix issue to wpcarepoint@gmail.com.',
     mailtoSubject: 'Website Care & Technical Support Enquiry',
     primaryButtonLabel: 'Enquire by Email',
   },

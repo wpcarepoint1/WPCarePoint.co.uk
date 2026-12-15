@@ -158,7 +158,7 @@ export function AdminLeadsTab({ items, onSave, onDelete }: AdminLeadsTabProps) {
       setStatus('new');
       setFollowUpDate('');
       setNextAction('');
-      setSource('Direct Email (contact@)');
+      setSource('Direct Email (wpcarepoint@gmail.com)');
       setNotes('');
     } else {
       setClientName(lead.clientName);

@@ -39,7 +39,7 @@ export default function CareBotChat({
   currentPath,
   welcomeMessage = CAREBOT_COPY.welcomeMessage,
   quickPrompts,
-  contactEmail = 'contact@wpcarepoint.co.uk',
+  contactEmail = 'wpcarepoint@gmail.com',
   onNavigatePath,
   onMinimise,
   onClose,

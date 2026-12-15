@@ -215,7 +215,7 @@ export const SERVICES_HUB_DATA = {
       id: 'hub-faq-3',
       question: 'How do you scope projects cleanly?',
       answer:
-        'Email your website URL and priorities to contact@wpcarepoint.co.uk for a clear written proposal.',
+        'Email your website URL and priorities to wpcarepoint@gmail.com for a clear written proposal.',
     },
     {
       id: 'hub-faq-4',

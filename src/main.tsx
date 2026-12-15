@@ -28,7 +28,7 @@ function renderBootstrapFallback(rootEl: HTMLElement) {
 
   const message = document.createElement('p');
   message.textContent =
-    'A temporary network interruption prevented page scripts from loading. Reload to retry or email contact@wpcarepoint.co.uk for direct assistance.';
+    'A temporary network interruption prevented page scripts from loading. Reload to retry or email wpcarepoint@gmail.com for direct assistance.';
   message.setAttribute(
     'style',
     'margin:0 0 20px 0;font-size:15px;line-height:1.6;color:#2e2e2e;'
@@ -55,8 +55,8 @@ function renderBootstrapFallback(rootEl: HTMLElement) {
   );
 
   const emailLink = document.createElement('a');
-  emailLink.href = 'mailto:contact@wpcarepoint.co.uk';
-  emailLink.textContent = 'contact@wpcarepoint.co.uk';
+  emailLink.href = 'mailto:wpcarepoint@gmail.com';
+  emailLink.textContent = 'wpcarepoint@gmail.com';
   emailLink.setAttribute(
     'style',
     'color:#00749c;font-weight:600;font-size:14px;text-decoration:underline;'

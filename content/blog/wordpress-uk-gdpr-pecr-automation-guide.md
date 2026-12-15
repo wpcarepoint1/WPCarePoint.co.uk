@@ -50,4 +50,4 @@ Stacking four general-purpose automation plugins inside WordPress often breaks s
 - Ensure customer enquiry emails always deliver safely to an inbox even if downstream CRM sync experiences temporary downtime.
 - Document every third-party processor cleanly for your UK privacy notice before switching automation live.
 
-Planning reliable WordPress CRM integrations or practical workflow automation? Email `contact@wpcarepoint.co.uk` via our [contact page](/contact/) with your current stack for candid technical scoping.
+Planning reliable WordPress CRM integrations or practical workflow automation? Email `wpcarepoint@gmail.com` via our [contact page](/contact/) with your current stack for candid technical scoping.

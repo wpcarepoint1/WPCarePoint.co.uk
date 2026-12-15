@@ -965,7 +965,7 @@ export function ServicesHubView({
         headline={SERVICES_HUB_DATA.cta.headline}
         description={SERVICES_HUB_DATA.cta.description}
         mailtoSubject={SERVICES_HUB_DATA.cta.mailtoSubject}
-        primaryButtonLabel="Email contact@wpcarepoint.co.uk"
+        primaryButtonLabel="Email wpcarepoint@gmail.com"
         contactRouteHref="/contact/"
         contactRouteLabel={SERVICES_HUB_DATA.cta.primaryButtonLabel}
         onNavigatePath={onNavigatePath}

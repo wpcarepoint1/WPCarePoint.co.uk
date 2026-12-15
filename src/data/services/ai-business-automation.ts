@@ -293,7 +293,7 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'ai-faq-6',
         question: 'How do we scope an automation or API integration project?',
         answer:
-          'Email the manual task, tools involved, and desired output to contact@wpcarepoint.co.uk. We confirm API feasibility and reply in writing.',
+          'Email the manual task, tools involved, and desired output to wpcarepoint@gmail.com. We confirm API feasibility and reply in writing.',
       },
     ],
   },
@@ -334,7 +334,7 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Automation Workflow',
     headline: 'Ready to replace repetitive manual admin with reliable workflows?',
     description:
-      'Email the process and software tools you want to connect to contact@wpcarepoint.co.uk for written feasibility.',
+      'Email the process and software tools you want to connect to wpcarepoint@gmail.com for written feasibility.',
     mailtoSubject: 'AI & Business Process Automation Consultation',
     primaryButtonLabel: 'Request Automation Consultation',
   },

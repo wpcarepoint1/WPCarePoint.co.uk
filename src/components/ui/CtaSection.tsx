@@ -25,7 +25,7 @@ export function CtaSection({
   id = 'contact',
   eyebrow = 'Book a Consultation',
   headline = 'Start a scoping enquiry directly by email.',
-  description = 'Send your website URL, objectives, or technical issue to contact@wpcarepoint.co.uk for a clear written reply.',
+  description = 'Send your website URL, objectives, or technical issue to wpcarepoint@gmail.com for a clear written reply.',
   mailtoSubject = 'WPCarePoint Consultation & Project Scoping',
   primaryButtonLabel,
   contactRouteHref,

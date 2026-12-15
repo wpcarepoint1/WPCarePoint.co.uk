@@ -333,7 +333,7 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'custom-faq-5',
         question: 'What details should we email to scope a custom solution?',
         answer:
-          'Email a summary of the feature or workflow, the external tools involved, and your URL to contact@wpcarepoint.co.uk for written feasibility feedback.',
+          'Email a summary of the feature or workflow, the external tools involved, and your URL to wpcarepoint@gmail.com for written feasibility feedback.',
       },
     ],
   },
@@ -374,7 +374,7 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Scope a Custom Web Solution',
     headline: 'Describe the system connection or bespoke web tool your team needs.',
     description:
-      'Email your URL, external tools, and workflow summary to contact@wpcarepoint.co.uk for feasibility review.',
+      'Email your URL, external tools, and workflow summary to wpcarepoint@gmail.com for feasibility review.',
     mailtoSubject: 'Custom Web Solutions & Integrations Enquiry',
     primaryButtonLabel: 'Send Integration Brief',
   },

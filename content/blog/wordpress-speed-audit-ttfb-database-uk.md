@@ -59,4 +59,4 @@ Once TTFB drops consistently across both logged-out visitors and dynamic cart/ch
 - Protect dynamic basket fragments and UK Stripe SCA scripts using the exclusions in our [WooCommerce Core Web Vitals guide](/blog/woocommerce-core-web-vitals-guide-uk/).
 - Keep recurring plugin bloat under control with staging-tested [Website Care & Technical Support](/services/website-care-support/).
 
-Want a factual bottleneck diagnosis showing why your WordPress site feels sluggish? Email `contact@wpcarepoint.co.uk` via our [contact page](/contact/) with your domain URL for written audit scoping.
+Want a factual bottleneck diagnosis showing why your WordPress site feels sluggish? Email `wpcarepoint@gmail.com` via our [contact page](/contact/) with your domain URL for written audit scoping.

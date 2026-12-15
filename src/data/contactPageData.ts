@@ -19,7 +19,7 @@ export const CONTACT_PAGE_DATA = {
   canonicalUrl: 'https://wpcarepoint.co.uk/contact/',
   metaTitle: 'Contact WPCarePoint — UK WordPress Enquiries',
   metaDescription:
-    'Start a UK WordPress, WooCommerce or care plan enquiry at contact@wpcarepoint.co.uk. Direct written scoping from Surrey RH1 4HW. Get in touch.',
+    'Start a UK WordPress, WooCommerce or care plan enquiry at wpcarepoint@gmail.com. Direct written scoping from Surrey RH1 4HW. Get in touch.',
   eyebrow: 'Contact WPCarePoint · United Kingdom',
   headline: 'Direct scoping by email—with zero sales queues.',
   description:
@@ -84,7 +84,7 @@ Best regards,
     {
       step: '01.',
       title: 'Send Your Brief by Email',
-      summary: 'Write to contact@wpcarepoint.co.uk with your URL and priorities.',
+      summary: 'Write to wpcarepoint@gmail.com with your URL and priorities.',
     },
     {
       step: '02.',
@@ -102,7 +102,7 @@ Best regards,
       id: 'contact-faq-1',
       question: 'Why does WPCarePoint communicate by email instead of telephone?',
       answer:
-        'URL checks, error logs, and written scopes require precision. Email at contact@wpcarepoint.co.uk keeps every technical requirement documented.',
+        'URL checks, error logs, and written scopes require precision. Email at wpcarepoint@gmail.com keeps every technical requirement documented.',
     },
     {
       id: 'contact-faq-2',

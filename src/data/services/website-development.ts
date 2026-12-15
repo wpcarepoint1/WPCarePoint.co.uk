@@ -283,7 +283,7 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
         id: 'wd-faq-3',
         question: 'How do you handle pricing and project scoping?',
         answer:
-          'Every build is scoped in writing before work starts, based on page templates, integrations, and migration needs. Email contact@wpcarepoint.co.uk for a clear written proposal.',
+          'Every build is scoped in writing before work starts, based on page templates, integrations, and migration needs. Email wpcarepoint@gmail.com for a clear written proposal.',
       },
       {
         id: 'wd-faq-4',
@@ -342,7 +342,7 @@ export const WEBSITE_DEVELOPMENT_PAGE_DATA: DedicatedServicePageConfig = {
     eyebrow: 'Discuss Your Website Project',
     headline: 'Ready to build or modernise your UK website with clean engineering?',
     description:
-      'Email your current URL, objectives, and integration needs to contact@wpcarepoint.co.uk for a written scope.',
+      'Email your current URL, objectives, and integration needs to wpcarepoint@gmail.com for a written scope.',
     mailtoSubject: 'Website Design & Development Scope Enquiry',
     primaryButtonLabel: 'Send Project Enquiry',
   },

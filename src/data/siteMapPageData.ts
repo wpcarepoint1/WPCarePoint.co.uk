@@ -318,7 +318,7 @@ export const SITE_MAP_PAGE_DATA = {
           routePath: '/contact/',
           canonicalUrl: 'https://wpcarepoint.co.uk/contact/',
           badgeLabel: 'Direct Email Scoping',
-          summary: 'Email contact@wpcarepoint.co.uk directly with guided brief templates.',
+          summary: 'Email wpcarepoint@gmail.com directly with guided brief templates.',
         },
         {
           index: '31.',
