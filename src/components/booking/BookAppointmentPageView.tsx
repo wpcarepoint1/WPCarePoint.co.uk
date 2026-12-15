@@ -893,8 +893,8 @@ export function BookAppointmentPageView({
                                   : bookable
                                     ? 'bg-white border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] cursor-pointer'
                                     : cell.inCurrentMonth
-                                      ? 'text-[#9aa6b0] bg-transparent cursor-not-allowed'
-                                      : 'text-[#c2ccd4] bg-transparent cursor-not-allowed'
+                                      ? 'text-[#57626c] font-normal bg-transparent cursor-not-allowed'
+                                      : 'text-[#5f6b77] font-normal bg-transparent cursor-not-allowed'
                               }`}
                             >
                               <span>{cell.dayNumber}</span>
@@ -947,7 +947,7 @@ export function BookAppointmentPageView({
                                     ? 'bg-[#00749c] border-[#00749c] text-white shadow-xs cursor-pointer'
                                     : available
                                       ? 'bg-white border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] cursor-pointer'
-                                      : 'bg-[#f1f4f6] border-[#e2e9ee] text-[#8d99a3] line-through cursor-not-allowed'
+                                      : 'bg-[#eef2f5] border-[#dde6eb] text-[#57626c] font-normal line-through cursor-not-allowed'
                                 }`}
                               >
                                 <span>{time}</span>
@@ -1279,15 +1279,15 @@ export function BookAppointmentPageView({
                         <h3 className="text-xl font-semibold text-white leading-snug">
                           {step.title}
                         </h3>
-                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        <p className="text-sm text-white/85 mt-3 leading-relaxed">
                           {step.summary}
                         </p>
                       </div>
                       <div className="w-full pt-5 mt-5 border-t border-white/10 flex items-end justify-between">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/85">
                           Step
                         </span>
-                        <span className="font-display text-3xl font-semibold text-[#00b2d4] tabular-nums leading-none">
+                        <span className="font-display text-3xl font-semibold text-[#5ce1f7] tabular-nums leading-none">
                           .{step.step.replace('.', '')}
                         </span>
                       </div>

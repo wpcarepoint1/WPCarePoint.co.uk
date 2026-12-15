@@ -333,7 +333,7 @@
     },
     "/bookingSettings/{docId}": {
       "schema": { "$ref": "#/entities/BookingSchedule" },
-      "description": "Booking availability config (docId: schedule). Public get, editor/admin write."
+      "description": "Booking availability config (docId: schedule). Public read, editor/admin write."
     },
     "/appointmentSlots/{slotKey}": {
       "schema": { "$ref": "#/entities/AppointmentSlot" },

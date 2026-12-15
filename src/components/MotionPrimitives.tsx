@@ -47,7 +47,7 @@ export function useScrolled(threshold = 24): boolean {
       }
     };
 
-    update();
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
@@ -72,12 +72,20 @@ export function ScrollProgressBar() {
     ensureMotionReadyClass();
 
     let rafId = 0;
+    let metricsDirty = true;
     let cachedMaxScroll = 0;
 
     const drawProgress = () => {
       rafId = 0;
       const el = barRef.current;
       if (!el) return;
+      if (metricsDirty) {
+        cachedMaxScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        metricsDirty = false;
+      }
       const ratio =
         cachedMaxScroll > 0
           ? Math.min(1, Math.max(0, window.scrollY / cachedMaxScroll))
@@ -92,10 +100,7 @@ export function ScrollProgressBar() {
     };
 
     const syncMetricsAndDraw = () => {
-      cachedMaxScroll = Math.max(
-        0,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
+      metricsDirty = true;
       scheduleDraw();
     };
 
@@ -105,7 +110,9 @@ export function ScrollProgressBar() {
         : null;
     resizeObserver?.observe(document.documentElement);
 
-    drawProgress();
+    if (window.scrollY > 0) {
+      scheduleDraw();
+    }
     window.addEventListener('scroll', scheduleDraw, { passive: true });
     window.addEventListener('resize', syncMetricsAndDraw, { passive: true });
 

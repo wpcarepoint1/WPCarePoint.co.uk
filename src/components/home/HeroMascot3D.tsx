@@ -33,6 +33,15 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
   const [paused, setPaused] = useState(false);
   const [greetSignal, setGreetSignal] = useState(0);
 
+  const activate3D = () => {
+    if (mountCanvas) return;
+    if (!hasBrowserWebGLSupport()) {
+      setWebglReady(false);
+      return;
+    }
+    setMountCanvas(true);
+  };
+
   useEffect(() => {
     setMounted(true);
 
@@ -42,11 +51,13 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
     };
     syncReduced();
 
-    if (!hasBrowserWebGLSupport()) {
-      setWebglReady(false);
-    }
-
-    const enable3D = () => setMountCanvas(true);
+    const enable3D = () => {
+      if (!hasBrowserWebGLSupport()) {
+        setWebglReady(false);
+        return;
+      }
+      setMountCanvas(true);
+    };
     window.addEventListener('pointermove', enable3D, { once: true, passive: true });
     window.addEventListener('pointerdown', enable3D, { once: true, passive: true });
     window.addEventListener('touchstart', enable3D, { once: true, passive: true });
@@ -83,12 +94,8 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
     <div
       role="region"
       aria-label="Interactive WPCarePoint 3D companion"
-      onPointerEnter={() => {
-        if (!mountCanvas) setMountCanvas(true);
-      }}
-      onTouchStart={() => {
-        if (!mountCanvas) setMountCanvas(true);
-      }}
+      onPointerEnter={activate3D}
+      onTouchStart={activate3D}
       className={`relative rounded-3xl border border-[#dde6eb] bg-gradient-to-b from-[#eef5f8] via-[#f7f9fa] to-white shadow-[0_20px_44px_-24px_rgba(0,59,79,0.2)] overflow-hidden flex flex-col ${className}`.trim()}
     >
       {/* Subtle architectural radial glow matching brand palette */}
@@ -143,7 +150,7 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
             <button
               type="button"
               onClick={() => {
-                if (!mountCanvas) setMountCanvas(true);
+                activate3D();
                 if (paused) setPaused(false);
                 setGreetSignal((n) => n + 1);
               }}
@@ -157,7 +164,7 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
             <button
               type="button"
               onClick={() => {
-                if (!mountCanvas) setMountCanvas(true);
+                activate3D();
                 setPaused((prev) => !prev);
               }}
               aria-pressed={paused}

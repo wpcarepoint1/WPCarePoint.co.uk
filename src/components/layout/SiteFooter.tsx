@@ -14,7 +14,7 @@ interface SiteFooterProps {
 }
 
 const FOOTER_LINK_CLASS =
-  'wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center hover:text-[#00b2d4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md';
+  'wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center hover:text-[#5ce1f7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ce1f7] rounded-md';
 
 export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) {
   const { brand } = useSiteContent();
@@ -72,7 +72,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
             <div className="pt-2 space-y-2 text-xs text-white/80">
               <p className="flex items-start gap-2 leading-relaxed">
                 <MapPin
-                  className="h-3.5 w-3.5 text-[#00b2d4] shrink-0 mt-0.5"
+                  className="h-3.5 w-3.5 text-[#5ce1f7] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <span>{brand.address}</span>
@@ -80,7 +80,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               <div className="flex flex-wrap items-center gap-2.5">
                 <a
                   href={`mailto:${brand.email}`}
-                  className="wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center gap-2 text-[#00b2d4] hover:text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
+                  className="wpc-footer-link inline-flex min-h-[44px] md:min-h-[26px] py-1 md:py-0.5 items-center gap-2 text-[#5ce1f7] hover:text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ce1f7] rounded-md"
                 >
                   <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{brand.email}</span>
@@ -100,7 +100,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
 
           {/* Group 2: Core Services */}
           <StaggerItem index={1} className="lg:col-span-3 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00b2d4]">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]">
               Services
             </p>
             <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
@@ -214,7 +214,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
 
           {/* Group 3: Care & Delivery */}
           <StaggerItem index={2} className="lg:col-span-3 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00b2d4]">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]">
               Agency &amp; Care
             </p>
             <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
@@ -328,7 +328,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
 
           {/* Group 4: Support & Standards */}
           <StaggerItem index={3} className="lg:col-span-2 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00b2d4]">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]">
               Standards
             </p>
             <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
@@ -400,7 +400,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
             <p>© {new Date().getFullYear()} {brand.name} · wpcarepoint.co.uk</p>
             <a
               href="#admin"
-              className="inline-flex min-h-[44px] sm:min-h-[28px] items-center text-white/70 hover:text-[#00b2d4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] items-center text-white/85 hover:text-[#5ce1f7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ce1f7] rounded"
             >
               Admin
             </a>

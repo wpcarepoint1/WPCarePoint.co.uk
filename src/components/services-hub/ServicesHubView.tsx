@@ -671,7 +671,7 @@ export function ServicesHubView({
                           }}
                           className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                         >
-                          <span>Explore {track.title.split(' ')[0]} Service</span>
+                          <span>Explore {track.title}</span>
                           <span
                             aria-hidden="true"
                             className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
@@ -862,7 +862,7 @@ export function ServicesHubView({
                       className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
                     >
                       <div>
-                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                        <p className="text-xs font-mono text-[#5ce1f7] transition-transform duration-200 group-hover:translate-x-0.5">
                           {step.deliverable}
                         </p>
                         <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
@@ -879,8 +879,8 @@ export function ServicesHubView({
                         <span
                           className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
                             isSelected
-                              ? 'text-[#00b2d4] scale-105'
-                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                              ? 'text-[#5ce1f7] scale-105'
+                              : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
                           }`}
                         >
                           .{step.step.replace('.', '')}

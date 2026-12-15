@@ -165,7 +165,7 @@ export async function loadBookingAvailability(
 
   try {
     const [scheduleSnap, slotsSnap] = await Promise.all([
-      getDoc(doc(db, 'bookingSettings', 'schedule')).catch(() => null),
+      getDocs(query(collection(db, 'bookingSettings'), limit(1))).catch(() => null),
       getDocs(
         query(
           collection(db, 'appointmentSlots'),
@@ -177,8 +177,9 @@ export async function loadBookingAvailability(
       ).catch(() => null),
     ]);
 
-    const scheduleData = scheduleSnap?.exists()
-      ? (scheduleSnap.data() as Partial<BookingScheduleDoc>)
+    const scheduleDocSnap = scheduleSnap?.docs?.[0];
+    const scheduleData = scheduleDocSnap
+      ? (scheduleDocSnap.data() as Partial<BookingScheduleDoc>)
       : null;
 
     const schedule: BookingScheduleDoc = scheduleData

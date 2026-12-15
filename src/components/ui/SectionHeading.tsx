@@ -24,7 +24,7 @@ export function SectionHeading({
   className = '',
 }: SectionHeadingProps) {
   const isCentered = align === 'center';
-  const eyebrowColor = tone === 'dark' ? 'text-[#00b2d4]' : 'text-[#00749c]';
+  const eyebrowColor = tone === 'dark' ? 'text-[#5ce1f7]' : 'text-[#00749c]';
   const ruleColor = tone === 'dark' ? 'bg-white/20' : 'bg-[#dde6eb]';
   const titleColor = tone === 'dark' ? 'text-white' : 'text-[#003b4f]';
   const descColor = tone === 'dark' ? 'text-white/80' : 'text-[#57626c]';

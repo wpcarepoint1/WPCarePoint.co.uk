@@ -123,7 +123,7 @@ export function ServicesSections({
                       <div className="min-w-0 pl-1">
                         <span
                           className={`text-xs font-mono font-semibold tabular-nums transition-colors ${
-                            isSelected ? 'text-[#00b2d4]' : 'text-[#00749c]'
+                            isSelected ? 'text-[#5ce1f7]' : 'text-[#00749c]'
                           }`}
                         >
                           {track.index} {track.subtitle}
@@ -384,10 +384,10 @@ export function ServicesSections({
                     <div>
                       {tier.highlighted && (
                         <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono relative">
-                          <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
+                          <span className="font-semibold uppercase tracking-wider text-[#5ce1f7]">
                             Most Requested Tier
                           </span>
-                          <span className="text-white/80">Growth &amp; Speed</span>
+                          <span className="text-white/85">Growth &amp; Speed</span>
                           <span
                             aria-hidden="true"
                             className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#00b2d4]/25"
@@ -433,6 +433,7 @@ export function ServicesSections({
                         href={`mailto:${brand.email}?subject=${encodeURIComponent(
                           `Website Care Enquiry — ${tier.name}`
                         )}`}
+                        aria-label={`${tier.pricingLabel} — ${tier.name}`}
                         variant={tier.highlighted ? 'primary' : 'secondary'}
                         size="md"
                         className="group/btn w-full"
@@ -455,7 +456,7 @@ export function ServicesSections({
                 <table className="w-full min-w-[640px] text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-[#003b4f] text-white">
-                      <th scope="col" className="px-6 py-4 font-mono text-xs uppercase tracking-wider text-white/80">
+                      <th scope="col" className="px-6 py-4 font-mono text-xs uppercase tracking-wider text-white/85">
                         Operational Dimension
                       </th>
                       {CARE_PLAN_TIERS.map((tier) => (
@@ -463,7 +464,7 @@ export function ServicesSections({
                           <span className="block font-semibold text-base text-white">
                             {tier.name}
                           </span>
-                          <span className="block font-mono text-xs text-[#00b2d4] mt-0.5">
+                          <span className="block font-mono text-xs text-[#5ce1f7] mt-0.5">
                             {tier.pricingLabel}
                           </span>
                         </th>
@@ -551,7 +552,7 @@ export function ServicesSections({
               className="lg:col-span-7 group wpc-studio-card scroll-mt-24 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-5 sm:p-8 flex flex-col justify-between gap-6"
             >
               <div className="flex items-start gap-4 max-w-2xl">
-                <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#00b2d4] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+                <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
                   <Wrench className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>

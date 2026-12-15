@@ -53,7 +53,7 @@ export function CtaSection({
           <StaggerItem index={0} className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-3">
               <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-white/25" />
-              <p className="text-xs font-mono font-semibold tracking-[0.12em] uppercase text-[#00b2d4]">
+              <p className="text-xs font-mono font-semibold tracking-[0.12em] uppercase text-[#5ce1f7]">
                 {eyebrow}
               </p>
             </div>
@@ -126,29 +126,29 @@ export function CtaSection({
             >
               <BorderBeam tone="dark" durationSec={8} />
               <div>
-                <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#00b2d4]">
+                <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#5ce1f7]">
                   Official Contact Channel
                 </p>
                 <a
                   ref={emailLinkRef}
                   href={`mailto:${contactEmail}`}
-                  className="wpc-footer-link mt-2 inline-flex min-h-[44px] items-center gap-2.5 text-base sm:text-xl font-semibold text-white hover:text-[#00b2d4] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md"
+                  className="wpc-footer-link mt-2 inline-flex min-h-[44px] items-center gap-2.5 text-base sm:text-xl font-semibold text-white hover:text-[#5ce1f7] transition-colors break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ce1f7] rounded-md"
                 >
-                  <Mail className="h-4 w-4 shrink-0 text-[#00b2d4]" aria-hidden="true" />
+                  <Mail className="h-4 w-4 shrink-0 text-[#5ce1f7]" aria-hidden="true" />
                   <span>{contactEmail}</span>
                 </a>
-                <p className="text-xs sm:text-sm text-white/75 mt-1.5 leading-relaxed">
+                <p className="text-xs sm:text-sm text-white/85 mt-1.5 leading-relaxed">
                   {brand.channelNote || BRAND_INFO.channelNote}
                 </p>
               </div>
 
               <div className="pt-6 border-t border-white/15">
-                <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#00b2d4]">
+                <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#5ce1f7]">
                   United Kingdom Address
                 </p>
                 <p className="mt-2 text-sm text-white/90 leading-relaxed flex items-start gap-2.5">
                   <MapPin
-                    className="h-4 w-4 shrink-0 text-[#00b2d4] mt-0.5"
+                    className="h-4 w-4 shrink-0 text-[#5ce1f7] mt-0.5"
                     aria-hidden="true"
                   />
                   <span>{brand.address || BRAND_INFO.address}</span>

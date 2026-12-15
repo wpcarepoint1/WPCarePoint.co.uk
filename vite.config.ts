@@ -168,9 +168,20 @@ function stripImageMeta(html: string): string {
 function renderPrerenderFigure(
   asset: ImageSeoAsset,
   customAlt?: string,
-  customCaption?: string
+  customCaption?: string,
+  priority: 'eager' | 'lazy' = 'lazy',
+  sizes = '(max-width: 1024px) 100vw, 50vw'
 ): string {
-  return `<figure><img src="${escapeHtml(asset.imageUrl)}" alt="${escapeHtml(customAlt || asset.alt)}" width="${asset.width}" height="${asset.height}" /><figcaption>${escapeHtml(customCaption || asset.caption)}</figcaption></figure>`;
+  const altText = escapeHtml(customAlt || asset.alt);
+  const captionText = escapeHtml(customCaption || asset.caption);
+  const fetchPriorityAttr = priority === 'eager' ? ' fetchpriority="high"' : '';
+  let mediaHtml = `<img src="${escapeHtml(asset.imageUrl)}" alt="${altText}" width="${asset.width}" height="${asset.height}" loading="${priority}" decoding="async"${fetchPriorityAttr} />`;
+  if (asset.imageUrl.startsWith('/src/assets/images/') && asset.imageUrl.endsWith('.jpg')) {
+    const base = escapeHtml(asset.imageUrl.slice(0, -4));
+    const srcSet = `${base}-420.webp 420w, ${base}-800.webp 800w, ${base}.webp ${asset.width}w`;
+    mediaHtml = `<picture><source type="image/webp" srcset="${srcSet}" sizes="${escapeHtml(sizes)}" />${mediaHtml}</picture>`;
+  }
+  return `<figure>${mediaHtml}<figcaption>${captionText}</figcaption></figure>`;
 }
 
 function buildHomePrerenderBody(): string {
@@ -200,13 +211,13 @@ function buildHomePrerenderBody(): string {
 
   return `<main>
         <header><a href="/">WPCarePoint</a> · <a href="/services/">Services</a> · <a href="/about/">About</a> · <a href="/blog/">Blog</a> · <a href="/book-appointment/">Book Appointment</a> · <a href="/contact/">Contact</a> · <a href="/site-map/">Site Map</a></header>
-        <section>
+        <section class="min-h-screen">
           <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
           <p>WPCarePoint delivers UK WordPress builds, WooCommerce stores, Core Web Vitals speed, AI workflow automation, staging-first website care, and AI search readiness—with 100% client code and hosting ownership.</p>
           <p>Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}), near Redhill, Gatwick &amp; Crawley · Serving London &amp; the UK · Email: ${escapeHtml(BRAND_INFO.email)}</p>
-          ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio)}
+          ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio, undefined, undefined, 'lazy', '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw')}
         </section>
-        <section>
+        <section class="min-h-screen">
           <h2>Core Services</h2>
           <ul>
           ${dedicatedLinksHtml}
@@ -215,14 +226,14 @@ function buildHomePrerenderBody(): string {
           ${renderPrerenderFigure(STUDIO_IMAGES.wpArchitecture)}
           ${renderPrerenderFigure(STUDIO_IMAGES.seoAiSearchGraph)}
         </section>
-        <section>
+        <section class="min-h-screen">
           <h2>Website Care &amp; Technical Support</h2>
           <ul>
           ${carePlansHtml}
           </ul>
           ${renderPrerenderFigure(STUDIO_IMAGES.wpSecurityLab)}
         </section>
-        <section>
+        <section class="min-h-screen">
           <h2>UK Technical Guides &amp; Blog</h2>
           <ul>
             <li><a href="/blog/">All UK WordPress &amp; WooCommerce Guides</a> (<a href="/rss.xml">RSS Feed</a>)</li>
@@ -230,12 +241,12 @@ function buildHomePrerenderBody(): string {
             <li><a href="/blog/woocommerce-core-web-vitals-guide-uk/">WooCommerce Core Web Vitals Guide for UK Online Stores</a></li>
           </ul>
         </section>
-        <section>
+        <section class="min-h-screen">
           <h2>Official Fiverr Portfolio &amp; Client Reviews</h2>
           <p>Inspect real WordPress and WooCommerce work on <a href="${escapeHtml(FIVERR_PROOF_LINKS.portfolioUrl)}" target="_blank" rel="noopener noreferrer">our official Fiverr portfolio</a> and read client reviews on <a href="${escapeHtml(FIVERR_PROOF_LINKS.profileUrl)}" target="_blank" rel="noopener noreferrer">our Fiverr profile (@hdhiren)</a>.</p>
           ${renderPrerenderFigure(STUDIO_IMAGES.surreyOfficeExterior)}
         </section>
-        <section>
+        <section class="min-h-screen">
           <h2>Frequently Asked Questions</h2>
           ${faqHtml}
         </section>
@@ -346,7 +357,7 @@ function buildDedicatedServicePrerenderHtml(
           <p>${escapeHtml(page.hero.eyebrow)}</p>
           <h1>${escapeHtml(page.hero.headline)}</h1>
           <p>${escapeHtml(page.hero.description)}</p>
-          ${renderPrerenderFigure(heroAsset, page.hero.imageAlt || heroAsset.alt, page.hero.imageCaption || heroAsset.caption)}
+          ${renderPrerenderFigure(heroAsset, page.hero.imageAlt || heroAsset.alt, page.hero.imageCaption || heroAsset.caption, 'eager')}
           <section>
             <h2>${escapeHtml(page.introSection.title)}</h2>
             ${page.introSection.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
@@ -501,7 +512,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(CONTACT_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(CONTACT_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(CONTACT_PAGE_DATA.description)}</p>
-          ${renderPrerenderFigure(heroAsset, CONTACT_PAGE_DATA.imageAlt || heroAsset.alt, CONTACT_PAGE_DATA.imageCaption || heroAsset.caption)}
+          ${renderPrerenderFigure(heroAsset, CONTACT_PAGE_DATA.imageAlt || heroAsset.alt, CONTACT_PAGE_DATA.imageCaption || heroAsset.caption, 'eager')}
           <section>
             <h2>Official Contact Details</h2>
             <p>Email: <a href="mailto:contact@wpcarepoint.co.uk">contact@wpcarepoint.co.uk</a> (Email enquiries only)</p>
@@ -636,7 +647,7 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(BOOKING_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(BOOKING_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(BOOKING_PAGE_DATA.description)}</p>
-          ${renderPrerenderFigure(heroAsset)}
+          ${renderPrerenderFigure(heroAsset, undefined, undefined, 'eager')}
           <section>
             <h2>Consultation Sessions</h2>
             <ul>${CONSULTATION_TRACKS.map((t) => `<li><strong>${escapeHtml(t.title)} (${t.durationMinutes} mins)</strong>: ${escapeHtml(t.description)}</li>`).join('')}</ul>
@@ -786,7 +797,7 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(SERVICES_HUB_DATA.eyebrow)}</p>
           <h1>${escapeHtml(SERVICES_HUB_DATA.headline)}</h1>
           <p>${escapeHtml(SERVICES_HUB_DATA.description)}</p>
-          ${renderPrerenderFigure(heroAsset, SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt, SERVICES_HUB_DATA.heroImageCaption || heroAsset.caption)}
+          ${renderPrerenderFigure(heroAsset, SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt, SERVICES_HUB_DATA.heroImageCaption || heroAsset.caption, 'eager')}
           <section>
             <h2>Five Core Service Categories</h2>
             <ul>${SERVICES_HUB_DATA.coreTracksSection.tracks
@@ -940,7 +951,7 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(ABOUT_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(ABOUT_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(ABOUT_PAGE_DATA.description)}</p>
-          ${renderPrerenderFigure(heroAsset, ABOUT_PAGE_DATA.heroImageAlt || heroAsset.alt, ABOUT_PAGE_DATA.heroImageCaption || heroAsset.caption)}
+          ${renderPrerenderFigure(heroAsset, ABOUT_PAGE_DATA.heroImageAlt || heroAsset.alt, ABOUT_PAGE_DATA.heroImageCaption || heroAsset.caption, 'eager')}
           <section>
             <h2>${escapeHtml(ABOUT_PAGE_DATA.storySection.title)}</h2>
             ${ABOUT_PAGE_DATA.storySection.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
@@ -1101,7 +1112,7 @@ function buildSiteMapPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(SITE_MAP_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(SITE_MAP_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(SITE_MAP_PAGE_DATA.description)}</p>
-          ${renderPrerenderFigure(heroAsset)}
+          ${renderPrerenderFigure(heroAsset, undefined, undefined, 'eager')}
           ${categoriesHtml}
         </article>
       </main>`;
@@ -1240,7 +1251,7 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
           <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.eyebrow)}</p>
           <h1>${escapeHtml(WHITE_LABEL_PAGE_DATA.headline)}</h1>
           <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.description)}</p>
-          ${renderPrerenderFigure(heroAsset)}
+          ${renderPrerenderFigure(heroAsset, undefined, undefined, 'eager')}
           <section>
             <h2>What every white-label WordPress partnership includes</h2>
             <ul>${WHITE_LABEL_PAGE_DATA.pillars.map((p) => `<li><strong>${escapeHtml(p.title)}</strong>: ${escapeHtml(p.summary)}</li>`).join('')}</ul>
@@ -1397,7 +1408,7 @@ function buildBlogIndexPrerenderHtml(
           <h1>${escapeHtml(BLOG_INDEX_META.headline)}</h1>
           <p>${escapeHtml(BLOG_INDEX_META.description)}</p>
           <p><a href="/rss.xml">Subscribe via RSS (/rss.xml)</a></p>
-          ${renderPrerenderFigure(heroAsset)}
+          ${renderPrerenderFigure(heroAsset, undefined, undefined, 'eager')}
         </header>
         <section>
           ${postsHtml}
@@ -1565,7 +1576,7 @@ function buildBlogPostPrerenderHtml(
           <p>${escapeHtml(post.category)} · ${escapeHtml(post.datePublished)} · ${escapeHtml(post.readingTime)}</p>
           <h1>${escapeHtml(post.title)}</h1>
           <p>${escapeHtml(post.description)}</p>
-          ${renderPrerenderFigure(postAsset, postAsset.alt, postCaption)}
+          ${renderPrerenderFigure(postAsset, postAsset.alt, postCaption, 'eager')}
           ${summaryHtml}
           ${blocksHtml}
           ${companionHtml}
@@ -1948,6 +1959,19 @@ function injectModulePreloads(html: string, hrefs: string[]): string {
   return html.replace('</head>', `${tags}\n  </head>`);
 }
 
+function inlineStylesheets(html: string, distDir: string): string {
+  return html.replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi, (tag) => {
+    const hrefMatch = tag.match(/\bhref=["']\/([^"']+\.css)["']/i);
+    if (!hrefMatch) return tag;
+    const cssPath = path.join(distDir, hrefMatch[1]);
+    if (!fs.existsSync(cssPath)) return tag;
+    const cssContent = fs
+      .readFileSync(cssPath, 'utf-8')
+      .replace(/<\/style/gi, '<\\/style');
+    return `<style>${cssContent}</style>`;
+  });
+}
+
 export default defineConfig(({command}) => {
   if (command === 'build' && process.env.NODE_ENV !== 'production') {
     process.env.NODE_ENV = 'production';
@@ -2039,9 +2063,12 @@ export default defineConfig(({command}) => {
           if (!fs.existsSync(indexHtmlPath)) {
             return;
           }
-          const rawTemplate = injectFontPreloads(
-            fs.readFileSync(indexHtmlPath, 'utf-8'),
-            primaryFontFiles
+          const rawTemplate = inlineStylesheets(
+            injectFontPreloads(
+              fs.readFileSync(indexHtmlPath, 'utf-8'),
+              primaryFontFiles
+            ),
+            distDir
           );
           const basePreloads = [
             chunkByName.get('react-vendor') || '',

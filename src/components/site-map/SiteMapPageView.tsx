@@ -396,6 +396,11 @@ export function SiteMapPageView({
                             e.preventDefault();
                             onNavigatePath(entry.routePath);
                           }}
+                          aria-label={
+                            entry.isCurrentPage
+                              ? `Top of Directory — ${entry.title}`
+                              : `View Page — ${entry.title}`
+                          }
                           className="inline-flex items-center gap-2 min-h-[44px] shrink-0 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                         >
                           <span>{entry.isCurrentPage ? 'Top of Directory' : 'View Page'}</span>

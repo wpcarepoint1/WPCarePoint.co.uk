@@ -8,8 +8,6 @@ import { AlertTriangle, Home, Mail, RotateCcw } from 'lucide-react';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { ScrollProgressBar } from './components/MotionPrimitives';
-import { CareBotWidget } from './components/carebot/CareBotWidget';
-import { AgencyCursorEffect } from './components/ui/AgencyCursorEffect';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { SiteContentProvider, useSiteContent } from './context/SiteContentContext';
 import { BRAND_INFO } from './data/homepageData';
@@ -24,6 +22,16 @@ import {
 import { isStaticDocumentPath } from './lib/markdownParser';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
+const CareBotWidget = lazy(() =>
+  import('./components/carebot/CareBotWidget').then((m) => ({
+    default: m.CareBotWidget,
+  }))
+);
+const AgencyCursorEffect = lazy(() =>
+  import('./components/ui/AgencyCursorEffect').then((m) => ({
+    default: m.AgencyCursorEffect,
+  }))
+);
 import {
   cleanRawPathname,
   getCachedRouteBundle,
@@ -77,8 +85,59 @@ function AppShell({ initialRoute }: AppProps) {
   const isDedicatedAdminRoute = routeState.kind === 'admin';
   const isAdminActive = isDedicatedAdminRoute || adminOpen;
   const currentPath = routeState.path;
+  const [deferredWidgetsReady, setDeferredWidgetsReady] = useState(
+    () =>
+      typeof window !== 'undefined' && window.location.hash === '#carebot-admin'
+  );
+  const [enableDesktopCursor, setEnableDesktopCursor] = useState(false);
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let settled = false;
+    const activate = () => {
+      if (settled) return;
+      settled = true;
+      setDeferredWidgetsReady(true);
+      const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (finePointer && !reduced) {
+        setEnableDesktopCursor(true);
+      }
+    };
+
+    if (deferredWidgetsReady) {
+      activate();
+      return;
+    }
+
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const idleId =
+      typeof w.requestIdleCallback === 'function'
+        ? w.requestIdleCallback(activate, { timeout: 3600 })
+        : undefined;
+    const timerId =
+      idleId === undefined ? window.setTimeout(activate, 2800) : undefined;
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    for (const ev of events) {
+      window.addEventListener(ev, activate, { once: true, passive: true });
+    }
+    return () => {
+      if (idleId !== undefined && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId);
+      }
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+      for (const ev of events) {
+        window.removeEventListener(ev, activate);
+      }
+    };
+  }, [deferredWidgetsReady]);
 
   useEffect(() => {
     const syncAdminHash = () => {
@@ -612,7 +671,7 @@ function AppShell({ initialRoute }: AppProps) {
                   ? 'noopener noreferrer'
                   : undefined
               }
-              className="font-medium hover:text-[#00b2d4] underline underline-offset-4 transition-colors"
+              className="font-medium hover:text-[#5ce1f7] underline underline-offset-4 transition-colors"
             >
               {brand.announcementText}
             </a>
@@ -658,15 +717,17 @@ function AppShell({ initialRoute }: AppProps) {
         />
       </div>
 
-      {carebot.enabled && (
+      {deferredWidgetsReady && carebot.enabled && (
         <div
           inert={mobileNavOpen || adminOpen || undefined}
           aria-hidden={mobileNavOpen || adminOpen || undefined}
         >
-          <CareBotWidget
-            currentPath={currentPath}
-            onNavigatePath={navigateToPath}
-          />
+          <Suspense fallback={null}>
+            <CareBotWidget
+              currentPath={currentPath}
+              onNavigatePath={navigateToPath}
+            />
+          </Suspense>
         </div>
       )}
 
@@ -691,7 +752,11 @@ function AppShell({ initialRoute }: AppProps) {
         </RouteErrorBoundary>
       )}
 
-      <AgencyCursorEffect />
+      {enableDesktopCursor && (
+        <Suspense fallback={null}>
+          <AgencyCursorEffect />
+        </Suspense>
+      )}
     </div>
   );
 }

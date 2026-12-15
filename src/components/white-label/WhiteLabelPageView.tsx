@@ -258,7 +258,7 @@ export function WhiteLabelPageView({
           </div>
 
           <div className="rounded-3xl bg-[#003b4f] text-white p-7 sm:p-10 space-y-5">
-            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[#00b2d4]">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[#5ce1f7]">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               <span>NDA &amp; Governance Safeguards</span>
             </div>
@@ -266,7 +266,7 @@ export function WhiteLabelPageView({
               {WHITE_LABEL_PAGE_DATA.checklist.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
                   <CheckCircle2
-                    className="h-4 w-4 text-[#00b2d4] shrink-0 mt-0.5"
+                    className="h-4 w-4 text-[#5ce1f7] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <span>{item}</span>

@@ -55,6 +55,7 @@ export function ServiceJumpNav({
               <a
                 key={item.targetId}
                 href={`#${item.targetId}`}
+                aria-label={`${item.label} section on this page`}
                 data-active={isActive ? 'true' : 'false'}
                 onClick={(e) => {
                   e.preventDefault();
@@ -598,10 +599,10 @@ export function ServiceCarePlansOverviewSection({
                   <div>
                     {tier.highlighted && (
                       <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono relative">
-                        <span className="font-semibold uppercase tracking-wider text-[#00b2d4]">
+                        <span className="font-semibold uppercase tracking-wider text-[#5ce1f7]">
                           Recommended Tier
                         </span>
-                        <span className="text-white/80">Growth &amp; Speed</span>
+                        <span className="text-white/85">Growth &amp; Speed</span>
                         <span
                           aria-hidden="true"
                           className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#00b2d4]/25"
@@ -647,6 +648,7 @@ export function ServiceCarePlansOverviewSection({
                       href={`mailto:${BRAND_INFO.email}?subject=${encodeURIComponent(
                         `Website Care Enquiry — ${tier.name}`
                       )}`}
+                      aria-label={`${tier.pricingLabel} — ${tier.name}`}
                       variant={tier.highlighted ? 'primary' : 'secondary'}
                       size="md"
                       className="group w-full"
@@ -669,7 +671,7 @@ export function ServiceCarePlansOverviewSection({
               <table className="w-full min-w-[640px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-[#003b4f] text-white">
-                    <th scope="col" className="px-6 py-4 font-mono text-xs uppercase tracking-wider text-white/80">
+                    <th scope="col" className="px-6 py-4 font-mono text-xs uppercase tracking-wider text-white/85">
                       Operational Dimension
                     </th>
                     {carePlans.plans.map((tier) => (
@@ -677,7 +679,7 @@ export function ServiceCarePlansOverviewSection({
                         <span className="block font-semibold text-base text-white">
                           {tier.name}
                         </span>
-                        <span className="block font-mono text-xs text-[#00b2d4] mt-0.5">
+                        <span className="block font-mono text-xs text-[#5ce1f7] mt-0.5">
                           {tier.pricingLabel}
                         </span>
                       </th>
@@ -734,7 +736,7 @@ export function ServiceCarePlansOverviewSection({
             className="group scroll-mt-24 mt-8 wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
           >
             <div className="flex items-start gap-4 max-w-2xl">
-              <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#00b2d4] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+              <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
                 <Wrench className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
@@ -961,25 +963,25 @@ export function ServiceProcessAndTrustSection({
                       className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
                     >
                       <div>
-                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                        <p className="text-xs font-mono text-[#5ce1f7] transition-transform duration-200 group-hover:translate-x-0.5">
                           {step.deliverable}
                         </p>
                         <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
                           {step.title}
                         </h3>
-                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        <p className="text-sm text-white/85 mt-3 leading-relaxed">
                           {step.summary}
                         </p>
                       </div>
                       <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/85">
                           Stage
                         </span>
                         <span
                           className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
                             isSelected
-                              ? 'text-[#00b2d4] scale-105'
-                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                              ? 'text-[#5ce1f7] scale-105'
+                              : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
                           }`}
                         >
                           .{step.step.replace('.', '')}

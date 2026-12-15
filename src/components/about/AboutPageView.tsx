@@ -634,25 +634,25 @@ export function AboutPageView({
                       className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
                     >
                       <div>
-                        <p className="text-xs font-mono text-[#00b2d4] transition-transform duration-200 group-hover:translate-x-0.5">
+                        <p className="text-xs font-mono text-[#5ce1f7] transition-transform duration-200 group-hover:translate-x-0.5">
                           {step.deliverable}
                         </p>
                         <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
                           {step.title}
                         </h3>
-                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        <p className="text-sm text-white/85 mt-3 leading-relaxed">
                           {step.summary}
                         </p>
                       </div>
                       <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/85">
                           Stage
                         </span>
                         <span
                           className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
                             isSelected
-                              ? 'text-[#00b2d4] scale-105'
-                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                              ? 'text-[#5ce1f7] scale-105'
+                              : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
                           }`}
                         >
                           .{step.step.replace('.', '')}

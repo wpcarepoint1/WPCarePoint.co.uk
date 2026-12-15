@@ -25,11 +25,11 @@ const VARIANT_CLASSES: Record<
     iconWrapCopied: 'text-[#00749c]',
   },
   ghostOnDark: {
-    idle: 'bg-white/[0.06] text-white border border-white/25 hover:bg-white/[0.14] hover:border-white/50 focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
+    idle: 'bg-white/[0.06] text-white border border-white/25 hover:bg-white/[0.14] hover:border-white/50 focus-visible:ring-[#5ce1f7] focus-visible:ring-offset-[#003b4f]',
     copied:
-      'bg-[#00b2d4]/20 text-white border border-[#00b2d4]/80 shadow-[0_8px_22px_-12px_rgba(0,178,212,0.45)] focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
-    iconWrapIdle: 'text-[#00b2d4]',
-    iconWrapCopied: 'text-[#00b2d4]',
+      'bg-[#00b2d4]/20 text-white border border-[#5ce1f7]/80 shadow-[0_8px_22px_-12px_rgba(0,178,212,0.45)] focus-visible:ring-[#5ce1f7] focus-visible:ring-offset-[#003b4f]',
+    iconWrapIdle: 'text-[#5ce1f7]',
+    iconWrapCopied: 'text-[#5ce1f7]',
   },
   subtle: {
     idle: 'bg-[#f7f9fa] text-[#003b4f] border border-[#dde6eb] hover:border-[#00749c] hover:text-[#00749c] hover:bg-[#f2f7f9] focus-visible:ring-[#00749c] focus-visible:ring-offset-white',
@@ -39,11 +39,11 @@ const VARIANT_CLASSES: Record<
     iconWrapCopied: 'text-[#00749c]',
   },
   subtleOnDark: {
-    idle: 'bg-white/[0.06] text-white/85 border border-white/20 hover:bg-white/15 hover:border-[#00b2d4] hover:text-white focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
+    idle: 'bg-white/[0.06] text-white/85 border border-white/20 hover:bg-white/15 hover:border-[#5ce1f7] hover:text-white focus-visible:ring-[#5ce1f7] focus-visible:ring-offset-[#003b4f]',
     copied:
-      'bg-[#00b2d4]/20 text-white border border-[#00b2d4] focus-visible:ring-[#00b2d4] focus-visible:ring-offset-[#003b4f]',
-    iconWrapIdle: 'text-[#00b2d4]',
-    iconWrapCopied: 'text-[#00b2d4]',
+      'bg-[#00b2d4]/20 text-white border border-[#5ce1f7] focus-visible:ring-[#5ce1f7] focus-visible:ring-offset-[#003b4f]',
+    iconWrapIdle: 'text-[#5ce1f7]',
+    iconWrapCopied: 'text-[#5ce1f7]',
   },
 };
 

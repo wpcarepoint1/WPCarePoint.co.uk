@@ -268,7 +268,7 @@ export function SiteContentProvider({
   const [source, setSource] = useState<'defaults' | 'firestore'>('defaults');
 
   const applySiteSettingsOverride = useCallback((doc: SiteSettingsDoc) => {
-    setBrand({
+    const nextBrand: LiveSiteContent['brand'] = {
       name: doc.name || DEFAULT_BRAND.name,
       positioning: doc.positioning || DEFAULT_BRAND.positioning,
       heroHeadline: doc.heroHeadline || DEFAULT_BRAND.heroHeadline,
@@ -281,7 +281,8 @@ export function SiteContentProvider({
       announcementHref: doc.announcementHref || '/contact/',
       fiverrProfileUrl: doc.fiverrProfileUrl || DEFAULT_BRAND.fiverrProfileUrl,
       fiverrPortfolioUrl: doc.fiverrPortfolioUrl || DEFAULT_BRAND.fiverrPortfolioUrl,
-    });
+    };
+    setBrand((prev) => (JSON.stringify(prev) === JSON.stringify(nextBrand) ? prev : nextBrand));
     setSource('firestore');
   }, []);
 
@@ -290,26 +291,27 @@ export function SiteContentProvider({
       .filter((d) => d.visible)
       .sort((a, b) => a.sortOrder - b.sortOrder);
     if (visible.length === 0) return;
-    setServices(
-      visible.map((d) => {
-        const cleanRoute = d.routePath ? d.routePath.trim() : '';
-        const derivedSlug =
-          cleanRoute.startsWith('/services/') && cleanRoute.length > '/services/'.length
-            ? cleanRoute.slice('/services/'.length).replace(/\/+$/, '')
-            : d.id;
-        return {
-          id: d.id,
-          index: d.index,
-          title: d.title,
-          subtitle: d.subtitle,
-          description: d.description,
-          standards: d.standards,
-          deliverables: d.deliverables,
-          routePath: cleanRoute || undefined,
-          serviceSlug: derivedSlug || undefined,
-          anchorId: d.anchorId || d.id,
-        };
-      })
+    const nextServices = visible.map((d) => {
+      const cleanRoute = d.routePath ? d.routePath.trim() : '';
+      const derivedSlug =
+        cleanRoute.startsWith('/services/') && cleanRoute.length > '/services/'.length
+          ? cleanRoute.slice('/services/'.length).replace(/\/+$/, '')
+          : d.id;
+      return {
+        id: d.id,
+        index: d.index,
+        title: d.title,
+        subtitle: d.subtitle,
+        description: d.description,
+        standards: d.standards,
+        deliverables: d.deliverables,
+        routePath: cleanRoute || undefined,
+        serviceSlug: derivedSlug || undefined,
+        anchorId: d.anchorId || d.id,
+      };
+    });
+    setServices((prev) =>
+      JSON.stringify(prev) === JSON.stringify(nextServices) ? prev : nextServices
     );
     setSource('firestore');
   }, []);
@@ -319,23 +321,24 @@ export function SiteContentProvider({
       .filter((d) => d.visible)
       .sort((a, b) => a.sortOrder - b.sortOrder);
     if (visible.length === 0) return;
-    setCarePlans(
-      visible.map((d, idx) => ({
-        id:
-          d.id === 'essential' || d.id === 'advanced' || d.id === 'elite'
-            ? d.id
-            : idx === 0
-            ? 'essential'
-            : idx === 1
-            ? 'advanced'
-            : 'elite',
-        name: d.name,
-        audience: d.audience,
-        pricingLabel: d.pricingLabel,
-        summary: d.summary,
-        highlights: d.highlights,
-        highlighted: Boolean(d.highlighted),
-      }))
+    const nextPlans = visible.map((d, idx) => ({
+      id:
+        d.id === 'essential' || d.id === 'advanced' || d.id === 'elite'
+          ? d.id
+          : idx === 0
+          ? ('essential' as const)
+          : idx === 1
+          ? ('advanced' as const)
+          : ('elite' as const),
+      name: d.name,
+      audience: d.audience,
+      pricingLabel: d.pricingLabel,
+      summary: d.summary,
+      highlights: d.highlights,
+      highlighted: Boolean(d.highlighted),
+    }));
+    setCarePlans((prev) =>
+      JSON.stringify(prev) === JSON.stringify(nextPlans) ? prev : nextPlans
     );
     setSource('firestore');
   }, []);
@@ -345,13 +348,12 @@ export function SiteContentProvider({
       .filter((d) => d.visible)
       .sort((a, b) => a.sortOrder - b.sortOrder);
     if (visible.length === 0) return;
-    setFaqs(
-      visible.map((d) => ({
-        id: d.id,
-        question: d.question,
-        answer: d.answer,
-      }))
-    );
+    const nextFaqs = visible.map((d) => ({
+      id: d.id,
+      question: d.question,
+      answer: d.answer,
+    }));
+    setFaqs((prev) => (JSON.stringify(prev) === JSON.stringify(nextFaqs) ? prev : nextFaqs));
     setSource('firestore');
   }, []);
 
@@ -360,25 +362,26 @@ export function SiteContentProvider({
       .filter((d) => d.visible)
       .sort((a, b) => a.sortOrder - b.sortOrder);
     if (visible.length === 0) return;
-    setPortfolio(
-      visible.map((d) => ({
-        id: d.id,
-        eyebrow: d.eyebrow,
-        scope: d.scope,
-        title: d.title,
-        summary: d.summary,
-        serviceTracks: d.serviceTracks,
-        externalLabel: d.externalLabel || 'View Project',
-        externalUrl: d.externalUrl,
-        imageUrl: d.imageUrl || BRAND_INFO.portfolioImageUrl,
-        imageAlt: d.imageAlt || d.title,
-      }))
+    const nextPortfolio = visible.map((d) => ({
+      id: d.id,
+      eyebrow: d.eyebrow,
+      scope: d.scope,
+      title: d.title,
+      summary: d.summary,
+      serviceTracks: d.serviceTracks,
+      externalLabel: d.externalLabel || 'View Project',
+      externalUrl: d.externalUrl,
+      imageUrl: d.imageUrl || BRAND_INFO.portfolioImageUrl,
+      imageAlt: d.imageAlt || d.title,
+    }));
+    setPortfolio((prev) =>
+      JSON.stringify(prev) === JSON.stringify(nextPortfolio) ? prev : nextPortfolio
     );
     setSource('firestore');
   }, []);
 
   const applyCareBotOverride = useCallback((doc: CareBotConfigDoc) => {
-    setCarebot({
+    const nextCarebot: LiveSiteContent['carebot'] = {
       enabled: Boolean(doc.enabled),
       launcherLabel: doc.launcherLabel || DEFAULT_CAREBOT.launcherLabel,
       launcherSubLabel: doc.launcherSubLabel || DEFAULT_CAREBOT.launcherSubLabel,
@@ -388,12 +391,15 @@ export function SiteContentProvider({
           ? doc.quickPrompts
           : DEFAULT_CAREBOT.quickPrompts,
       customNotes: doc.customNotes || '',
-    });
+    };
+    setCarebot((prev) =>
+      JSON.stringify(prev) === JSON.stringify(nextCarebot) ? prev : nextCarebot
+    );
     setSource('firestore');
   }, []);
 
   const applySeoPagesOverride = useCallback((docs: PageSeoDoc[]) => {
-    setSeoPages(docs);
+    setSeoPages((prev) => (JSON.stringify(prev) === JSON.stringify(docs) ? prev : docs));
     registerPageSeoOverrides(docs);
     if (docs.length > 0) {
       setSource('firestore');
@@ -418,18 +424,19 @@ export function SiteContentProvider({
   }, []);
 
   const refreshSiteContent = useCallback(async () => {
-    const [brandRes, serviceDocs, planDocs, faqDocs, portfolioDocs, botRes, seoDocs, blogDocs] =
+    const [brandDocs, serviceDocs, planDocs, faqDocs, portfolioDocs, botDocs, seoDocs, blogDocs] =
       await Promise.all([
-        fetchJsonSilent<FirestoreRestDoc>(`${REST_BASE}/siteSettings/brand`),
+        runPublicQuery('siteSettings', 1),
         runPublicQuery('services', 25),
         runPublicQuery('carePlans', 12),
         runPublicQuery('faqs', 40),
         runPublicQuery('portfolio', 20),
-        fetchJsonSilent<FirestoreRestDoc>(`${REST_BASE}/carebotConfig/uk`),
+        runPublicQuery('carebotConfig', 1),
         runPublicQuery('seoPages', 60),
         runPublicQuery('blogPosts', 60, { fieldPath: 'status', stringValue: 'published' }),
       ]);
 
+    const brandRes = brandDocs[0];
     if (brandRes?.fields) {
       const f = brandRes.fields;
       applySiteSettingsOverride({
@@ -528,6 +535,7 @@ export function SiteContentProvider({
       );
     }
 
+    const botRes = botDocs[0];
     if (botRes?.fields) {
       applyCareBotOverride({
         enabled: boolVal(botRes.fields, 'enabled', true),
@@ -615,12 +623,12 @@ export function SiteContentProvider({
     if (typeof win.requestIdleCallback === 'function') {
       const id = win.requestIdleCallback(() => {
         void refreshSiteContent();
-      }, { timeout: 3000 });
+      }, { timeout: 4500 });
       return () => win.cancelIdleCallback?.(id);
     }
     const timer = window.setTimeout(() => {
       void refreshSiteContent();
-    }, 1800);
+    }, 3200);
     return () => window.clearTimeout(timer);
   }, [refreshSiteContent]);
 

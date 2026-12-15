@@ -17,14 +17,34 @@
       function () {
         (c[a].q = c[a].q || []).push(arguments);
       };
-    t = l.createElement(r);
-    t.async = 1;
-    t.src = 'https://www.clarity.ms/tag/' + i;
-    y = l.getElementsByTagName(r)[0];
-    if (y && y.parentNode) {
-      y.parentNode.insertBefore(t, y);
-    } else if (l.head) {
-      l.head.appendChild(t);
+
+    var injected = false;
+    var injectClarity = function () {
+      if (injected) return;
+      injected = true;
+      t = l.createElement(r);
+      t.async = 1;
+      t.src = 'https://www.clarity.ms/tag/' + i;
+      y = l.getElementsByTagName(r)[0];
+      if (y && y.parentNode) {
+        y.parentNode.insertBefore(t, y);
+      } else if (l.head) {
+        l.head.appendChild(t);
+      }
+    };
+
+    var scheduleClarity = function () {
+      if (typeof c.requestIdleCallback === 'function') {
+        c.requestIdleCallback(injectClarity, { timeout: 2500 });
+      } else {
+        c.setTimeout(injectClarity, 2000);
+      }
+    };
+
+    if (l.readyState === 'complete') {
+      scheduleClarity();
+    } else {
+      c.addEventListener('load', scheduleClarity, { once: true });
     }
   } catch {
     // Do not throw if browser privacy extensions restrict location or script insertion

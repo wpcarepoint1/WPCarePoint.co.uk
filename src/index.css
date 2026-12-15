@@ -404,17 +404,17 @@
 .wpc-aurora-text {
   position: relative;
   z-index: 1;
+  color: #003b4f;
   background-image: linear-gradient(
     112deg,
     var(--wpc-aurora-1, #003b4f) 0%,
     var(--wpc-aurora-2, #00749c) 38%,
-    var(--wpc-aurora-3, #008cb5) 62%,
+    var(--wpc-aurora-3, #00688c) 62%,
     var(--wpc-aurora-2, #00749c) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  color: transparent;
 }
 
 /* Header floating rail, entrance choreography, pointer gleam & scroll state */

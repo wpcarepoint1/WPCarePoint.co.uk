@@ -661,6 +661,7 @@ export function ContactPageView({
                         href={`mailto:${contactEmail}?subject=${encodeURIComponent(
                           guide.mailtoSubject
                         )}`}
+                        aria-label={`Compose Email — ${guide.title}`}
                         variant="secondary"
                         size="sm"
                         className="shrink-0"
@@ -765,19 +766,19 @@ export function ContactPageView({
                         <h3 className="text-xl font-semibold text-white leading-snug">
                           {step.title}
                         </h3>
-                        <p className="text-sm text-white/80 mt-3 leading-relaxed">
+                        <p className="text-sm text-white/85 mt-3 leading-relaxed">
                           {step.summary}
                         </p>
                       </div>
                       <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/85">
                           Step
                         </span>
                         <span
                           className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
                             isSelected
-                              ? 'text-[#00b2d4] scale-105'
-                              : 'text-[#00b2d4]/80 group-hover:text-[#00b2d4] group-hover:scale-105'
+                              ? 'text-[#5ce1f7] scale-105'
+                              : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
                           }`}
                         >
                           .{step.step.replace('.', '')}

@@ -76,7 +76,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     colors={{
                       first: '#003b4f',
                       second: '#00749c',
-                      third: '#008cb5',
+                      third: '#00688c',
                     }}
                   />
                 </>
@@ -145,6 +145,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 href={`mailto:${brand.email}?subject=${encodeURIComponent(
                   'Consultation & Project Scoping Enquiry'
                 )}`}
+                aria-label={`${brand.email} — Consultation & Project Scoping Enquiry`}
                 className="inline-flex items-center min-h-[44px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
               >
                 {brand.email}
@@ -205,7 +206,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   <source
                     type="image/webp"
                     srcSet={buildWebpSrcSet(BRAND_INFO.heroImageUrl, 1376)}
-                    sizes="(max-width: 1024px) 100vw, 58vw"
+                    sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw"
                   />
                   <img
                     src={BRAND_INFO.heroImageUrl}
@@ -224,7 +225,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 aria-hidden="true"
                 className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#002837]/90 via-[#003b4f]/35 to-transparent"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-[#002837]/88 backdrop-blur-md border-t border-white/15 px-4 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
+              <div className="absolute inset-x-0 bottom-0 bg-[#002837] border-t border-white/15 px-4 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm font-medium text-white">
                   Nutfield, Surrey (RH1 4HW) · Serving Redhill, Gatwick, Crawley &amp; the UK
                 </p>

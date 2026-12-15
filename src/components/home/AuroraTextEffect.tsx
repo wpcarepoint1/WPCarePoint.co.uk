@@ -37,7 +37,7 @@ export function AuroraTextEffect({
   const style = {
     '--wpc-aurora-1': colors?.first ?? '#003b4f',
     '--wpc-aurora-2': colors?.second ?? '#00749c',
-    '--wpc-aurora-3': colors?.third ?? '#008cb5',
+    '--wpc-aurora-3': colors?.third ?? '#00688c',
     '--wpc-aurora-duration': `${durationSec}s`,
   } as CSSProperties;
 

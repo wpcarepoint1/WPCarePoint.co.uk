@@ -422,7 +422,7 @@ service cloud.firestore {
 
     match /siteSettings/{docId} {
       allow get: if isValidId(docId);
-      allow list: if false;
+      allow list: if true;
       allow create: if isValidId(docId) && docId == 'brand' && isAdmin() && isValidSiteSettings(request.resource.data);
       allow update: if isValidId(docId) && docId == 'brand' && isAdmin() && isValidSiteSettings(request.resource.data);
       allow delete: if false;
@@ -478,7 +478,7 @@ service cloud.firestore {
 
     match /carebotConfig/{docId} {
       allow get: if isValidId(docId);
-      allow list: if false;
+      allow list: if true;
       allow create: if isValidId(docId) && docId == 'uk' && isAdmin() && isValidCareBotConfig(request.resource.data);
       allow update: if isValidId(docId) && docId == 'uk' && isAdmin() && isValidCareBotConfig(request.resource.data);
       allow delete: if false;
@@ -490,7 +490,7 @@ service cloud.firestore {
 
     match /bookingSettings/{docId} {
       allow get: if isValidId(docId) && docId == 'schedule';
-      allow list: if false;
+      allow list: if true;
       allow create: if isValidId(docId) && docId == 'schedule' && isEditor() && isValidBookingSchedule(request.resource.data);
       allow update: if isValidId(docId) && docId == 'schedule' && isEditor() && isValidBookingSchedule(request.resource.data);
       allow delete: if false;

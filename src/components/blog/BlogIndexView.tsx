@@ -266,6 +266,7 @@ export function BlogIndexView({
                   <span className="text-xs text-[#57626c]">{post.author}</span>
                   <a
                     href={post.routePath}
+                    aria-label={`Read guide: ${post.title}`}
                     onClick={(e) => {
                       e.preventDefault();
                       onNavigatePath(post.routePath);
