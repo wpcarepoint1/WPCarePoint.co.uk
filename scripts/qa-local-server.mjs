@@ -283,6 +283,29 @@ async function runHttpChecks() {
   );
   assert(ssrfWaybackRes.status === 400, `Expected SSRF metadata block on /api/wayback-extract, got ${ssrfWaybackRes.status}`);
 
+  const unauthAuditRes = await fetch(`${BASE_URL}/api/admin/cwv-seo-audit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: 'https://wpcarepoint.co.uk/', strategy: 'mobile' }),
+  });
+  assert(
+    unauthAuditRes.status === 401,
+    `Expected HTTP 401 on unauthenticated POST /api/admin/cwv-seo-audit, got ${unauthAuditRes.status}`
+  );
+
+  const forgedAuditRes = await fetch(`${BASE_URL}/api/admin/cwv-seo-audit`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer forged-qa-token',
+    },
+    body: JSON.stringify({ url: 'http://127.0.0.1/', strategy: 'mobile' }),
+  });
+  assert(
+    forgedAuditRes.status === 401,
+    `Expected HTTP 401 on invalid bearer token POST /api/admin/cwv-seo-audit, got ${forgedAuditRes.status}`
+  );
+
   const gscLocalRes = await fetch(`${BASE_URL}/googlee26c6675c81dcfd5.html`, { redirect: 'manual' });
   assert(gscLocalRes.status === 404, `Expected HTTP 404 for /googlee26c6675c81dcfd5.html on localhost, got ${gscLocalRes.status}`);
 
@@ -1295,6 +1318,19 @@ async function runPlaywrightChecks() {
       new URL(adminFlowPage.url()).pathname === '/69admin/',
       `Reload on /69admin/ changed URL unexpectedly to ${adminFlowPage.url()}`
     );
+    await adminFlowPage.getByRole('button', { name: /Continue with Google/i }).waitFor({ state: 'visible' });
+    const emailToggleBtn = adminFlowPage.getByRole('button', { name: /Use Email & Password instead/i });
+    assert(
+      (await emailToggleBtn.getAttribute('aria-expanded')) === 'false',
+      'Email & Password section should start collapsed by default when Google Sign-In is primary'
+    );
+    await emailToggleBtn.click();
+    assert(
+      (await emailToggleBtn.getAttribute('aria-expanded')) === 'true',
+      'Email & Password toggle failed to expand'
+    );
+    await adminFlowPage.locator('#wpc-admin-email').waitFor({ state: 'visible' });
+    await adminFlowPage.locator('#wpc-admin-password').waitFor({ state: 'visible' });
 
     await adminFlowPage.getByRole('button', { name: /Return to Website/i }).first().click();
     await adminFlowPage.waitForURL(`${BASE_URL}/`);

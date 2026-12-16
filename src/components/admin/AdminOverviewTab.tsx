@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   BookOpen,
@@ -236,6 +237,14 @@ export function AdminOverviewTab({
           >
             <Sparkles className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
             <span>Service Meta Analyzer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('seo-cwv-audit')}
+            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#00749c] bg-[#e6f5fa] hover:bg-[#d7eff7] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Activity className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            <span>CWV &amp; SEO Audit</span>
           </button>
           <button
             type="button"

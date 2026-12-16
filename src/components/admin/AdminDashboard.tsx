@@ -12,6 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   BookOpen,
@@ -65,7 +66,6 @@ import {
   getFirebaseProjectMeta,
   googleProvider,
   PRIMARY_ADMIN_EMAIL,
-  testFirestoreConnection,
 } from '../../lib/firebase';
 import {
   deleteAdminUser,
@@ -127,6 +127,7 @@ type TabId =
   | 'faqs'
   | 'portfolio'
   | 'seo'
+  | 'cwvAudit'
   | 'guides'
   | 'carebot'
   | 'team'
@@ -200,6 +201,9 @@ export default function AdminDashboard({
   const [emailInput, setEmailInput] = useState(PRIMARY_ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showEmailPasswordForm, setShowEmailPasswordForm] = useState(false);
+  const [emailPasswordDisabledDetected, setEmailPasswordDisabledDetected] =
+    useState(false);
   const [verifying, setVerifying] = useState(false);
 
   // Secure Password Reset Completion state (never persisted to storage or logged)
@@ -239,9 +243,10 @@ export default function AdminDashboard({
     (mapped: SafeAuthError) => {
       setAuthError(mapped.message);
       if (mapped.helpType === 'providers') {
+        setEmailPasswordDisabledDetected(true);
         setAuthHelpLink({
           href: providersConsoleUrl,
-          label: 'Open Sign-in method in Firebase Console →',
+          label: 'Enable Email/Password in Firebase Console →',
         });
       } else if (mapped.helpType === 'domains') {
         setAuthHelpLink({
@@ -301,11 +306,12 @@ export default function AdminDashboard({
   }, [sidebarOpen]);
 
   useEffect(() => {
-    void testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       const seq = ++authSeqRef.current;
       setAuthError(null);
       if (nextUser) {
+        setAuthNotice(null);
+        setAuthHelpLink(null);
         setCheckingAccess(true);
         setUser(nextUser);
         try {
@@ -823,6 +829,12 @@ export default function AdminDashboard({
       icon: Search,
       badge: seoWarningCount > 0 ? seoWarningCount : undefined,
     },
+    {
+      id: 'cwvAudit',
+      label: 'CWV & SEO Audit',
+      group: 'Website Content',
+      icon: Activity,
+    },
     { id: 'guides', label: 'Blog & Guides', group: 'Website Content', icon: BookOpen },
     { id: 'carebot', label: 'CareBot AI', group: 'Operations & Security', icon: Bot },
     { id: 'team', label: 'Team & RBAC', group: 'Operations & Security', icon: Users, adminOnly: true },
@@ -832,7 +844,10 @@ export default function AdminDashboard({
 
   const isAdmin = access?.role === 'admin';
   const visibleNav = navItems.filter((item) => !item.adminOnly || isAdmin);
-  const currentNav = visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
+  const currentNav =
+    activeTab === 'seo' && seoViewRequest.view === 'cwvAudit'
+      ? visibleNav.find((n) => n.id === 'cwvAudit') || visibleNav[0]
+      : visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
 
   useEffect(() => {
     if (
@@ -1462,128 +1477,162 @@ export default function AdminDashboard({
             </div>
           )}
 
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={() => void handleGoogleSignIn()}
-            className="w-full inline-flex items-center justify-center gap-2.5 min-h-[46px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
-          >
-            {authAction === 'google' ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M21.35 11.1H12v2.98h5.38c-.23 1.5-1.69 4.4-5.38 4.4-3.24 0-5.88-2.68-5.88-5.98s2.64-5.98 5.88-5.98c1.84 0 3.08.79 3.78 1.47l2.58-2.49C16.71 3.96 14.57 3 12 3 6.97 3 2.9 7.03 2.9 12s4.07 9 9.1 9c5.25 0 8.74-3.69 8.74-8.89 0-.6-.06-1.01-.14-1.01Z"
-                />
-              </svg>
-            )}
-            <span>
-              {authAction === 'google'
-                ? 'Connecting to Google…'
-                : 'Continue with Google'}
-            </span>
-          </button>
-
-          <div className="relative flex items-center py-0.5">
-            <span className="flex-1 border-t border-[#e9eff2]" />
-            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#57626c]">
-              or email &amp; password
-            </span>
-            <span className="flex-1 border-t border-[#e9eff2]" />
-          </div>
-
-          <form
-            onSubmit={(e) => void handleEmailAuth(e)}
-            noValidate
-            className="space-y-3.5"
-          >
-            <div className="space-y-1">
-              <label
-                htmlFor="wpc-admin-email"
-                className="block text-xs font-semibold text-[#2e2e2e]"
-              >
-                Email
-              </label>
-              <input
-                ref={emailInputRef}
-                id="wpc-admin-email"
-                type="email"
-                required
-                autoComplete="username"
-                disabled={signingIn}
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="wpcarepoint@gmail.com"
-                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="wpc-admin-password"
-                  className="text-xs font-semibold text-[#2e2e2e]"
-                >
-                  Password
-                </label>
-                <button
-                  type="button"
-                  disabled={signingIn}
-                  onClick={() => void handlePasswordReset()}
-                  className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded cursor-pointer disabled:opacity-60"
-                >
-                  {authAction === 'reset-request'
-                    ? 'Sending reset link…'
-                    : 'Forgot password?'}
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  id="wpc-admin-password"
-                  type={showLoginPassword ? 'text' : 'password'}
-                  required
-                  minLength={1}
-                  autoComplete="current-password"
-                  disabled={signingIn}
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 pr-11 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLoginPassword((prev) => !prev)}
-                  aria-label={
-                    showLoginPassword ? 'Hide password' : 'Show password'
-                  }
-                  aria-pressed={showLoginPassword}
-                  className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-r-xl cursor-pointer"
-                >
-                  {showLoginPassword ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-
+          <div className="space-y-2.5">
             <button
-              type="submit"
+              type="button"
               disabled={signingIn}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#00749c] bg-[#00749c] hover:bg-[#00b2d4] hover:border-[#00b2d4] hover:text-[#003b4f] disabled:opacity-60 text-white px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
+              onClick={() => void handleGoogleSignIn()}
+              className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
             >
-              {authAction === 'email' && (
+              {authAction === 'google' ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M21.35 11.1H12v2.98h5.38c-.23 1.5-1.69 4.4-5.38 4.4-3.24 0-5.88-2.68-5.88-5.98s2.64-5.98 5.88-5.98c1.84 0 3.08.79 3.78 1.47l2.58-2.49C16.71 3.96 14.57 3 12 3 6.97 3 2.9 7.03 2.9 12s4.07 9 9.1 9c5.25 0 8.74-3.69 8.74-8.89 0-.6-.06-1.01-.14-1.01Z"
+                  />
+                </svg>
               )}
               <span>
-                {authAction === 'email'
-                  ? 'Signing In…'
-                  : 'Sign In with Email & Password'}
+                {authAction === 'google'
+                  ? 'Connecting to Google…'
+                  : 'Continue with Google'}
               </span>
             </button>
-          </form>
+            <p className="text-[11px] text-[#57626c] text-center leading-relaxed">
+              Recommended · Instant sign-in with your authorised Google account ({PRIMARY_ADMIN_EMAIL}).
+            </p>
+          </div>
+
+          <div className="border-t border-[#e9eff2] pt-3.5 space-y-3">
+            <button
+              type="button"
+              aria-expanded={showEmailPasswordForm}
+              onClick={() => setShowEmailPasswordForm((prev) => !prev)}
+              className="w-full inline-flex items-center justify-between gap-2 rounded-xl border border-[#dde6eb] bg-[#f7f9fa] hover:border-[#00749c] px-3.5 py-2.5 text-xs font-semibold text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] cursor-pointer"
+            >
+              <span>Use Email &amp; Password instead</span>
+              <ChevronRight
+                className={`h-3.5 w-3.5 text-[#57626c] transition-transform ${
+                  showEmailPasswordForm ? 'rotate-90' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showEmailPasswordForm && (
+              <div className="space-y-3.5 pt-1">
+                {emailPasswordDisabledDetected && (
+                  <div className="rounded-xl border border-[#e6d5a7] bg-[#fefaf0] p-3 text-xs text-[#5f4300] space-y-1.5 leading-relaxed">
+                    <p className="font-semibold">
+                      Firebase Email/Password provider is currently off
+                    </p>
+                    <ol className="list-decimal list-inside space-y-0.5 text-[11px]">
+                      <li>
+                        Open Firebase Console → Authentication → Sign-in method (project{' '}
+                        <span className="font-mono font-semibold">{firebaseProjectId}</span>).
+                      </li>
+                      <li>Enable the Email/Password provider and click Save.</li>
+                      <li>Return here and sign in, or click Continue with Google above.</li>
+                    </ol>
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => void handleEmailAuth(e)}
+                  noValidate
+                  className="space-y-3.5"
+                >
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="wpc-admin-email"
+                      className="block text-xs font-semibold text-[#2e2e2e]"
+                    >
+                      Email
+                    </label>
+                    <input
+                      ref={emailInputRef}
+                      id="wpc-admin-email"
+                      type="email"
+                      required
+                      autoComplete="username"
+                      disabled={signingIn}
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="wpcarepoint@gmail.com"
+                      className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="wpc-admin-password"
+                        className="text-xs font-semibold text-[#2e2e2e]"
+                      >
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        disabled={signingIn}
+                        onClick={() => void handlePasswordReset()}
+                        className="text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded cursor-pointer disabled:opacity-60"
+                      >
+                        {authAction === 'reset-request'
+                          ? 'Sending reset link…'
+                          : 'Forgot password?'}
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="wpc-admin-password"
+                        type={showLoginPassword ? 'text' : 'password'}
+                        required
+                        minLength={1}
+                        autoComplete="current-password"
+                        disabled={signingIn}
+                        value={passwordInput}
+                        onChange={(e) => setPasswordInput(e.target.value)}
+                        placeholder="Enter your password"
+                        className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 pr-11 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20 disabled:opacity-60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((prev) => !prev)}
+                        aria-label={
+                          showLoginPassword ? 'Hide password' : 'Show password'
+                        }
+                        aria-pressed={showLoginPassword}
+                        className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-r-xl cursor-pointer"
+                      >
+                        {showLoginPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={signingIn}
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#00749c] bg-[#00749c] hover:bg-[#00b2d4] hover:border-[#00b2d4] hover:text-[#003b4f] disabled:opacity-60 text-white px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] focus-visible:ring-offset-2 cursor-pointer"
+                  >
+                    {authAction === 'email' && (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>
+                      {authAction === 'email'
+                        ? 'Signing In…'
+                        : 'Sign In with Email & Password'}
+                    </span>
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
 
           <p className="text-[11px] text-[#57626c] text-center leading-relaxed">
             Restricted to verified owner ({PRIMARY_ADMIN_EMAIL}) and owner-approved accounts. Public registration is disabled.
@@ -1802,7 +1851,12 @@ export default function AdminDashboard({
               )}
               {groupItems.map((item) => {
                 const Icon = item.icon;
-                const active = activeTab === item.id;
+                const active =
+                  item.id === 'cwvAudit'
+                    ? activeTab === 'seo' && seoViewRequest.view === 'cwvAudit'
+                    : item.id === 'seo'
+                    ? activeTab === 'seo' && seoViewRequest.view !== 'cwvAudit'
+                    : activeTab === item.id;
                 return (
                   <button
                     key={item.id}
@@ -1811,7 +1865,21 @@ export default function AdminDashboard({
                     aria-label={item.label}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => {
-                      setActiveTab(item.id);
+                      if (item.id === 'cwvAudit') {
+                        setSeoViewRequest((prev) => ({
+                          view: 'cwvAudit',
+                          key: prev.key + 1,
+                        }));
+                        setActiveTab('seo');
+                      } else if (item.id === 'seo') {
+                        setSeoViewRequest((prev) => ({
+                          view: 'routes',
+                          key: prev.key + 1,
+                        }));
+                        setActiveTab('seo');
+                      } else {
+                        setActiveTab(item.id);
+                      }
                       setSidebarOpen(false);
                     }}
                     className={`w-full flex items-center ${
@@ -2070,6 +2138,14 @@ export default function AdminDashboard({
                 lastRefreshedAt={lastRefreshedAt}
                 onSeedDefaults={() => void handleSeedDefaults()}
                 onSelectTab={(tab) => {
+                  if (tab === 'seo-cwv-audit') {
+                    setSeoViewRequest((prev) => ({
+                      view: 'cwvAudit',
+                      key: prev.key + 1,
+                    }));
+                    setActiveTab('seo');
+                    return;
+                  }
                   if (tab === 'seo-analyzer') {
                     setSeoViewRequest((prev) => ({
                       view: 'analyzer',
@@ -2217,6 +2293,7 @@ export default function AdminDashboard({
 
           {activeTab === 'seo' && (
             <AdminSeoTab
+              user={user}
               seoPages={snapshot.seoPages}
               blogArticles={snapshot.blogPosts}
               canDelete={isAdmin}

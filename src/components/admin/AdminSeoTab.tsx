@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { User } from 'firebase/auth';
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
   Edit3,
@@ -29,10 +31,12 @@ import {
 } from '../../lib/seoRegistry';
 import { auditServiceMetadataCatalog } from '../../lib/serviceMetadataAudit';
 import { ServiceMetadataAnalyzer } from './ServiceMetadataAnalyzer';
+import { AdminSiteAuditTool } from './AdminSiteAuditTool';
 
-export type SeoWorkspaceView = 'routes' | 'analyzer';
+export type SeoWorkspaceView = 'routes' | 'analyzer' | 'cwvAudit';
 
 interface AdminSeoTabProps {
+  user?: User | null;
   seoPages: PageSeoDoc[];
   blogArticles: BlogArticleDoc[];
   canDelete: boolean;
@@ -50,6 +54,7 @@ const INPUT_CLASS =
   'w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] placeholder:text-[#7c8a96] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20';
 
 export function AdminSeoTab({
+  user = null,
   seoPages,
   blogArticles,
   canDelete,
@@ -247,6 +252,20 @@ export function AdminSeoTab({
               {serviceIssueCount > 0 ? ` · ${serviceIssueCount} advisories` : ''}
             </span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'cwvAudit'}
+            onClick={() => setActiveView('cwvAudit')}
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeView === 'cwvAudit'
+                ? 'bg-[#003b4f] text-white'
+                : 'text-[#2e2e2e] hover:bg-[#f2f7f9] hover:text-[#003b4f]'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Live CWV &amp; SEO Audit</span>
+          </button>
         </div>
 
         <span className="hidden sm:inline text-xs font-mono text-[#57626c] px-2 tabular-nums">
@@ -271,7 +290,12 @@ export function AdminSeoTab({
         </div>
       )}
 
-      {activeView === 'analyzer' ? (
+      {activeView === 'cwvAudit' ? (
+        <AdminSiteAuditTool
+          user={user}
+          onOpenRouteEditor={openModalByRoutePath}
+        />
+      ) : activeView === 'analyzer' ? (
         <ServiceMetadataAnalyzer
           seoPages={seoPages}
           blogArticles={blogArticles}

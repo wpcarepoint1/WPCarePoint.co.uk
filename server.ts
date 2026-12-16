@@ -17,6 +17,11 @@ import type {
 } from './src/types/recovery.ts';
 import { initializeKnowledgeBase } from './server/carebot/knowledgeSync.ts';
 import { registerCareBotRoutes } from './server/carebot/routes.ts';
+import { createRateLimiter, getClientIp } from './server/carebot/security.ts';
+import {
+  runCwvSeoUrlAudit,
+  verifyAdminBearerToken,
+} from './server/audit/cwvSeoAudit.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -552,8 +557,8 @@ async function startServer() {
 
   const isProd = process.env.NODE_ENV === 'production';
   const cspHeader = isProd
-    ? "default-src 'self'; script-src 'self' https://apis.google.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com wss://*.firebaseio.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
-    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
+    ? "default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://accounts.google.com wss://*.firebaseio.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
+    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://accounts.google.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -845,6 +850,53 @@ async function startServer() {
         messageLength: message.length,
       },
     });
+  });
+
+  const cwvAuditRateLimiter = createRateLimiter({ windowMs: 5 * 60_000, maxRequests: 20 });
+
+  app.post('/api/admin/cwv-seo-audit', async (req, res) => {
+    try {
+      const caller = await verifyAdminBearerToken(req.headers.authorization);
+      const ip = getClientIp(req);
+      const rate = cwvAuditRateLimiter.check(`cwv-audit:${caller.uid}:${ip}`);
+      if (!rate.allowed) {
+        res.setHeader('Retry-After', String(rate.retryAfterSec));
+        res.status(429).json({
+          error: 'Audit rate limit reached. Please wait a minute before scanning another URL.',
+        });
+        return;
+      }
+
+      const body = (req.body || {}) as Record<string, unknown>;
+      const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+      const strategy = body.strategy === 'desktop' ? 'desktop' : 'mobile';
+
+      if (!rawUrl || rawUrl.length > 2048) {
+        res.status(400).json({
+          error: 'Please enter a valid public URL (for example https://wpcarepoint.co.uk/).',
+        });
+        return;
+      }
+
+      const report = await runCwvSeoUrlAudit(rawUrl, strategy);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(report);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      const message =
+        err instanceof Error
+          ? err.name === 'AbortError'
+            ? 'The target website took too long to respond.'
+            : err.message
+          : 'Unable to audit that URL.';
+      res.status(statusCode).json({ error: message });
+    }
   });
 
   registerCareBotRoutes(app);

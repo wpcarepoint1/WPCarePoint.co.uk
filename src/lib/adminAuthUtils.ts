@@ -232,7 +232,7 @@ export function mapFirebaseAuthError(
   ) {
     return {
       message:
-        'Email/Password sign-in is currently disabled in Firebase Authentication. The owner must enable it in Firebase Console → Authentication → Sign-in method, or sign in with Google.',
+        'Email/Password sign-in is turned off in Firebase Authentication for this project. Use "Continue with Google" above to sign in immediately, or enable Email/Password in Firebase Console → Authentication → Sign-in method.',
       helpType: 'providers',
     };
   }

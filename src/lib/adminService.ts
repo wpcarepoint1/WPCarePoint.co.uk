@@ -118,15 +118,23 @@ export async function logAdminAudit(
   entity: string,
   summary: string
 ): Promise<void> {
-  const actorEmail = user.email || PRIMARY_ADMIN_EMAIL;
+  const rawEmail = (user.email || '').trim();
+  const actorEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
+    ? rawEmail
+    : PRIMARY_ADMIN_EMAIL;
+  const cleanAction = trimTo(action, BLUEPRINT_LIMITS.audit.action) || 'update';
+  const cleanEntity = trimTo(entity, BLUEPRINT_LIMITS.audit.entity) || 'workspace';
+  const cleanSummary =
+    trimTo(summary, BLUEPRINT_LIMITS.audit.summary) || 'Admin update applied';
+
   try {
     await addDoc(collection(db, 'auditLogs'), {
-      action: trimTo(action, BLUEPRINT_LIMITS.audit.action),
-      entity: trimTo(entity, BLUEPRINT_LIMITS.audit.entity),
-      summary: trimTo(summary, BLUEPRINT_LIMITS.audit.summary),
+      action: cleanAction,
+      entity: cleanEntity,
+      summary: cleanSummary,
       actorUid: user.uid,
       actorEmail: trimTo(actorEmail, 160),
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString().slice(0, 40),
     });
   } catch (error) {
     // Non-blocking audit logging failure should still be visible in console
@@ -210,7 +218,11 @@ export async function loadAdminWorkspace(
     isAdmin
       ? getDocs(
           query(collection(db, 'leads'), orderBy('updatedAt', 'desc'), limit(200))
-        ).catch((e) => handleFirestoreError(e, OperationType.LIST, 'leads'))
+        ).catch((err) => {
+          console.error('Firestore Error Info:', JSON.stringify({ error: err instanceof Error ? err.message : String(err), operationType: OperationType.LIST, path: 'leads' }));
+          missingCollections.push('leads');
+          return null;
+        })
       : Promise.resolve(null),
     isAdmin
       ? getDocs(
@@ -231,14 +243,20 @@ export async function loadAdminWorkspace(
         ).catch(() => null)
       : Promise.resolve(null),
     isAdmin
-      ? getDocs(query(collection(db, 'adminUsers'), limit(100))).catch((e) =>
-          handleFirestoreError(e, OperationType.LIST, 'adminUsers')
-        )
+      ? getDocs(query(collection(db, 'adminUsers'), limit(100))).catch((err) => {
+          console.error('Firestore Error Info:', JSON.stringify({ error: err instanceof Error ? err.message : String(err), operationType: OperationType.LIST, path: 'adminUsers' }));
+          missingCollections.push('adminUsers');
+          return null;
+        })
       : Promise.resolve(null),
     isAdmin
       ? getDocs(
           query(collection(db, 'auditLogs'), orderBy('createdAt', 'desc'), limit(80))
-        ).catch((e) => handleFirestoreError(e, OperationType.LIST, 'auditLogs'))
+        ).catch((err) => {
+          console.error('Firestore Error Info:', JSON.stringify({ error: err instanceof Error ? err.message : String(err), operationType: OperationType.LIST, path: 'auditLogs' }));
+          missingCollections.push('auditLogs');
+          return null;
+        })
       : Promise.resolve(null),
   ]);
 
