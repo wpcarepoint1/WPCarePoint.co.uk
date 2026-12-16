@@ -1,6 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
   ArrowRight,
   BookOpen,
   Bot,
@@ -18,7 +17,6 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import { BLOG_POSTS, BUILTIN_BLOG_SLUGS } from '../../lib/blogContent';
 import { evaluateSeoCatalogHealth } from '../../lib/seoRegistry';
@@ -173,17 +171,10 @@ export function AdminOverviewTab({
       <div className="rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            {snapshot.partialRuleSyncWarning ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#8a5300]">
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                Partial Rule Sync
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#0d653b]">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Firestore Live Connected
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#0d653b]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Admin Backend Connected
+            </span>
             {loadingData && (
               <span className="inline-flex items-center gap-1 text-xs font-mono text-[#00749c]">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -197,7 +188,7 @@ export function AdminOverviewTab({
             )}
           </div>
           <p className="text-sm text-[#2e2e2e]">
-            Manage live wpcarepoint.co.uk content, 31-route SEO metadata, appointments, blog guides, enquiries, CareBot UK, and RBAC permissions.
+            Manage live wpcarepoint.co.uk content, 31-route SEO metadata, appointments, blog guides, enquiries, CareBot UK, and admin password security.
           </p>
         </div>
 
@@ -279,13 +270,13 @@ export function AdminOverviewTab({
           <div className="space-y-1">
             <p className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.1em] text-[#00749c]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              First-Time Firestore Setup
+              First-Time Workspace Setup
             </p>
             <h2 className="text-lg font-semibold text-[#003b4f]">
-              Import current wpcarepoint.co.uk content into Firestore
+              Import current wpcarepoint.co.uk content into Admin Workspace
             </h2>
             <p className="text-sm text-[#2e2e2e] max-w-2xl">
-              Your database is connected and currently has no admin-managed records. Seed your baseline brand settings, 5 core services, 3 Care Plans, homepage FAQs, portfolio proof card, and UK CareBot AI defaults with one click.
+              Your admin workspace store is ready and currently has no admin-managed records. Seed your baseline brand settings, 5 core services, 3 Care Plans, homepage FAQs, portfolio proof card, and UK CareBot AI defaults with one click.
             </p>
           </div>
           <button
@@ -348,7 +339,7 @@ export function AdminOverviewTab({
                   Client Leads Pipeline
                 </h2>
                 <p className="text-xs text-[#57626c]">
-                  {snapshot.leads.length} enquiry {snapshot.leads.length === 1 ? 'record' : 'records'} stored in Firestore
+                  {snapshot.leads.length} enquiry {snapshot.leads.length === 1 ? 'record' : 'records'} stored in Admin Workspace
                 </p>
               </div>
               <button
@@ -582,22 +573,20 @@ export function AdminOverviewTab({
               </div>
             )}
 
-            {isAdmin && (
-              <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-                <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                  <Users className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                  Extra Team Accounts
-                </span>
-                <span className="text-xs font-mono font-semibold text-[#003b4f] tabular-nums">
-                  {snapshot.adminUsers.length}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
+              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
+                <ShieldCheck className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+                Access Control
+              </span>
+              <span className="text-xs font-mono font-semibold text-[#0d653b]">
+                Password Only
+              </span>
+            </div>
 
             <div className="flex items-center justify-between py-2">
               <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
                 <Database className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                Firestore Content State
+                Workspace Content State
               </span>
               <span className="text-xs font-semibold text-[#003b4f]">
                 {isUnseeded ? 'Unseeded (Using code defaults)' : 'Live overrides active'}

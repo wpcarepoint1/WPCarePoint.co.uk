@@ -163,6 +163,25 @@ export async function loadBookingAvailability(
 ): Promise<BookingAvailabilitySnapshot> {
   const fallbackSchedule = buildFallbackSchedule();
 
+  let serverData: {
+    schedule?: BookingScheduleDoc;
+    slotsByKey?: Record<string, AppointmentSlotDoc>;
+  } | null = null;
+  try {
+    const serverRes = await fetch(
+      `/api/public/booking-availability?from=${encodeURIComponent(fromDateIso)}&to=${encodeURIComponent(toDateIso)}`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (serverRes.ok && (serverRes.headers.get('content-type') || '').includes('application/json')) {
+      serverData = (await serverRes.json()) as {
+        schedule?: BookingScheduleDoc;
+        slotsByKey?: Record<string, AppointmentSlotDoc>;
+      };
+    }
+  } catch {
+    // Fall back gracefully
+  }
+
   try {
     const [scheduleSnap, slotsSnap] = await Promise.all([
       getDocs(query(collection(db, 'bookingSettings'), limit(1))).catch(() => null),
@@ -178,9 +197,14 @@ export async function loadBookingAvailability(
     ]);
 
     const scheduleDocSnap = scheduleSnap?.docs?.[0];
-    const scheduleData = scheduleDocSnap
+    const firestoreScheduleData = scheduleDocSnap
       ? (scheduleDocSnap.data() as Partial<BookingScheduleDoc>)
       : null;
+
+    const scheduleData =
+      serverData?.schedule && serverData.schedule.updatedBy !== 'default'
+        ? serverData.schedule
+        : firestoreScheduleData || serverData?.schedule || null;
 
     const schedule: BookingScheduleDoc = scheduleData
       ? {
@@ -207,11 +231,13 @@ export async function loadBookingAvailability(
         }
       : fallbackSchedule;
 
-    const slotsByKey: Record<string, AppointmentSlotDoc> = {};
+    const slotsByKey: Record<string, AppointmentSlotDoc> = {
+      ...(serverData?.slotsByKey || {}),
+    };
     if (slotsSnap) {
       slotsSnap.docs.forEach((d) => {
         const data = d.data() as AppointmentSlotDoc;
-        if (data.slotKey) {
+        if (data.slotKey && !slotsByKey[data.slotKey]) {
           slotsByKey[data.slotKey] = {
             ...data,
             id: d.id,
@@ -223,9 +249,16 @@ export async function loadBookingAvailability(
     return {
       schedule,
       slotsByKey,
-      fromCacheOrFallback: !slotsSnap,
+      fromCacheOrFallback: !serverData && !slotsSnap,
     };
   } catch {
+    if (serverData) {
+      return {
+        schedule: serverData.schedule || fallbackSchedule,
+        slotsByKey: serverData.slotsByKey || {},
+        fromCacheOrFallback: false,
+      };
+    }
     return {
       schedule: fallbackSchedule,
       slotsByKey: {},
@@ -312,6 +345,49 @@ export async function createPublicBooking(
   }
   if (!serviceInterest) {
     throw new Error('Please select the primary service area for your consultation.');
+  }
+
+  try {
+    const serverRes = await fetch('/api/public/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: input.date,
+        time: input.time,
+        durationMinutes: input.durationMinutes,
+        consultationType,
+        meetingChannel: input.meetingChannel,
+        clientName,
+        clientEmail,
+        company,
+        websiteUrl,
+        serviceInterest,
+        notes,
+      }),
+    });
+
+    const contentType = serverRes.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const payload = (await serverRes.json()) as AppointmentDoc & { error?: string };
+      if (!serverRes.ok) {
+        throw new Error(
+          payload.error ||
+            'This time slot was just reserved or unavailable. Please pick another open time slot.'
+        );
+      }
+      saveLocalConfirmedBooking(payload);
+      return payload;
+    }
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('reserved') ||
+        err.message.includes('Too many') ||
+        err.message.includes('valid'))
+    ) {
+      throw err;
+    }
+    // Fall back to Firestore if backend route is unavailable on static hosting
   }
 
   const slotKey = formatSlotKey(input.date, input.time);

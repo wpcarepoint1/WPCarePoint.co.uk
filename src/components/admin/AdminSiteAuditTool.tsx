@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { User } from 'firebase/auth';
 import {
   Activity,
   AlertCircle,
@@ -36,7 +35,7 @@ import type {
 } from '../../types/cwvAudit';
 
 interface AdminSiteAuditToolProps {
-  user: User | null;
+  authToken: string | null;
   onOpenRouteEditor?: (routePath: string) => void;
 }
 
@@ -205,7 +204,7 @@ function loadSavedHistory(): CwvSeoAuditReport[] {
 }
 
 export function AdminSiteAuditTool({
-  user,
+  authToken,
   onOpenRouteEditor,
 }: AdminSiteAuditToolProps) {
   const canonicalCatalog = useMemo(() => getCanonicalRouteCatalog(), []);
@@ -254,8 +253,8 @@ export function AdminSiteAuditTool({
       setErrorMsg('Please enter a public URL to test.');
       return;
     }
-    if (!user) {
-      setErrorMsg('Sign in to an administrator account before running a live URL audit.');
+    if (!authToken) {
+      setErrorMsg('Unlock the admin workspace with your password before running a live URL audit.');
       return;
     }
 
@@ -264,12 +263,11 @@ export function AdminSiteAuditTool({
     setCopiedMarkdown(false);
 
     try {
-      const idToken = await user.getIdToken();
       const response = await fetch('/api/admin/cwv-seo-audit', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
+          Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
           url: cleanUrl,

@@ -424,6 +424,42 @@ export function SiteContentProvider({
   }, []);
 
   const refreshSiteContent = useCallback(async () => {
+    const serverCms = await fetchJsonSilent<{
+      siteSettings?: SiteSettingsDoc | null;
+      services?: ServiceTrackDoc[];
+      carePlans?: CarePlanDoc[];
+      faqs?: FaqItemDoc[];
+      portfolio?: PortfolioItemDoc[];
+      seoPages?: PageSeoDoc[];
+      blogPosts?: BlogArticleDoc[];
+      carebotConfig?: CareBotConfigDoc | null;
+    }>('/api/cms/public');
+
+    if (serverCms) {
+      if (serverCms.siteSettings) applySiteSettingsOverride(serverCms.siteSettings);
+      if (Array.isArray(serverCms.services) && serverCms.services.length > 0) {
+        applyServicesOverride(serverCms.services);
+      }
+      if (Array.isArray(serverCms.carePlans) && serverCms.carePlans.length > 0) {
+        applyCarePlansOverride(serverCms.carePlans);
+      }
+      if (Array.isArray(serverCms.faqs) && serverCms.faqs.length > 0) {
+        applyFaqsOverride(serverCms.faqs);
+      }
+      if (Array.isArray(serverCms.portfolio) && serverCms.portfolio.length > 0) {
+        applyPortfolioOverride(serverCms.portfolio);
+      }
+      if (Array.isArray(serverCms.seoPages) && serverCms.seoPages.length > 0) {
+        applySeoPagesOverride(serverCms.seoPages);
+      }
+      if (Array.isArray(serverCms.blogPosts) && serverCms.blogPosts.length > 0) {
+        applyBlogPostsOverride(serverCms.blogPosts);
+      }
+      if (serverCms.carebotConfig) applyCareBotOverride(serverCms.carebotConfig);
+    }
+
+    if (isLocalQaHost()) return;
+
     const [brandDocs, serviceDocs, planDocs, faqDocs, portfolioDocs, botDocs, seoDocs, blogDocs] =
       await Promise.all([
         runPublicQuery('siteSettings', 1),
@@ -437,7 +473,7 @@ export function SiteContentProvider({
       ]);
 
     const brandRes = brandDocs[0];
-    if (brandRes?.fields) {
+    if (!serverCms?.siteSettings && brandRes?.fields) {
       const f = brandRes.fields;
       applySiteSettingsOverride({
         name: strVal(f, 'name', DEFAULT_BRAND.name),
@@ -461,7 +497,7 @@ export function SiteContentProvider({
       });
     }
 
-    if (serviceDocs.length > 0) {
+    if (!serverCms?.services?.length && serviceDocs.length > 0) {
       applyServicesOverride(
         serviceDocs.map((d) => ({
           id: docIdFromName(d.name),
@@ -481,7 +517,7 @@ export function SiteContentProvider({
       );
     }
 
-    if (planDocs.length > 0) {
+    if (!serverCms?.carePlans?.length && planDocs.length > 0) {
       applyCarePlansOverride(
         planDocs.map((d) => ({
           id: docIdFromName(d.name),
@@ -499,7 +535,7 @@ export function SiteContentProvider({
       );
     }
 
-    if (faqDocs.length > 0) {
+    if (!serverCms?.faqs?.length && faqDocs.length > 0) {
       applyFaqsOverride(
         faqDocs.map((d) => ({
           id: docIdFromName(d.name),
@@ -514,7 +550,7 @@ export function SiteContentProvider({
       );
     }
 
-    if (portfolioDocs.length > 0) {
+    if (!serverCms?.portfolio?.length && portfolioDocs.length > 0) {
       applyPortfolioOverride(
         portfolioDocs.map((d) => ({
           id: docIdFromName(d.name),
@@ -536,7 +572,7 @@ export function SiteContentProvider({
     }
 
     const botRes = botDocs[0];
-    if (botRes?.fields) {
+    if (!serverCms?.carebotConfig && botRes?.fields) {
       applyCareBotOverride({
         enabled: boolVal(botRes.fields, 'enabled', true),
         launcherLabel: strVal(botRes.fields, 'launcherLabel', 'CareBot AI'),
@@ -553,7 +589,7 @@ export function SiteContentProvider({
       });
     }
 
-    if (seoDocs.length > 0) {
+    if (!serverCms?.seoPages?.length && seoDocs.length > 0) {
       applySeoPagesOverride(
         seoDocs.map((d) => ({
           id: docIdFromName(d.name),
@@ -571,7 +607,7 @@ export function SiteContentProvider({
       );
     }
 
-    if (blogDocs.length > 0) {
+    if (!serverCms?.blogPosts?.length && blogDocs.length > 0) {
       applyBlogPostsOverride(
         blogDocs.map(
           (d): BlogArticleDoc => ({
@@ -613,9 +649,9 @@ export function SiteContentProvider({
     applySiteSettingsOverride,
   ]);
 
-  // Deferred idle sync on live hosts so FCP/LCP/PSI stay 100/100 with zero Firebase SDK weight
+  // Deferred idle sync so FCP/LCP/PSI stay 100/100
   useEffect(() => {
-    if (typeof window === 'undefined' || isLocalQaHost()) return;
+    if (typeof window === 'undefined') return;
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;

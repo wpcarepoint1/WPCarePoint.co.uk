@@ -1,9 +1,7 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns';
-import fs from 'node:fs';
 import net from 'node:net';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { verifyAdminSessionToken } from '../auth/adminPasswordAuth.ts';
 import type {
   AuditStrategy,
   CwvSeoAuditReport,
@@ -18,37 +16,10 @@ import type {
   WebVitalMetric,
 } from '../../src/types/cwvAudit.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '../..');
-
-interface FirebasePublicConfig {
-  projectId: string;
-  apiKey: string;
-  firestoreDatabaseId: string;
-}
-
-const PRIMARY_ADMIN_EMAIL = 'wpcarepoint@gmail.com';
 const MAX_REDIRECT_HOPS = 4;
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const AUDIT_FETCH_TIMEOUT_MS = 10_000;
 const PSI_TIMEOUT_MS = 22_000;
-
-let cachedFirebaseConfig: FirebasePublicConfig | null = null;
-function getFirebaseConfig(): FirebasePublicConfig {
-  if (cachedFirebaseConfig) return cachedFirebaseConfig;
-  const cfgPath = path.join(ROOT_DIR, 'firebase-applet-config.json');
-  const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Partial<FirebasePublicConfig>;
-  if (!parsed.projectId || !parsed.apiKey || !parsed.firestoreDatabaseId) {
-    throw new Error('Firebase configuration is incomplete.');
-  }
-  cachedFirebaseConfig = {
-    projectId: parsed.projectId,
-    apiKey: parsed.apiKey,
-    firestoreDatabaseId: parsed.firestoreDatabaseId,
-  };
-  return cachedFirebaseConfig;
-}
 
 /* ============================================================================
  * SSRF & URL Validation Helpers
@@ -179,7 +150,7 @@ async function assertPublicDns(hostname: string): Promise<void> {
 }
 
 /* ============================================================================
- * Firebase Bearer Auth Verification for /api/admin/cwv-seo-audit
+ * Password-Session Bearer Verification for /api/admin/cwv-seo-audit
  * ========================================================================== */
 
 export interface VerifiedAdminCaller {
@@ -191,88 +162,12 @@ export interface VerifiedAdminCaller {
 export async function verifyAdminBearerToken(
   authHeader: string | undefined
 ): Promise<VerifiedAdminCaller> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    const err = new Error('Administrator sign-in is required to run URL audits.');
-    (err as Error & { statusCode?: number }).statusCode = 401;
-    throw err;
-  }
-
-  const idToken = authHeader.slice('Bearer '.length).trim();
-  if (!idToken || idToken.length > 4096) {
-    const err = new Error('Invalid authentication token.');
-    (err as Error & { statusCode?: number }).statusCode = 401;
-    throw err;
-  }
-
-  const cfg = getFirebaseConfig();
-  const lookupRes = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(cfg.apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-      signal: AbortSignal.timeout(6000),
-    }
-  );
-
-  if (!lookupRes.ok) {
-    const err = new Error('Your administrator session has expired or is invalid. Please sign in again.');
-    (err as Error & { statusCode?: number }).statusCode = 401;
-    throw err;
-  }
-
-  const lookupPayload = (await lookupRes.json()) as {
-    users?: Array<{
-      localId?: string;
-      email?: string;
-      emailVerified?: boolean;
-      disabled?: boolean;
-    }>;
+  const session = verifyAdminSessionToken(authHeader);
+  return {
+    uid: session.uid,
+    email: session.label,
+    role: 'admin',
   };
-  const account = lookupPayload.users?.[0];
-  if (!account?.localId || !account.email || account.disabled) {
-    const err = new Error('Administrator account could not be verified.');
-    (err as Error & { statusCode?: number }).statusCode = 401;
-    throw err;
-  }
-
-  if (!account.emailVerified) {
-    const err = new Error('Verified administrator email is required.');
-    (err as Error & { statusCode?: number }).statusCode = 403;
-    throw err;
-  }
-
-  const emailLower = account.email.toLowerCase();
-  if (emailLower === PRIMARY_ADMIN_EMAIL) {
-    return { uid: account.localId, email: emailLower, role: 'admin' };
-  }
-
-  const firestoreUrl =
-    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}` +
-    `/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents/adminUsers/${encodeURIComponent(account.localId)}`;
-
-  const roleRes = await fetch(firestoreUrl, {
-    headers: { Authorization: `Bearer ${idToken}` },
-    signal: AbortSignal.timeout(6000),
-  });
-
-  if (!roleRes.ok) {
-    const err = new Error('Your account does not have admin or editor access for URL audits.');
-    (err as Error & { statusCode?: number }).statusCode = 403;
-    throw err;
-  }
-
-  const docJson = (await roleRes.json()) as {
-    fields?: { role?: { stringValue?: string } };
-  };
-  const role = docJson.fields?.role?.stringValue;
-  if (role !== 'admin' && role !== 'editor') {
-    const err = new Error('Insufficient permissions to run URL audits.');
-    (err as Error & { statusCode?: number }).statusCode = 403;
-    throw err;
-  }
-
-  return { uid: account.localId, email: emailLower, role };
 }
 
 /* ============================================================================

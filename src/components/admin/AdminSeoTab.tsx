@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { User } from 'firebase/auth';
 import {
   Activity,
   AlertTriangle,
@@ -36,7 +35,7 @@ import { AdminSiteAuditTool } from './AdminSiteAuditTool';
 export type SeoWorkspaceView = 'routes' | 'analyzer' | 'cwvAudit';
 
 interface AdminSeoTabProps {
-  user?: User | null;
+  authToken?: string | null;
   seoPages: PageSeoDoc[];
   blogArticles: BlogArticleDoc[];
   canDelete: boolean;
@@ -54,7 +53,7 @@ const INPUT_CLASS =
   'w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] placeholder:text-[#7c8a96] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20';
 
 export function AdminSeoTab({
-  user = null,
+  authToken = null,
   seoPages,
   blogArticles,
   canDelete,
@@ -164,9 +163,11 @@ export function AdminSeoTab({
         schemaType: editingEntry.base.schemaType,
       });
       setEditingEntry(null);
-    } catch {
+    } catch (err) {
       setFormError(
-        'Could not save SEO override to Firestore. Ensure firestore.rules are synced and try again.'
+        err instanceof Error
+          ? err.message
+          : 'Could not save SEO override. Please try again.'
       );
     } finally {
       setSaving(false);
@@ -292,7 +293,7 @@ export function AdminSeoTab({
 
       {activeView === 'cwvAudit' ? (
         <AdminSiteAuditTool
-          user={user}
+          authToken={authToken}
           onOpenRouteEditor={openModalByRoutePath}
         />
       ) : activeView === 'analyzer' ? (
@@ -328,7 +329,7 @@ export function AdminSeoTab({
             {seoPages.length}
           </p>
           <p className="mt-1 text-xs text-[#57626c]">
-            Live Firestore metadata entries
+            Live workspace metadata entries
           </p>
         </div>
 

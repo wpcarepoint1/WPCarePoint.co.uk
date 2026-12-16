@@ -1,40 +1,34 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { User } from 'firebase/auth';
 import {
   Activity,
   Bot,
-  Check,
-  Copy,
+  CheckCircle2,
   Database,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
-  Plus,
   Save,
   Search,
-  Shield,
   ShieldCheck,
-  Trash2,
 } from 'lucide-react';
 import {
   CAREBOT_COPY,
   CAREBOT_QUICK_QUESTIONS,
 } from '../carebot/carebot.config';
+import { validateNewPassword } from '../../lib/adminAuthUtils';
 import {
-  getFirebaseProjectMeta,
-  PRIMARY_ADMIN_EMAIL,
-  testFirestoreConnection,
-} from '../../lib/firebase';
-import {
+  AdminUnauthorizedError,
   buildWorkspaceBackupPayload,
+  changeAdminPassword,
+  type AdminAuthMode,
+  type AdminSessionPayload,
   type AdminWorkspaceSnapshot,
 } from '../../lib/adminService';
 import {
   BLUEPRINT_LIMITS,
-  isValidEmail,
-  type AdminRole,
-  type AdminUserDoc,
   type AuditLogDoc,
   type CareBotConfigDoc,
 } from '../../lib/adminTypes';
@@ -277,244 +271,6 @@ export function AdminCareBotTab({
 }
 
 /* ============================================================================
- * TEAM & RBAC TAB
- * ========================================================================== */
-
-interface TeamTabProps {
-  items: AdminUserDoc[];
-  currentUid: string;
-  onSave: (
-    uid: string,
-    existing: AdminUserDoc | null,
-    input: { email: string; displayName: string; role: AdminRole }
-  ) => Promise<void>;
-  onDelete: (uid: string, email: string) => Promise<void>;
-}
-
-export function AdminTeamTab({
-  items,
-  currentUid,
-  onSave,
-  onDelete,
-}: TeamTabProps) {
-  const [uid, setUid] = useState('');
-  const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<AdminRole>('editor');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
-
-  const handleAdd = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const cleanUid = uid.trim();
-    if (!/^[a-zA-Z0-9_-]{6,128}$/.test(cleanUid)) {
-      setError('Enter a valid Firebase Auth UID (letters, numbers, _ or -).');
-      return;
-    }
-    if (!isValidEmail(email)) {
-      setError('Enter a valid Google account email address.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const existing = items.find((u) => u.id === cleanUid) || null;
-      await onSave(cleanUid, existing, { email, displayName, role });
-      setUid('');
-      setEmail('');
-      setDisplayName('');
-      setRole('editor');
-    } catch {
-      setError('Unable to save team access. Verify Firestore rules and permissions.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRevoke = async (memberUid: string, memberEmail: string) => {
-    setError(null);
-    try {
-      await onDelete(memberUid, memberEmail);
-    } catch {
-      setError(`Could not revoke access for ${memberEmail}. Try again.`);
-    }
-  };
-
-  return (
-    <div className="space-y-6 max-w-4xl">
-      <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
-        <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-[#003b4f]">
-            Primary Owner Account
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f7f9fa] border border-[#e9eff2] px-4 py-3 text-sm">
-          <div>
-            <p className="font-semibold text-[#003b4f]">{PRIMARY_ADMIN_EMAIL}</p>
-            <p className="text-xs text-[#57626c]">
-              Verified owner with permanent Admin access enforced by Firestore security rules.
-            </p>
-          </div>
-          <span className="rounded-md bg-[#003b4f] px-2.5 py-1 text-xs font-semibold text-white">
-            Owner · Admin
-          </span>
-        </div>
-      </div>
-
-      <form
-        onSubmit={handleAdd}
-        className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4"
-      >
-        <div>
-          <h2 className="text-base font-semibold text-[#003b4f]">
-            Authorise Additional Admin or Editor
-          </h2>
-          <p className="text-xs text-[#57626c] mt-0.5">
-            Ask a teammate to sign in once at <span className="font-mono text-[#003b4f]">/69admin/</span> — their Access Restricted screen displays their Firebase UID so you can grant access here. Editors manage Services, Care Plans, FAQs, and Portfolio; Admins manage all settings, Leads CRM, and Team.
-          </p>
-        </div>
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-          >
-            {error}
-          </div>
-        )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="space-y-1 block">
-            <span className="text-xs font-semibold text-[#2e2e2e]">
-              Firebase Auth UID
-            </span>
-            <input
-              type="text"
-              required
-              placeholder="e.g. aBcDeFg123456..."
-              value={uid}
-              onChange={(e) => setUid(e.target.value)}
-              className={INPUT_CLASS}
-            />
-          </label>
-          <label className="space-y-1 block">
-            <span className="text-xs font-semibold text-[#2e2e2e]">Google Email</span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={INPUT_CLASS}
-            />
-          </label>
-          <label className="space-y-1 block">
-            <span className="text-xs font-semibold text-[#2e2e2e]">Display Name</span>
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className={INPUT_CLASS}
-            />
-          </label>
-          <label className="space-y-1 block">
-            <span className="text-xs font-semibold text-[#2e2e2e]">Role</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as AdminRole)}
-              className={INPUT_CLASS}
-            >
-              <option value="editor">Editor (CMS content only)</option>
-              <option value="admin">Admin (Full access + Leads + Team)</option>
-            </select>
-          </label>
-        </div>
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 h-10 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-sm font-semibold cursor-pointer disabled:opacity-60"
-          >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Plus className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>Save Team Member</span>
-          </button>
-        </div>
-      </form>
-
-      <div className="rounded-2xl border border-[#dde6eb] bg-white overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#e9eff2] bg-[#f7f9fa]">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57626c]">
-            Authorised Accounts ({items.length})
-          </h3>
-        </div>
-        {items.length === 0 ? (
-          <p className="p-5 text-sm text-[#57626c]">
-            No additional team accounts have been added.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[#e9eff2]">
-            {items.map((member) => (
-              <li
-                key={member.id}
-                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"
-              >
-                <div>
-                  <p className="font-semibold text-[#003b4f]">
-                    {member.displayName || member.email}
-                  </p>
-                  <p className="text-xs text-[#57626c] font-mono">
-                    {member.email} · UID: {member.id}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-[#e6f5fa] px-2.5 py-0.5 text-xs font-semibold text-[#005f80] capitalize">
-                    {member.role}
-                  </span>
-                  {member.id !== currentUid &&
-                    (confirmDeleteUid === member.id ? (
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmDeleteUid(null);
-                            void handleRevoke(member.id, member.email);
-                          }}
-                          className="h-8 rounded-lg bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
-                        >
-                          Revoke
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteUid(null)}
-                          className="h-8 rounded-lg border border-[#dde6eb] px-2 text-xs text-[#2e2e2e] cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteUid(member.id)}
-                        title="Revoke access"
-                        className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#dde6eb] text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================================
  * AUDIT LOG TAB (IMMUTABLE)
  * ========================================================================== */
 
@@ -630,51 +386,60 @@ export function AdminAuditTab({ items }: { items: AuditLogDoc[] }) {
 }
 
 /* ============================================================================
- * ACCOUNT, SECURITY & SYSTEM DIAGNOSTICS TAB
+ * PASSWORD SECURITY, BACKUP & SYSTEM DIAGNOSTICS TAB
  * ========================================================================== */
 
 interface AccountSystemTabProps {
-  user: User;
-  role: AdminRole;
-  isPrimaryOwner: boolean;
-  resetRequesting: boolean;
-  onRequestPasswordReset: (email: string) => void;
+  authToken: string;
+  authMode: Exclude<AdminAuthMode, 'setup-required'>;
+  expiresAt: number | null;
   snapshot: AdminWorkspaceSnapshot;
+  onPasswordChanged: (session: AdminSessionPayload) => void;
+  onSessionExpired: (message?: string) => void;
 }
 
 export function AdminAccountSystemTab({
-  user,
-  role,
-  isPrimaryOwner,
-  resetRequesting,
-  onRequestPasswordReset,
+  authToken,
+  authMode,
+  expiresAt,
   snapshot,
+  onPasswordChanged,
+  onSessionExpired,
 }: AccountSystemTabProps) {
-  const projectMeta = getFirebaseProjectMeta();
-  const [copiedUid, setCopiedUid] = useState(false);
-  const [probeState, setProbeState] = useState<
-    'idle' | 'probing' | 'ok' | 'error'
-  >('idle');
+  const [probeState, setProbeState] = useState<'idle' | 'probing' | 'ok' | 'error'>(
+    'idle'
+  );
   const [probeLatencyMs, setProbeLatencyMs] = useState<number | null>(null);
   const [exportedAt, setExportedAt] = useState<string | null>(null);
 
-  const handleCopyUid = async () => {
-    try {
-      await navigator.clipboard.writeText(user.uid);
-      setCopiedUid(true);
-      window.setTimeout(() => setCopiedUid(false), 2000);
-    } catch {
-      // Ignore clipboard failure in locked browsers
-    }
-  };
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
+  const pwValidation = validateNewPassword(newPassword, confirmPassword);
 
   const handleProbeConnection = async () => {
     setProbeState('probing');
     const started = performance.now();
     try {
-      const ok = await testFirestoreConnection();
+      const res = await fetch('/api/admin/auth/session', {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+      });
       setProbeLatencyMs(Math.round(performance.now() - started));
-      setProbeState(ok ? 'ok' : 'error');
+      if (res.status === 401) {
+        onSessionExpired('Your admin session expired. Enter your password again.');
+        return;
+      }
+      setProbeState(res.ok ? 'ok' : 'error');
     } catch {
       setProbeState('error');
     }
@@ -686,10 +451,15 @@ export function AdminAccountSystemTab({
       setProbeState('probing');
       const started = performance.now();
       try {
-        const ok = await testFirestoreConnection();
+        const res = await fetch('/api/admin/auth/session', {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+        });
         if (!active) return;
         setProbeLatencyMs(Math.round(performance.now() - started));
-        setProbeState(ok ? 'ok' : 'error');
+        setProbeState(res.ok ? 'ok' : 'error');
       } catch {
         if (active) setProbeState('error');
       }
@@ -698,7 +468,53 @@ export function AdminAccountSystemTab({
     return () => {
       active = false;
     };
-  }, []);
+  }, [authToken]);
+
+  const handlePasswordChangeSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (!currentPassword) {
+      setPwError('Enter your current admin password.');
+      return;
+    }
+    if (!pwValidation.canSubmit) {
+      setPwError(
+        pwValidation.errorMessage || 'Please check your new password entries.'
+      );
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const nextSession = await changeAdminPassword(
+        authToken,
+        currentPassword,
+        newPassword
+      );
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowCurrent(false);
+      setShowNew(false);
+      setShowConfirm(false);
+      onPasswordChanged(nextSession);
+      setPwSuccess('Admin password updated and new session token issued.');
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        onSessionExpired(err.message);
+        return;
+      }
+      setPwError(
+        err instanceof Error
+          ? err.message
+          : 'Could not update the admin password.'
+      );
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   const handleDownloadBackup = () => {
     const payload = buildWorkspaceBackupPayload(snapshot);
@@ -715,100 +531,247 @@ export function AdminAccountSystemTab({
     setExportedAt(new Date().toISOString());
   };
 
-  const hasPasswordProvider = user.providerData.some(
-    (p) => p.providerId === 'password'
-  );
-
   return (
     <div className="space-y-6 max-w-4xl">
-      {/* Signed-in Session */}
+      {/* Active Password Session */}
       <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
             <h2 className="text-base font-semibold text-[#003b4f]">
-              Authenticated Session &amp; RBAC Profile
+              Password-Protected Admin Session
             </h2>
           </div>
-          <span className="rounded-md bg-[#003b4f] px-2.5 py-1 text-xs font-semibold text-white capitalize">
-            {isPrimaryOwner ? 'Primary Owner · Admin' : `Team · ${role}`}
+          <span className="rounded-md bg-[#003b4f] px-2.5 py-1 text-xs font-semibold text-white">
+            Owner · Password Session
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5">
-            <p className="text-[#57626c]">Signed-in Email</p>
-            <p className="font-semibold text-[#003b4f] mt-0.5 break-all">
-              {user.email || 'Unknown'}
-            </p>
-            <p className="text-[11px] mt-1 font-medium text-[#0d653b]">
-              {user.emailVerified ? 'Verified Account' : 'Verification Pending'}
+            <p className="text-[#57626c]">Sign-In Method</p>
+            <p className="font-semibold text-[#003b4f] mt-0.5">
+              Password Only (No Gmail / Email)
             </p>
           </div>
 
           <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[#57626c]">Firebase Auth UID</p>
-              <button
-                type="button"
-                onClick={() => void handleCopyUid()}
-                className="inline-flex items-center gap-1 font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer"
+            <p className="text-[#57626c]">Password Source</p>
+            <p className="font-mono font-semibold text-[#003b4f] mt-0.5">
+              {authMode === 'env'
+                ? 'ADMIN_PASSCODE env secret'
+                : 'Hashed server password'}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5">
+            <p className="text-[#57626c]">Session Expires (UK)</p>
+            <p className="font-mono font-semibold text-[#003b4f] mt-0.5 tabular-nums">
+              {expiresAt
+                ? new Date(expiresAt).toLocaleTimeString('en-GB', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '8-hour memory token'}
+            </p>
+          </div>
+        </div>
+
+        {authMode === 'env' ? (
+          <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 space-y-1">
+            <p className="text-sm font-semibold text-[#003b4f]">
+              Managed by Server Environment Secret
+            </p>
+            <p className="text-xs text-[#57626c] leading-relaxed">
+              This workspace is unlocked via the server-side{' '}
+              <code className="font-mono text-[#003b4f]">ADMIN_PASSCODE</code>{' '}
+              secret. To change it, update <code className="font-mono text-[#003b4f]">ADMIN_PASSCODE</code> in Settings → Secrets and restart the server.
+            </p>
+          </div>
+        ) : (
+          <form
+            onSubmit={handlePasswordChangeSubmit}
+            className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+              <h3 className="text-sm font-semibold text-[#003b4f]">
+                Change Admin Password
+              </h3>
+            </div>
+
+            {pwError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
               >
-                {copiedUid ? (
-                  <>
-                    <Check className="h-3 w-3" aria-hidden="true" />
-                    <span>Copied</span>
-                  </>
+                {pwError}
+              </div>
+            )}
+            {pwSuccess && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-lg border border-[#b3e4cc] bg-[#e7f7ef] px-3 py-2 text-xs text-[#0d653b]"
+              >
+                {pwSuccess}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="wpc-change-current-pw"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  Current Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="wpc-change-current-pw"
+                    type={showCurrent ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    disabled={changingPassword}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className={`${INPUT_CLASS} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrent((p) => !p)}
+                    aria-label={
+                      showCurrent ? 'Hide current password' : 'Show current password'
+                    }
+                    className="absolute inset-y-0 right-0 inline-flex w-9 items-center justify-center text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                  >
+                    {showCurrent ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="wpc-change-new-pw"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="wpc-change-new-pw"
+                    type={showNew ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    disabled={changingPassword}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className={`${INPUT_CLASS} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((p) => !p)}
+                    aria-label={showNew ? 'Hide new password' : 'Show new password'}
+                    className="absolute inset-y-0 right-0 inline-flex w-9 items-center justify-center text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                  >
+                    {showNew ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="wpc-change-confirm-pw"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="wpc-change-confirm-pw"
+                    type={showConfirm ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    disabled={changingPassword}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className={`${INPUT_CLASS} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((p) => !p)}
+                    aria-label={
+                      showConfirm ? 'Hide confirmation password' : 'Show confirmation password'
+                    }
+                    className="absolute inset-y-0 right-0 inline-flex w-9 items-center justify-center text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                  >
+                    {showConfirm ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                {[
+                  { ok: pwValidation.minLength, label: '8+ chars' },
+                  { ok: pwValidation.hasUppercase, label: 'Uppercase' },
+                  { ok: pwValidation.hasLowercase, label: 'Lowercase' },
+                  { ok: pwValidation.hasNumber, label: 'Number' },
+                  { ok: pwValidation.matches, label: 'Matches' },
+                ].map((rule) => (
+                  <span
+                    key={rule.label}
+                    className={`inline-flex items-center gap-1 font-medium ${
+                      rule.ok ? 'text-[#0d653b]' : 'text-[#57626c]'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{rule.label}</span>
+                  </span>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={changingPassword}
+                className="inline-flex items-center gap-2 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {changingPassword ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <>
-                    <Copy className="h-3 w-3" aria-hidden="true" />
-                    <span>Copy</span>
-                  </>
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
+                <span>{changingPassword ? 'Updating…' : 'Update Password'}</span>
               </button>
             </div>
-            <p className="font-mono font-semibold text-[#003b4f] mt-0.5 break-all">
-              {user.uid}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="text-sm font-semibold text-[#003b4f]">
-              Password Management
-            </p>
-            <p className="text-xs text-[#57626c]">
-              {hasPasswordProvider
-                ? 'Request a Firebase password reset email to update your administrator password via /69admin/.'
-                : 'Signed in via Google Sign-In. You can still trigger a reset email if Email/Password is enabled in Firebase Console.'}
-            </p>
-          </div>
-          {user.email && (
-            <button
-              type="button"
-              disabled={resetRequesting}
-              onClick={() => onRequestPasswordReset(user.email!)}
-              className="shrink-0 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3.5 text-xs font-semibold text-[#003b4f] cursor-pointer disabled:opacity-60"
-            >
-              {resetRequesting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <KeyRound className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-              )}
-              <span>Send Reset Email</span>
-            </button>
-          )}
-        </div>
+          </form>
+        )}
       </div>
 
-      {/* Firebase Project & Live Connection Check */}
+      {/* Backend Session & SEO Protection Check */}
       <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
             <h2 className="text-base font-semibold text-[#003b4f]">
-              Firebase Connection &amp; Environment
+              Admin Backend &amp; Search Protection
             </h2>
           </div>
           <button
@@ -822,41 +785,8 @@ export function AdminAccountSystemTab({
             ) : (
               <Activity className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>Test Firestore Connection</span>
+            <span>Verify Session API</span>
           </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3">
-            <p className="text-[#57626c]">Firebase Project</p>
-            <p className="font-mono font-semibold text-[#003b4f] mt-0.5 truncate">
-              {projectMeta.projectId}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3">
-            <p className="text-[#57626c]">Auth Domain</p>
-            <p className="font-mono font-semibold text-[#003b4f] mt-0.5 truncate">
-              {projectMeta.authDomain}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3">
-            <p className="text-[#57626c]">Database Probe</p>
-            <p
-              className={`font-mono font-semibold mt-0.5 tabular-nums ${
-                probeState === 'ok'
-                  ? 'text-[#0d653b]'
-                  : probeState === 'error'
-                    ? 'text-red-700'
-                    : 'text-[#003b4f]'
-              }`}
-            >
-              {probeState === 'idle' && 'Checking…'}
-              {probeState === 'probing' && 'Checking…'}
-              {probeState === 'ok' &&
-                `Connected (${probeLatencyMs ?? 0}ms)`}
-              {probeState === 'error' && 'Unavailable / Blocked'}
-            </p>
-          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -873,20 +803,23 @@ export function AdminAccountSystemTab({
             </p>
           </div>
           <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3">
-            <p className="text-[#57626c]">Extended Rules Sync</p>
+            <p className="text-[#57626c]">Session API Probe</p>
             <p
-              className={`font-mono font-semibold mt-0.5 ${
-                snapshot.partialRuleSyncWarning ? 'text-[#8a5300]' : 'text-[#0d653b]'
+              className={`font-mono font-semibold mt-0.5 tabular-nums ${
+                probeState === 'ok'
+                  ? 'text-[#0d653b]'
+                  : probeState === 'error'
+                    ? 'text-red-700'
+                    : 'text-[#003b4f]'
               }`}
             >
-              {snapshot.partialRuleSyncWarning ? 'Local Rules Pending Deploy' : 'All Collections Active'}
+              {probeState === 'idle' && 'Checking…'}
+              {probeState === 'probing' && 'Checking…'}
+              {probeState === 'ok' && `Verified (${probeLatencyMs ?? 0}ms)`}
+              {probeState === 'error' && 'Unavailable'}
             </p>
           </div>
         </div>
-
-        <p className="text-xs text-[#57626c] leading-relaxed">
-          Note: Firebase Console provider toggles (Email/Password sign-in) and Authorized domains remain managed in the Firebase Console and are not modified by client code. Public self-signup stays disabled.
-        </p>
       </div>
 
       {/* Safe Workspace JSON Backup */}
@@ -897,7 +830,7 @@ export function AdminAccountSystemTab({
               Safe Workspace Configuration Backup (JSON)
             </h2>
             <p className="text-xs text-[#57626c] leading-relaxed">
-              Export Brand settings, Services, Care Plans, FAQs, Portfolio, SEO overrides, CMS Guides, and CareBot settings. Client leads PII, team accounts, and credentials are strictly excluded.
+              Export Brand settings, Services, Care Plans, FAQs, Portfolio, SEO overrides, CMS Guides, Booking schedule, and CareBot settings. Client leads PII and credentials are excluded.
             </p>
           </div>
           <button

@@ -26,6 +26,7 @@ function getFreePort() {
 
 let QA_PORT = Number(process.env.QA_PORT || 0);
 let BASE_URL = `http://127.0.0.1:${QA_PORT || 4173}`;
+const QA_ADMIN_PASSCODE = 'QaPasscode2026!Check';
 
 const APPROVED_ROUTES = [
   '/',
@@ -1244,7 +1245,33 @@ async function runPlaywrightChecks() {
     );
     await resilienceCtx.close();
 
-    // 6. Task 2.39 Dedicated /69admin Route, Noindex, RBAC Auth Gate & Legacy #admin Compatibility Checks
+    // 6. Task 2.49 Dedicated /69admin Route, Password-Only Auth Gate, Fail-Closed API & Legacy #admin Compatibility Checks
+    // Verify fail-closed server auth on protected admin endpoints before opening browser
+    const unauthWorkspaceRes = await fetch(`${BASE_URL}/api/admin/workspace`);
+    assert(
+      unauthWorkspaceRes.status === 401,
+      `Expected HTTP 401 on GET /api/admin/workspace without Bearer token, got ${unauthWorkspaceRes.status}`
+    );
+    const unauthAuditRes = await fetch(`${BASE_URL}/api/admin/cwv-seo-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://wpcarepoint.co.uk/', strategy: 'mobile' }),
+    });
+    assert(
+      unauthAuditRes.status === 401,
+      `Expected HTTP 401 on POST /api/admin/cwv-seo-audit without Bearer token, got ${unauthAuditRes.status}`
+    );
+    const authStatusRes = await fetch(`${BASE_URL}/api/admin/auth/status`);
+    assert(
+      authStatusRes.status === 200,
+      `Expected HTTP 200 on GET /api/admin/auth/status, got ${authStatusRes.status}`
+    );
+    const authStatusJson = await authStatusRes.json();
+    assert(
+      authStatusJson.mode === 'env' && authStatusJson.configured === true,
+      `Unexpected /api/admin/auth/status payload: ${JSON.stringify(authStatusJson)}`
+    );
+
     for (const vp of [
       { width: 1440, height: 900 },
       { width: 768, height: 1024 },
@@ -1284,11 +1311,20 @@ async function runPlaywrightChecks() {
           hasPublicNav: document.querySelector('nav[aria-label="Primary Navigation"]') !== null,
           hasPublicFooter: document.querySelector('footer') !== null,
           hasProtectedWorkspaceAside: document.querySelector('aside') !== null,
+          emailInputCount: document.querySelectorAll('input[type="email"]').length,
+          googleButtonCount: Array.from(document.querySelectorAll('button')).filter((b) =>
+            /Google|Gmail/i.test(b.textContent || '')
+          ).length,
+          passwordInputCount: document.querySelectorAll('#wpc-admin-password').length,
           bodyText: document.body?.innerText || '',
         }));
         assert(
           adminDom.heading === 'Admin Sign In',
           `Expected "Admin Sign In" heading at ${adminRoute} (${vp.width}px), got "${adminDom.heading}"`
+        );
+        assert(
+          adminDom.emailInputCount === 0 && adminDom.googleButtonCount === 0 && adminDom.passwordInputCount === 1,
+          `Expected strictly password-only login form (no email/Google buttons) on ${adminRoute}, got ${JSON.stringify(adminDom)}`
         );
         assert(!adminDom.overflow, `Horizontal overflow on ${adminRoute} (${vp.width}px)`);
         assert(adminDom.robots === 'noindex, nofollow', `Expected noindex, nofollow on ${adminRoute}, got "${adminDom.robots}"`);
@@ -1307,7 +1343,7 @@ async function runPlaywrightChecks() {
       await adminCtx.close();
     }
 
-    // Reload persistence, return to website SEO restoration, reset action scrubbing & #admin modal check
+    // Wrong password rejection, real password unlock, sign out, reload persistence, query scrub & #admin modal check
     const adminFlowCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const adminFlowPage = await adminFlowCtx.newPage();
     await adminFlowPage.goto(`${BASE_URL}/69admin/`, { waitUntil: 'load' });
@@ -1318,19 +1354,31 @@ async function runPlaywrightChecks() {
       new URL(adminFlowPage.url()).pathname === '/69admin/',
       `Reload on /69admin/ changed URL unexpectedly to ${adminFlowPage.url()}`
     );
-    await adminFlowPage.getByRole('button', { name: /Continue with Google/i }).waitFor({ state: 'visible' });
-    const emailToggleBtn = adminFlowPage.getByRole('button', { name: /Use Email & Password instead/i });
+
+    // Reject wrong password
+    await adminFlowPage.locator('#wpc-admin-password').fill('WrongPasscode123');
+    await adminFlowPage.getByRole('button', { name: /Unlock Admin Workspace/i }).click();
+    await adminFlowPage.waitForSelector('[role="alert"]', { timeout: 5000 });
     assert(
-      (await emailToggleBtn.getAttribute('aria-expanded')) === 'false',
-      'Email & Password section should start collapsed by default when Google Sign-In is primary'
+      await adminFlowPage.locator('#wpc-admin-password').isVisible(),
+      'Expected password input to remain locked after wrong password'
     );
-    await emailToggleBtn.click();
+
+    // Unlock cleanly with valid QA password
+    await adminFlowPage.locator('#wpc-admin-password').fill(QA_ADMIN_PASSCODE);
+    await adminFlowPage.getByRole('button', { name: /Unlock Admin Workspace/i }).click();
+    await adminFlowPage.waitForSelector('aside[aria-label="Admin navigation"]', { timeout: 8000 });
+    const unlockedHasEmailOrTeam = await adminFlowPage.evaluate(() =>
+      document.body.innerText.includes('Team & RBAC')
+    );
     assert(
-      (await emailToggleBtn.getAttribute('aria-expanded')) === 'true',
-      'Email & Password toggle failed to expand'
+      !unlockedHasEmailOrTeam,
+      'Team & RBAC tab should be removed in password-only admin workspace'
     );
-    await adminFlowPage.locator('#wpc-admin-email').waitFor({ state: 'visible' });
-    await adminFlowPage.locator('#wpc-admin-password').waitFor({ state: 'visible' });
+
+    // Sign out cleanly back to password prompt
+    await adminFlowPage.getByRole('button', { name: /Sign Out/i }).first().click();
+    await adminFlowPage.waitForSelector('#wpc-admin-signin-heading', { timeout: 8000 });
 
     await adminFlowPage.getByRole('button', { name: /Return to Website/i }).first().click();
     await adminFlowPage.waitForURL(`${BASE_URL}/`);
@@ -1340,20 +1388,11 @@ async function runPlaywrightChecks() {
         Boolean(document.querySelector('meta[name="robots"]')?.getAttribute('content')?.includes('index, follow'))
     );
 
-    // Invalid reset action link at /69admin/ scrubs oobCode and surfaces Gate 0 reset error
+    // Legacy action link params at /69admin/ scrub cleanly from URL
     await adminFlowPage.goto(`${BASE_URL}/69admin/?mode=resetPassword&oobCode=qa-invalid-code-123`, {
       waitUntil: 'load',
     });
-    await adminFlowPage.waitForSelector('#wpc-admin-reset-heading', { timeout: 8000 });
-    await adminFlowPage.waitForFunction(
-      () => !window.location.search.includes('oobCode') && window.location.pathname === '/69admin/'
-    );
-
-    // Invalid email verification action link at /69admin/ scrubs oobCode and surfaces Gate 0B UI
-    await adminFlowPage.goto(`${BASE_URL}/69admin/?mode=verifyEmail&oobCode=qa-invalid-code-123`, {
-      waitUntil: 'load',
-    });
-    await adminFlowPage.waitForSelector('#wpc-admin-verify-action-heading', { timeout: 8000 });
+    await adminFlowPage.waitForSelector('#wpc-admin-signin-heading', { timeout: 8000 });
     await adminFlowPage.waitForFunction(
       () => !window.location.search.includes('oobCode') && window.location.pathname === '/69admin/'
     );
@@ -1556,6 +1595,7 @@ async function main() {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(QA_PORT),
+      ADMIN_PASSCODE: QA_ADMIN_PASSCODE,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

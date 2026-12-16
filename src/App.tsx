@@ -15,9 +15,7 @@ import { normalizeAppPath } from './data/servicePageLoader';
 import {
   isAdminHash,
   isAdminPath,
-  parseAdminResetAction,
   scrubAuthActionParamsFromUrl,
-  type ParsedResetAction,
 } from './lib/adminAuthUtils';
 import { isStaticDocumentPath } from './lib/markdownParser';
 
@@ -68,19 +66,10 @@ function AppShell({ initialRoute }: AppProps) {
   const [routeState, setRouteState] = useState<ResolvedRouteBundle>(initialRoute);
   const [routeError, setRouteError] = useState<{ targetPath: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [pendingResetAction, setPendingResetAction] =
-    useState<ParsedResetAction>(() =>
-      typeof window !== 'undefined'
-        ? parseAdminResetAction(window.location.search, window.location.hash)
-        : { kind: 'none' }
-    );
   const [adminOpen, setAdminOpen] = useState(
     () =>
       typeof window !== 'undefined' &&
-      (isAdminPath(window.location.pathname) ||
-        isAdminHash(window.location.hash) ||
-        parseAdminResetAction(window.location.search, window.location.hash)
-          .kind !== 'none')
+      (isAdminPath(window.location.pathname) || isAdminHash(window.location.hash))
   );
   const isDedicatedAdminRoute = routeState.kind === 'admin';
   const isAdminActive = isDedicatedAdminRoute || adminOpen;
@@ -141,15 +130,6 @@ function AppShell({ initialRoute }: AppProps) {
 
   useEffect(() => {
     const syncAdminHash = () => {
-      const nextAction = parseAdminResetAction(
-        window.location.search,
-        window.location.hash
-      );
-      if (nextAction.kind !== 'none') {
-        setPendingResetAction(nextAction);
-        setAdminOpen(true);
-        return;
-      }
       setAdminOpen(
         isAdminPath(window.location.pathname) ||
           isAdminHash(window.location.hash)
@@ -157,10 +137,6 @@ function AppShell({ initialRoute }: AppProps) {
     };
     window.addEventListener('hashchange', syncAdminHash);
     return () => window.removeEventListener('hashchange', syncAdminHash);
-  }, []);
-
-  const clearPendingResetAction = useCallback(() => {
-    setPendingResetAction({ kind: 'none' });
   }, []);
 
   const flushPendingHashScroll = useCallback((instant = false) => {
@@ -219,17 +195,8 @@ function AppShell({ initialRoute }: AppProps) {
       const hashId = window.location.hash
         ? window.location.hash.replace(/^#/, '')
         : null;
-      const nextAction = parseAdminResetAction(
-        window.location.search,
-        window.location.hash
-      );
-      if (nextAction.kind !== 'none') {
-        setPendingResetAction(nextAction);
-      }
       setAdminOpen(
-        isAdminPath(window.location.pathname) ||
-          isAdminHash(window.location.hash) ||
-          nextAction.kind !== 'none'
+        isAdminPath(window.location.pathname) || isAdminHash(window.location.hash)
       );
       void commitRouteNavigation(window.location.pathname, hashId);
     };
@@ -372,7 +339,6 @@ function AppShell({ initialRoute }: AppProps) {
 
   const closeAdmin = useCallback(() => {
     setAdminOpen(false);
-    setPendingResetAction({ kind: 'none' });
     if (isDedicatedAdminRoute || isAdminPath(window.location.pathname)) {
       window.history.pushState({}, '', '/');
       void commitRouteNavigation('/', null);
@@ -604,11 +570,7 @@ function AppShell({ initialRoute }: AppProps) {
               </div>
             }
           >
-            <AdminDashboard
-              onClose={closeAdmin}
-              initialResetAction={pendingResetAction}
-              onResetActionHandled={clearPendingResetAction}
-            />
+            <AdminDashboard onClose={closeAdmin} />
           </Suspense>
         </RouteErrorBoundary>
       </div>
@@ -743,11 +705,7 @@ function AppShell({ initialRoute }: AppProps) {
               </div>
             }
           >
-            <AdminDashboard
-              onClose={closeAdmin}
-              initialResetAction={pendingResetAction}
-              onResetActionHandled={clearPendingResetAction}
-            />
+            <AdminDashboard onClose={closeAdmin} />
           </Suspense>
         </RouteErrorBoundary>
       )}

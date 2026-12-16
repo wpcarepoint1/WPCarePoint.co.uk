@@ -19,6 +19,43 @@ import { initializeKnowledgeBase } from './server/carebot/knowledgeSync.ts';
 import { registerCareBotRoutes } from './server/carebot/routes.ts';
 import { createRateLimiter, getClientIp } from './server/carebot/security.ts';
 import {
+  changeClaimedAdminPassword,
+  getAdminPasswordAuthStatus,
+  loginWithAdminPassword,
+  revokeAdminSessionToken,
+  setupFirstRunAdminPassword,
+  verifyAdminSessionToken,
+} from './server/auth/adminPasswordAuth.ts';
+import {
+  createPublicServerBooking,
+  deleteServerAppointment,
+  deleteServerBlogArticle,
+  deleteServerCarePlan,
+  deleteServerClientLead,
+  deleteServerFaqItem,
+  deleteServerPageSeo,
+  deleteServerPortfolioItem,
+  deleteServerServiceTrack,
+  getAdminWorkspaceSnapshot,
+  getPublicBookingAvailabilityFromServer,
+  getPublicCmsPayload,
+  markServerAppointmentConverted,
+  rescheduleServerAppointment,
+  saveServerBlogArticle,
+  saveServerBookingSchedule,
+  saveServerCareBotConfig,
+  saveServerCarePlan,
+  saveServerClientLead,
+  saveServerFaqItem,
+  saveServerPageSeo,
+  saveServerPortfolioItem,
+  saveServerServiceTrack,
+  saveServerSiteSettings,
+  seedDefaultServerWorkspace,
+  toggleServerManualSlotBlock,
+  updateServerAppointment,
+} from './server/admin/workspaceStore.ts';
+import {
   runCwvSeoUrlAudit,
   verifyAdminBearerToken,
 } from './server/audit/cwvSeoAudit.ts';
@@ -557,8 +594,8 @@ async function startServer() {
 
   const isProd = process.env.NODE_ENV === 'production';
   const cspHeader = isProd
-    ? "default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://accounts.google.com wss://*.firebaseio.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
-    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://accounts.google.com https://*.clarity.ms https://c.bing.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
+    ? "default-src 'self'; script-src 'self' https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.clarity.ms https://c.bing.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:"
+    : "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://*.clarity.ms https://c.bing.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:";
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -568,7 +605,7 @@ async function startServer() {
       'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()'
     );
     res.setHeader('Content-Security-Policy', cspHeader);
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     if (isProd) {
       res.setHeader(
@@ -587,7 +624,7 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '128kb' }));
 
   const GSC_VERIFICATION_PATH = '/googlee26c6675c81dcfd5.html';
   const GSC_VERIFICATION_CONTENT = 'google-site-verification: googlee26c6675c81dcfd5.html';
@@ -853,6 +890,396 @@ async function startServer() {
   });
 
   const cwvAuditRateLimiter = createRateLimiter({ windowMs: 5 * 60_000, maxRequests: 20 });
+  const adminPasswordAuthLimiter = createRateLimiter({ windowMs: 5 * 60_000, maxRequests: 10 });
+  const publicBookingLimiter = createRateLimiter({ windowMs: 10 * 60_000, maxRequests: 12 });
+
+  const requireAdminPasswordSession = (req: Request, res: ExpressResponse) => {
+    try {
+      return verifyAdminSessionToken(req.headers.authorization);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 401;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Administrator password unlock is required.',
+      });
+      return null;
+    }
+  };
+
+  app.get('/api/cms/public', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getPublicCmsPayload());
+  });
+
+  app.get('/api/public/booking-availability', (req, res) => {
+    const from = typeof req.query.from === 'string' ? req.query.from.trim() : '';
+    const to = typeof req.query.to === 'string' ? req.query.to.trim() : '';
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getPublicBookingAvailabilityFromServer(from, to));
+  });
+
+  app.post('/api/public/bookings', (req, res) => {
+    const ip = getClientIp(req);
+    const rate = publicBookingLimiter.check(`booking:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Too many booking requests sent. Please wait a few minutes or email wpcarepoint@gmail.com.',
+      });
+      return;
+    }
+    try {
+      const created = createPublicServerBooking((req.body || {}) as Record<string, unknown>);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json(created);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error: err instanceof Error ? err.message : 'Unable to complete booking request.',
+      });
+    }
+  });
+
+  app.get('/api/admin/auth/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getAdminPasswordAuthStatus());
+  });
+
+  app.get('/api/admin/auth/session', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    res.json({
+      authenticated: true,
+      mode: session.mode,
+      expiresAt: session.expiresAt,
+    });
+  });
+
+  app.post('/api/admin/auth/setup', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = getClientIp(req);
+    const rate = adminPasswordAuthLimiter.check(`admin-setup:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({ error: 'Too many setup attempts. Please wait a few minutes.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const password = typeof body.password === 'string' ? body.password : '';
+    const result = setupFirstRunAdminPassword(password);
+    if (!result.ok || !result.session) {
+      res.status(result.statusCode || 400).json({ error: result.error || 'Unable to set password.' });
+      return;
+    }
+    res.status(201).json(result.session);
+  });
+
+  app.post('/api/admin/auth/login', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = getClientIp(req);
+    const rate = adminPasswordAuthLimiter.check(`admin-login:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Too many password attempts. Wait a few minutes before trying again.',
+      });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const password = typeof body.password === 'string' ? body.password : '';
+    const result = loginWithAdminPassword(password);
+    if (!result.ok || !result.session) {
+      res.status(result.statusCode || 401).json({ error: result.error || 'Authentication failed.' });
+      return;
+    }
+    res.json(result.session);
+  });
+
+  app.post('/api/admin/auth/change-password', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    const ip = getClientIp(req);
+    const rate = adminPasswordAuthLimiter.check(`admin-chpw:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({ error: 'Too many password update attempts. Wait a few minutes.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    const result = changeClaimedAdminPassword(currentPassword, newPassword);
+    if (!result.ok || !result.session) {
+      res.status(result.statusCode || 400).json({ error: result.error || 'Unable to update password.' });
+      return;
+    }
+    res.json(result.session);
+  });
+
+  app.post('/api/admin/auth/logout', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    revokeAdminSessionToken(req.headers.authorization);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/workspace', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json(getAdminWorkspaceSnapshot());
+  });
+
+  app.post('/api/admin/seed-defaults', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json(seedDefaultServerWorkspace());
+  });
+
+  app.put('/api/admin/site-settings', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(saveServerSiteSettings((req.body || {}) as Record<string, unknown>));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid site settings.' });
+    }
+  });
+
+  app.post('/api/admin/services', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
+      res.json(saveServerServiceTrack(id, body));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid service payload.' });
+    }
+  });
+
+  app.delete('/api/admin/services/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerServiceTrack(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/care-plans', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
+      res.json(saveServerCarePlan(id, body));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid care plan payload.' });
+    }
+  });
+
+  app.delete('/api/admin/care-plans/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerCarePlan(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/faqs', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
+      res.json(saveServerFaqItem(id, body));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid FAQ payload.' });
+    }
+  });
+
+  app.delete('/api/admin/faqs/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerFaqItem(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/portfolio', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
+      res.json(saveServerPortfolioItem(id, body));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid portfolio payload.' });
+    }
+  });
+
+  app.delete('/api/admin/portfolio/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerPortfolioItem(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/seo-pages', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(saveServerPageSeo((req.body || {}) as Record<string, unknown>));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid SEO payload.' });
+    }
+  });
+
+  app.delete('/api/admin/seo-pages/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerPageSeo(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/blog-posts', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const existingId =
+        typeof body.existingId === 'string' && body.existingId.trim()
+          ? body.existingId.trim()
+          : null;
+      res.json(saveServerBlogArticle(existingId, body));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid blog article payload.' });
+    }
+  });
+
+  app.delete('/api/admin/blog-posts/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerBlogArticle(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/leads', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
+      res.json(saveServerClientLead(id, body));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid lead payload.' });
+    }
+  });
+
+  app.delete('/api/admin/leads/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerClientLead(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.put('/api/admin/carebot-config', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(saveServerCareBotConfig((req.body || {}) as Record<string, unknown>));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid CareBot config.' });
+    }
+  });
+
+  app.put('/api/admin/booking-schedule', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(saveServerBookingSchedule((req.body || {}) as Record<string, unknown>));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid booking schedule.' });
+    }
+  });
+
+  app.patch('/api/admin/appointments/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(
+        updateServerAppointment(req.params.id, (req.body || {}) as Record<string, unknown>)
+      );
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({ error: err instanceof Error ? err.message : 'Update failed.' });
+    }
+  });
+
+  app.post('/api/admin/appointments/:id/reschedule', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const newDate = typeof body.newDate === 'string' ? body.newDate.trim() : '';
+      const newTime = typeof body.newTime === 'string' ? body.newTime.trim() : '';
+      res.json(rescheduleServerAppointment(req.params.id, newDate, newTime));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Reschedule failed.' });
+    }
+  });
+
+  app.post('/api/admin/appointments/:id/convert', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const leadId = typeof body.leadId === 'string' ? body.leadId : '';
+      res.json(markServerAppointmentConverted(req.params.id, leadId));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Conversion failed.' });
+    }
+  });
+
+  app.delete('/api/admin/appointments/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    deleteServerAppointment(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/booking-slots/toggle', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const dateIso = typeof body.dateIso === 'string' ? body.dateIso.trim() : '';
+      const timeHHMM = typeof body.timeHHMM === 'string' ? body.timeHHMM.trim() : '';
+      const currentlyBlocked = Boolean(body.currentlyBlocked);
+      res.json({
+        slot: toggleServerManualSlotBlock(dateIso, timeHHMM, currentlyBlocked),
+      });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Slot update failed.' });
+    }
+  });
 
   app.post('/api/admin/cwv-seo-audit', async (req, res) => {
     try {

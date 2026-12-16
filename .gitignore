@@ -6,4 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+server/.cache/
 server/carebot/.cache/
