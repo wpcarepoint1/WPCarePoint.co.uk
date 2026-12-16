@@ -1543,6 +1543,8 @@ async function runPlaywrightChecks() {
 
     // Verify homepage discovery cards have clickable images, PortfolioCards have clickable images, and desktop Services mega-menu routes cleanly
     await linksPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+    await linksPage.waitForSelector('#main-content a[href="/white-label-wordpress-support-uk/"] > figure');
+    await linksPage.waitForSelector('#portfolio-preview article a[target="_blank"] img');
     const homeImageLinks = await linksPage.evaluate(() => ({
       whiteLabelThumb: Boolean(document.querySelector('#main-content a[href="/white-label-wordpress-support-uk/"] > figure')),
       blogThumb: Boolean(document.querySelector('#main-content a[href="/blog/"] > figure')),

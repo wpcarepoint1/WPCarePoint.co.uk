@@ -23,6 +23,7 @@ import {
   AdminUnauthorizedError,
   buildWorkspaceBackupPayload,
   changeAdminPassword,
+  isStaticAdminSession,
   type AdminAuthMode,
   type AdminSessionPayload,
   type AdminWorkspaceSnapshot,
@@ -422,9 +423,14 @@ export function AdminAccountSystemTab({
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
 
+  const isStaticMode = authMode === 'static' || isStaticAdminSession(authToken);
   const pwValidation = validateNewPassword(newPassword, confirmPassword);
 
   const handleProbeConnection = async () => {
+    if (isStaticMode) {
+      setProbeState('error');
+      return;
+    }
     setProbeState('probing');
     const started = performance.now();
     try {
@@ -439,13 +445,18 @@ export function AdminAccountSystemTab({
         onSessionExpired('Your admin session expired. Enter your password again.');
         return;
       }
-      setProbeState(res.ok ? 'ok' : 'error');
+      const contentType = res.headers.get('content-type') || '';
+      setProbeState(res.ok && contentType.includes('application/json') ? 'ok' : 'error');
     } catch {
       setProbeState('error');
     }
   };
 
   useEffect(() => {
+    if (isStaticMode) {
+      setProbeState('error');
+      return;
+    }
     let active = true;
     const runInitialProbe = async () => {
       setProbeState('probing');
@@ -459,7 +470,8 @@ export function AdminAccountSystemTab({
         });
         if (!active) return;
         setProbeLatencyMs(Math.round(performance.now() - started));
-        setProbeState(res.ok ? 'ok' : 'error');
+        const contentType = res.headers.get('content-type') || '';
+        setProbeState(res.ok && contentType.includes('application/json') ? 'ok' : 'error');
       } catch {
         if (active) setProbeState('error');
       }
@@ -468,7 +480,7 @@ export function AdminAccountSystemTab({
     return () => {
       active = false;
     };
-  }, [authToken]);
+  }, [authToken, isStaticMode]);
 
   const handlePasswordChangeSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -560,7 +572,9 @@ export function AdminAccountSystemTab({
             <p className="font-mono font-semibold text-[#003b4f] mt-0.5">
               {authMode === 'env'
                 ? 'ADMIN_PASSCODE env secret'
-                : 'Hashed server password'}
+                : isStaticMode
+                  ? 'Static Host Mode (Browser Storage)'
+                  : 'Hashed server password'}
             </p>
           </div>
 
@@ -586,6 +600,15 @@ export function AdminAccountSystemTab({
               This workspace is unlocked via the server-side{' '}
               <code className="font-mono text-[#003b4f]">ADMIN_PASSCODE</code>{' '}
               secret. To change it, update <code className="font-mono text-[#003b4f]">ADMIN_PASSCODE</code> in Settings → Secrets and restart the server.
+            </p>
+          </div>
+        ) : isStaticMode ? (
+          <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 space-y-1">
+            <p className="text-sm font-semibold text-[#003b4f]">
+              Static Browser Mode Active
+            </p>
+            <p className="text-xs text-[#57626c] leading-relaxed">
+              Edits made on this static host are saved inside this browser and can be exported as JSON backups below. Connect via the full-stack Node server for shared server storage and password rotation.
             </p>
           </div>
         ) : (

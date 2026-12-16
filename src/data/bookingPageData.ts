@@ -1,4 +1,4 @@
-import { BRAND_INFO, type FaqEntry } from './homepageData';
+import { BRAND_INFO, type FaqEntry } from './homepageData.ts';
 
 export interface ConsultationTrack {
   id: 'quick-check' | 'project-scoping' | 'architecture-audit';

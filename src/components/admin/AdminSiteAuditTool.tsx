@@ -24,6 +24,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
+import { isStaticAdminSession } from '../../lib/adminService';
 import { getCanonicalRouteCatalog } from '../../lib/seoRegistry';
 import type {
   AuditStrategy,
@@ -255,6 +256,13 @@ export function AdminSiteAuditTool({
     }
     if (!authToken) {
       setErrorMsg('Unlock the admin workspace with your password before running a live URL audit.');
+      return;
+    }
+
+    if (isStaticAdminSession(authToken)) {
+      setErrorMsg(
+        'Live URL HTML auditing requires the WPCarePoint backend server (/api/admin/cwv-seo-audit). Run npm run dev or deploy the full-stack Node service to run server-side audits.'
+      );
       return;
     }
 

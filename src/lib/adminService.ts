@@ -14,8 +14,42 @@ import type {
   ServiceTrackDoc,
   SiteSettingsDoc,
 } from './adminTypes';
+import {
+  STATIC_ADMIN_TOKEN,
+  convertStaticAppointment,
+  deleteStaticAppointment,
+  deleteStaticBlogArticle,
+  deleteStaticCarePlan,
+  deleteStaticClientLead,
+  deleteStaticFaqItem,
+  deleteStaticPageSeo,
+  deleteStaticPortfolioItem,
+  deleteStaticServiceTrack,
+  loadStaticAdminWorkspace,
+  rescheduleStaticAppointment,
+  saveStaticBlogArticle,
+  saveStaticBookingSchedule,
+  saveStaticCareBotConfig,
+  saveStaticCarePlan,
+  saveStaticClientLead,
+  saveStaticFaqItem,
+  saveStaticPageSeo,
+  saveStaticPortfolioItem,
+  saveStaticServiceTrack,
+  saveStaticSiteSettings,
+  seedStaticDefaultWorkspace,
+  toggleStaticManualSlot,
+  updateStaticAppointment,
+  verifyStaticAdminPassword,
+} from './adminStaticWorkspace';
 
-export type AdminAuthMode = 'env' | 'claimed' | 'setup-required';
+export type AdminAuthMode = 'env' | 'claimed' | 'setup-required' | 'static';
+
+export { STATIC_ADMIN_TOKEN };
+
+export function isStaticAdminSession(token: string | null | undefined): boolean {
+  return token === STATIC_ADMIN_TOKEN;
+}
 
 export interface AdminAuthStatusResponse {
   mode: AdminAuthMode;
@@ -79,11 +113,16 @@ async function requestAdminJson<T>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  const res = await fetch(url, {
-    method: options.method || 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  } catch {
+    throw new AdminBackendUnavailableError();
+  }
 
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
@@ -103,7 +142,14 @@ async function requestAdminJson<T>(
 }
 
 export async function fetchAdminAuthStatus(): Promise<AdminAuthStatusResponse> {
-  return requestAdminJson<AdminAuthStatusResponse>('/api/admin/auth/status');
+  try {
+    return await requestAdminJson<AdminAuthStatusResponse>('/api/admin/auth/status');
+  } catch (err) {
+    if (err instanceof AdminBackendUnavailableError) {
+      return { mode: 'static', configured: true };
+    }
+    throw err;
+  }
 }
 
 export async function setupFirstRunPassword(
@@ -116,12 +162,36 @@ export async function setupFirstRunPassword(
 }
 
 export async function loginAdminPassword(
-  password: string
+  password: string,
+  preferStatic = false
 ): Promise<AdminSessionPayload> {
-  return requestAdminJson<AdminSessionPayload>('/api/admin/auth/login', {
-    method: 'POST',
-    body: { password },
-  });
+  if (preferStatic) {
+    const ok = await verifyStaticAdminPassword(password);
+    if (!ok) {
+      throw new Error(
+        'Incorrect administrator password. Please check your password and try again.'
+      );
+    }
+    const expiresInMs = 8 * 60 * 60 * 1000;
+    return {
+      token: STATIC_ADMIN_TOKEN,
+      expiresAt: Date.now() + expiresInMs,
+      expiresInMs,
+      mode: 'static',
+    };
+  }
+
+  try {
+    return await requestAdminJson<AdminSessionPayload>('/api/admin/auth/login', {
+      method: 'POST',
+      body: { password },
+    });
+  } catch (err) {
+    if (err instanceof AdminBackendUnavailableError) {
+      return loginAdminPassword(password, true);
+    }
+    throw err;
+  }
 }
 
 export async function changeAdminPassword(
@@ -129,6 +199,11 @@ export async function changeAdminPassword(
   currentPassword: string,
   newPassword: string
 ): Promise<AdminSessionPayload> {
+  if (isStaticAdminSession(token)) {
+    throw new Error(
+      'Password updates require the full-stack Express backend (/api/admin/auth/change-password).'
+    );
+  }
   return requestAdminJson<AdminSessionPayload>('/api/admin/auth/change-password', {
     method: 'POST',
     token,
@@ -137,6 +212,7 @@ export async function changeAdminPassword(
 }
 
 export async function logoutAdminSession(token: string): Promise<void> {
+  if (isStaticAdminSession(token)) return;
   try {
     await requestAdminJson<{ ok: boolean }>('/api/admin/auth/logout', {
       method: 'POST',
@@ -150,6 +226,9 @@ export async function logoutAdminSession(token: string): Promise<void> {
 export async function loadAdminWorkspace(
   token: string
 ): Promise<AdminWorkspaceSnapshot> {
+  if (isStaticAdminSession(token)) {
+    return loadStaticAdminWorkspace();
+  }
   return requestAdminJson<AdminWorkspaceSnapshot>('/api/admin/workspace', {
     token,
   });
@@ -158,6 +237,9 @@ export async function loadAdminWorkspace(
 export async function seedDefaultSiteData(
   token: string
 ): Promise<AdminWorkspaceSnapshot> {
+  if (isStaticAdminSession(token)) {
+    return seedStaticDefaultWorkspace();
+  }
   return requestAdminJson<AdminWorkspaceSnapshot>('/api/admin/seed-defaults', {
     method: 'POST',
     token,
@@ -168,6 +250,9 @@ export async function saveSiteSettings(
   token: string,
   input: Omit<SiteSettingsDoc, 'updatedAt' | 'updatedBy'>
 ): Promise<SiteSettingsDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticSiteSettings(input);
+  }
   return requestAdminJson<SiteSettingsDoc>('/api/admin/site-settings', {
     method: 'PUT',
     token,
@@ -180,6 +265,9 @@ export async function saveServiceTrack(
   id: string | null,
   input: Omit<ServiceTrackDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): Promise<ServiceTrackDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticServiceTrack(id, input);
+  }
   return requestAdminJson<ServiceTrackDoc>('/api/admin/services', {
     method: 'POST',
     token,
@@ -191,6 +279,10 @@ export async function deleteServiceTrack(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticServiceTrack(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/services/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -202,6 +294,9 @@ export async function saveCarePlan(
   id: string | null,
   input: Omit<CarePlanDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): Promise<CarePlanDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticCarePlan(id, input);
+  }
   return requestAdminJson<CarePlanDoc>('/api/admin/care-plans', {
     method: 'POST',
     token,
@@ -213,6 +308,10 @@ export async function deleteCarePlan(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticCarePlan(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/care-plans/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -224,6 +323,9 @@ export async function saveFaqItem(
   id: string | null,
   input: Omit<FaqItemDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): Promise<FaqItemDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticFaqItem(id, input);
+  }
   return requestAdminJson<FaqItemDoc>('/api/admin/faqs', {
     method: 'POST',
     token,
@@ -235,6 +337,10 @@ export async function deleteFaqItem(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticFaqItem(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/faqs/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -246,6 +352,9 @@ export async function savePortfolioItem(
   id: string | null,
   input: Omit<PortfolioItemDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): Promise<PortfolioItemDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticPortfolioItem(id, input);
+  }
   return requestAdminJson<PortfolioItemDoc>('/api/admin/portfolio', {
     method: 'POST',
     token,
@@ -257,6 +366,10 @@ export async function deletePortfolioItem(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticPortfolioItem(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/portfolio/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -268,6 +381,9 @@ export async function saveClientLead(
   existing: ClientLeadDoc | null,
   input: Omit<ClientLeadDoc, 'id' | 'createdAt' | 'updatedAt' | 'ownerUid'>
 ): Promise<ClientLeadDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticClientLead(existing, input);
+  }
   return requestAdminJson<ClientLeadDoc>('/api/admin/leads', {
     method: 'POST',
     token,
@@ -279,6 +395,10 @@ export async function deleteClientLead(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticClientLead(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/leads/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -289,6 +409,9 @@ export async function savePageSeo(
   token: string,
   input: Omit<PageSeoDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): Promise<PageSeoDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticPageSeo(input);
+  }
   return requestAdminJson<PageSeoDoc>('/api/admin/seo-pages', {
     method: 'POST',
     token,
@@ -300,6 +423,10 @@ export async function deletePageSeo(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticPageSeo(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/seo-pages/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -311,6 +438,9 @@ export async function saveBlogArticle(
   existingId: string | null,
   input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): Promise<BlogArticleDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticBlogArticle(existingId, input);
+  }
   return requestAdminJson<BlogArticleDoc>('/api/admin/blog-posts', {
     method: 'POST',
     token,
@@ -322,6 +452,10 @@ export async function deleteBlogArticle(
   token: string,
   id: string
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticBlogArticle(id);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/blog-posts/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
@@ -348,6 +482,9 @@ export async function saveCareBotConfig(
   token: string,
   input: Omit<CareBotConfigDoc, 'updatedAt' | 'updatedBy'>
 ): Promise<CareBotConfigDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticCareBotConfig(input);
+  }
   return requestAdminJson<CareBotConfigDoc>('/api/admin/carebot-config', {
     method: 'PUT',
     token,
@@ -359,6 +496,9 @@ export async function saveBookingSchedule(
   token: string,
   input: Omit<BookingScheduleDoc, 'timezone' | 'updatedAt' | 'updatedBy'>
 ): Promise<BookingScheduleDoc> {
+  if (isStaticAdminSession(token)) {
+    return saveStaticBookingSchedule(input);
+  }
   return requestAdminJson<BookingScheduleDoc>('/api/admin/booking-schedule', {
     method: 'PUT',
     token,
@@ -372,6 +512,9 @@ export async function updateAppointmentDetails(
   nextStatus: AppointmentStatus,
   adminNotes?: string
 ): Promise<AppointmentDoc> {
+  if (isStaticAdminSession(token)) {
+    return updateStaticAppointment(existing, nextStatus, adminNotes);
+  }
   return requestAdminJson<AppointmentDoc>(
     `/api/admin/appointments/${encodeURIComponent(existing.id)}`,
     {
@@ -391,6 +534,9 @@ export async function rescheduleAppointmentSlot(
   newDate: string,
   newTime: string
 ): Promise<AppointmentDoc> {
+  if (isStaticAdminSession(token)) {
+    return rescheduleStaticAppointment(existing, newDate, newTime);
+  }
   return requestAdminJson<AppointmentDoc>(
     `/api/admin/appointments/${encodeURIComponent(existing.id)}/reschedule`,
     {
@@ -405,6 +551,10 @@ export async function deleteAppointmentRecord(
   token: string,
   existing: AppointmentDoc
 ): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    deleteStaticAppointment(existing);
+    return;
+  }
   await requestAdminJson<{ ok: boolean }>(
     `/api/admin/appointments/${encodeURIComponent(existing.id)}`,
     { method: 'DELETE', token }
@@ -416,6 +566,9 @@ export async function markAppointmentConvertedToLead(
   existing: AppointmentDoc,
   leadId: string
 ): Promise<AppointmentDoc> {
+  if (isStaticAdminSession(token)) {
+    return convertStaticAppointment(existing, leadId);
+  }
   return requestAdminJson<AppointmentDoc>(
     `/api/admin/appointments/${encodeURIComponent(existing.id)}/convert`,
     {
@@ -432,6 +585,9 @@ export async function toggleManualSlotBlock(
   timeHHMM: string,
   currentlyBlocked: boolean
 ): Promise<AppointmentSlotDoc | null> {
+  if (isStaticAdminSession(token)) {
+    return toggleStaticManualSlot(dateIso, timeHHMM, currentlyBlocked);
+  }
   const payload = await requestAdminJson<{ slot: AppointmentSlotDoc | null }>(
     '/api/admin/booking-slots/toggle',
     {

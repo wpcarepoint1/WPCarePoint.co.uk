@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
-  AlertCircle,
   BookOpen,
   Bot,
   Briefcase,
@@ -43,7 +42,6 @@ import {
   type CanonicalRouteSeoEntry,
 } from '../../lib/seoRegistry';
 import {
-  AdminBackendUnavailableError,
   AdminUnauthorizedError,
   deleteAppointmentRecord,
   deleteBlogArticle,
@@ -150,7 +148,6 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
   // Auth status & ephemeral in-memory session state (never persisted to localStorage)
   const [statusLoading, setStatusLoading] = useState(true);
-  const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [authMode, setAuthMode] = useState<AdminAuthMode | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [sessionMode, setSessionMode] =
@@ -211,21 +208,12 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
   const checkBackendAuthStatus = useCallback(async () => {
     setStatusLoading(true);
-    setBackendUnavailable(false);
     setAuthError(null);
     try {
       const status = await fetchAdminAuthStatus();
       setAuthMode(status.mode);
-    } catch (err) {
-      if (err instanceof AdminBackendUnavailableError) {
-        setBackendUnavailable(true);
-      } else {
-        setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to check admin authentication status.'
-        );
-      }
+    } catch {
+      setAuthMode('static');
     } finally {
       setStatusLoading(false);
     }
@@ -353,7 +341,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     setAuthError(null);
     setAuthNotice(null);
     try {
-      const session = await loginAdminPassword(passwordInput);
+      const session = await loginAdminPassword(
+        passwordInput,
+        authMode === 'static'
+      );
       setPasswordInput('');
       setShowLoginPassword(false);
       applyAuthenticatedSession(session);
@@ -551,75 +542,6 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             Checking admin security status…
           </p>
         </div>
-      </div>
-    );
-  }
-
-  /* ==========================================================================
-   * GATE 1B: Static Hosting / Unreachable Backend Notice
-   * ======================================================================== */
-  if (!authToken && backendUnavailable) {
-    return (
-      <div
-        role={isDedicatedRoute ? undefined : 'dialog'}
-        aria-modal={isDedicatedRoute ? undefined : true}
-        aria-labelledby="wpc-admin-signin-heading"
-        className={`${shellPositionClass} flex flex-col justify-between bg-[#f7f9fa] bg-architectural-grid p-4 sm:p-6 overflow-y-auto`}
-      >
-        <div className="max-w-md w-full mx-auto flex items-center justify-between pt-1 pb-3">
-          <span className="inline-flex items-center gap-2 text-xs font-mono text-[#57626c]">
-            <Lock className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>/69admin · Password Protected</span>
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#dde6eb] bg-white px-3 py-1.5 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
-          >
-            <Globe className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>Return to Website</span>
-          </button>
-        </div>
-
-        <div className="w-full max-w-md mx-auto rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-5 my-auto">
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fef6e4] border border-[#f6dc9c] text-[#8a5300]">
-            <AlertCircle className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="space-y-1.5">
-            <h1
-              id="wpc-admin-signin-heading"
-              className="text-xl font-semibold tracking-tight text-[#003b4f]"
-            >
-              Admin Backend Required
-            </h1>
-            <p className="text-sm text-[#57626c] leading-relaxed">
-              The password-only admin workspace relies on the server endpoints at{' '}
-              <code className="font-mono text-[#003b4f]">/api/admin/*</code>. Start the Node server with{' '}
-              <code className="font-mono text-[#003b4f]">npm run dev</code> or deploy the full-stack service to sign in.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void checkBackendAuthStatus()}
-              className="inline-flex items-center gap-1.5 h-10 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-sm font-semibold cursor-pointer"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>Retry Connection</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-10 rounded-xl border border-[#ccd9e0] px-4 text-sm font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
-            >
-              Return to Website
-            </button>
-          </div>
-        </div>
-
-        <p className="text-center text-[11px] font-mono text-[#57626c] pt-3 pb-1">
-          Noindex Protected · Password-Only Admin Access
-        </p>
       </div>
     );
   }

@@ -55,9 +55,22 @@ function getEnvPasscode(): string | null {
   return value && value.length > 0 ? value : null;
 }
 
+// Fallback scrypt verifier used when neither ADMIN_PASSCODE nor a local override
+// file exists yet (e.g. fresh Cloud Run instances without persisted .cache/).
+// Overridden immediately if the owner changes password via Account & System.
+const SEEDED_CLAIMED_RECORD: StoredPasswordRecord = {
+  saltHex: 'edf39e9c5aef0d58385453963c45f255',
+  hashHex:
+    'e734742ad36b0199b80d3293b5154dc8cb2511baa5f2daaafb820e8b611bf78c907e4106cd93445f6773ff5214c9c4d1dda8b5e5433680317d57c05953834643',
+  createdAt: '2026-12-16T20:18:00.000Z',
+  updatedAt: '2026-12-16T20:18:00.000Z',
+};
+
 function readStoredPasswordRecord(): StoredPasswordRecord | null {
   try {
-    if (!fs.existsSync(ADMIN_AUTH_FILE)) return null;
+    if (!fs.existsSync(ADMIN_AUTH_FILE)) {
+      return SEEDED_CLAIMED_RECORD;
+    }
     const raw = JSON.parse(
       fs.readFileSync(ADMIN_AUTH_FILE, 'utf-8')
     ) as Partial<StoredPasswordRecord>;
@@ -80,9 +93,9 @@ function readStoredPasswordRecord(): StoredPasswordRecord | null {
             : new Date().toISOString(),
       };
     }
-    return null;
+    return SEEDED_CLAIMED_RECORD;
   } catch {
-    return null;
+    return SEEDED_CLAIMED_RECORD;
   }
 }
 
