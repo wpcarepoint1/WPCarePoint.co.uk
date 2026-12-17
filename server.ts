@@ -59,6 +59,14 @@ import {
   runCwvSeoUrlAudit,
   verifyAdminBearerToken,
 } from './server/audit/cwvSeoAudit.ts';
+import { recordTelemetryBeacon } from './server/advisor/telemetryStore.ts';
+import {
+  askAiAdvisorQuestion,
+  getAiAdvisorStoreSnapshot,
+  runDailyAiAdvisorAudit,
+  startDailyAdvisorScheduler,
+  updateAdvisorSettings,
+} from './server/advisor/aiAdvisorEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -892,6 +900,8 @@ async function startServer() {
   const cwvAuditRateLimiter = createRateLimiter({ windowMs: 5 * 60_000, maxRequests: 20 });
   const adminPasswordAuthLimiter = createRateLimiter({ windowMs: 5 * 60_000, maxRequests: 10 });
   const publicBookingLimiter = createRateLimiter({ windowMs: 10 * 60_000, maxRequests: 12 });
+  const telemetryBeaconLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
+  const advisorAskLimiter = createRateLimiter({ windowMs: 5 * 60_000, maxRequests: 25 });
 
   const requireAdminPasswordSession = (req: Request, res: ExpressResponse) => {
     try {
@@ -1326,6 +1336,106 @@ async function startServer() {
     }
   });
 
+  app.post('/api/telemetry/beacon', (req, res) => {
+    const ip = getClientIp(req);
+    const rate = telemetryBeaconLimiter.check(`beacon:${ip}`);
+    if (rate.allowed && req.body && typeof req.body === 'object') {
+      recordTelemetryBeacon(req.body as Record<string, unknown>);
+    }
+    res.status(204).end();
+  });
+
+  app.get('/api/admin/advisor/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json(getAiAdvisorStoreSnapshot());
+  });
+
+  app.post('/api/admin/advisor/run', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const ip = getClientIp(req);
+    const rate = cwvAuditRateLimiter.check(`advisor-run:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Advisor audit rate limit reached. Please wait a moment before running another full audit.',
+      });
+      return;
+    }
+    try {
+      const report = await runDailyAiAdvisorAudit('manual');
+      res.json({
+        report,
+        snapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to run daily AI Advisor site audit.',
+      });
+    }
+  });
+
+  app.put('/api/admin/advisor/watchlist', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const updated = updateAdvisorSettings({
+        competitorWatchlist: body.competitorWatchlist,
+        dailyAutoEnabled: body.dailyAutoEnabled,
+      });
+      res.json(updated);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Invalid competitor watchlist settings.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/ask', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const ip = getClientIp(req);
+    const rate = advisorAskLimiter.check(`advisor-ask:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Advisor query rate limit reached. Please wait a moment before asking another question.',
+      });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const question = typeof body.question === 'string' ? body.question : '';
+      const targetKeywords = Array.isArray(body.targetKeywords)
+        ? body.targetKeywords.filter((k): k is string => typeof k === 'string')
+        : [];
+      const turn = await askAiAdvisorQuestion(question, targetKeywords);
+      res.json({
+        turn,
+        snapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to process AI Advisor question.';
+      const statusCode = /not configured|GEMINI_API_KEY/i.test(msg)
+        ? 503
+        : /min 4 characters/i.test(msg)
+          ? 400
+          : 502;
+      res.status(statusCode).json({ error: msg });
+    }
+  });
+
   registerCareBotRoutes(app);
 
   const APPROVED_CANONICAL_PATHS = new Set<string>([
@@ -1703,6 +1813,7 @@ async function startServer() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`SiteRecover server running on http://0.0.0.0:${PORT}`);
     void initializeKnowledgeBase();
+    startDailyAdvisorScheduler();
   });
 }
 

@@ -57,6 +57,10 @@ const HOME_JSON_LD: Record<string, unknown> = {
       name: BRAND_INFO.name,
       url: 'https://wpcarepoint.co.uk/',
       inLanguage: 'en-GB',
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', '#main-content header p'],
+      },
       primaryImageOfPage: {
         '@id': 'https://wpcarepoint.co.uk/#primaryimage',
       },
@@ -72,6 +76,14 @@ const HOME_JSON_LD: Record<string, unknown> = {
       email: BRAND_INFO.email,
       image: getAbsoluteImageUrl(STUDIO_IMAGES.heroStudio.imageUrl),
       sameAs: ['https://www.fiverr.com/hdhiren'],
+      knowsAbout: [
+        'WordPress Development UK',
+        'WooCommerce Development & HPOS',
+        'Core Web Vitals Optimisation',
+        'WordPress Website Care & Security',
+        'Technical SEO & Schema.org JSON-LD',
+        'AI Search Optimisation (GEO & AEO)',
+      ],
       address: {
         '@type': 'PostalAddress',
         streetAddress: 'Robert Denholm House, Bletchingley Road',

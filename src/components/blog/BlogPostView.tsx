@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { ArrowLeft, ArrowRight, Calendar, Clock, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Calendar, Check, Clock, Link2, User } from 'lucide-react';
 import {
   buildImageObjectJsonLd,
   getBlogPostImageAsset,
@@ -111,6 +111,17 @@ export function BlogPostView({
   onNavigatePath,
 }: BlogPostViewProps) {
   const postAsset = getBlogPostImageAsset(post.slug, post.category);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleCopyArticleUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(post.canonicalUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      // Clipboard blocked in restricted browser contexts
+    }
+  };
 
   useEffect(() => {
     applyRouteSeo({
@@ -146,6 +157,10 @@ export function BlogPostView({
             mainEntityOfPage: {
               '@type': 'WebPage',
               '@id': post.canonicalUrl,
+            },
+            speakable: {
+              '@type': 'SpeakableSpecification',
+              cssSelector: ['h1', '#quick-answer-summary'],
             },
           },
           buildImageObjectJsonLd(postAsset, post.canonicalUrl, {
@@ -251,6 +266,23 @@ export function BlogPostView({
               <Clock className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
               {post.readingTime}
             </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyArticleUrl()}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#dde6eb] bg-[#f7f9fa] hover:border-[#00749c] px-2.5 py-1 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#0d653b]" aria-hidden="true" />
+                  <span>Link copied</span>
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                  <span>Copy guide link</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </section>
@@ -268,7 +300,10 @@ export function BlogPostView({
           />
 
           {post.summaryAnswer && (
-            <div className="rounded-2xl border border-[#00749c]/40 bg-white p-6">
+            <div
+              id="quick-answer-summary"
+              className="rounded-2xl border border-[#00749c]/40 bg-white p-6"
+            >
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c] mb-2">
                 Quick Answer
               </p>

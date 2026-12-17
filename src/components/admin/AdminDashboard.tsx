@@ -27,6 +27,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -42,7 +43,9 @@ import {
   type CanonicalRouteSeoEntry,
 } from '../../lib/seoRegistry';
 import {
+  AdminBackendUnavailableError,
   AdminUnauthorizedError,
+  askAiAdvisor,
   deleteAppointmentRecord,
   deleteBlogArticle,
   deleteCarePlan,
@@ -53,10 +56,12 @@ import {
   deleteServiceTrack,
   fetchAdminAuthStatus,
   loadAdminWorkspace,
+  loadAiAdvisorSnapshot,
   loginAdminPassword,
   logoutAdminSession,
   markAppointmentConvertedToLead,
   rescheduleAppointmentSlot,
+  runAiAdvisorDailyAudit,
   saveBlogArticle,
   saveBookingSchedule,
   saveCareBotConfig,
@@ -70,12 +75,16 @@ import {
   seedDefaultSiteData,
   setupFirstRunPassword,
   toggleManualSlotBlock,
+  updateAiAdvisorSettings,
   updateAppointmentDetails,
   type AdminAuthMode,
   type AdminSessionPayload,
   type AdminWorkspaceSnapshot,
+  type AiAdvisorStoreSnapshot,
+  type BlogOpportunityBrief,
 } from '../../lib/adminService';
 import { AdminOverviewTab } from './AdminOverviewTab';
+import { AdminAiAdvisorPanel } from './AdminAiAdvisorPanel';
 import { AdminBrandTab } from './AdminBrandTab';
 import {
   AdminCarePlansTab,
@@ -95,6 +104,7 @@ import {
 
 type TabId =
   | 'overview'
+  | 'advisor'
   | 'appointments'
   | 'leads'
   | 'brand'
@@ -180,6 +190,19 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [toast, setToast] = useState<string | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
 
+  // Daily AI Advisor state
+  const [advisorSnapshot, setAdvisorSnapshot] =
+    useState<AiAdvisorStoreSnapshot | null>(null);
+  const [advisorLoading, setAdvisorLoading] = useState(false);
+  const [advisorRunningAudit, setAdvisorRunningAudit] = useState(false);
+  const [advisorAsking, setAdvisorAsking] = useState(false);
+  const [advisorSavingWatchlist, setAdvisorSavingWatchlist] = useState(false);
+  const [advisorBackendUnavailable, setAdvisorBackendUnavailable] =
+    useState(false);
+  const [advisorError, setAdvisorError] = useState<string | null>(null);
+  const [pendingBlogDraft, setPendingBlogDraft] =
+    useState<BlogOpportunityBrief | null>(null);
+
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -248,6 +271,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       setAuthToken(null);
       setSessionExpiresAt(null);
       setSnapshot(EMPTY_SNAPSHOT);
+      setAdvisorSnapshot(null);
+      setAdvisorBackendUnavailable(false);
+      setAdvisorError(null);
       setLastRefreshedAt(null);
       setDataError(null);
       setAuthError(null);
@@ -316,11 +342,37 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     applyCareBotOverride,
   ]);
 
+  const refreshAdvisor = useCallback(async () => {
+    if (!authToken) return;
+    setAdvisorLoading(true);
+    setAdvisorError(null);
+    try {
+      const adv = await loadAiAdvisorSnapshot(authToken);
+      setAdvisorSnapshot(adv);
+      setAdvisorBackendUnavailable(false);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSessionExpired(err.message);
+        return;
+      }
+      if (err instanceof AdminBackendUnavailableError) {
+        setAdvisorBackendUnavailable(true);
+      } else {
+        setAdvisorError(
+          err instanceof Error ? err.message : 'Unable to load AI Advisor status.'
+        );
+      }
+    } finally {
+      setAdvisorLoading(false);
+    }
+  }, [authToken, handleSessionExpired]);
+
   useEffect(() => {
     if (authToken) {
       void refreshWorkspace();
+      void refreshAdvisor();
     }
-  }, [authToken, refreshWorkspace]);
+  }, [authToken, refreshWorkspace, refreshAdvisor]);
 
   const applyAuthenticatedSession = (session: AdminSessionPayload) => {
     setAuthToken(session.token);
@@ -459,6 +511,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     badge?: number;
   }> = [
     { id: 'overview', label: 'Overview', group: 'Workspace', icon: LayoutDashboard },
+    { id: 'advisor', label: 'AI Advisor', group: 'Workspace', icon: Sparkles },
     {
       id: 'appointments',
       label: 'Appointments',
@@ -1150,6 +1203,35 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 loadingData={loadingData}
                 lastRefreshedAt={lastRefreshedAt}
                 onSeedDefaults={() => void handleSeedDefaults()}
+                advisorSnapshot={advisorSnapshot}
+                advisorRunningAudit={advisorRunningAudit}
+                advisorBackendUnavailable={advisorBackendUnavailable}
+                onRunAdvisorAudit={() => {
+                  if (!authToken || advisorRunningAudit) return;
+                  setAdvisorRunningAudit(true);
+                  setAdvisorError(null);
+                  void runMutation((token) => runAiAdvisorDailyAudit(token))
+                    .then((res) => {
+                      setAdvisorSnapshot(res.snapshot);
+                      setActiveTab('advisor');
+                      showToast(
+                        `Daily AI Advisor audit finished (${res.report.quantitative.scores.overall}/100).`
+                      );
+                    })
+                    .catch((err) => {
+                      if (err instanceof AdminUnauthorizedError) return;
+                      if (err instanceof AdminBackendUnavailableError) {
+                        setAdvisorBackendUnavailable(true);
+                      } else {
+                        setAdvisorError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to run daily AI Advisor audit.'
+                        );
+                      }
+                    })
+                    .finally(() => setAdvisorRunningAudit(false));
+                }}
                 onSelectTab={(tab) => {
                   if (tab === 'seo-cwv-audit') {
                     setSeoViewRequest((prev) => ({
@@ -1177,6 +1259,109 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 }}
               />
             )
+          )}
+
+          {activeTab === 'advisor' && (
+            <AdminAiAdvisorPanel
+              snapshot={advisorSnapshot}
+              loading={advisorLoading}
+              runningAudit={advisorRunningAudit}
+              asking={advisorAsking}
+              savingWatchlist={advisorSavingWatchlist}
+              backendUnavailable={advisorBackendUnavailable}
+              error={advisorError}
+              onDismissError={() => setAdvisorError(null)}
+              onRefresh={() => void refreshAdvisor()}
+              onRunDailyAudit={() => {
+                if (!authToken || advisorRunningAudit) return;
+                setAdvisorRunningAudit(true);
+                setAdvisorError(null);
+                void runMutation((token) => runAiAdvisorDailyAudit(token))
+                  .then((res) => {
+                    setAdvisorSnapshot(res.snapshot);
+                    showToast(
+                      `Completed daily audit (${res.report.quantitative.scores.overall}/100).`
+                    );
+                  })
+                  .catch((err) => {
+                    if (err instanceof AdminUnauthorizedError) return;
+                    if (err instanceof AdminBackendUnavailableError) {
+                      setAdvisorBackendUnavailable(true);
+                    } else {
+                      setAdvisorError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Failed to run daily AI Advisor audit.'
+                      );
+                    }
+                  })
+                  .finally(() => setAdvisorRunningAudit(false));
+              }}
+              onUpdateSettings={async (input) => {
+                setAdvisorSavingWatchlist(true);
+                setAdvisorError(null);
+                try {
+                  const updated = await runMutation((token) =>
+                    updateAiAdvisorSettings(token, input)
+                  );
+                  setAdvisorSnapshot(updated);
+                  showToast('AI Advisor settings saved.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not save AI Advisor settings.'
+                    );
+                  }
+                  throw err;
+                } finally {
+                  setAdvisorSavingWatchlist(false);
+                }
+              }}
+              onAskQuestion={async (question, targetKeywords) => {
+                setAdvisorAsking(true);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    askAiAdvisor(token, question, targetKeywords)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'AI Advisor query failed.'
+                    );
+                  }
+                } finally {
+                  setAdvisorAsking(false);
+                }
+              }}
+              onSelectAdminTab={(tab) => {
+                if (tab === 'seo-cwv-audit') {
+                  setSeoViewRequest((prev) => ({
+                    view: 'cwvAudit',
+                    key: prev.key + 1,
+                  }));
+                  setActiveTab('seo');
+                  return;
+                }
+                if (tab === 'seo') {
+                  setSeoViewRequest((prev) => ({
+                    view: 'routes',
+                    key: prev.key + 1,
+                  }));
+                }
+                setActiveTab(tab as TabId);
+              }}
+              onCreateBlogDraft={(opportunity) => {
+                setPendingBlogDraft(opportunity);
+                setActiveTab('guides');
+                showToast('Loaded blog opportunity draft in Blog & Guides.');
+              }}
+            />
           )}
 
           {activeTab === 'brand' && (
@@ -1352,6 +1537,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             <AdminGuidesTab
               cmsArticles={snapshot.blogPosts}
               canDelete={true}
+              initialDraft={pendingBlogDraft}
+              onConsumeInitialDraft={() => setPendingBlogDraft(null)}
               onSave={async (existingId, input) => {
                 const saved = await runMutation((token) =>
                   saveBlogArticle(token, existingId, input)

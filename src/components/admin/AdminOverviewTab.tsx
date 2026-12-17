@@ -26,6 +26,7 @@ import {
   type AdminRole,
 } from '../../lib/adminTypes';
 import type { AdminWorkspaceSnapshot } from '../../lib/adminService';
+import type { AiAdvisorStoreSnapshot } from '../../types/aiAdvisor';
 
 export interface OverviewTabProps {
   snapshot: AdminWorkspaceSnapshot;
@@ -35,6 +36,10 @@ export interface OverviewTabProps {
   lastRefreshedAt: string | null;
   onSeedDefaults: () => void;
   onSelectTab: (tab: string) => void;
+  advisorSnapshot?: AiAdvisorStoreSnapshot | null;
+  advisorRunningAudit?: boolean;
+  advisorBackendUnavailable?: boolean;
+  onRunAdvisorAudit?: () => void;
 }
 
 export function AdminOverviewTab({
@@ -45,6 +50,10 @@ export function AdminOverviewTab({
   lastRefreshedAt,
   onSeedDefaults,
   onSelectTab,
+  advisorSnapshot = null,
+  advisorRunningAudit = false,
+  advisorBackendUnavailable = false,
+  onRunAdvisorAudit,
 }: OverviewTabProps) {
   const isAdmin = role === 'admin';
   const isUnseeded =
@@ -255,6 +264,14 @@ export function AdminOverviewTab({
           </button>
           <button
             type="button"
+            onClick={() => onSelectTab('advisor')}
+            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>AI Advisor</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onSelectTab('system')}
             className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
           >
@@ -263,6 +280,99 @@ export function AdminOverviewTab({
           </button>
         </div>
       </div>
+
+      {/* Daily AI Growth, Competitor & Search Advisor Summary (Directly Under Overview) */}
+      <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-[#57626c]">
+              <span className="font-semibold text-[#00749c]">
+                Daily AI Advisor
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Python 3.11 + C++17 + Gemini 4</span>
+              {advisorSnapshot?.latestReport && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">
+                    {advisorSnapshot.latestReport.ukTimestampLabel}
+                  </span>
+                </>
+              )}
+            </div>
+            <h2 className="text-base sm:text-lg font-semibold text-[#003b4f]">
+              {advisorSnapshot?.latestReport
+                ? advisorSnapshot.latestReport.headline
+                : 'Audit full site, benchmark UK competitors, and track live UK search demand'}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#57626c] max-w-3xl leading-relaxed">
+              {advisorBackendUnavailable
+                ? 'Launch the full-stack Node.js server to activate Python 3.11, native C++17 scoring, competitor HTML inspection, and Google Search grounded Gemini 4 reports.'
+                : advisorSnapshot?.latestReport
+                  ? advisorSnapshot.latestReport.executiveSummary
+                  : 'Combines Experience Marketer, UK Researcher, SEO & AI Search Expert (Google, ChatGPT, Perplexity, Gemini, Claude), Senior Developer, and Business Mentor in one workspace.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onRunAdvisorAudit && !advisorBackendUnavailable && (
+              <button
+                type="button"
+                disabled={advisorRunningAudit}
+                onClick={onRunAdvisorAudit}
+                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                {advisorRunningAudit ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {advisorRunningAudit ? 'Auditing Site…' : 'Run Daily Audit Now'}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onSelectTab('advisor')}
+              className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] hover:bg-[#dff1f9] text-[#003b4f] px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <span>Open AI Advisor</span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {advisorSnapshot?.latestReport && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#e9eff2] text-xs font-mono tabular-nums">
+            <div>
+              <p className="text-[#57626c]">Overall Score</p>
+              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
+                {advisorSnapshot.latestReport.quantitative.scores.overall}/100
+              </p>
+            </div>
+            <div>
+              <p className="text-[#57626c]">Google &amp; Bing SEO</p>
+              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
+                {advisorSnapshot.latestReport.quantitative.scores.googleSeo}/100
+              </p>
+            </div>
+            <div>
+              <p className="text-[#57626c]">AI / LLM Rank Ready</p>
+              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
+                {advisorSnapshot.latestReport.quantitative.scores.aiLlmRank}/100
+              </p>
+            </div>
+            <div>
+              <p className="text-[#57626c]">UX &amp; Visitor Views</p>
+              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
+                {advisorSnapshot.latestReport.quantitative.scores.uxAndWebVitals}/100 ·{' '}
+                {advisorSnapshot.telemetry.totalViews} views
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* First-Time Seed Notice */}
       {isAdmin && isUnseeded && (

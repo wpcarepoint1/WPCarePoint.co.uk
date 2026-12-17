@@ -18,6 +18,10 @@ import {
   scrubAuthActionParamsFromUrl,
 } from './lib/adminAuthUtils';
 import { isStaticDocumentPath } from './lib/markdownParser';
+import {
+  reportCtaEngagement,
+  useVisitorTelemetry,
+} from './lib/visitorTelemetry';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 const CareBotWidget = lazy(() =>
@@ -81,6 +85,8 @@ function AppShell({ initialRoute }: AppProps) {
   const [enableDesktopCursor, setEnableDesktopCursor] = useState(false);
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
+
+  useVisitorTelemetry(currentPath, isAdminActive);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -265,6 +271,16 @@ function AppShell({ initialRoute }: AppProps) {
         window.history.pushState({}, '', cleanTarget);
       }
 
+      if (
+        !isAdminActive &&
+        (normalizedNext === '/book-appointment/' ||
+          normalizedNext === '/contact/' ||
+          normalizedNext === '/white-label-wordpress-support-uk/' ||
+          normalizedNext.startsWith('/services/'))
+      ) {
+        reportCtaEngagement(currentPath, normalizedNext);
+      }
+
       if (normalizedNext === currentPath) {
         const behavior = getPreferredScrollBehavior();
         if (hashPart) {
@@ -277,7 +293,7 @@ function AppShell({ initialRoute }: AppProps) {
 
       void commitRouteNavigation(normalizedNext, hashPart || null);
     },
-    [currentPath, commitRouteNavigation]
+    [currentPath, isAdminActive, commitRouteNavigation]
   );
 
   const navigateToService = useCallback(

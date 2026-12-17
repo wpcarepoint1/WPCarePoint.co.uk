@@ -31,10 +31,13 @@ import {
   parseMarkdownPost,
   tokeniseInlineMarkdown,
 } from '../../lib/markdownParser';
+import type { BlogOpportunityBrief } from '../../types/aiAdvisor';
 
 interface AdminGuidesTabProps {
   cmsArticles: BlogArticleDoc[];
   canDelete: boolean;
+  initialDraft?: BlogOpportunityBrief | null;
+  onConsumeInitialDraft?: () => void;
   onSave: (
     existingId: string | null,
     input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'>
@@ -111,6 +114,8 @@ function PreviewInlineText({ text }: { text: string }) {
 export function AdminGuidesTab({
   cmsArticles,
   canDelete,
+  initialDraft = null,
+  onConsumeInitialDraft,
   onSave,
   onDelete,
 }: AdminGuidesTabProps) {
@@ -255,6 +260,52 @@ export function AdminGuidesTab({
     );
     setEditingMode({ mode: 'new' });
   };
+
+  useEffect(() => {
+    if (!initialDraft) return;
+    const today = new Date().toISOString().slice(0, 10);
+    setFormError(null);
+    setModalTab('edit');
+    setTitle(initialDraft.title);
+    setMetaTitle(initialDraft.title.slice(0, 60));
+    setSlug(
+      initialDraft.slugSuggestion
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, BLUEPRINT_LIMITS.blogArticle.slug)
+    );
+    setDescription(initialDraft.whyDemandNow.slice(0, 155));
+    setSummaryAnswer(initialDraft.whyDemandNow.slice(0, 260));
+    setCategory('WordPress Engineering');
+    setDatePublished(today);
+    setDateModified(today);
+    setReadingTime('6 min read');
+    setAuthor('WPCarePoint Engineering Team');
+    setRelatedServicePath(
+      initialDraft.internalLinkTarget.startsWith('/')
+        ? initialDraft.internalLinkTarget
+        : '/services/website-care-support/'
+    );
+    setRelatedServiceLabel('Explore UK WordPress Service');
+    setCompanionPostPath('');
+    setCompanionPostLabel('');
+    setStatus('draft');
+
+    const h2Blocks = initialDraft.recommendedH2s
+      .map((h) => `## ${h}\n\nProvide concrete UK technical benchmarks and staging steps here.\n`)
+      .join('\n');
+    const faqBlock =
+      initialDraft.faqQuestions.length > 0
+        ? `## Frequently Asked Questions\n\n${initialDraft.faqQuestions
+            .map((q) => `### ${q}\n\nAnswer clearly in 2–3 direct sentences for Google AI Overviews and LLM extraction.\n`)
+            .join('\n')}`
+        : '';
+    setBodyMarkdown(`${h2Blocks}\n${faqBlock}`.trim());
+    setEditingMode({ mode: 'new' });
+    onConsumeInitialDraft?.();
+  }, [initialDraft, onConsumeInitialDraft]);
 
   const openEditGuide = (row: UnifiedGuideRow) => {
     setFormError(null);

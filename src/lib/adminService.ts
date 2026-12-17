@@ -598,3 +598,88 @@ export async function toggleManualSlotBlock(
   );
   return payload.slot;
 }
+
+export type {
+  AdvisorAskTurn,
+  AiAdvisorStoreSnapshot,
+  BlogOpportunityBrief,
+  DailyAiAdvisorReport,
+} from '../types/aiAdvisor';
+
+export async function loadAiAdvisorSnapshot(
+  token: string
+): Promise<import('../types/aiAdvisor').AiAdvisorStoreSnapshot> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'AI Advisor (Python 3.11 + C++17 + Gemini 4) requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<import('../types/aiAdvisor').AiAdvisorStoreSnapshot>(
+    '/api/admin/advisor/status',
+    { token }
+  );
+}
+
+export async function runAiAdvisorDailyAudit(token: string): Promise<{
+  report: import('../types/aiAdvisor').DailyAiAdvisorReport;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Running the Python + C++ + Gemini 4 full-site audit requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    report: import('../types/aiAdvisor').DailyAiAdvisorReport;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>('/api/admin/advisor/run', {
+    method: 'POST',
+    token,
+  });
+}
+
+export async function updateAiAdvisorSettings(
+  token: string,
+  input: {
+    competitorWatchlist?: string[];
+    dailyAutoEnabled?: boolean;
+  }
+): Promise<import('../types/aiAdvisor').AiAdvisorStoreSnapshot> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Saving competitor watchlists requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<import('../types/aiAdvisor').AiAdvisorStoreSnapshot>(
+    '/api/admin/advisor/watchlist',
+    {
+      method: 'PUT',
+      token,
+      body: input,
+    }
+  );
+}
+
+export async function askAiAdvisor(
+  token: string,
+  question: string,
+  targetKeywords: string[] = []
+): Promise<{
+  turn: import('../types/aiAdvisor').AdvisorAskTurn;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Interactive Ask AI Advisor requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    turn: import('../types/aiAdvisor').AdvisorAskTurn;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>('/api/admin/advisor/ask', {
+    method: 'POST',
+    token,
+    body: { question, targetKeywords },
+  });
+}
+

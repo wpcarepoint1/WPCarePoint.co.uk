@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import { hasGeminiApiKey } from './geminiClient.ts';
+import { classifyAndRecordCareBotTopic } from '../advisor/telemetryStore.ts';
 import {
   getCareBotAdminOverview,
   getCareBotPublicStatus,
@@ -105,6 +106,8 @@ export function registerCareBotRoutes(app: Express): void {
       language,
       currentPath,
     };
+
+    classifyAndRecordCareBotTopic(message);
 
     try {
       const response = await runCareBotChat(chatRequest);
