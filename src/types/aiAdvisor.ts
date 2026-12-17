@@ -33,7 +33,29 @@ export interface AnalyzedSitePageSummary {
   seoScore: number;
   aiExtractabilityScore: number;
   fleschReadingEase: number;
+  ukLocalScore?: number;
+  surreySignals?: number;
+  ukSignals?: number;
   issues: string[];
+}
+
+export interface SchemaImplementationDetail {
+  type: string;
+  propertiesCount: number;
+  hasSameAs: boolean;
+  hasAreaServed: boolean;
+  hasPostalOrGeo: boolean;
+  hasFaqOrHowTo: boolean;
+  propertyKeys: string[];
+}
+
+export interface CompetitorContentSignals {
+  hasPricingOrPackages: boolean;
+  hasCaseStudiesOrProof: boolean;
+  hasBlogOrGuides: boolean;
+  hasFaqSection: boolean;
+  hasLocalUkSignals: boolean;
+  ctaPatterns: string[];
 }
 
 export interface CompetitorStructureSummary {
@@ -47,11 +69,21 @@ export interface CompetitorStructureSummary {
   h2: string[];
   h3: string[];
   schemaTypes: string[];
+  schemaDetails?: SchemaImplementationDetail[];
+  contentSignals?: CompetitorContentSignals;
+  topKeywords?: Array<{ term: string; count: number; inHeadings: boolean }>;
   wordCount: number;
   internalLinks: number;
   externalLinks: number;
   aiExtractabilityScore: number;
   fleschReadingEase: number;
+}
+
+export interface CompetitorKeywordGapEntry {
+  keyword: string;
+  competitorFreq: number;
+  wpcFreq: number;
+  gap: number;
 }
 
 export interface QuantitativeEngineAudit {
@@ -69,11 +101,13 @@ export interface QuantitativeEngineAudit {
     googleSeo: number;
     aiLlmRank: number;
     uxAndWebVitals: number;
+    ukLocalReadiness?: number;
     averageWordCount: number;
     pagesAudited: number;
   };
   ownVsCompetitorCosine: number;
   competitorTermGaps: Array<{ term: string; gap: number }>;
+  keywordGapMatrix?: CompetitorKeywordGapEntry[];
   weakestPages: AnalyzedSitePageSummary[];
   pages: AnalyzedSitePageSummary[];
   competitors: CompetitorStructureSummary[];
@@ -118,6 +152,8 @@ export interface CompetitorGapInsight {
   whatTheyDoWell: string;
   structuralWeakness: string;
   howWpcBeatsThem: string;
+  schemaRecommendation?: string;
+  contentStrategySummary?: string;
 }
 
 export interface UxDevActionItem {
@@ -131,6 +167,91 @@ export interface UxDevActionItem {
 export interface GroundedSourceLink {
   url: string;
   title?: string;
+}
+
+export interface LiveCompetitorScanReport {
+  id: string;
+  scannedAtIso: string;
+  ukTimestampLabel: string;
+  geminiStatus: 'connected' | 'quota-or-error' | 'key-missing';
+  geminiError?: string;
+  enginesUsed: {
+    python: string;
+    cpp: string;
+  };
+  agenciesScanned: number;
+  agenciesReachable: number;
+  ownVsCompetitorCosine: number;
+  competitorTermGaps: Array<{ term: string; gap: number }>;
+  keywordGapMatrix: CompetitorKeywordGapEntry[];
+  competitors: CompetitorStructureSummary[];
+  strategicBreakdowns: CompetitorGapInsight[];
+  schemaPatternsSummary: string[];
+  contentStrategyTakeaways: string[];
+  previousScanAtIso?: string;
+  newGapTermsSinceLastScan: string[];
+  citations: GroundedSourceLink[];
+}
+
+export type UkRegionFocus =
+  | 'All England & Surrey'
+  | 'Surrey & South East'
+  | 'London & Home Counties'
+  | 'UK National';
+
+export interface RegionalSearchQueryEntry {
+  query: string;
+  region: 'Surrey' | 'London & South East' | 'England' | 'UK';
+  intent: 'Local Commercial' | 'Transactional' | 'Informational' | 'AI Prompt';
+  seasonalDriver: string;
+  targetRoute: string;
+  recommendedSchema: string[];
+}
+
+export interface TargetSeoStructureBlueprint {
+  routePath: string;
+  targetTitleTemplate: string;
+  recommendedH1: string;
+  recommendedH2s: string[];
+  requiredSchemaEntities: string[];
+  localTrustSignals: string[];
+  internalLinkPlan: string;
+}
+
+export interface UkLocalKeywordResearchReport {
+  id: string;
+  generatedAtIso: string;
+  ukTimestampLabel: string;
+  regionFocus: UkRegionFocus;
+  seedTopic: string;
+  geminiStatus: 'connected' | 'quota-or-error' | 'key-missing';
+  geminiError?: string;
+  enginesUsed: {
+    python: string;
+    cpp: string;
+  };
+  ukLocalReadinessScore: number;
+  surreyMentionCount: number;
+  ukEntityMentionCount: number;
+  seasonalContextLabel: string;
+  executiveOverview: string;
+  seasonalDemandEnglandSurrey: Array<{
+    windowLabel: string;
+    buyerProblem: string;
+    highIntentAngle: string;
+    priorityRegion: string;
+  }>;
+  regionalSearchQueries: RegionalSearchQueryEntry[];
+  targetSeoStructures: TargetSeoStructureBlueprint[];
+  routeReadinessMatrix: Array<{
+    routePath: string;
+    ukLocalScore: number;
+    surreySignals: number;
+    ukSignals: number;
+    schemaTypes: string[];
+    issues: string[];
+  }>;
+  citations: GroundedSourceLink[];
 }
 
 export interface DailyAiAdvisorReport {
@@ -180,6 +301,8 @@ export interface AiAdvisorStoreSnapshot {
   competitorWatchlist: string[];
   dailyAutoEnabled: boolean;
   latestReport: DailyAiAdvisorReport | null;
+  liveCompetitorScan: LiveCompetitorScanReport | null;
+  ukLocalResearch: UkLocalKeywordResearchReport | null;
   reportHistory: Array<{
     id: string;
     ukDateKey: string;

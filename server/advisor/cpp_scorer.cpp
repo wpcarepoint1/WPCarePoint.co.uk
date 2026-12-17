@@ -1,9 +1,9 @@
-// High-speed C++17 Text, TF-IDF, Cosine Similarity & Readability Scorer
+// High-speed C++17 Text, TF-IDF, Cosine Similarity, Keyword Gap & Readability Scorer
 // Invoked by server/advisor/seo_agent.py via stdin/stdout line protocol (zero external deps).
 // Input lines:
 //   DOC\t<role:own|comp>\t<id>\t<text>
 // Output:
-//   Compact JSON with per-doc metrics, top domain keywords, and own-vs-competitor similarity.
+//   Compact JSON with per-doc metrics, per-doc top terms, own vs competitor term frequency matrix, and similarity.
 
 #include <algorithm>
 #include <cctype>
@@ -38,7 +38,8 @@ static const std::unordered_set<std::string>& stop_words() {
       "each", "even", "here", "just", "like", "made", "make", "many",
       "may", "much", "must", "need", "only", "other", "own", "same",
       "should", "some", "such", "take", "well", "work", "would", "site",
-      "page", "pages", "click", "read", "view", "home", "cookie", "cookies"
+      "page", "pages", "click", "read", "view", "home", "cookie", "cookies",
+      "privacy", "policy", "terms", "rights", "reserved", "menu", "skip"
   };
   return sw;
 }
@@ -189,19 +190,26 @@ int main() {
 
   double own_vs_comp_similarity = cosine(own_vec, comp_vec);
 
-  std::vector<std::pair<std::string, int>> comp_gap;
+  struct GapItem {
+    std::string term;
+    int comp_freq;
+    int own_freq;
+    int gap;
+  };
+  std::vector<GapItem> comp_gap;
   for (const auto& kv : comp_tf) {
     int own_c = 0;
     auto it = own_tf.find(kv.first);
     if (it != own_tf.end()) own_c = it->second;
-    if (kv.second >= 2 && kv.second > own_c * 2) {
-      comp_gap.emplace_back(kv.first, kv.second - own_c);
+    if (kv.second >= 2 && kv.second > own_c) {
+      comp_gap.push_back({kv.first, kv.second, own_c, kv.second - own_c});
     }
   }
-  std::sort(comp_gap.begin(), comp_gap.end(), [](const auto& x, const auto& y) {
-    return x.second > y.second;
+  std::sort(comp_gap.begin(), comp_gap.end(), [](const GapItem& x, const GapItem& y) {
+    if (x.gap != y.gap) return x.gap > y.gap;
+    return x.comp_freq > y.comp_freq;
   });
-  if (comp_gap.size() > 15) comp_gap.resize(15);
+  if (comp_gap.size() > 18) comp_gap.resize(18);
 
   std::cout << "{\"engine\":\"cpp17\",\"docCount\":" << docs.size()
             << ",\"ownVsCompetitorCosine\":" << std::round(own_vs_comp_similarity * 1000.0) / 1000.0
@@ -209,16 +217,31 @@ int main() {
   for (size_t i = 0; i < docs.size(); ++i) {
     const auto& d = docs[i];
     if (i > 0) std::cout << ",";
+    std::vector<std::pair<std::string, int>> top_terms(d.tf.begin(), d.tf.end());
+    std::sort(top_terms.begin(), top_terms.end(), [](const auto& a, const auto& b) {
+      return a.second > b.second;
+    });
+    if (top_terms.size() > 10) top_terms.resize(10);
+
     std::cout << "{\"role\":\"" << json_escape(d.role) << "\""
               << ",\"id\":\"" << json_escape(d.id) << "\""
               << ",\"words\":" << d.word_count
               << ",\"sentences\":" << d.sentence_count
-              << ",\"flesch\":" << std::round(d.flesch_reading_ease * 10.0) / 10.0 << "}";
+              << ",\"flesch\":" << std::round(d.flesch_reading_ease * 10.0) / 10.0
+              << ",\"topTerms\":[";
+    for (size_t j = 0; j < top_terms.size(); ++j) {
+      if (j > 0) std::cout << ",";
+      std::cout << "{\"term\":\"" << json_escape(top_terms[j].first) << "\",\"count\":" << top_terms[j].second << "}";
+    }
+    std::cout << "]}";
   }
   std::cout << "],\"competitorTermGaps\":[";
   for (size_t i = 0; i < comp_gap.size(); ++i) {
     if (i > 0) std::cout << ",";
-    std::cout << "{\"term\":\"" << json_escape(comp_gap[i].first) << "\",\"gap\":" << comp_gap[i].second << "}";
+    std::cout << "{\"term\":\"" << json_escape(comp_gap[i].term)
+              << "\",\"gap\":" << comp_gap[i].gap
+              << ",\"compFreq\":" << comp_gap[i].comp_freq
+              << ",\"ownFreq\":" << comp_gap[i].own_freq << "}";
   }
   std::cout << "]}\n";
   return 0;

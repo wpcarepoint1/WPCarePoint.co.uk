@@ -62,6 +62,7 @@ import {
   markAppointmentConvertedToLead,
   rescheduleAppointmentSlot,
   runAiAdvisorDailyAudit,
+  runUkLocalKeywordResearch,
   saveBlogArticle,
   saveBookingSchedule,
   saveCareBotConfig,
@@ -72,6 +73,7 @@ import {
   savePortfolioItem,
   saveServiceTrack,
   saveSiteSettings,
+  scanLiveCompetitors,
   seedDefaultSiteData,
   setupFirstRunPassword,
   toggleManualSlotBlock,
@@ -82,9 +84,10 @@ import {
   type AdminWorkspaceSnapshot,
   type AiAdvisorStoreSnapshot,
   type BlogOpportunityBrief,
+  type UkRegionFocus,
 } from '../../lib/adminService';
 import { AdminOverviewTab } from './AdminOverviewTab';
-import { AdminAiAdvisorPanel } from './AdminAiAdvisorPanel';
+import { AdminAiAdvisorPanel, type AdvisorSubTab } from './AdminAiAdvisorPanel';
 import { AdminBrandTab } from './AdminBrandTab';
 import {
   AdminCarePlansTab,
@@ -195,11 +198,19 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     useState<AiAdvisorStoreSnapshot | null>(null);
   const [advisorLoading, setAdvisorLoading] = useState(false);
   const [advisorRunningAudit, setAdvisorRunningAudit] = useState(false);
+  const [advisorScanningCompetitors, setAdvisorScanningCompetitors] =
+    useState(false);
+  const [advisorRunningUkResearch, setAdvisorRunningUkResearch] =
+    useState(false);
   const [advisorAsking, setAdvisorAsking] = useState(false);
   const [advisorSavingWatchlist, setAdvisorSavingWatchlist] = useState(false);
   const [advisorBackendUnavailable, setAdvisorBackendUnavailable] =
     useState(false);
   const [advisorError, setAdvisorError] = useState<string | null>(null);
+  const [advisorSubTabRequest, setAdvisorSubTabRequest] = useState<{
+    tab: AdvisorSubTab;
+    key: number;
+  }>({ tab: 'council', key: 0 });
   const [pendingBlogDraft, setPendingBlogDraft] =
     useState<BlogOpportunityBrief | null>(null);
 
@@ -1205,6 +1216,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 onSeedDefaults={() => void handleSeedDefaults()}
                 advisorSnapshot={advisorSnapshot}
                 advisorRunningAudit={advisorRunningAudit}
+                advisorScanningCompetitors={advisorScanningCompetitors}
+                advisorRunningUkResearch={advisorRunningUkResearch}
                 advisorBackendUnavailable={advisorBackendUnavailable}
                 onRunAdvisorAudit={() => {
                   if (!authToken || advisorRunningAudit) return;
@@ -1232,7 +1245,93 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                     })
                     .finally(() => setAdvisorRunningAudit(false));
                 }}
+                onScanCompetitors={() => {
+                  if (!authToken || advisorScanningCompetitors) return;
+                  setAdvisorScanningCompetitors(true);
+                  setAdvisorError(null);
+                  void runMutation((token) => scanLiveCompetitors(token))
+                    .then((res) => {
+                      setAdvisorSnapshot(res.snapshot);
+                      setAdvisorSubTabRequest((prev) => ({
+                        tab: 'competitors',
+                        key: prev.key + 1,
+                      }));
+                      setActiveTab('advisor');
+                      showToast(
+                        `Scanned ${res.scan.agenciesReachable}/${res.scan.agenciesScanned} UK competitors live.`
+                      );
+                    })
+                    .catch((err) => {
+                      if (err instanceof AdminUnauthorizedError) return;
+                      if (err instanceof AdminBackendUnavailableError) {
+                        setAdvisorBackendUnavailable(true);
+                      } else {
+                        setAdvisorError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to run live competitor scan.'
+                        );
+                      }
+                    })
+                    .finally(() => setAdvisorScanningCompetitors(false));
+                }}
+                onRunUkResearch={() => {
+                  if (!authToken || advisorRunningUkResearch) return;
+                  setAdvisorRunningUkResearch(true);
+                  setAdvisorError(null);
+                  void runMutation((token) =>
+                    runUkLocalKeywordResearch(token, 'All England & Surrey', '')
+                  )
+                    .then((res) => {
+                      setAdvisorSnapshot(res.snapshot);
+                      setAdvisorSubTabRequest((prev) => ({
+                        tab: 'ukLocal',
+                        key: prev.key + 1,
+                      }));
+                      setActiveTab('advisor');
+                      showToast(
+                        `UK & Surrey research ready (${res.research.ukLocalReadinessScore}/100 local readiness).`
+                      );
+                    })
+                    .catch((err) => {
+                      if (err instanceof AdminUnauthorizedError) return;
+                      if (err instanceof AdminBackendUnavailableError) {
+                        setAdvisorBackendUnavailable(true);
+                      } else {
+                        setAdvisorError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to run UK & Surrey keyword research.'
+                        );
+                      }
+                    })
+                    .finally(() => setAdvisorRunningUkResearch(false));
+                }}
                 onSelectTab={(tab) => {
+                  if (tab === 'advisor:competitors') {
+                    setAdvisorSubTabRequest((prev) => ({
+                      tab: 'competitors',
+                      key: prev.key + 1,
+                    }));
+                    setActiveTab('advisor');
+                    return;
+                  }
+                  if (tab === 'advisor:ukLocal') {
+                    setAdvisorSubTabRequest((prev) => ({
+                      tab: 'ukLocal',
+                      key: prev.key + 1,
+                    }));
+                    setActiveTab('advisor');
+                    return;
+                  }
+                  if (tab === 'advisor') {
+                    setAdvisorSubTabRequest((prev) => ({
+                      tab: 'council',
+                      key: prev.key + 1,
+                    }));
+                    setActiveTab('advisor');
+                    return;
+                  }
                   if (tab === 'seo-cwv-audit') {
                     setSeoViewRequest((prev) => ({
                       view: 'cwvAudit',
@@ -1266,10 +1365,14 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               snapshot={advisorSnapshot}
               loading={advisorLoading}
               runningAudit={advisorRunningAudit}
+              scanningCompetitors={advisorScanningCompetitors}
+              runningUkResearch={advisorRunningUkResearch}
               asking={advisorAsking}
               savingWatchlist={advisorSavingWatchlist}
               backendUnavailable={advisorBackendUnavailable}
               error={advisorError}
+              initialSubTab={advisorSubTabRequest.tab}
+              initialSubTabKey={advisorSubTabRequest.key}
               onDismissError={() => setAdvisorError(null)}
               onRefresh={() => void refreshAdvisor()}
               onRunDailyAudit={() => {
@@ -1296,6 +1399,58 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                     }
                   })
                   .finally(() => setAdvisorRunningAudit(false));
+              }}
+              onScanCompetitors={() => {
+                if (!authToken || advisorScanningCompetitors) return;
+                setAdvisorScanningCompetitors(true);
+                setAdvisorError(null);
+                void runMutation((token) => scanLiveCompetitors(token))
+                  .then((res) => {
+                    setAdvisorSnapshot(res.snapshot);
+                    showToast(
+                      `Live scan finished (${res.scan.agenciesReachable}/${res.scan.agenciesScanned} UK competitors inspected).`
+                    );
+                  })
+                  .catch((err) => {
+                    if (err instanceof AdminUnauthorizedError) return;
+                    if (err instanceof AdminBackendUnavailableError) {
+                      setAdvisorBackendUnavailable(true);
+                    } else {
+                      setAdvisorError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Failed to run live competitor scan.'
+                      );
+                    }
+                  })
+                  .finally(() => setAdvisorScanningCompetitors(false));
+              }}
+              onRunUkResearch={(regionFocus: UkRegionFocus, seedTopic: string) => {
+                if (!authToken || advisorRunningUkResearch) return;
+                setAdvisorRunningUkResearch(true);
+                setAdvisorError(null);
+                void runMutation((token) =>
+                  runUkLocalKeywordResearch(token, regionFocus, seedTopic)
+                )
+                  .then((res) => {
+                    setAdvisorSnapshot(res.snapshot);
+                    showToast(
+                      `Completed ${res.research.regionFocus} keyword research (${res.research.ukLocalReadinessScore}/100 local readiness).`
+                    );
+                  })
+                  .catch((err) => {
+                    if (err instanceof AdminUnauthorizedError) return;
+                    if (err instanceof AdminBackendUnavailableError) {
+                      setAdvisorBackendUnavailable(true);
+                    } else {
+                      setAdvisorError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Failed to run UK & Surrey keyword research.'
+                      );
+                    }
+                  })
+                  .finally(() => setAdvisorRunningUkResearch(false));
               }}
               onUpdateSettings={async (input) => {
                 setAdvisorSavingWatchlist(true);

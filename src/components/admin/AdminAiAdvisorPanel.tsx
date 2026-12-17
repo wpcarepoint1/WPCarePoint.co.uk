@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -12,8 +12,10 @@ import {
   FileSearch,
   Globe,
   Loader2,
+  MapPin,
   MessageSquare,
   Plus,
+  Radar,
   RefreshCw,
   Search,
   Send,
@@ -28,19 +30,50 @@ import type {
   AdvisorPersonaBrief,
   AiAdvisorStoreSnapshot,
   BlogOpportunityBrief,
+  UkRegionFocus,
 } from '../../types/aiAdvisor';
+
+export type AdvisorSubTab =
+  | 'council'
+  | 'competitors'
+  | 'ukLocal'
+  | 'blogPlan'
+  | 'pages'
+  | 'ask';
+
+const PRESET_UK_AGENCIES: string[] = [
+  'https://www.pragmatic.digital/',
+  'https://wholegraindigital.com/',
+  'https://www.20i.com/wordpress-hosting',
+  'https://wpbuffs.com/',
+  'https://www.mooveagency.com/',
+  'https://www.rareloop.com/',
+];
+
+const UK_REGION_OPTIONS: UkRegionFocus[] = [
+  'All England & Surrey',
+  'Surrey & South East',
+  'London & Home Counties',
+  'UK National',
+];
 
 interface AdminAiAdvisorPanelProps {
   snapshot: AiAdvisorStoreSnapshot | null;
   loading: boolean;
   runningAudit: boolean;
+  scanningCompetitors: boolean;
+  runningUkResearch: boolean;
   asking: boolean;
   savingWatchlist: boolean;
   backendUnavailable: boolean;
   error: string | null;
+  initialSubTab?: AdvisorSubTab;
+  initialSubTabKey?: number;
   onDismissError: () => void;
   onRefresh: () => void;
   onRunDailyAudit: () => void;
+  onScanCompetitors: () => void;
+  onRunUkResearch: (regionFocus: UkRegionFocus, seedTopic: string) => void;
   onUpdateSettings: (input: {
     competitorWatchlist?: string[];
     dailyAutoEnabled?: boolean;
@@ -49,13 +82,6 @@ interface AdminAiAdvisorPanelProps {
   onSelectAdminTab: (tab: string) => void;
   onCreateBlogDraft: (opportunity: BlogOpportunityBrief) => void;
 }
-
-type AdvisorSubTab =
-  | 'council'
-  | 'competitors'
-  | 'blogPlan'
-  | 'pages'
-  | 'ask';
 
 type PersonaKey =
   | 'experienceMarketer'
@@ -124,19 +150,25 @@ export function AdminAiAdvisorPanel({
   snapshot,
   loading,
   runningAudit,
+  scanningCompetitors,
+  runningUkResearch,
   asking,
   savingWatchlist,
   backendUnavailable,
   error,
+  initialSubTab = 'council',
+  initialSubTabKey = 0,
   onDismissError,
   onRefresh,
   onRunDailyAudit,
+  onScanCompetitors,
+  onRunUkResearch,
   onUpdateSettings,
   onAskQuestion,
   onSelectAdminTab,
   onCreateBlogDraft,
 }: AdminAiAdvisorPanelProps) {
-  const [subTab, setSubTab] = useState<AdvisorSubTab>('council');
+  const [subTab, setSubTab] = useState<AdvisorSubTab>(initialSubTab);
   const [activePersona, setActivePersona] =
     useState<PersonaKey>('experienceMarketer');
   const [newCompetitorUrl, setNewCompetitorUrl] = useState('');
@@ -145,12 +177,26 @@ export function AdminAiAdvisorPanel({
     null
   );
   const [pageFilter, setPageFilter] = useState('');
+  const [regionFocus, setRegionFocus] = useState<UkRegionFocus>(
+    snapshot?.ukLocalResearch?.regionFocus || 'All England & Surrey'
+  );
+  const [seedTopic, setSeedTopic] = useState(
+    snapshot?.ukLocalResearch?.seedTopic || ''
+  );
 
   const [questionInput, setQuestionInput] = useState('');
   const [keywordsInput, setKeywordsInput] = useState('');
 
+  useEffect(() => {
+    if (initialSubTabKey > 0) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab, initialSubTabKey]);
+
   const report = snapshot?.latestReport || null;
   const quant = report?.quantitative || null;
+  const liveCompScan = snapshot?.liveCompetitorScan || null;
+  const ukResearch = snapshot?.ukLocalResearch || null;
   const effectiveWatchlist =
     watchlistDraft ?? snapshot?.competitorWatchlist ?? [];
 
@@ -216,12 +262,21 @@ export function AdminAiAdvisorPanel({
       setWatchlistLocalError('That competitor URL is already in the watchlist.');
       return;
     }
-    if (effectiveWatchlist.length >= 6) {
-      setWatchlistLocalError('Maximum 6 competitors can be audited per daily run.');
+    if (effectiveWatchlist.length >= 8) {
+      setWatchlistLocalError('Maximum 8 competitors can be tracked per scan.');
       return;
     }
     setWatchlistDraft([...effectiveWatchlist, normalized]);
     setNewCompetitorUrl('');
+  };
+
+  const handleLoadPresetAgencies = () => {
+    setWatchlistLocalError(null);
+    const merged = Array.from(new Set([...effectiveWatchlist, ...PRESET_UK_AGENCIES])).slice(
+      0,
+      8
+    );
+    setWatchlistDraft(merged);
   };
 
   const handleRemoveCompetitor = (urlToRemove: string) => {
@@ -517,7 +572,8 @@ export function AdminAiAdvisorPanel({
         {(
           [
             { id: 'council', label: '5-Persona Council & UK Demand', icon: Users },
-            { id: 'competitors', label: 'Competitor SEO Teardown', icon: Globe },
+            { id: 'competitors', label: 'Live Competitor Tracking', icon: Radar },
+            { id: 'ukLocal', label: 'UK & Surrey Keyword Research', icon: MapPin },
             { id: 'blogPlan', label: 'UK Blog & Demand Plan', icon: BookOpen },
             { id: 'pages', label: '31-Page C++/Python Matrix', icon: FileSearch },
             { id: 'ask', label: 'Ask AI Advisor', icon: MessageSquare },
@@ -876,38 +932,97 @@ export function AdminAiAdvisorPanel({
         </div>
       )}
 
-      {/* SUB-TAB 2: Competitor Watchlist & SEO Structure Teardown */}
+      {/* SUB-TAB 2: Live UK Competitor Tracking (Watchlist, Keyword Gaps, Content Strategy & Schema) */}
       {subTab === 'competitors' && (
         <div className="space-y-6">
           <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-[#003b4f]">
-                  UK Competitor Watchlist (Up to 6 Sites)
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-[#57626c]">
+                  <span className="font-semibold text-[#00749c]">
+                    Live UK Competitor Tracker
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {liveCompScan
+                      ? `Last scanned ${liveCompScan.ukTimestampLabel}`
+                      : 'Python 3.11 + C++17 + Gemini 4'}
+                  </span>
+                </div>
+                <h3 className="text-base font-semibold text-[#003b4f] mt-1">
+                  UK WordPress Agency Watchlist (Up to 8 Sites)
                 </h3>
                 <p className="text-xs text-[#57626c] mt-0.5">
-                  Python + C++ inspect live public HTML headings, Schema.org graphs, readability, and lexical gaps on every audit.
+                  Scans live public competitor HTML to extract keyword gaps, content strategies (pricing, proof, CTAs, FAQs), and Schema.org JSON-LD implementations.
                 </p>
               </div>
-              {watchlistDraft && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => void handleSaveWatchlist()}
-                  disabled={savingWatchlist}
-                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  onClick={handleLoadPresetAgencies}
+                  className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {savingWatchlist && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  )}
-                  <span>Save Watchlist</span>
+                  <Globe className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                  <span>Load Preset UK Agencies</span>
                 </button>
-              )}
+                {watchlistDraft && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveWatchlist()}
+                    disabled={savingWatchlist}
+                    className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    {savingWatchlist && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>Save Watchlist</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onScanCompetitors}
+                  disabled={scanningCompetitors || Boolean(watchlistDraft)}
+                  title={
+                    watchlistDraft
+                      ? 'Save your watchlist changes first before scanning'
+                      : 'Scan tracked UK competitors live'
+                  }
+                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {scanningCompetitors ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {scanningCompetitors
+                      ? 'Scanning Competitors Live…'
+                      : 'Scan UK Competitors Live'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {watchlistLocalError && (
               <p className="text-xs font-medium text-[#b91c1c]" role="alert">
                 {watchlistLocalError}
               </p>
+            )}
+
+            {liveCompScan && liveCompScan.geminiStatus !== 'connected' && (
+              <div
+                role="status"
+                className="rounded-xl border border-[#e7cfa0] bg-[#fff9eb] px-4 py-3 text-xs text-[#694200] flex items-start gap-2.5"
+              >
+                <AlertTriangle
+                  className="h-4 w-4 text-[#8a5300] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <p className="leading-relaxed">
+                  {liveCompScan.geminiError ||
+                    'Add GEMINI_API_KEY in Settings > Secrets to overlay live Google Search competitor commentary. All HTML, Schema, content signal, and C++17 TF-IDF keyword gap metrics below are real measured values.'}
+                </p>
+              </div>
             )}
 
             <div className="flex flex-col sm:flex-row gap-2">
@@ -956,85 +1071,94 @@ export function AdminAiAdvisorPanel({
             </ul>
           </section>
 
-          {/* Lexical Gaps Discovered by C++17 TF-IDF */}
-          {quant && quant.competitorTermGaps.length > 0 && (
-            <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
-              <h3 className="text-sm font-semibold text-[#003b4f]">
-                C++17 TF-IDF Keyword &amp; Topic Gaps Found on Competitor Sites
-              </h3>
-              <p className="text-xs text-[#57626c]">
-                Cosine similarity between WPCarePoint UK and benchmarked competitors:{' '}
-                <span className="font-mono font-semibold text-[#003b4f] tabular-nums">
-                  {(quant.ownVsCompetitorCosine * 100).toFixed(1)}%
-                </span>
-                . Terms below appear frequently in competitor headings and copy compared to our current pages:
-              </p>
-              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-mono tabular-nums text-[#003b4f]">
-                {quant.competitorTermGaps.map((g) => (
-                  <span key={g.term}>
-                    {g.term} (+{g.gap})
-                  </span>
-                ))}
-              </div>
-            </section>
+          {/* Schema & Content Strategy Takeaways */}
+          {liveCompScan && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 space-y-2.5">
+                <h3 className="text-sm font-semibold text-[#003b4f]">
+                  Competitor Schema Implementation Patterns
+                </h3>
+                <ul className="space-y-1.5 text-xs text-[#2e2e2e]">
+                  {liveCompScan.schemaPatternsSummary.map((item, i) => (
+                    <li key={i} className="leading-relaxed">
+                      · {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 space-y-2.5">
+                <h3 className="text-sm font-semibold text-[#003b4f]">
+                  Content Strategy &amp; Funnel Signals
+                </h3>
+                <ul className="space-y-1.5 text-xs text-[#2e2e2e]">
+                  {liveCompScan.contentStrategyTakeaways.map((item, i) => (
+                    <li key={i} className="leading-relaxed">
+                      · {item}
+                    </li>
+                  ))}
+                </ul>
+                {liveCompScan.newGapTermsSinceLastScan.length > 0 && (
+                  <p className="pt-2 border-t border-[#e9eff2] text-xs font-mono text-[#00749c]">
+                    New terms since previous scan:{' '}
+                    {liveCompScan.newGapTermsSinceLastScan.join(', ')}
+                  </p>
+                )}
+              </section>
+            </div>
           )}
 
-          {/* Side-by-Side Structure Comparison */}
-          {quant && quant.competitors.length > 0 && (
-            <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
-              <h3 className="text-base font-semibold text-[#003b4f]">
-                Competitor HTML, Heading, Schema &amp; AI Extractability Comparison
-              </h3>
+          {/* C++17 TF-IDF Keyword Gap Frequency Matrix */}
+          {((liveCompScan?.keywordGapMatrix?.length || 0) > 0 ||
+            (quant?.competitorTermGaps?.length || 0) > 0) && (
+            <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[#003b4f]">
+                  C++17 TF-IDF Keyword Gaps vs wpcarepoint.co.uk
+                </h3>
+                <span className="text-xs font-mono text-[#57626c] tabular-nums">
+                  Cosine Similarity:{' '}
+                  {(
+                    (liveCompScan?.ownVsCompetitorCosine ??
+                      quant?.ownVsCompetitorCosine ??
+                      0) * 100
+                  ).toFixed(1)}
+                  %
+                </span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-[#e9eff2] text-[#57626c]">
-                      <th className="py-2.5 pr-3 font-semibold">Competitor</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Words</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">AI Ready</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Readability</th>
-                      <th className="py-2.5 px-3 font-semibold">Schema @type</th>
-                      <th className="py-2.5 pl-3 font-semibold">Top H1 / H2 Structure</th>
+                      <th className="py-2 pr-3 font-semibold">Keyword / Topic Term</th>
+                      <th className="py-2 px-3 font-semibold text-right">Competitor Freq</th>
+                      <th className="py-2 px-3 font-semibold text-right">WPCarePoint Freq</th>
+                      <th className="py-2 pl-3 font-semibold text-right">Opportunity Gap</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e9eff2] align-top">
-                    {quant.competitors.map((comp) => (
-                      <tr key={comp.url} className="hover:bg-[#f7f9fa]">
-                        <td className="py-3 pr-3">
-                          <p className="font-mono font-semibold text-[#003b4f]">
-                            {comp.url}
-                          </p>
-                          <p className="text-[11px] text-[#57626c] mt-0.5">
-                            {comp.reachable
-                              ? comp.title || 'HTML Inspected'
-                              : comp.error || `HTTP ${comp.statusCode}`}
-                          </p>
+                  <tbody className="divide-y divide-[#e9eff2] font-mono tabular-nums">
+                    {(
+                      liveCompScan?.keywordGapMatrix ||
+                      quant?.keywordGapMatrix ||
+                      quant?.competitorTermGaps.map((g) => ({
+                        keyword: g.term,
+                        competitorFreq: g.gap,
+                        wpcFreq: 0,
+                        gap: g.gap,
+                      })) ||
+                      []
+                    ).map((row) => (
+                      <tr key={row.keyword} className="hover:bg-[#f7f9fa]">
+                        <td className="py-2 pr-3 font-semibold text-[#003b4f]">
+                          {row.keyword}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#2e2e2e]">
-                          {comp.reachable ? comp.wordCount : '—'}
+                        <td className="py-2 px-3 text-right text-[#2e2e2e]">
+                          {row.competitorFreq}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold">
-                          {comp.reachable ? `${comp.aiExtractabilityScore}/100` : '—'}
+                        <td className="py-2 px-3 text-right text-[#57626c]">
+                          {row.wpcFreq}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#2e2e2e]">
-                          {comp.reachable ? comp.fleschReadingEase : '—'}
-                        </td>
-                        <td className="py-3 px-3 font-mono text-[#00749c]">
-                          {comp.schemaTypes.length > 0
-                            ? comp.schemaTypes.slice(0, 4).join(', ')
-                            : 'None detected'}
-                        </td>
-                        <td className="py-3 pl-3 text-[#2e2e2e]">
-                          {comp.h1[0] && (
-                            <p className="font-semibold text-[#003b4f]">
-                              H1: {comp.h1[0]}
-                            </p>
-                          )}
-                          {comp.h2.length > 0 && (
-                            <p className="text-[11px] text-[#57626c] mt-0.5">
-                              H2: {comp.h2.slice(0, 3).join(' · ')}
-                            </p>
-                          )}
+                        <td className="py-2 pl-3 text-right font-semibold text-[#00749c]">
+                          +{row.gap}
                         </td>
                       </tr>
                     ))}
@@ -1044,15 +1168,141 @@ export function AdminAiAdvisorPanel({
             </section>
           )}
 
-          {/* Strategic Teardown Notes */}
-          {report && report.competitorBreakdown.length > 0 && (
+          {/* Live Inspected Competitors: HTML, Schema Implementations & Content Signals */}
+          {(liveCompScan?.competitors || quant?.competitors || []).length > 0 && (
             <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
               <h3 className="text-base font-semibold text-[#003b4f]">
-                Strategic Counter-Positioning Breakdown
+                Competitor HTML, Schema Implementations &amp; Content Signals
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#e9eff2] text-[#57626c]">
+                      <th className="py-2.5 pr-3 font-semibold">Competitor</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Words · AI</th>
+                      <th className="py-2.5 px-3 font-semibold">Schema Implementations</th>
+                      <th className="py-2.5 px-3 font-semibold">Content Strategy Signals</th>
+                      <th className="py-2.5 pl-3 font-semibold">Headings &amp; Top Terms</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e9eff2] align-top">
+                    {(liveCompScan?.competitors || quant?.competitors || []).map(
+                      (comp) => {
+                        const sig = comp.contentSignals;
+                        const activeSignals = [
+                          sig?.hasPricingOrPackages ? 'Pricing' : null,
+                          sig?.hasCaseStudiesOrProof ? 'Case Studies' : null,
+                          sig?.hasBlogOrGuides ? 'Blog' : null,
+                          sig?.hasFaqSection ? 'FAQ' : null,
+                          sig?.hasLocalUkSignals ? 'UK Signals' : null,
+                        ].filter((v): v is string => Boolean(v));
+                        return (
+                          <tr key={comp.url} className="hover:bg-[#f7f9fa]">
+                            <td className="py-3 pr-3 min-w-[200px]">
+                              <p className="font-mono font-semibold text-[#003b4f]">
+                                {comp.url}
+                              </p>
+                              <p className="text-[11px] text-[#57626c] mt-0.5">
+                                {comp.reachable
+                                  ? comp.title || 'HTML Inspected'
+                                  : comp.error || `HTTP ${comp.statusCode}`}
+                              </p>
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums text-[#2e2e2e] whitespace-nowrap">
+                              {comp.reachable
+                                ? `${comp.wordCount}w · ${comp.aiExtractabilityScore}/100`
+                                : '—'}
+                            </td>
+                            <td className="py-3 px-3 text-[#2e2e2e] min-w-[180px]">
+                              {comp.schemaDetails && comp.schemaDetails.length > 0 ? (
+                                <ul className="space-y-1 font-mono text-[11px]">
+                                  {comp.schemaDetails.slice(0, 4).map((sd) => {
+                                    const flags = [
+                                      sd.hasAreaServed ? 'areaServed' : null,
+                                      sd.hasPostalOrGeo ? 'Geo/NAP' : null,
+                                      sd.hasSameAs ? 'sameAs' : null,
+                                      sd.hasFaqOrHowTo ? 'FAQ' : null,
+                                    ].filter(Boolean);
+                                    return (
+                                      <li key={sd.type}>
+                                        <span className="font-semibold text-[#00749c]">
+                                          {sd.type}
+                                        </span>{' '}
+                                        <span className="text-[#57626c]">
+                                          ({sd.propertiesCount} props
+                                          {flags.length ? ` · ${flags.join(', ')}` : ''})
+                                        </span>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              ) : (
+                                <span className="font-mono text-[#00749c]">
+                                  {comp.schemaTypes.length > 0
+                                    ? comp.schemaTypes.slice(0, 4).join(', ')
+                                    : 'None detected'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-[#2e2e2e] min-w-[180px]">
+                              {activeSignals.length > 0 ? (
+                                <p className="font-medium text-[#003b4f]">
+                                  {activeSignals.join(' · ')}
+                                </p>
+                              ) : (
+                                <p className="text-[#57626c]">Minimal funnel blocks</p>
+                              )}
+                              {sig?.ctaPatterns && sig.ctaPatterns.length > 0 && (
+                                <p className="text-[11px] text-[#57626c] mt-0.5">
+                                  CTAs: {sig.ctaPatterns.slice(0, 3).join(' · ')}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-3 pl-3 text-[#2e2e2e] min-w-[220px]">
+                              {comp.h1[0] && (
+                                <p className="font-semibold text-[#003b4f]">
+                                  H1: {comp.h1[0]}
+                                </p>
+                              )}
+                              {comp.h2.length > 0 && (
+                                <p className="text-[11px] text-[#57626c] mt-0.5">
+                                  H2: {comp.h2.slice(0, 3).join(' · ')}
+                                </p>
+                              )}
+                              {comp.topKeywords && comp.topKeywords.length > 0 && (
+                                <p className="text-[11px] font-mono text-[#00749c] mt-0.5">
+                                  Terms:{' '}
+                                  {comp.topKeywords
+                                    .slice(0, 5)
+                                    .map((tk) => `${tk.term}(${tk.count})`)
+                                    .join(', ')}
+                                </p>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      }
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Strategic Counter-Positioning & Schema Recommendations */}
+          {((liveCompScan?.strategicBreakdowns?.length || 0) > 0 ||
+            (report?.competitorBreakdown?.length || 0) > 0) && (
+            <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+              <h3 className="text-base font-semibold text-[#003b4f]">
+                Strategic Counter-Positioning &amp; Schema Blueprint
               </h3>
               <div className="divide-y divide-[#e9eff2]">
-                {report.competitorBreakdown.map((item, idx) => (
-                  <div key={idx} className="py-4 first:pt-0 last:pb-0 space-y-2">
+                {(
+                  liveCompScan?.strategicBreakdowns ||
+                  report?.competitorBreakdown ||
+                  []
+                ).map((item, idx) => (
+                  <div key={idx} className="py-4 first:pt-0 last:pb-0 space-y-2.5">
                     <p className="font-mono text-xs font-semibold text-[#00749c]">
                       {item.competitorUrl}
                     </p>
@@ -1070,10 +1320,394 @@ export function AdminAiAdvisorPanel({
                         <p className="mt-1 text-[#2e2e2e]">{item.howWpcBeatsThem}</p>
                       </div>
                     </div>
+                    {(item.schemaRecommendation || item.contentStrategySummary) && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 text-xs text-[#57626c]">
+                        {item.schemaRecommendation && (
+                          <p>
+                            <span className="font-semibold text-[#003b4f]">
+                              Schema Target:{' '}
+                            </span>
+                            {item.schemaRecommendation}
+                          </p>
+                        )}
+                        {item.contentStrategySummary && (
+                          <p>
+                            <span className="font-semibold text-[#003b4f]">
+                              Content Funnel:{' '}
+                            </span>
+                            {item.contentStrategySummary}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
+              {liveCompScan && liveCompScan.citations.length > 0 && (
+                <div className="border-t border-[#e9eff2] pt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                  <span className="font-semibold text-[#57626c]">Sources:</span>
+                  {liveCompScan.citations.map((c) => (
+                    <a
+                      key={c.url}
+                      href={c.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#00749c] hover:text-[#003b4f] underline underline-offset-4"
+                    >
+                      <span className="truncate max-w-[240px]">
+                        {c.title || new URL(c.url).hostname}
+                      </span>
+                      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    </a>
+                  ))}
+                </div>
+              )}
             </section>
+          )}
+        </div>
+      )}
+
+      {/* SUB-TAB 3: UK & Surrey Local Intent Keyword Research Module */}
+      {subTab === 'ukLocal' && (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-[#57626c]">
+                  <span className="font-semibold text-[#00749c]">
+                    UK &amp; Surrey Keyword Research
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {ukResearch
+                      ? ukResearch.ukTimestampLabel
+                      : 'England & Surrey Seasonal Demand'}
+                  </span>
+                </div>
+                <h3 className="text-base font-semibold text-[#003b4f] mt-1">
+                  Regional Queries, Seasonal Demand &amp; Target SEO Structures
+                </h3>
+                <p className="text-xs text-[#57626c] mt-0.5">
+                  Analyses live England and Surrey commercial searches (Nutfield, Redhill, Reigate, Guildford, Woking, London) and scores every canonical route’s UK local readiness.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-4 space-y-1">
+                <label
+                  htmlFor="wpc-uk-region-select"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  UK Region Focus
+                </label>
+                <select
+                  id="wpc-uk-region-select"
+                  value={regionFocus}
+                  onChange={(e) => setRegionFocus(e.target.value as UkRegionFocus)}
+                  className="w-full h-10 rounded-xl border border-[#ccd9e0] bg-white px-3 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+                >
+                  {UK_REGION_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-5 space-y-1">
+                <label
+                  htmlFor="wpc-uk-seed-topic"
+                  className="block text-xs font-semibold text-[#2e2e2e]"
+                >
+                  Service or Topic Focus (optional)
+                </label>
+                <input
+                  id="wpc-uk-seed-topic"
+                  type="text"
+                  maxLength={160}
+                  value={seedTopic}
+                  onChange={(e) => setSeedTopic(e.target.value)}
+                  placeholder="e.g. WooCommerce speed, WordPress care plan Surrey"
+                  className="w-full h-10 rounded-xl border border-[#ccd9e0] bg-white px-3.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <button
+                  type="button"
+                  disabled={runningUkResearch}
+                  onClick={() => onRunUkResearch(regionFocus, seedTopic)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 h-10 rounded-xl bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {runningUkResearch ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {runningUkResearch
+                      ? 'Researching UK…'
+                      : 'Run UK & Surrey Research'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {ukResearch && ukResearch.geminiStatus !== 'connected' && (
+              <div
+                role="status"
+                className="rounded-xl border border-[#e7cfa0] bg-[#fff9eb] px-4 py-3 text-xs text-[#694200] flex items-start gap-2.5"
+              >
+                <AlertTriangle
+                  className="h-4 w-4 text-[#8a5300] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <p className="leading-relaxed">
+                  {ukResearch.geminiError ||
+                    'Add GEMINI_API_KEY in Settings > Secrets to unlock live Google Search regional queries across Surrey and England.'}
+                </p>
+              </div>
+            )}
+
+            {ukResearch && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#e9eff2] text-xs font-mono tabular-nums">
+                <div>
+                  <p className="text-[#57626c]">UK Local Readiness</p>
+                  <p
+                    className={`mt-0.5 text-2xl font-semibold ${scoreTone(
+                      ukResearch.ukLocalReadinessScore
+                    )}`}
+                  >
+                    {ukResearch.ukLocalReadinessScore}/100
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#57626c]">Surrey Entity Signals</p>
+                  <p className="mt-0.5 text-2xl font-semibold text-[#003b4f]">
+                    {ukResearch.surreyMentionCount}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#57626c]">England &amp; UK Signals</p>
+                  <p className="mt-0.5 text-2xl font-semibold text-[#003b4f]">
+                    {ukResearch.ukEntityMentionCount}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#57626c]">Live Regional Queries</p>
+                  <p className="mt-0.5 text-2xl font-semibold text-[#003b4f]">
+                    {ukResearch.regionalSearchQueries.length}
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {ukResearch && (
+            <>
+              <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold text-[#003b4f]">
+                    England &amp; Surrey Seasonal Demand Context
+                  </h3>
+                  <span className="text-xs font-mono text-[#00749c]">
+                    {ukResearch.seasonalContextLabel}
+                  </span>
+                </div>
+                <p className="text-sm text-[#2e2e2e] leading-relaxed">
+                  {ukResearch.executiveOverview}
+                </p>
+
+                {ukResearch.seasonalDemandEnglandSurrey.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    {ukResearch.seasonalDemandEnglandSurrey.map((sd, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-mono text-[#00749c]">
+                          <span className="font-semibold">{sd.windowLabel}</span>
+                          <span>{sd.priorityRegion}</span>
+                        </div>
+                        <p className="font-semibold text-[#003b4f]">{sd.buyerProblem}</p>
+                        <p className="text-[#57626c] leading-relaxed">
+                          {sd.highIntentAngle}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {ukResearch.regionalSearchQueries.length > 0 && (
+                <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+                  <h3 className="text-base font-semibold text-[#003b4f]">
+                    Real-Time Regional Search Queries
+                  </h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#e9eff2] text-[#57626c]">
+                          <th className="py-2.5 pr-3 font-semibold">Search Query</th>
+                          <th className="py-2.5 px-3 font-semibold">Region &amp; Intent</th>
+                          <th className="py-2.5 px-3 font-semibold">Seasonal Driver</th>
+                          <th className="py-2.5 px-3 font-semibold">Target Route</th>
+                          <th className="py-2.5 pl-3 font-semibold">Schema Entities</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#e9eff2] align-top">
+                        {ukResearch.regionalSearchQueries.map((rq, idx) => (
+                          <tr key={idx} className="hover:bg-[#f7f9fa]">
+                            <td className="py-3 pr-3 font-semibold text-[#003b4f]">
+                              {rq.query}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[#00749c] whitespace-nowrap">
+                              {rq.region} · {rq.intent}
+                            </td>
+                            <td className="py-3 px-3 text-[#2e2e2e] leading-relaxed">
+                              {rq.seasonalDriver}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[#003b4f] whitespace-nowrap">
+                              {rq.targetRoute}
+                            </td>
+                            <td className="py-3 pl-3 font-mono text-[#57626c]">
+                              {rq.recommendedSchema.join(', ')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              {ukResearch.targetSeoStructures.length > 0 && (
+                <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-semibold text-[#003b4f]">
+                        Target SEO &amp; Local Schema Structure Blueprints
+                      </h3>
+                      <p className="text-xs text-[#57626c] mt-0.5">
+                        Recommended titles, H1/H2 hierarchy, UK local trust signals, and Schema.org entities mapped directly to canonical routes.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectAdminTab('seo')}
+                      className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[#ccd9e0] hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>Open SEO &amp; Metadata</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-[#e9eff2]">
+                    {ukResearch.targetSeoStructures.map((bp) => (
+                      <div key={bp.routePath} className="py-4 first:pt-1 last:pb-1 space-y-2.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono font-semibold text-[#00749c]">
+                            {bp.routePath}
+                          </span>
+                          <span className="font-mono text-[#57626c]">
+                            Schema: {bp.requiredSchemaEntities.join(' + ')}
+                          </span>
+                        </div>
+                        <p className="font-semibold text-[#003b4f]">
+                          Title: {bp.targetTitleTemplate}
+                        </p>
+                        <p className="text-[#2e2e2e]">
+                          <span className="font-semibold">H1: </span>
+                          {bp.recommendedH1}
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[#57626c]">
+                          <div>
+                            <p className="font-semibold text-[#003b4f]">Recommended H2s</p>
+                            <ul className="mt-1 space-y-0.5">
+                              {bp.recommendedH2s.map((h, i) => (
+                                <li key={i}>· {h}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <p className="font-semibold text-[#003b4f]">
+                              Surrey &amp; UK Trust Signals · Linking
+                            </p>
+                            <ul className="mt-1 space-y-0.5">
+                              {bp.localTrustSignals.map((sig, i) => (
+                                <li key={i}>· {sig}</li>
+                              ))}
+                              <li>· {bp.internalLinkPlan}</li>
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+                <h3 className="text-base font-semibold text-[#003b4f]">
+                  31-Route Surrey &amp; UK Local Readiness Matrix (Python + C++)
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#e9eff2] text-[#57626c]">
+                        <th className="py-2 pr-3 font-semibold">Route</th>
+                        <th className="py-2 px-2 font-semibold text-right">Local Score</th>
+                        <th className="py-2 px-2 font-semibold text-right">Surrey</th>
+                        <th className="py-2 px-2 font-semibold text-right">UK</th>
+                        <th className="py-2 pl-3 font-semibold">Schema Types</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e9eff2] font-mono tabular-nums">
+                      {ukResearch.routeReadinessMatrix.slice(0, 15).map((rt) => (
+                        <tr key={rt.routePath} className="hover:bg-[#f7f9fa]">
+                          <td className="py-2 pr-3 text-[#003b4f]">{rt.routePath}</td>
+                          <td
+                            className={`py-2 px-2 text-right font-semibold ${scoreTone(
+                              rt.ukLocalScore
+                            )}`}
+                          >
+                            {rt.ukLocalScore}/100
+                          </td>
+                          <td className="py-2 px-2 text-right text-[#2e2e2e]">
+                            {rt.surreySignals}
+                          </td>
+                          <td className="py-2 px-2 text-right text-[#2e2e2e]">
+                            {rt.ukSignals}
+                          </td>
+                          <td className="py-2 pl-3 text-[#57626c]">
+                            {rt.schemaTypes.join(', ') || 'None'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {ukResearch.citations.length > 0 && (
+                  <div className="border-t border-[#e9eff2] pt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                    <span className="font-semibold text-[#57626c]">Sources:</span>
+                    {ukResearch.citations.map((c) => (
+                      <a
+                        key={c.url}
+                        href={c.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[#00749c] hover:text-[#003b4f] underline underline-offset-4"
+                      >
+                        <span className="truncate max-w-[240px]">
+                          {c.title || new URL(c.url).hostname}
+                        </span>
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
           )}
         </div>
       )}

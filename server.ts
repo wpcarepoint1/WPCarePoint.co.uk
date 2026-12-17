@@ -64,9 +64,12 @@ import {
   askAiAdvisorQuestion,
   getAiAdvisorStoreSnapshot,
   runDailyAiAdvisorAudit,
+  runLiveCompetitorTrackingScan,
+  runUkKeywordLocalResearch,
   startDailyAdvisorScheduler,
   updateAdvisorSettings,
 } from './server/advisor/aiAdvisorEngine.ts';
+import type { UkRegionFocus } from './src/types/aiAdvisor.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1433,6 +1436,81 @@ async function startServer() {
           ? 400
           : 502;
       res.status(statusCode).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/competitors/scan', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const ip = getClientIp(req);
+    const rate = cwvAuditRateLimiter.check(`advisor-comp-scan:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Competitor scan rate limit reached. Please wait a moment before scanning again.',
+      });
+      return;
+    }
+    try {
+      const scan = await runLiveCompetitorTrackingScan();
+      res.json({
+        scan,
+        snapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to run live UK competitor tracking scan.',
+      });
+    }
+  });
+
+  const VALID_UK_REGION_FOCUS = new Set<UkRegionFocus>([
+    'All England & Surrey',
+    'Surrey & South East',
+    'London & Home Counties',
+    'UK National',
+  ]);
+
+  app.post('/api/admin/advisor/uk-research', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const ip = getClientIp(req);
+    const rate = cwvAuditRateLimiter.check(`advisor-uk-research:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'UK keyword research rate limit reached. Please wait a moment before running another query.',
+      });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const rawRegion =
+        typeof body.regionFocus === 'string' ? body.regionFocus.trim() : '';
+      const regionFocus: UkRegionFocus = VALID_UK_REGION_FOCUS.has(
+        rawRegion as UkRegionFocus
+      )
+        ? (rawRegion as UkRegionFocus)
+        : 'All England & Surrey';
+      const seedTopic =
+        typeof body.seedTopic === 'string'
+          ? body.seedTopic.trim().slice(0, 160)
+          : '';
+      const research = await runUkKeywordLocalResearch(regionFocus, seedTopic);
+      res.json({
+        research,
+        snapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to run UK & Surrey keyword research.',
+      });
     }
   });
 

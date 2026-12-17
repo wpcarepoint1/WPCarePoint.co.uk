@@ -604,6 +604,9 @@ export type {
   AiAdvisorStoreSnapshot,
   BlogOpportunityBrief,
   DailyAiAdvisorReport,
+  LiveCompetitorScanReport,
+  UkLocalKeywordResearchReport,
+  UkRegionFocus,
 } from '../types/aiAdvisor';
 
 export async function loadAiAdvisorSnapshot(
@@ -660,6 +663,47 @@ export async function updateAiAdvisorSettings(
   );
 }
 
+export async function scanLiveCompetitors(token: string): Promise<{
+  scan: import('../types/aiAdvisor').LiveCompetitorScanReport;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Live UK competitor scanning requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    scan: import('../types/aiAdvisor').LiveCompetitorScanReport;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>('/api/admin/advisor/competitors/scan', {
+    method: 'POST',
+    token,
+  });
+}
+
+export async function runUkLocalKeywordResearch(
+  token: string,
+  regionFocus: import('../types/aiAdvisor').UkRegionFocus,
+  seedTopic = ''
+): Promise<{
+  research: import('../types/aiAdvisor').UkLocalKeywordResearchReport;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'UK & Surrey local keyword research requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    research: import('../types/aiAdvisor').UkLocalKeywordResearchReport;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>('/api/admin/advisor/uk-research', {
+    method: 'POST',
+    token,
+    body: { regionFocus, seedTopic },
+  });
+}
+
 export async function askAiAdvisor(
   token: string,
   question: string,
@@ -682,4 +726,5 @@ export async function askAiAdvisor(
     body: { question, targetKeywords },
   });
 }
+
 

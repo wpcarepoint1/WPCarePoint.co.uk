@@ -10,9 +10,15 @@ import { CORE_PROTECTED_ROUTES } from '../../src/lib/coreProtectedRoutes.ts';
 import type {
   AdvisorAskTurn,
   AiAdvisorStoreSnapshot,
+  CompetitorGapInsight,
   DailyAiAdvisorReport,
   GroundedSourceLink,
+  LiveCompetitorScanReport,
   QuantitativeEngineAudit,
+  RegionalSearchQueryEntry,
+  TargetSeoStructureBlueprint,
+  UkLocalKeywordResearchReport,
+  UkRegionFocus,
 } from '../../src/types/aiAdvisor.ts';
 import { getAdminWorkspaceSnapshot } from '../admin/workspaceStore.ts';
 import {
@@ -30,26 +36,35 @@ const ADVISOR_STORE_FILE = path.join(CACHE_DIR, 'ai-advisor-store.json');
 const PYTHON_AGENT_PATH = path.join(__dirname, 'seo_agent.py');
 
 const ADVISOR_MODEL = 'gemini-4-hydrogen';
-const MAX_WATCHLIST_COMPETITORS = 6;
+const MAX_WATCHLIST_COMPETITORS = 8;
 const MAX_STORED_REPORTS = 14;
 const MAX_ASK_HISTORY = 20;
+
+export const PRESET_UK_WP_COMPETITORS: string[] = [
+  'https://www.pragmatic.digital/',
+  'https://wholegraindigital.com/',
+  'https://www.20i.com/wordpress-hosting',
+  'https://wpbuffs.com/',
+  'https://www.mooveagency.com/',
+  'https://www.rareloop.com/',
+];
 
 interface PersistedAdvisorStore {
   competitorWatchlist: string[];
   dailyAutoEnabled: boolean;
   reports: DailyAiAdvisorReport[];
   askHistory: AdvisorAskTurn[];
+  liveCompetitorScan: LiveCompetitorScanReport | null;
+  ukLocalResearch: UkLocalKeywordResearchReport | null;
 }
 
 let cachedStore: PersistedAdvisorStore | null = null;
 let activeAuditPromise: Promise<DailyAiAdvisorReport> | null = null;
+let activeCompetitorScanPromise: Promise<LiveCompetitorScanReport> | null = null;
+let activeUkResearchPromise: Promise<UkLocalKeywordResearchReport> | null = null;
 
 function defaultWatchlist(): string[] {
-  return [
-    'https://www.pragmatic.digital/',
-    'https://www.20i.com/wordpress-hosting',
-    'https://wpbuffs.com/',
-  ];
+  return PRESET_UK_WP_COMPETITORS.slice(0, 4);
 }
 
 function emptyStore(): PersistedAdvisorStore {
@@ -58,6 +73,8 @@ function emptyStore(): PersistedAdvisorStore {
     dailyAutoEnabled: true,
     reports: [],
     askHistory: [],
+    liveCompetitorScan: null,
+    ukLocalResearch: null,
   };
 }
 
@@ -82,6 +99,8 @@ function readAdvisorStore(): PersistedAdvisorStore {
       askHistory: Array.isArray(raw.askHistory)
         ? raw.askHistory.slice(0, MAX_ASK_HISTORY)
         : [],
+      liveCompetitorScan: raw.liveCompetitorScan ?? null,
+      ukLocalResearch: raw.ukLocalResearch ?? null,
     };
     return cachedStore;
   } catch {
@@ -566,6 +585,8 @@ const DAILY_SYNTHESIS_SCHEMA = {
           whatTheyDoWell: { type: 'string' },
           structuralWeakness: { type: 'string' },
           howWpcBeatsThem: { type: 'string' },
+          schemaRecommendation: { type: 'string' },
+          contentStrategySummary: { type: 'string' },
         },
         required: [
           'competitorUrl',
@@ -975,6 +996,8 @@ export function getAiAdvisorStoreSnapshot(): AiAdvisorStoreSnapshot {
     competitorWatchlist: store.competitorWatchlist,
     dailyAutoEnabled: store.dailyAutoEnabled,
     latestReport,
+    liveCompetitorScan: store.liveCompetitorScan ?? null,
+    ukLocalResearch: store.ukLocalResearch ?? null,
     reportHistory: store.reports.map((r) => ({
       id: r.id,
       ukDateKey: r.ukDateKey,
@@ -988,6 +1011,690 @@ export function getAiAdvisorStoreSnapshot(): AiAdvisorStoreSnapshot {
     geminiConfigured: hasGeminiApiKey(),
     telemetry: getTelemetrySnapshot(),
   };
+}
+
+const COMPETITOR_SCAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    strategicBreakdowns: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          competitorUrl: { type: 'string' },
+          whatTheyDoWell: { type: 'string' },
+          structuralWeakness: { type: 'string' },
+          howWpcBeatsThem: { type: 'string' },
+          schemaRecommendation: { type: 'string' },
+          contentStrategySummary: { type: 'string' },
+        },
+        required: [
+          'competitorUrl',
+          'whatTheyDoWell',
+          'structuralWeakness',
+          'howWpcBeatsThem',
+          'schemaRecommendation',
+          'contentStrategySummary',
+        ],
+      },
+    },
+    schemaPatternsSummary: { type: 'array', items: { type: 'string' } },
+    contentStrategyTakeaways: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'strategicBreakdowns',
+    'schemaPatternsSummary',
+    'contentStrategyTakeaways',
+  ],
+};
+
+function buildDeterministicCompetitorInsights(
+  quant: QuantitativeEngineAudit
+): {
+  strategicBreakdowns: CompetitorGapInsight[];
+  schemaPatternsSummary: string[];
+  contentStrategyTakeaways: string[];
+} {
+  const strategicBreakdowns: CompetitorGapInsight[] = quant.competitors.map((c) => {
+    const schemaList = c.schemaTypes.length > 0 ? c.schemaTypes.join(', ') : 'none detected';
+    const hasGeo = (c.schemaDetails || []).some(
+      (d) => d.hasAreaServed || d.hasPostalOrGeo
+    );
+    const sig = c.contentSignals;
+    const strategies: string[] = [];
+    if (sig?.hasPricingOrPackages) strategies.push('transparent pricing/packages');
+    if (sig?.hasCaseStudiesOrProof) strategies.push('case-study proof');
+    if (sig?.hasBlogOrGuides) strategies.push('editorial blog funnel');
+    if (sig?.hasFaqSection) strategies.push('FAQ blocks');
+    if (sig?.hasLocalUkSignals) strategies.push('UK local proof');
+
+    return {
+      competitorUrl: c.url,
+      whatTheyDoWell: c.reachable
+        ? `Public homepage inspects at ${c.wordCount} words with ${c.h2.length} H2 sections and top keyword signals (${(c.topKeywords || []).slice(0, 3).map((k) => k.term).join(', ') || 'brand terms'}).`
+        : `Homepage could not be retrieved cleanly (${c.error || 'blocked or timed out'}).`,
+      structuralWeakness: c.reachable
+        ? c.schemaTypes.length === 0
+          ? 'No JSON-LD structured data detected on inspected landing page.'
+          : !hasGeo
+            ? `Schema present (${schemaList}) but lacks explicit UK areaServed or PostalAddress/GeoCoordinates properties.`
+            : `AI/LLM extractability scored ${c.aiExtractabilityScore}/100.`
+        : 'Automated public HTML fetch blocked or unavailable.',
+      howWpcBeatsThem:
+        'Deploy Answer-First lead paragraphs, complete UK ProfessionalService + Service + FAQPage Schema.org graphs anchored to Surrey/England, and sub-second static speed.',
+      schemaRecommendation: c.reachable
+        ? hasGeo
+          ? `Benchmark against ${schemaList}; ensure WPCarePoint pairs Service + FAQPage + SpeakableSpecification on matching commercial pages.`
+          : `Outrank via rich JSON-LD ProfessionalService with areaServed (Surrey, London, United Kingdom) + FAQPage.`
+        : 'Verify competitor schema manually or focus on WPCarePoint route-level JSON-LD completeness.',
+      contentStrategySummary:
+        strategies.length > 0
+          ? `Observed signals: ${strategies.join(', ')}.${sig?.ctaPatterns?.length ? ` CTAs: ${sig.ctaPatterns.slice(0, 3).join(' · ')}.` : ''}`
+          : 'Limited conversion funnel signals detected on the fetched page.',
+    };
+  });
+
+  const reachableCount = quant.competitors.filter((c) => c.reachable).length;
+  const schemaCounts = new Map<string, number>();
+  for (const c of quant.competitors) {
+    for (const s of c.schemaTypes) {
+      schemaCounts.set(s, (schemaCounts.get(s) || 0) + 1);
+    }
+  }
+  const topSchemas = Array.from(schemaCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([tp, count]) => `${tp} (${count}/${Math.max(1, reachableCount)} reachable sites)`);
+
+  const schemaPatternsSummary = [
+    topSchemas.length > 0
+      ? `Most common UK competitor JSON-LD @types: ${topSchemas.join(', ')}.`
+      : 'No JSON-LD @type nodes detected on reachable competitor homepages.',
+    'Check schemaDetails in the table below for sameAs, areaServed, PostalAddress/GeoCoordinates, and FAQPage adoption gaps.',
+  ];
+
+  const pricingCount = quant.competitors.filter(
+    (c) => c.reachable && c.contentSignals?.hasPricingOrPackages
+  ).length;
+  const caseCount = quant.competitors.filter(
+    (c) => c.reachable && c.contentSignals?.hasCaseStudiesOrProof
+  ).length;
+  const faqCount = quant.competitors.filter(
+    (c) => c.reachable && c.contentSignals?.hasFaqSection
+  ).length;
+
+  const contentStrategyTakeaways = [
+    `${pricingCount}/${Math.max(1, reachableCount)} inspected agencies display explicit pricing/retainer packages on their primary landing page.`,
+    `${caseCount}/${Math.max(1, reachableCount)} surface client proof or case studies; ${faqCount}/${Math.max(1, reachableCount)} include structured FAQ blocks.`,
+  ];
+
+  return {
+    strategicBreakdowns,
+    schemaPatternsSummary,
+    contentStrategyTakeaways,
+  };
+}
+
+export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorScanReport> {
+  if (activeCompetitorScanPromise) {
+    return activeCompetitorScanPromise;
+  }
+
+  activeCompetitorScanPromise = (async () => {
+    const store = readAdvisorStore();
+    const { ukDateKey, ukTimestampLabel } = getUkDateAndTime();
+    const telemetrySummary = getTelemetrySnapshot();
+    const { pages, aiInfra } = collectOwnSitePages();
+    const watchlist = store.competitorWatchlist.slice(0, MAX_WATCHLIST_COMPETITORS);
+
+    const competitorFetches = await Promise.all(
+      watchlist.map((url) => fetchSafePublicCompetitorHtml(url))
+    );
+
+    const quantitative = await runPythonQuantitativeAnalyzer({
+      ukDate: ukDateKey,
+      pages,
+      competitors: competitorFetches,
+      telemetrySummary,
+      aiInfra,
+    });
+
+    const keywordGapMatrix =
+      quantitative.keywordGapMatrix && quantitative.keywordGapMatrix.length > 0
+        ? quantitative.keywordGapMatrix
+        : quantitative.competitorTermGaps.map((g) => ({
+            keyword: g.term,
+            competitorFreq: g.gap,
+            wpcFreq: 0,
+            gap: g.gap,
+          }));
+
+    const previousScan = store.liveCompetitorScan;
+    const prevGapSet = new Set(
+      (previousScan?.keywordGapMatrix || []).map((g) => g.keyword.toLowerCase())
+    );
+    const newGapTermsSinceLastScan =
+      prevGapSet.size > 0
+        ? keywordGapMatrix
+            .filter((g) => !prevGapSet.has(g.keyword.toLowerCase()))
+            .map((g) => g.keyword)
+            .slice(0, 8)
+        : [];
+
+    const agenciesScanned = quantitative.competitors.length;
+    const agenciesReachable = quantitative.competitors.filter((c) => c.reachable).length;
+    const deterministic = buildDeterministicCompetitorInsights(quantitative);
+    const scanId = `scan-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+
+    if (!hasGeminiApiKey()) {
+      const scanReport: LiveCompetitorScanReport = {
+        id: scanId,
+        scannedAtIso: new Date().toISOString(),
+        ukTimestampLabel,
+        geminiStatus: 'key-missing',
+        geminiError:
+          'Add GEMINI_API_KEY in Settings > Secrets to overlay live Google Search UK agency intelligence on top of these Python + C++ HTML/Schema findings.',
+        enginesUsed: quantitative.enginesUsed,
+        agenciesScanned,
+        agenciesReachable,
+        ownVsCompetitorCosine: quantitative.ownVsCompetitorCosine,
+        competitorTermGaps: quantitative.competitorTermGaps,
+        keywordGapMatrix,
+        competitors: quantitative.competitors,
+        strategicBreakdowns: deterministic.strategicBreakdowns,
+        schemaPatternsSummary: deterministic.schemaPatternsSummary,
+        contentStrategyTakeaways: deterministic.contentStrategyTakeaways,
+        previousScanAtIso: previousScan?.scannedAtIso,
+        newGapTermsSinceLastScan,
+        citations: [],
+      };
+      store.liveCompetitorScan = scanReport;
+      writeAdvisorStore(store);
+      return scanReport;
+    }
+
+    try {
+      const ai = createAdvisorAiClient();
+      const compactCompetitors = quantitative.competitors.map((c) => ({
+        url: c.url,
+        reachable: c.reachable,
+        title: c.title,
+        metaDescription: c.metaDescription,
+        h1: c.h1,
+        h2: c.h2.slice(0, 10),
+        schemaTypes: c.schemaTypes,
+        schemaDetails: (c.schemaDetails || []).slice(0, 6),
+        contentSignals: c.contentSignals,
+        topKeywords: (c.topKeywords || []).slice(0, 8),
+        wordCount: c.wordCount,
+        aiExtractabilityScore: c.aiExtractabilityScore,
+      }));
+
+      const searchPrompt = [
+        `Today in the UK is ${ukTimestampLabel} (${ukDateKey}).`,
+        `Evaluate these UK WordPress agency competitors we track for WPCarePoint UK (wpcarepoint.co.uk): ${watchlist.join(', ')}.`,
+        'Research their current positioning, core commercial landing pages, UK pricing/retainer framing, content marketing funnels, and Schema.org strategies ranking in UK Google Search right now.',
+        'Also note what other leading UK WordPress agencies (Surrey, London, UK national) emphasise to win high-value WordPress care plans, WooCommerce speed, and white-label retainers today.',
+      ].join('\n');
+
+      const searchInteraction = await ai.interactions.create({
+        model: ADVISOR_MODEL,
+        input: searchPrompt,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+
+      const groundedText =
+        searchInteraction.output_text ||
+        (searchInteraction.steps ?? [])
+          .filter((s) => s.type === 'model_output')
+          .flatMap((s) => s.content ?? [])
+          .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+          .map((b) => b.text)
+          .join('\n');
+
+      const citations = extractCitationsFromInteraction(searchInteraction as never);
+
+      const synthInteraction = await ai.interactions.create({
+        model: ADVISOR_MODEL,
+        system_instruction:
+          'You are WPCarePoint UK’s Competitive SEO & Schema Strategist (Nutfield, Surrey RH1 4HW). Use British English. Synthesise competitor strengths, Schema.org weaknesses, content strategy patterns, and exact counter-moves grounded strictly in the provided HTML/C++/Python inspection data and live Google Search research.',
+        input: JSON.stringify({
+          ukTimestampLabel,
+          wpcOwnVsCompetitorCosine: quantitative.ownVsCompetitorCosine,
+          keywordGapMatrix: keywordGapMatrix.slice(0, 12),
+          competitorsInspected: compactCompetitors,
+          liveSearchNotes: groundedText.slice(0, 8000),
+        }),
+        generation_config: { thinking_level: 'medium' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: COMPETITOR_SCAN_SCHEMA,
+        },
+        store: false,
+      });
+
+      const parsed = JSON.parse((synthInteraction.output_text || '').trim()) as {
+        strategicBreakdowns: CompetitorGapInsight[];
+        schemaPatternsSummary: string[];
+        contentStrategyTakeaways: string[];
+      };
+
+      const scanReport: LiveCompetitorScanReport = {
+        id: scanId,
+        scannedAtIso: new Date().toISOString(),
+        ukTimestampLabel,
+        geminiStatus: 'connected',
+        enginesUsed: quantitative.enginesUsed,
+        agenciesScanned,
+        agenciesReachable,
+        ownVsCompetitorCosine: quantitative.ownVsCompetitorCosine,
+        competitorTermGaps: quantitative.competitorTermGaps,
+        keywordGapMatrix,
+        competitors: quantitative.competitors,
+        strategicBreakdowns:
+          Array.isArray(parsed.strategicBreakdowns) && parsed.strategicBreakdowns.length > 0
+            ? parsed.strategicBreakdowns
+            : deterministic.strategicBreakdowns,
+        schemaPatternsSummary:
+          Array.isArray(parsed.schemaPatternsSummary) && parsed.schemaPatternsSummary.length > 0
+            ? parsed.schemaPatternsSummary
+            : deterministic.schemaPatternsSummary,
+        contentStrategyTakeaways:
+          Array.isArray(parsed.contentStrategyTakeaways) &&
+          parsed.contentStrategyTakeaways.length > 0
+            ? parsed.contentStrategyTakeaways
+            : deterministic.contentStrategyTakeaways,
+        previousScanAtIso: previousScan?.scannedAtIso,
+        newGapTermsSinceLastScan,
+        citations,
+      };
+      store.liveCompetitorScan = scanReport;
+      writeAdvisorStore(store);
+      return scanReport;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gemini competitor synthesis failed.';
+      const scanReport: LiveCompetitorScanReport = {
+        id: scanId,
+        scannedAtIso: new Date().toISOString(),
+        ukTimestampLabel,
+        geminiStatus: 'quota-or-error',
+        geminiError: msg,
+        enginesUsed: quantitative.enginesUsed,
+        agenciesScanned,
+        agenciesReachable,
+        ownVsCompetitorCosine: quantitative.ownVsCompetitorCosine,
+        competitorTermGaps: quantitative.competitorTermGaps,
+        keywordGapMatrix,
+        competitors: quantitative.competitors,
+        strategicBreakdowns: deterministic.strategicBreakdowns,
+        schemaPatternsSummary: deterministic.schemaPatternsSummary,
+        contentStrategyTakeaways: deterministic.contentStrategyTakeaways,
+        previousScanAtIso: previousScan?.scannedAtIso,
+        newGapTermsSinceLastScan,
+        citations: [],
+      };
+      store.liveCompetitorScan = scanReport;
+      writeAdvisorStore(store);
+      return scanReport;
+    }
+  })();
+
+  try {
+    return await activeCompetitorScanPromise;
+  } finally {
+    activeCompetitorScanPromise = null;
+  }
+}
+
+const UK_RESEARCH_SCHEMA = {
+  type: 'object',
+  properties: {
+    executiveOverview: { type: 'string' },
+    seasonalDemandEnglandSurrey: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          windowLabel: { type: 'string' },
+          buyerProblem: { type: 'string' },
+          highIntentAngle: { type: 'string' },
+          priorityRegion: { type: 'string' },
+        },
+        required: ['windowLabel', 'buyerProblem', 'highIntentAngle', 'priorityRegion'],
+      },
+    },
+    regionalSearchQueries: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          query: { type: 'string' },
+          region: {
+            type: 'string',
+            enum: ['Surrey', 'London & South East', 'England', 'UK'],
+          },
+          intent: {
+            type: 'string',
+            enum: ['Local Commercial', 'Transactional', 'Informational', 'AI Prompt'],
+          },
+          seasonalDriver: { type: 'string' },
+          targetRoute: { type: 'string' },
+          recommendedSchema: { type: 'array', items: { type: 'string' } },
+        },
+        required: [
+          'query',
+          'region',
+          'intent',
+          'seasonalDriver',
+          'targetRoute',
+          'recommendedSchema',
+        ],
+      },
+    },
+    targetSeoStructures: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          routePath: { type: 'string' },
+          targetTitleTemplate: { type: 'string' },
+          recommendedH1: { type: 'string' },
+          recommendedH2s: { type: 'array', items: { type: 'string' } },
+          requiredSchemaEntities: { type: 'array', items: { type: 'string' } },
+          localTrustSignals: { type: 'array', items: { type: 'string' } },
+          internalLinkPlan: { type: 'string' },
+        },
+        required: [
+          'routePath',
+          'targetTitleTemplate',
+          'recommendedH1',
+          'recommendedH2s',
+          'requiredSchemaEntities',
+          'localTrustSignals',
+          'internalLinkPlan',
+        ],
+      },
+    },
+  },
+  required: [
+    'executiveOverview',
+    'seasonalDemandEnglandSurrey',
+    'regionalSearchQueries',
+    'targetSeoStructures',
+  ],
+};
+
+function buildBaselineTargetSeoStructures(
+  quant: QuantitativeEngineAudit
+): TargetSeoStructureBlueprint[] {
+  const priorityPaths = [
+    '/',
+    '/services/website-care-support/',
+    '/wordpress-speed-optimisation/',
+    '/services/ecommerce-development/',
+  ];
+  return priorityPaths.map((rp) => {
+    const page = quant.pages.find((p) => p.routePath === rp);
+    const labelMap: Record<string, { title: string; h1: string; h2s: string[]; schemas: string[] }> = {
+      '/': {
+        title: 'WordPress Agency Surrey & UK | Care, Speed & WooCommerce — WPCarePoint',
+        h1: 'Senior WordPress Engineering, Speed & Ongoing Care for Surrey & UK Businesses',
+        h2s: [
+          'Managed WordPress Care Plans from Nutfield, Surrey',
+          'WooCommerce & Core Web Vitals Performance Engineering',
+          'Serving Redhill, Reigate, Guildford, London & Across England',
+        ],
+        schemas: ['ProfessionalService', 'LocalBusiness (RH1 4HW)', 'Service', 'FAQPage'],
+      },
+      '/services/website-care-support/': {
+        title: 'WordPress Maintenance & Care Plans UK & Surrey | WPCarePoint',
+        h1: 'Managed WordPress Maintenance & Care Plans for UK & Surrey Teams',
+        h2s: [
+          'What UK WordPress Care Plans Include Every Month',
+          'UK-Hours Support & Staging QA Across Surrey & London',
+          'WordPress Support FAQs',
+        ],
+        schemas: ['Service', 'Offer', 'FAQPage', 'BreadcrumbList'],
+      },
+      '/wordpress-speed-optimisation/': {
+        title: 'WordPress Speed & Core Web Vitals Optimisation UK | WPCarePoint',
+        h1: 'WordPress & WooCommerce Core Web Vitals Optimisation in the UK',
+        h2s: [
+          'Fixing Slow LCP, High INP & Database Bottlenecks',
+          'UK Hosting, Caching & WooCommerce HPOS Tuning',
+          'Core Web Vitals Engineering FAQs',
+        ],
+        schemas: ['Service', 'HowTo', 'FAQPage', 'BreadcrumbList'],
+      },
+      '/services/ecommerce-development/': {
+        title: 'WooCommerce Development Agency Surrey & UK | WPCarePoint',
+        h1: 'High-Converting WooCommerce Development for UK & England Retailers',
+        h2s: [
+          'UK VAT, Stripe SCA & Royal Mail Shipping Engineering',
+          'Checkout Speed & Peak-Season Conversion Architecture',
+          'WooCommerce Agency FAQs',
+        ],
+        schemas: ['Service', 'FAQPage', 'BreadcrumbList'],
+      },
+    };
+    const cfg = labelMap[rp];
+    return {
+      routePath: rp,
+      targetTitleTemplate: cfg.title,
+      recommendedH1: cfg.h1,
+      recommendedH2s: cfg.h2s,
+      requiredSchemaEntities: cfg.schemas,
+      localTrustSignals: [
+        'Nutfield, Surrey RH1 4HW NAP consistency',
+        `Measured route UK local readiness: ${page?.ukLocalScore ?? 0}/100 (${page?.surreySignals ?? 0} Surrey mentions)`,
+      ],
+      internalLinkPlan:
+        'Cross-link cleanly to /book-appointment/, /services/, and contextual UK technical blog guides.',
+    };
+  });
+}
+
+export async function runUkKeywordLocalResearch(
+  regionFocus: UkRegionFocus = 'All England & Surrey',
+  rawSeedTopic = ''
+): Promise<UkLocalKeywordResearchReport> {
+  if (activeUkResearchPromise) {
+    return activeUkResearchPromise;
+  }
+
+  activeUkResearchPromise = (async () => {
+    const store = readAdvisorStore();
+    const { ukDateKey, ukTimestampLabel } = getUkDateAndTime();
+    const telemetrySummary = getTelemetrySnapshot();
+    const { pages, aiInfra } = collectOwnSitePages();
+    const seedTopic = rawSeedTopic.trim().slice(0, 160);
+
+    const quantitative = await runPythonQuantitativeAnalyzer({
+      ukDate: ukDateKey,
+      pages,
+      competitors: [],
+      telemetrySummary,
+      aiInfra,
+    });
+
+    const routeReadinessMatrix = quantitative.pages
+      .map((p) => ({
+        routePath: p.routePath,
+        ukLocalScore: p.ukLocalScore ?? 50,
+        surreySignals: p.surreySignals ?? 0,
+        ukSignals: p.ukSignals ?? 0,
+        schemaTypes: p.schemaTypes,
+        issues: p.issues,
+      }))
+      .sort((a, b) => a.ukLocalScore - b.ukLocalScore);
+
+    const ukLocalReadinessScore =
+      quantitative.scores.ukLocalReadiness ??
+      Math.round(
+        routeReadinessMatrix.reduce((acc, r) => acc + r.ukLocalScore, 0) /
+          Math.max(1, routeReadinessMatrix.length)
+      );
+
+    const surreyMentionCount = routeReadinessMatrix.reduce(
+      (acc, r) => acc + r.surreySignals,
+      0
+    );
+    const ukEntityMentionCount = routeReadinessMatrix.reduce(
+      (acc, r) => acc + r.ukSignals,
+      0
+    );
+
+    const researchId = `ukr-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+    const baselineStructures = buildBaselineTargetSeoStructures(quantitative);
+
+    if (!hasGeminiApiKey()) {
+      const report: UkLocalKeywordResearchReport = {
+        id: researchId,
+        generatedAtIso: new Date().toISOString(),
+        ukTimestampLabel,
+        regionFocus,
+        seedTopic,
+        geminiStatus: 'key-missing',
+        geminiError:
+          'Configure GEMINI_API_KEY in Settings > Secrets to retrieve real-time Google Search grounded regional queries across Surrey, London, and England.',
+        enginesUsed: quantitative.enginesUsed,
+        ukLocalReadinessScore,
+        surreyMentionCount,
+        ukEntityMentionCount,
+        seasonalContextLabel: quantitative.temporalContext.seasonalWindow,
+        executiveOverview: `Python 3.11 + C++17 audited UK & Surrey local entity coverage across ${quantitative.scores.pagesAudited} canonical routes (UK Local Readiness ${ukLocalReadinessScore}/100, ${surreyMentionCount} Surrey signals, ${ukEntityMentionCount} UK entity signals). Add GEMINI_API_KEY in Settings > Secrets to enable live Google Search regional query discovery.`,
+        seasonalDemandEnglandSurrey: [],
+        regionalSearchQueries: [],
+        targetSeoStructures: baselineStructures,
+        routeReadinessMatrix,
+        citations: [],
+      };
+      store.ukLocalResearch = report;
+      writeAdvisorStore(store);
+      return report;
+    }
+
+    try {
+      const ai = createAdvisorAiClient();
+      const searchPrompt = [
+        `Today in the UK is ${ukTimestampLabel} (${ukDateKey}).`,
+        `Seasonal commercial context: ${quantitative.temporalContext.seasonalWindow}.`,
+        `Region focus: ${regionFocus} (anchoring WPCarePoint UK in Nutfield, Redhill, Reigate, Guildford, Woking, Surrey RH1 4HW, London & wider England).`,
+        seedTopic
+          ? `Specific topic/service focus from owner: "${seedTopic}".`
+          : 'Core services: WordPress Care Plans, WooCommerce development, Core Web Vitals speed optimisation, WordPress malware recovery, AI search optimisation, and White-Label UK agency support.',
+        'Research CURRENT regional UK search queries, local buyer pain points in Surrey/South East & England right now, seasonal demand triggers across England, and exact on-page SEO + LocalBusiness/Service/FAQPage Schema structures winning top Google UK & AI Overviews rankings today.',
+      ].join('\n');
+
+      const searchInteraction = await ai.interactions.create({
+        model: ADVISOR_MODEL,
+        input: searchPrompt,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+
+      const groundedText =
+        searchInteraction.output_text ||
+        (searchInteraction.steps ?? [])
+          .filter((s) => s.type === 'model_output')
+          .flatMap((s) => s.content ?? [])
+          .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+          .map((b) => b.text)
+          .join('\n');
+
+      const citations = extractCitationsFromInteraction(searchInteraction as never);
+
+      const synthInteraction = await ai.interactions.create({
+        model: ADVISOR_MODEL,
+        system_instruction:
+          'You are a Senior UK Local SEO & Search Demand Strategist for WPCarePoint UK (Nutfield, Surrey RH1 4HW; wpcarepoint.co.uk). Use British English (en-GB). Produce actionable regional UK & Surrey keyword intelligence, England/Surrey seasonal buyer demand insights, and concrete target SEO & Schema blueprints mapped strictly to WPCarePoint’s real routes.',
+        input: JSON.stringify({
+          ukTimestampLabel,
+          regionFocus,
+          seedTopic: seedTopic || 'Full UK & Surrey WordPress & WooCommerce demand',
+          seasonalContext: quantitative.temporalContext.seasonalWindow,
+          ukLocalReadinessScore,
+          weakestLocalRoutes: routeReadinessMatrix.slice(0, 10),
+          liveGoogleSearchResearch: groundedText.slice(0, 8500),
+        }),
+        generation_config: { thinking_level: 'medium' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: UK_RESEARCH_SCHEMA,
+        },
+        store: false,
+      });
+
+      const parsed = JSON.parse((synthInteraction.output_text || '').trim()) as {
+        executiveOverview: string;
+        seasonalDemandEnglandSurrey: UkLocalKeywordResearchReport['seasonalDemandEnglandSurrey'];
+        regionalSearchQueries: RegionalSearchQueryEntry[];
+        targetSeoStructures: TargetSeoStructureBlueprint[];
+      };
+
+      const report: UkLocalKeywordResearchReport = {
+        id: researchId,
+        generatedAtIso: new Date().toISOString(),
+        ukTimestampLabel,
+        regionFocus,
+        seedTopic,
+        geminiStatus: 'connected',
+        enginesUsed: quantitative.enginesUsed,
+        ukLocalReadinessScore,
+        surreyMentionCount,
+        ukEntityMentionCount,
+        seasonalContextLabel: quantitative.temporalContext.seasonalWindow,
+        executiveOverview: parsed.executiveOverview,
+        seasonalDemandEnglandSurrey: parsed.seasonalDemandEnglandSurrey || [],
+        regionalSearchQueries: parsed.regionalSearchQueries || [],
+        targetSeoStructures:
+          Array.isArray(parsed.targetSeoStructures) && parsed.targetSeoStructures.length > 0
+            ? parsed.targetSeoStructures
+            : baselineStructures,
+        routeReadinessMatrix,
+        citations,
+      };
+      store.ukLocalResearch = report;
+      writeAdvisorStore(store);
+      return report;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gemini UK keyword research failed.';
+      const report: UkLocalKeywordResearchReport = {
+        id: researchId,
+        generatedAtIso: new Date().toISOString(),
+        ukTimestampLabel,
+        regionFocus,
+        seedTopic,
+        geminiStatus: 'quota-or-error',
+        geminiError: msg,
+        enginesUsed: quantitative.enginesUsed,
+        ukLocalReadinessScore,
+        surreyMentionCount,
+        ukEntityMentionCount,
+        seasonalContextLabel: quantitative.temporalContext.seasonalWindow,
+        executiveOverview: `Python 3.11 + C++17 route readiness audit completed (${ukLocalReadinessScore}/100 UK local readiness across ${quantitative.scores.pagesAudited} routes). Live Google Search research encountered an upstream notice: ${msg}`,
+        seasonalDemandEnglandSurrey: [],
+        regionalSearchQueries: [],
+        targetSeoStructures: baselineStructures,
+        routeReadinessMatrix,
+        citations: [],
+      };
+      store.ukLocalResearch = report;
+      writeAdvisorStore(store);
+      return report;
+    }
+  })();
+
+  try {
+    return await activeUkResearchPromise;
+  } finally {
+    activeUkResearchPromise = null;
+  }
 }
 
 export function updateAdvisorSettings(input: {

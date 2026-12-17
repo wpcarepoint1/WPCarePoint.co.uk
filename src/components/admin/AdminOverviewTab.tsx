@@ -12,7 +12,9 @@ import {
   Inbox,
   Layers,
   Loader2,
+  MapPin,
   Plus,
+  Radar,
   Search,
   Settings,
   ShieldCheck,
@@ -38,8 +40,12 @@ export interface OverviewTabProps {
   onSelectTab: (tab: string) => void;
   advisorSnapshot?: AiAdvisorStoreSnapshot | null;
   advisorRunningAudit?: boolean;
+  advisorScanningCompetitors?: boolean;
+  advisorRunningUkResearch?: boolean;
   advisorBackendUnavailable?: boolean;
   onRunAdvisorAudit?: () => void;
+  onScanCompetitors?: () => void;
+  onRunUkResearch?: () => void;
 }
 
 export function AdminOverviewTab({
@@ -52,8 +58,12 @@ export function AdminOverviewTab({
   onSelectTab,
   advisorSnapshot = null,
   advisorRunningAudit = false,
+  advisorScanningCompetitors = false,
+  advisorRunningUkResearch = false,
   advisorBackendUnavailable = false,
   onRunAdvisorAudit,
+  onScanCompetitors,
+  onRunUkResearch,
 }: OverviewTabProps) {
   const isAdmin = role === 'admin';
   const isUnseeded =
@@ -369,6 +379,154 @@ export function AdminOverviewTab({
                 {advisorSnapshot.latestReport.quantitative.scores.uxAndWebVitals}/100 ·{' '}
                 {advisorSnapshot.telemetry.totalViews} views
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Live UK Competitor Tracking + UK & Surrey Local Intent Research Overview Grid */}
+        {!advisorBackendUnavailable && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[#e9eff2]">
+            {/* Live Competitor Tracking Strip */}
+            <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#003b4f]">
+                    <Radar className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                    Live UK Competitor Tracker
+                  </span>
+                  <span className="text-[#57626c] tabular-nums">
+                    {advisorSnapshot?.liveCompetitorScan
+                      ? `${advisorSnapshot.liveCompetitorScan.agenciesReachable}/${advisorSnapshot.liveCompetitorScan.agenciesScanned} reachable · ${new Date(
+                          advisorSnapshot.liveCompetitorScan.scannedAtIso
+                        ).toLocaleTimeString('en-GB', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}`
+                      : `${advisorSnapshot?.competitorWatchlist.length || 4} UK agencies queued`}
+                  </span>
+                </div>
+
+                {advisorSnapshot?.liveCompetitorScan ? (
+                  <div className="space-y-1.5 text-xs text-[#2e2e2e]">
+                    <p>
+                      <span className="font-semibold text-[#003b4f]">Top Keyword Gaps: </span>
+                      <span className="font-mono text-[#00749c]">
+                        {advisorSnapshot.liveCompetitorScan.keywordGapMatrix
+                          .slice(0, 5)
+                          .map((g) => `${g.keyword} (+${g.gap})`)
+                          .join(' · ') || 'Aligned closely with watchlist'}
+                      </span>
+                    </p>
+                    <p className="text-[#57626c]">
+                      <span className="font-semibold text-[#003b4f]">Schema &amp; Funnel: </span>
+                      {advisorSnapshot.liveCompetitorScan.schemaPatternsSummary[0] ||
+                        'JSON-LD @type inspection ready.'}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#57626c] leading-relaxed">
+                    Scan top UK WordPress agencies live to extract JSON-LD schema types, pricing/CTA strategies, and C++17 TF-IDF keyword gaps.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {onScanCompetitors && (
+                  <button
+                    type="button"
+                    disabled={advisorScanningCompetitors}
+                    onClick={onScanCompetitors}
+                    className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {advisorScanningCompetitors ? (
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Radar className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>
+                      {advisorScanningCompetitors
+                        ? 'Scanning UK Agencies…'
+                        : 'Scan UK Competitors Live'}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('advisor:competitors')}
+                  className="inline-flex items-center gap-1 h-8 rounded-lg border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Inspect Competitor Matrix</span>
+                  <ArrowRight className="h-3 w-3 text-[#00749c]" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* UK & Surrey Local Intent Keyword Research Strip */}
+            <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#003b4f]">
+                    <MapPin className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                    UK &amp; Surrey Local Search Module
+                  </span>
+                  <span className="text-[#57626c] tabular-nums">
+                    {advisorSnapshot?.ukLocalResearch
+                      ? `Local Readiness ${advisorSnapshot.ukLocalResearch.ukLocalReadinessScore}/100 · ${advisorSnapshot.ukLocalResearch.regionFocus}`
+                      : 'Surrey RH1 & England'}
+                  </span>
+                </div>
+
+                {advisorSnapshot?.ukLocalResearch ? (
+                  <div className="space-y-1.5 text-xs text-[#2e2e2e]">
+                    <p>
+                      <span className="font-semibold text-[#003b4f]">Seasonal Window: </span>
+                      <span>{advisorSnapshot.ukLocalResearch.seasonalContextLabel}</span>
+                    </p>
+                    <p className="text-[#57626c]">
+                      <span className="font-semibold text-[#003b4f]">Regional Signals: </span>
+                      <span className="font-mono tabular-nums text-[#00749c]">
+                        {advisorSnapshot.ukLocalResearch.surreyMentionCount} Surrey ·{' '}
+                        {advisorSnapshot.ukLocalResearch.ukEntityMentionCount} UK terms ·{' '}
+                        {advisorSnapshot.ukLocalResearch.regionalSearchQueries.length} live queries
+                      </span>
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#57626c] leading-relaxed">
+                    Analyse real-time regional search queries across Surrey, London &amp; England, seasonal demand triggers, and target SEO structures.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {onRunUkResearch && (
+                  <button
+                    type="button"
+                    disabled={advisorRunningUkResearch}
+                    onClick={onRunUkResearch}
+                    className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {advisorRunningUkResearch ? (
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <MapPin className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>
+                      {advisorRunningUkResearch
+                        ? 'Researching Surrey & UK…'
+                        : 'Research UK & Surrey Queries'}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('advisor:ukLocal')}
+                  className="inline-flex items-center gap-1 h-8 rounded-lg border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Open UK Keyword Module</span>
+                  <ArrowRight className="h-3 w-3 text-[#00749c]" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         )}
