@@ -36,9 +36,18 @@ const ADVISOR_STORE_FILE = path.join(CACHE_DIR, 'ai-advisor-store.json');
 const PYTHON_AGENT_PATH = path.join(__dirname, 'seo_agent.py');
 
 const ADVISOR_MODEL = 'gemini-4-hydrogen';
+const FAST_ADVISOR_MODEL = 'gemini-3.5-flash-lite';
+const HYDROGEN_TIMEOUT_MS = 16_000;
+const FAST_MODEL_TIMEOUT_MS = 18_000;
+const SEARCH_GROUNDING_TIMEOUT_MS = 6_000;
+const SEARCH_COOLDOWN_MS = 30 * 60_000;
+const HYDROGEN_COOLDOWN_MS = 20 * 60_000;
 const MAX_WATCHLIST_COMPETITORS = 8;
 const MAX_STORED_REPORTS = 14;
 const MAX_ASK_HISTORY = 20;
+
+let searchGroundingCooldownUntil = 0;
+let hydrogenCooldownUntil = 0;
 
 export const PRESET_UK_WP_COMPETITORS: string[] = [
   'https://www.pragmatic.digital/',
@@ -141,7 +150,7 @@ function createAdvisorAiClient(): GoogleGenAI {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
-      'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable Gemini 4 live research and AI Advisor synthesis.'
+      'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable Gemini live research and AI Advisor synthesis.'
     );
   }
   return new GoogleGenAI({
@@ -475,6 +484,303 @@ function extractCitationsFromInteraction(interaction: {
     }
   }
   return links.slice(0, 12);
+}
+
+function isQuotaOrRateError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg);
+}
+
+function isTimeoutError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /timed out|timeout|DEADLINE_EXCEEDED|AbortError/i.test(msg);
+}
+
+function isKeyConfigError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /API_KEY_INVALID|PERMISSION_DENIED|GEMINI_API_KEY/i.test(msg);
+}
+
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string
+): Promise<T> {
+  // Prevent unhandled rejection crashes if the SDK rejects after timeout fires.
+  promise.catch(() => {});
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    timer.unref?.();
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+function extractInteractionText(interaction: {
+  output_text?: string;
+  steps?: Array<{
+    type?: string;
+    content?: Array<{ type?: string; text?: string }>;
+  }>;
+}): string {
+  if (typeof interaction.output_text === 'string' && interaction.output_text.trim()) {
+    return interaction.output_text;
+  }
+  return (interaction.steps ?? [])
+    .filter((s) => s.type === 'model_output')
+    .flatMap((s) => s.content ?? [])
+    .filter((b): b is { type: 'text'; text: string } => b.type === 'text' && typeof b.text === 'string')
+    .map((b) => b.text)
+    .join('\n');
+}
+
+function extractJsonPayload(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced && fenced[1]) {
+    return fenced[1].trim();
+  }
+  return trimmed;
+}
+
+const SEARCH_GROUNDING_PAUSED_NOTICE =
+  'Live Google Search web grounding is currently paused by API Search quota limits; analysis uses live scraped competitor HTML, local UK readiness metrics, site telemetry, and Gemini AI synthesis.';
+
+async function tryOptionalGoogleSearchGrounding(
+  ai: GoogleGenAI,
+  searchPrompt: string
+): Promise<{
+  groundedText: string;
+  citations: GroundedSourceLink[];
+  searchNotice?: string;
+}> {
+  if (Date.now() < searchGroundingCooldownUntil) {
+    return {
+      groundedText: '',
+      citations: [],
+      searchNotice: SEARCH_GROUNDING_PAUSED_NOTICE,
+    };
+  }
+
+  try {
+    const rawPromise = ai.interactions.create(
+      {
+        model: FAST_ADVISOR_MODEL,
+        input: searchPrompt,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      },
+      { timeout: SEARCH_GROUNDING_TIMEOUT_MS, maxRetries: 0 } as never
+    );
+    const interaction = await withTimeout(
+      rawPromise,
+      SEARCH_GROUNDING_TIMEOUT_MS,
+      'Google Search grounding'
+    );
+    const groundedText = extractInteractionText(interaction as never);
+    const citations = extractCitationsFromInteraction(interaction as never);
+    searchGroundingCooldownUntil = 0;
+    return {
+      groundedText,
+      citations,
+    };
+  } catch (err) {
+    if (isKeyConfigError(err)) {
+      throw err;
+    }
+    if (isQuotaOrRateError(err) || isTimeoutError(err)) {
+      searchGroundingCooldownUntil = Date.now() + SEARCH_COOLDOWN_MS;
+    }
+    return {
+      groundedText: '',
+      citations: [],
+      searchNotice: SEARCH_GROUNDING_PAUSED_NOTICE,
+    };
+  }
+}
+
+async function runResilientAdvisorInteraction(
+  ai: GoogleGenAI,
+  params: {
+    systemInstruction: string;
+    input: string;
+    responseSchema?: Record<string, unknown>;
+    tools?: Array<{ type: 'google_search' }>;
+  }
+): Promise<{
+  text: string;
+  modelUsed: string;
+  citations: GroundedSourceLink[];
+}> {
+  const buildRequest = (model: string, thinking: 'minimal' | 'low') => ({
+    model,
+    system_instruction: params.systemInstruction,
+    input: params.input,
+    generation_config: { thinking_level: thinking },
+    ...(params.responseSchema
+      ? {
+          response_format: {
+            type: 'text' as const,
+            mime_type: 'application/json',
+            schema: params.responseSchema,
+          },
+        }
+      : {}),
+    ...(params.tools && params.tools.length > 0 ? { tools: params.tools } : {}),
+    store: false,
+  });
+
+  // 1. Primary interactive synthesis: fast Gemini 3.5 Flash Lite (sub-second to 5s)
+  let fastErr: unknown = null;
+  const isTransient = (err: unknown) => {
+    const m = err instanceof Error ? err.message : String(err);
+    return /500|502|503|504|service_unavailable|UNAVAILABLE|high demand/i.test(m);
+  };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create(buildRequest(FAST_ADVISOR_MODEL, 'minimal'), {
+          timeout: FAST_MODEL_TIMEOUT_MS,
+          maxRetries: 0,
+        } as never),
+        FAST_MODEL_TIMEOUT_MS,
+        `${FAST_ADVISOR_MODEL} synthesis`
+      );
+      const text = extractInteractionText(interaction as never).trim();
+      if (!text) {
+        throw new Error(`${FAST_ADVISOR_MODEL} returned empty output.`);
+      }
+      if (params.responseSchema) {
+        JSON.parse(extractJsonPayload(text));
+      }
+      return {
+        text,
+        modelUsed: FAST_ADVISOR_MODEL,
+        citations: extractCitationsFromInteraction(interaction as never),
+      };
+    } catch (err) {
+      fastErr = err;
+      if (isKeyConfigError(err)) {
+        throw err;
+      }
+      if (attempt < 2 && isTransient(err)) {
+        const delay = attempt === 0 ? 800 : 1800;
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      if (attempt < 1) {
+        await new Promise((r) => setTimeout(r, 450));
+        continue;
+      }
+      break;
+    }
+  }
+
+  // 2. Fallback model if Flash Lite experienced temporary unavailability
+  if (Date.now() >= hydrogenCooldownUntil) {
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create(buildRequest(ADVISOR_MODEL, 'low'), {
+          timeout: HYDROGEN_TIMEOUT_MS,
+          maxRetries: 0,
+        } as never),
+        HYDROGEN_TIMEOUT_MS,
+        `${ADVISOR_MODEL} synthesis`
+      );
+      const text = extractInteractionText(interaction as never).trim();
+      if (!text) {
+        throw new Error(`${ADVISOR_MODEL} returned empty output.`);
+      }
+      if (params.responseSchema) {
+        JSON.parse(extractJsonPayload(text));
+      }
+      return {
+        text,
+        modelUsed: ADVISOR_MODEL,
+        citations: extractCitationsFromInteraction(interaction as never),
+      };
+    } catch (err) {
+      if (isKeyConfigError(err)) {
+        throw err;
+      }
+      if (isTimeoutError(err) || isQuotaOrRateError(err)) {
+        hydrogenCooldownUntil = Date.now() + HYDROGEN_COOLDOWN_MS;
+      }
+    }
+  }
+
+  throw fastErr instanceof Error
+    ? fastErr
+    : new Error('Gemini AI Advisor synthesis failed.');
+}
+
+function buildCanonicalRouteLookup(pages: SitePageInput[]): {
+  allowedRoutes: string[];
+  allowedSet: Set<string>;
+} {
+  const allowedRoutes = Array.from(
+    new Set([...CORE_PROTECTED_ROUTES, ...pages.map((p) => p.routePath)])
+  );
+  return {
+    allowedRoutes,
+    allowedSet: new Set(allowedRoutes),
+  };
+}
+
+function normalizeAdvisorRoute(
+  rawRoute: string,
+  allowedSet: Set<string>,
+  fallback = '/services/website-care-support/'
+): string {
+  const trimmed = (rawRoute || '').trim();
+  if (trimmed === '/') return '/';
+  const clean = trimmed
+    ? `/${trimmed.replace(/^\/+|\/+$/g, '')}/`
+    : fallback;
+  if (allowedSet.has(clean)) return clean;
+
+  const lower = clean.toLowerCase();
+  if (/speed|vital|perf|cache|lcp|inp/.test(lower)) {
+    return '/wordpress-speed-optimisation/';
+  }
+  if (/woo|ecom|shop|checkout|stripe/.test(lower)) {
+    return '/services/ecommerce-development/';
+  }
+  if (/white-label|whitelabel|partner|agency/.test(lower)) {
+    return '/white-label-wordpress-support-uk/';
+  }
+  if (/ai|llm|geo|aeo|chatgpt|perplexity|search/.test(lower)) {
+    return '/services/ai-search-optimisation/';
+  }
+  if (/auto|workflow|bot|crm/.test(lower)) {
+    return '/services/ai-business-automation/';
+  }
+  if (/dev|build|redesign|custom/.test(lower)) {
+    return '/services/website-development/';
+  }
+  if (/book|call|consult/.test(lower)) {
+    return '/book-appointment/';
+  }
+  if (/contact|quote/.test(lower)) {
+    return '/contact/';
+  }
+  if (/blog|guide|article/.test(lower)) {
+    return '/blog/';
+  }
+  if (/care|maint|support|secur|hack|malware|fix/.test(lower)) {
+    return '/services/website-care-support/';
+  }
+  return allowedSet.has(fallback) ? fallback : '/';
 }
 
 const DAILY_SYNTHESIS_SCHEMA = {
@@ -847,8 +1153,9 @@ export async function runDailyAiAdvisorAudit(
 
     try {
       const ai = createAdvisorAiClient();
+      const { allowedRoutes, allowedSet } = buildCanonicalRouteLookup(pages);
 
-      // Stage 1: Live Google Search Grounding for TODAY's UK demand, problems & top competitor landscape
+      // Stage 1: Optional Google Search Grounding (isolated so Search quota never blocks Stage 2)
       const compactCompSummary = quantitative.competitors.map((c) => ({
         url: c.url,
         reachable: c.reachable,
@@ -868,29 +1175,14 @@ export async function runDailyAiAdvisorAudit(
         'Provide concise bulleted UK demand findings, trending blog topics for UK business owners right now, and competitor SEO patterns with citations.',
       ].join('\n');
 
-      const researchInteraction = await ai.interactions.create({
-        model: ADVISOR_MODEL,
-        input: searchPrompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
-
-      const groundedResearchText =
-        researchInteraction.output_text ||
-        (researchInteraction.steps ?? [])
-          .filter((s) => s.type === 'model_output')
-          .flatMap((s) => s.content ?? [])
-          .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
-          .map((b) => b.text)
-          .join('\n');
-
-      const citations = extractCitationsFromInteraction(researchInteraction as never);
+      const searchRes = await tryOptionalGoogleSearchGrounding(ai, searchPrompt);
 
       // Stage 2: Structured 5-Persona Executive Synthesis
       const workspaceSnapshot = getAdminWorkspaceSnapshot();
       const synthInput = {
         ukTimestampLabel,
         ukDateKey,
+        canonicalWpcRoutes: allowedRoutes,
         siteMetrics: {
           scores: quantitative.scores,
           ownVsCompetitorCosine: quantitative.ownVsCompetitorCosine,
@@ -902,25 +1194,19 @@ export async function runDailyAiAdvisorAudit(
         },
         visitorBehaviourTelemetry: quantitative.telemetrySummary,
         competitorStructureMatrix: compactCompSummary,
-        liveGoogleSearchFindings: groundedResearchText.slice(0, 9000),
+        liveGoogleSearchFindings: searchRes.groundedText
+          ? searchRes.groundedText.slice(0, 8000)
+          : 'Not available (live Search grounding paused); rely on quantitative telemetry, UK seasonal date window, and inspected UK competitor structures.',
       };
 
-      const synthInteraction = await ai.interactions.create({
-        model: ADVISOR_MODEL,
-        system_instruction:
-          'You are an elite 5-in-1 advisory council for WPCarePoint UK (wpcarepoint.co.uk, based in Nutfield, Surrey RH1 4HW): (1) Experience Marketer, (2) UK Market & Behaviour Researcher, (3) SEO & AI/LLM Search Expert (Google, Bing, ChatGPT, Perplexity, Gemini, Claude), (4) Senior Full-Stack Developer, and (5) Senior Business Mentor. Use British English (en-GB). Ground every recommendation strictly in the real telemetry, Python/C++ audit numbers, competitor structure matrix, and live Google Search findings provided. Never invent fake client numbers or fake SLAs; suggest actionable, high-ROI improvements.',
-        input: `Synthesise today's (${ukTimestampLabel}) full-site audit & growth briefing from this verified telemetry + live UK search data:\n${JSON.stringify(synthInput)}`,
-        generation_config: { thinking_level: 'medium' },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: DAILY_SYNTHESIS_SCHEMA,
-        },
-        store: false,
+      const synthRes = await runResilientAdvisorInteraction(ai, {
+        systemInstruction:
+          'You are an elite 5-in-1 advisory council for WPCarePoint UK (wpcarepoint.co.uk, based in Nutfield, Surrey RH1 4HW): (1) Experience Marketer, (2) UK Market & Behaviour Researcher, (3) SEO & AI/LLM Search Expert (Google, Bing, ChatGPT, Perplexity, Gemini, Claude), (4) Senior Full-Stack Developer, and (5) Senior Business Mentor. Use British English (en-GB). Keep every field concise (1-2 crisp sentences) and directly actionable. Provide 3-4 multiKeywordPlaybook clusters, 3 high-demand UK blogContentPlan briefs, and 4-5 prioritised uxAndConversionActions. Always pick targetRoute, internalLinkTarget, and targetPath strictly from canonicalWpcRoutes. Never invent fake client numbers or fake SLAs.',
+        input: `Synthesise today's (${ukTimestampLabel}) full-site audit & growth briefing from this verified telemetry + UK context:\n${JSON.stringify(synthInput)}`,
+        responseSchema: DAILY_SYNTHESIS_SCHEMA,
       });
 
-      const rawJson = (synthInteraction.output_text || '').trim();
-      const parsed = JSON.parse(rawJson) as Omit<
+      const parsed = JSON.parse(extractJsonPayload(synthRes.text)) as Omit<
         DailyAiAdvisorReport,
         | 'id'
         | 'ukDateKey'
@@ -929,10 +1215,24 @@ export async function runDailyAiAdvisorAudit(
         | 'triggerType'
         | 'geminiStatus'
         | 'geminiError'
+        | 'searchGroundingNotice'
         | 'modelUsed'
         | 'quantitative'
         | 'citations'
       >;
+
+      const sanitizedPlaybook = (parsed.multiKeywordPlaybook || []).map((entry) => ({
+        ...entry,
+        targetRoute: normalizeAdvisorRoute(entry.targetRoute, allowedSet),
+      }));
+      const sanitizedBlogPlan = (parsed.blogContentPlan || []).map((opp) => ({
+        ...opp,
+        internalLinkTarget: normalizeAdvisorRoute(opp.internalLinkTarget, allowedSet),
+      }));
+      const sanitizedActions = (parsed.uxAndConversionActions || []).map((act) => ({
+        ...act,
+        targetPath: normalizeAdvisorRoute(act.targetPath, allowedSet, '/'),
+      }));
 
       const report: DailyAiAdvisorReport = {
         id: reportId,
@@ -941,10 +1241,14 @@ export async function runDailyAiAdvisorAudit(
         ukTimestampLabel,
         triggerType,
         geminiStatus: 'connected',
-        modelUsed: `${ADVISOR_MODEL} + ${quantitative.enginesUsed.python} + ${quantitative.enginesUsed.cpp}`,
+        ...(searchRes.searchNotice ? { searchGroundingNotice: searchRes.searchNotice } : {}),
+        modelUsed: `${synthRes.modelUsed} + ${quantitative.enginesUsed.python} + ${quantitative.enginesUsed.cpp}`,
         quantitative,
-        citations,
+        citations: searchRes.citations,
         ...parsed,
+        multiKeywordPlaybook: sanitizedPlaybook,
+        blogContentPlan: sanitizedBlogPlan,
+        uxAndConversionActions: sanitizedActions,
       };
       persistReport(store, report);
       return report;
@@ -1218,14 +1522,21 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
       const compactCompetitors = quantitative.competitors.map((c) => ({
         url: c.url,
         reachable: c.reachable,
-        title: c.title,
-        metaDescription: c.metaDescription,
-        h1: c.h1,
-        h2: c.h2.slice(0, 10),
-        schemaTypes: c.schemaTypes,
-        schemaDetails: (c.schemaDetails || []).slice(0, 6),
+        title: c.title.slice(0, 120),
+        metaDescription: c.metaDescription.slice(0, 160),
+        h1: c.h1.slice(0, 2),
+        h2: c.h2.slice(0, 6),
+        schemaTypes: c.schemaTypes.slice(0, 8),
+        schemaDetails: (c.schemaDetails || []).slice(0, 5).map((sd) => ({
+          type: sd.type,
+          propertiesCount: sd.propertiesCount,
+          hasSameAs: sd.hasSameAs,
+          hasAreaServed: sd.hasAreaServed,
+          hasPostalOrGeo: sd.hasPostalOrGeo,
+          hasFaqOrHowTo: sd.hasFaqOrHowTo,
+        })),
         contentSignals: c.contentSignals,
-        topKeywords: (c.topKeywords || []).slice(0, 8),
+        topKeywords: (c.topKeywords || []).slice(0, 6),
         wordCount: c.wordCount,
         aiExtractabilityScore: c.aiExtractabilityScore,
       }));
@@ -1237,45 +1548,24 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         'Also note what other leading UK WordPress agencies (Surrey, London, UK national) emphasise to win high-value WordPress care plans, WooCommerce speed, and white-label retainers today.',
       ].join('\n');
 
-      const searchInteraction = await ai.interactions.create({
-        model: ADVISOR_MODEL,
-        input: searchPrompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+      const searchRes = await tryOptionalGoogleSearchGrounding(ai, searchPrompt);
 
-      const groundedText =
-        searchInteraction.output_text ||
-        (searchInteraction.steps ?? [])
-          .filter((s) => s.type === 'model_output')
-          .flatMap((s) => s.content ?? [])
-          .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
-          .map((b) => b.text)
-          .join('\n');
-
-      const citations = extractCitationsFromInteraction(searchInteraction as never);
-
-      const synthInteraction = await ai.interactions.create({
-        model: ADVISOR_MODEL,
-        system_instruction:
-          'You are WPCarePoint UK’s Competitive SEO & Schema Strategist (Nutfield, Surrey RH1 4HW). Use British English. Synthesise competitor strengths, Schema.org weaknesses, content strategy patterns, and exact counter-moves grounded strictly in the provided HTML/C++/Python inspection data and live Google Search research.',
+      const synthRes = await runResilientAdvisorInteraction(ai, {
+        systemInstruction:
+          'You are WPCarePoint UK’s Competitive SEO & Schema Strategist (Nutfield, Surrey RH1 4HW). Use British English. Keep every summary crisp (1-2 sentences). Return 1 breakdown object per inspected competitor in strategicBreakdowns, 3 concise strings in schemaPatternsSummary, and 3 concise strings in contentStrategyTakeaways grounded strictly in the provided HTML/C++/Python inspection data.',
         input: JSON.stringify({
           ukTimestampLabel,
           wpcOwnVsCompetitorCosine: quantitative.ownVsCompetitorCosine,
           keywordGapMatrix: keywordGapMatrix.slice(0, 12),
           competitorsInspected: compactCompetitors,
-          liveSearchNotes: groundedText.slice(0, 8000),
+          liveSearchNotes: searchRes.groundedText
+            ? searchRes.groundedText.slice(0, 7000)
+            : 'Live Google Search paused; rely strictly on the live scraped competitor HTML, Schema details, content signals, and C++17 TF-IDF keyword gaps.',
         }),
-        generation_config: { thinking_level: 'medium' },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: COMPETITOR_SCAN_SCHEMA,
-        },
-        store: false,
+        responseSchema: COMPETITOR_SCAN_SCHEMA,
       });
 
-      const parsed = JSON.parse((synthInteraction.output_text || '').trim()) as {
+      const parsed = JSON.parse(extractJsonPayload(synthRes.text)) as {
         strategicBreakdowns: CompetitorGapInsight[];
         schemaPatternsSummary: string[];
         contentStrategyTakeaways: string[];
@@ -1286,6 +1576,8 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         scannedAtIso: new Date().toISOString(),
         ukTimestampLabel,
         geminiStatus: 'connected',
+        modelUsed: `${synthRes.modelUsed} + ${quantitative.enginesUsed.python} + ${quantitative.enginesUsed.cpp}`,
+        ...(searchRes.searchNotice ? { searchGroundingNotice: searchRes.searchNotice } : {}),
         enginesUsed: quantitative.enginesUsed,
         agenciesScanned,
         agenciesReachable,
@@ -1308,7 +1600,7 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
             : deterministic.contentStrategyTakeaways,
         previousScanAtIso: previousScan?.scannedAtIso,
         newGapTermsSinceLastScan,
-        citations,
+        citations: searchRes.citations,
       };
       store.liveCompetitorScan = scanReport;
       writeAdvisorStore(store);
@@ -1579,6 +1871,8 @@ export async function runUkKeywordLocalResearch(
 
     try {
       const ai = createAdvisorAiClient();
+      const { allowedRoutes, allowedSet } = buildCanonicalRouteLookup(pages);
+
       const searchPrompt = [
         `Today in the UK is ${ukTimestampLabel} (${ukDateKey}).`,
         `Seasonal commercial context: ${quantitative.temporalContext.seasonalWindow}.`,
@@ -1589,52 +1883,45 @@ export async function runUkKeywordLocalResearch(
         'Research CURRENT regional UK search queries, local buyer pain points in Surrey/South East & England right now, seasonal demand triggers across England, and exact on-page SEO + LocalBusiness/Service/FAQPage Schema structures winning top Google UK & AI Overviews rankings today.',
       ].join('\n');
 
-      const searchInteraction = await ai.interactions.create({
-        model: ADVISOR_MODEL,
-        input: searchPrompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+      const searchRes = await tryOptionalGoogleSearchGrounding(ai, searchPrompt);
 
-      const groundedText =
-        searchInteraction.output_text ||
-        (searchInteraction.steps ?? [])
-          .filter((s) => s.type === 'model_output')
-          .flatMap((s) => s.content ?? [])
-          .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
-          .map((b) => b.text)
-          .join('\n');
-
-      const citations = extractCitationsFromInteraction(searchInteraction as never);
-
-      const synthInteraction = await ai.interactions.create({
-        model: ADVISOR_MODEL,
-        system_instruction:
-          'You are a Senior UK Local SEO & Search Demand Strategist for WPCarePoint UK (Nutfield, Surrey RH1 4HW; wpcarepoint.co.uk). Use British English (en-GB). Produce actionable regional UK & Surrey keyword intelligence, England/Surrey seasonal buyer demand insights, and concrete target SEO & Schema blueprints mapped strictly to WPCarePoint’s real routes.',
+      const synthRes = await runResilientAdvisorInteraction(ai, {
+        systemInstruction:
+          'You are a Senior UK Local SEO & Search Demand Strategist for WPCarePoint UK (Nutfield, Surrey RH1 4HW; wpcarepoint.co.uk). Use British English (en-GB). Keep fields crisp and actionable. Populate 3 seasonalDemandEnglandSurrey entries, 5-6 distinct regionalSearchQueries covering Surrey, London & South East, England, and UK, and 4 targetSeoStructures blueprints covering core WPCarePoint routes. Every targetRoute and routePath MUST be selected strictly from canonicalWpcRoutes (never invent non-existent URL slugs).',
         input: JSON.stringify({
           ukTimestampLabel,
           regionFocus,
           seedTopic: seedTopic || 'Full UK & Surrey WordPress & WooCommerce demand',
           seasonalContext: quantitative.temporalContext.seasonalWindow,
+          canonicalWpcRoutes: allowedRoutes,
           ukLocalReadinessScore,
           weakestLocalRoutes: routeReadinessMatrix.slice(0, 10),
-          liveGoogleSearchResearch: groundedText.slice(0, 8500),
+          liveGoogleSearchResearch: searchRes.groundedText
+            ? searchRes.groundedText.slice(0, 7500)
+            : 'Live Google Search paused; synthesise from seasonal UK timing, Surrey/England regional intent, and the measured 31-route UK local readiness matrix.',
         }),
-        generation_config: { thinking_level: 'medium' },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: UK_RESEARCH_SCHEMA,
-        },
-        store: false,
+        responseSchema: UK_RESEARCH_SCHEMA,
       });
 
-      const parsed = JSON.parse((synthInteraction.output_text || '').trim()) as {
+      const parsed = JSON.parse(extractJsonPayload(synthRes.text)) as {
         executiveOverview: string;
         seasonalDemandEnglandSurrey: UkLocalKeywordResearchReport['seasonalDemandEnglandSurrey'];
         regionalSearchQueries: RegionalSearchQueryEntry[];
         targetSeoStructures: TargetSeoStructureBlueprint[];
       };
+
+      const sanitizedQueries = (parsed.regionalSearchQueries || []).map((q) => ({
+        ...q,
+        targetRoute: normalizeAdvisorRoute(q.targetRoute, allowedSet),
+      }));
+      const sanitizedBlueprints = (
+        Array.isArray(parsed.targetSeoStructures) && parsed.targetSeoStructures.length > 0
+          ? parsed.targetSeoStructures
+          : baselineStructures
+      ).map((bp) => ({
+        ...bp,
+        routePath: normalizeAdvisorRoute(bp.routePath, allowedSet, '/'),
+      }));
 
       const report: UkLocalKeywordResearchReport = {
         id: researchId,
@@ -1643,6 +1930,8 @@ export async function runUkKeywordLocalResearch(
         regionFocus,
         seedTopic,
         geminiStatus: 'connected',
+        modelUsed: `${synthRes.modelUsed} + ${quantitative.enginesUsed.python} + ${quantitative.enginesUsed.cpp}`,
+        ...(searchRes.searchNotice ? { searchGroundingNotice: searchRes.searchNotice } : {}),
         enginesUsed: quantitative.enginesUsed,
         ukLocalReadinessScore,
         surreyMentionCount,
@@ -1650,13 +1939,10 @@ export async function runUkKeywordLocalResearch(
         seasonalContextLabel: quantitative.temporalContext.seasonalWindow,
         executiveOverview: parsed.executiveOverview,
         seasonalDemandEnglandSurrey: parsed.seasonalDemandEnglandSurrey || [],
-        regionalSearchQueries: parsed.regionalSearchQueries || [],
-        targetSeoStructures:
-          Array.isArray(parsed.targetSeoStructures) && parsed.targetSeoStructures.length > 0
-            ? parsed.targetSeoStructures
-            : baselineStructures,
+        regionalSearchQueries: sanitizedQueries,
+        targetSeoStructures: sanitizedBlueprints,
         routeReadinessMatrix,
-        citations,
+        citations: searchRes.citations,
       };
       store.ukLocalResearch = report;
       writeAdvisorStore(store);
@@ -1738,50 +2024,60 @@ export async function askAiAdvisorQuestion(
   const { ukTimestampLabel, ukDateKey } = getUkDateAndTime();
   const latest = store.reports[0] || null;
   const telemetry = getTelemetrySnapshot();
+  const liveComp = store.liveCompetitorScan || null;
+  const ukLocal = store.ukLocalResearch || null;
 
   const ai = createAdvisorAiClient();
 
   const contextBlock = JSON.stringify({
     site: 'https://wpcarepoint.co.uk/',
+    canonicalRoutes: CORE_PROTECTED_ROUTES,
     ukDateTime: `${ukTimestampLabel} (${ukDateKey})`,
     targetKeywords: Array.isArray(targetKeywords) ? targetKeywords.slice(0, 10) : [],
     latestScores: latest?.quantitative.scores || null,
     weakestPages: latest?.quantitative.weakestPages.slice(0, 4) || [],
     competitorWatchlist: store.competitorWatchlist,
+    latestCompetitorKeywordGaps: liveComp?.keywordGapMatrix.slice(0, 8) || [],
+    ukLocalReadinessScore: ukLocal?.ukLocalReadinessScore ?? null,
     visitorTelemetry: telemetry,
   });
 
-  const interaction = await ai.interactions.create({
-    model: ADVISOR_MODEL,
-    system_instruction:
-      'You are WPCarePoint UK’s 5-in-1 AI Growth Council (Experience Marketer, UK Researcher, SEO & AI/LLM Search Expert, Senior Developer, Senior Business Mentor). Write crisp, actionable British English answers tailored to ranking across Google Search, Bing, ChatGPT Search, Perplexity, Gemini, and Claude. At the end of your reply, include an exact section headed "## Multi-Engine Checklist" with concise bullet points formatted as `- Engine: Specific Action` (covering Google Search, Bing, ChatGPT Search, Perplexity, Gemini AI Overviews, and Claude).',
-    input: `Site Context & Real Telemetry:\n${contextBlock}\n\nOwner Question:\n${question}`,
-    tools: [{ type: 'google_search' }],
-    store: false,
+  const searchRes = await tryOptionalGoogleSearchGrounding(
+    ai,
+    `Today in the UK is ${ukTimestampLabel}. Target keywords: ${(targetKeywords || []).join(', ')}. Answer search landscape context for: ${question}`
+  );
+
+  const synthRes = await runResilientAdvisorInteraction(ai, {
+    systemInstruction:
+      'You are WPCarePoint UK’s 5-in-1 AI Growth Council (Experience Marketer, UK Researcher, SEO & AI/LLM Search Expert, Senior Developer, Senior Business Mentor). Write crisp, actionable British English answers anchored to real canonicalRoutes from wpcarepoint.co.uk and tailored to ranking across Google Search, Bing, ChatGPT Search, Perplexity, Gemini, and Claude. At the end of your reply, include an exact section headed "## Multi-Engine Checklist" with concise bullet points formatted as `- Engine: Specific Action` (covering Google Search, Bing, ChatGPT Search, Perplexity, Gemini AI Overviews, and Claude).',
+    input: [
+      `Site Context & Real Telemetry:\n${contextBlock}`,
+      searchRes.groundedText
+        ? `\nLive Search Notes:\n${searchRes.groundedText.slice(0, 5000)}`
+        : '',
+      `\nOwner Question:\n${question}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
   });
 
-  const answerText =
-    interaction.output_text ||
-    (interaction.steps ?? [])
-      .filter((s) => s.type === 'model_output')
-      .flatMap((s) => s.content ?? [])
-      .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
-      .map((b) => b.text)
-      .join('\n') ||
-    '';
+  const answerText = synthRes.text;
 
   if (!answerText.trim()) {
     throw new Error('Gemini returned an empty advisory response. Please retry.');
   }
 
-  const citations = extractCitationsFromInteraction(interaction as never);
-
   const checklist: Array<{ engine: string; tactic: string }> = [];
   const checklistSection = answerText.split(/##\s*Multi-Engine Checklist/i)[1] || '';
-  for (const line of checklistSection.split('\n')) {
-    const m = line.match(/^[-*]\s*\*?\*?([^:*]+)\*?\*?:\s*(.+)$/);
+  for (const rawLine of checklistSection.split('\n')) {
+    const line = rawLine.trim().replace(/^`+|`+$/g, '').trim();
+    const m = line.match(/^[-*]\s*\*?\*?([^:*`]+)\*?\*?:\s*(.+)$/);
     if (m) {
-      checklist.push({ engine: m[1].trim(), tactic: m[2].trim() });
+      const engine = m[1].trim();
+      let tactic = m[2].trim().replace(/^`+|`+$/g, '').trim();
+      const dupPrefix = new RegExp(`^[-*]\\s*${engine.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\s*:\\s*`, 'i');
+      tactic = tactic.replace(dupPrefix, '').trim();
+      checklist.push({ engine, tactic });
     }
   }
 
@@ -1791,7 +2087,9 @@ export async function askAiAdvisorQuestion(
     question,
     answerMarkdown: answerText.trim(),
     multiEngineChecklist: checklist.slice(0, 8),
-    citations,
+    modelUsed: synthRes.modelUsed,
+    ...(searchRes.searchNotice ? { searchGroundingNotice: searchRes.searchNotice } : {}),
+    citations: searchRes.citations,
   };
 
   store.askHistory = [turn, ...store.askHistory].slice(0, MAX_ASK_HISTORY);

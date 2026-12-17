@@ -301,6 +301,25 @@ export function AdminAiAdvisorPanel({
     }
   };
 
+  const handleScanCompetitorsClick = async () => {
+    if (scanningCompetitors || savingWatchlist) return;
+    setWatchlistLocalError(null);
+    if (watchlistDraft && watchlistDraft.length > 0) {
+      try {
+        await onUpdateSettings({ competitorWatchlist: watchlistDraft });
+        setWatchlistDraft(null);
+      } catch (err) {
+        setWatchlistLocalError(
+          err instanceof Error
+            ? err.message
+            : 'Could not save competitor watchlist before scanning.'
+        );
+        return;
+      }
+    }
+    onScanCompetitors();
+  };
+
   const handleAskSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const q = questionInput.trim();
@@ -368,7 +387,9 @@ export function AdminAiAdvisorPanel({
                 5-in-1 Growth &amp; Search Council
               </span>
               <span aria-hidden="true">·</span>
-              <span>Python 3.11 + C++17 + Gemini 4 Hydrogen</span>
+              <span>
+                {report?.modelUsed || 'Python 3.11 + C++17 + Gemini AI'}
+              </span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">
                 {report
@@ -481,6 +502,17 @@ export function AdminAiAdvisorPanel({
             </div>
           </div>
         )}
+
+        {report &&
+          report.geminiStatus === 'connected' &&
+          report.searchGroundingNotice && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-2.5 text-xs text-[#57626c] leading-relaxed"
+            >
+              {report.searchGroundingNotice}
+            </div>
+          )}
       </section>
 
       {/* Primary KPI Strip */}
@@ -945,8 +977,8 @@ export function AdminAiAdvisorPanel({
                   <span aria-hidden="true">·</span>
                   <span>
                     {liveCompScan
-                      ? `Last scanned ${liveCompScan.ukTimestampLabel}`
-                      : 'Python 3.11 + C++17 + Gemini 4'}
+                      ? `Last scanned ${liveCompScan.ukTimestampLabel}${liveCompScan.modelUsed ? ` · ${liveCompScan.modelUsed}` : ''}`
+                      : 'Python 3.11 + C++17 + Gemini AI'}
                   </span>
                 </div>
                 <h3 className="text-base font-semibold text-[#003b4f] mt-1">
@@ -980,13 +1012,8 @@ export function AdminAiAdvisorPanel({
                 )}
                 <button
                   type="button"
-                  onClick={onScanCompetitors}
-                  disabled={scanningCompetitors || Boolean(watchlistDraft)}
-                  title={
-                    watchlistDraft
-                      ? 'Save your watchlist changes first before scanning'
-                      : 'Scan tracked UK competitors live'
-                  }
+                  onClick={() => void handleScanCompetitorsClick()}
+                  disabled={scanningCompetitors || savingWatchlist}
                   className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {scanningCompetitors ? (
@@ -997,7 +1024,9 @@ export function AdminAiAdvisorPanel({
                   <span>
                     {scanningCompetitors
                       ? 'Scanning Competitors Live…'
-                      : 'Scan UK Competitors Live'}
+                      : watchlistDraft
+                        ? 'Save & Scan Competitors Live'
+                        : 'Scan UK Competitors Live'}
                   </span>
                 </button>
               </div>
@@ -1024,6 +1053,17 @@ export function AdminAiAdvisorPanel({
                 </p>
               </div>
             )}
+
+            {liveCompScan &&
+              liveCompScan.geminiStatus === 'connected' &&
+              liveCompScan.searchGroundingNotice && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-2.5 text-xs text-[#57626c] leading-relaxed"
+                >
+                  {liveCompScan.searchGroundingNotice}
+                </div>
+              )}
 
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -1380,7 +1420,7 @@ export function AdminAiAdvisorPanel({
                   <span aria-hidden="true">·</span>
                   <span>
                     {ukResearch
-                      ? ukResearch.ukTimestampLabel
+                      ? `${ukResearch.ukTimestampLabel}${ukResearch.modelUsed ? ` · ${ukResearch.modelUsed}` : ''}`
                       : 'England & Surrey Seasonal Demand'}
                   </span>
                 </div>
@@ -1467,6 +1507,17 @@ export function AdminAiAdvisorPanel({
                 </p>
               </div>
             )}
+
+            {ukResearch &&
+              ukResearch.geminiStatus === 'connected' &&
+              ukResearch.searchGroundingNotice && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-2.5 text-xs text-[#57626c] leading-relaxed"
+                >
+                  {ukResearch.searchGroundingNotice}
+                </div>
+              )}
 
             {ukResearch && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#e9eff2] text-xs font-mono tabular-nums">
@@ -1949,9 +2000,25 @@ export function AdminAiAdvisorPanel({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3">
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-center justify-between gap-3"
+                >
+                  <span>{error}</span>
+                  <button
+                    type="button"
+                    onClick={onDismissError}
+                    className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-[#57626c]">
-                  Uses live Google Search grounding + current telemetry &amp; Python/C++ audit
+                  Uses Gemini AI synthesis + real site telemetry &amp; Python/C++ audit
                 </span>
                 <button
                   type="submit"
@@ -1982,6 +2049,7 @@ export function AdminAiAdvisorPanel({
                       {turn.question}
                     </h4>
                     <span className="text-[11px] font-mono text-[#57626c] tabular-nums">
+                      {turn.modelUsed ? `${turn.modelUsed} · ` : ''}
                       {new Date(turn.createdAtIso).toLocaleString('en-GB', {
                         dateStyle: 'short',
                         timeStyle: 'short',

@@ -190,6 +190,8 @@ export interface LiveCompetitorScanReport {
   contentStrategyTakeaways: string[];
   previousScanAtIso?: string;
   newGapTermsSinceLastScan: string[];
+  modelUsed?: string;
+  searchGroundingNotice?: string;
   citations: GroundedSourceLink[];
 }
 
@@ -251,6 +253,8 @@ export interface UkLocalKeywordResearchReport {
     schemaTypes: string[];
     issues: string[];
   }>;
+  modelUsed?: string;
+  searchGroundingNotice?: string;
   citations: GroundedSourceLink[];
 }
 
@@ -262,6 +266,7 @@ export interface DailyAiAdvisorReport {
   triggerType: 'manual' | 'daily-auto';
   geminiStatus: 'connected' | 'quota-or-error' | 'key-missing';
   geminiError?: string;
+  searchGroundingNotice?: string;
   modelUsed: string;
   quantitative: QuantitativeEngineAudit;
   headline: string;
@@ -294,6 +299,8 @@ export interface AdvisorAskTurn {
     engine: string;
     tactic: string;
   }>;
+  modelUsed?: string;
+  searchGroundingNotice?: string;
   citations: GroundedSourceLink[];
 }
 

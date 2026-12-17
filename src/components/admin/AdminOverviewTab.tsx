@@ -300,7 +300,10 @@ export function AdminOverviewTab({
                 Daily AI Advisor
               </span>
               <span aria-hidden="true">·</span>
-              <span>Python 3.11 + C++17 + Gemini 4</span>
+              <span>
+                {advisorSnapshot?.latestReport?.modelUsed ||
+                  'Python 3.11 + C++17 + Gemini AI'}
+              </span>
               {advisorSnapshot?.latestReport && (
                 <>
                   <span aria-hidden="true">·</span>
