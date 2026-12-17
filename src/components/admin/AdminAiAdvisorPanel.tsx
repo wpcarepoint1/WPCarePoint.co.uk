@@ -5,18 +5,22 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
+  Check,
   CheckCircle2,
   Clock,
   Code2,
+  Edit3,
   ExternalLink,
   FileSearch,
   Globe,
+  History,
   Loader2,
   MapPin,
   MessageSquare,
   Plus,
   Radar,
   RefreshCw,
+  Save,
   Search,
   Send,
   ShieldAlert,
@@ -25,15 +29,21 @@ import {
   Trash2,
   TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
 import type {
+  AdvisorApprovalProposal,
+  AdvisorBlogProposalDraft,
+  AdvisorImprovementProposalDraft,
   AdvisorPersonaBrief,
+  AdvisorSeoProposalDraft,
   AiAdvisorStoreSnapshot,
   BlogOpportunityBrief,
   UkRegionFocus,
 } from '../../types/aiAdvisor';
 
 export type AdvisorSubTab =
+  | 'queue'
   | 'council'
   | 'competitors'
   | 'ukLocal'
@@ -65,6 +75,8 @@ interface AdminAiAdvisorPanelProps {
   runningUkResearch: boolean;
   asking: boolean;
   savingWatchlist: boolean;
+  generatingProposals?: boolean;
+  busyProposalId?: string | null;
   backendUnavailable: boolean;
   error: string | null;
   initialSubTab?: AdvisorSubTab;
@@ -74,6 +86,23 @@ interface AdminAiAdvisorPanelProps {
   onRunDailyAudit: () => void;
   onScanCompetitors: () => void;
   onRunUkResearch: (regionFocus: UkRegionFocus, seedTopic: string) => void;
+  onGenerateProposals: (customTopic?: string) => Promise<void>;
+  onUpdateProposal: (
+    id: string,
+    patch: {
+      blogDraft?: Partial<AdvisorBlogProposalDraft>;
+      seoDraft?: Partial<AdvisorSeoProposalDraft>;
+      improvementDraft?: Partial<AdvisorImprovementProposalDraft>;
+    }
+  ) => Promise<void>;
+  onApproveProposal: (
+    id: string,
+    options?: {
+      blogStatus?: 'published' | 'draft';
+      decisionNote?: string;
+    }
+  ) => Promise<void>;
+  onDismissProposal: (id: string, reason?: string) => Promise<void>;
   onUpdateSettings: (input: {
     competitorWatchlist?: string[];
     dailyAutoEnabled?: boolean;
@@ -154,15 +183,21 @@ export function AdminAiAdvisorPanel({
   runningUkResearch,
   asking,
   savingWatchlist,
+  generatingProposals = false,
+  busyProposalId = null,
   backendUnavailable,
   error,
-  initialSubTab = 'council',
+  initialSubTab = 'queue',
   initialSubTabKey = 0,
   onDismissError,
   onRefresh,
   onRunDailyAudit,
   onScanCompetitors,
   onRunUkResearch,
+  onGenerateProposals,
+  onUpdateProposal,
+  onApproveProposal,
+  onDismissProposal,
   onUpdateSettings,
   onAskQuestion,
   onSelectAdminTab,
@@ -187,6 +222,21 @@ export function AdminAiAdvisorPanel({
   const [questionInput, setQuestionInput] = useState('');
   const [keywordsInput, setKeywordsInput] = useState('');
 
+  // Queue / Approval & Activity controls
+  const [customProposalTopic, setCustomProposalTopic] = useState('');
+  const [proposalStatusFilter, setProposalStatusFilter] = useState<
+    'pending' | 'approved' | 'dismissed' | 'all'
+  >('pending');
+  const [proposalKindFilter, setProposalKindFilter] = useState<
+    'all' | 'blog' | 'seo' | 'improvement'
+  >('all');
+  const [expandedBlogIds, setExpandedBlogIds] = useState<Record<string, boolean>>({});
+  const [editingProposalId, setEditingProposalId] = useState<string | null>(null);
+  const [blogEditDraft, setBlogEditDraft] = useState<AdvisorBlogProposalDraft | null>(null);
+  const [seoEditDraft, setSeoEditDraft] = useState<AdvisorSeoProposalDraft | null>(null);
+  const [impEditDraft, setImpEditDraft] =
+    useState<AdvisorImprovementProposalDraft | null>(null);
+
   useEffect(() => {
     if (initialSubTabKey > 0) {
       setSubTab(initialSubTab);
@@ -197,8 +247,58 @@ export function AdminAiAdvisorPanel({
   const quant = report?.quantitative || null;
   const liveCompScan = snapshot?.liveCompetitorScan || null;
   const ukResearch = snapshot?.ukLocalResearch || null;
+  const proposals = snapshot?.proposals || [];
+  const activityLog = snapshot?.activityLog || [];
+  const pendingProposalsCount = proposals.filter((p) => p.status === 'pending').length;
   const effectiveWatchlist =
     watchlistDraft ?? snapshot?.competitorWatchlist ?? [];
+
+  const filteredProposals = useMemo(() => {
+    return proposals.filter((p) => {
+      if (proposalStatusFilter !== 'all' && p.status !== proposalStatusFilter) {
+        return false;
+      }
+      if (proposalKindFilter !== 'all' && p.kind !== proposalKindFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [proposals, proposalStatusFilter, proposalKindFilter]);
+
+  const beginEditProposal = (proposal: AdvisorApprovalProposal) => {
+    setEditingProposalId(proposal.id);
+    if (proposal.kind === 'blog' && proposal.blogDraft) {
+      setBlogEditDraft({ ...proposal.blogDraft });
+      setSeoEditDraft(null);
+      setImpEditDraft(null);
+    } else if (proposal.kind === 'seo' && proposal.seoDraft) {
+      setSeoEditDraft({ ...proposal.seoDraft });
+      setBlogEditDraft(null);
+      setImpEditDraft(null);
+    } else if (proposal.kind === 'improvement' && proposal.improvementDraft) {
+      setImpEditDraft({ ...proposal.improvementDraft });
+      setBlogEditDraft(null);
+      setSeoEditDraft(null);
+    }
+  };
+
+  const cancelEditProposal = () => {
+    setEditingProposalId(null);
+    setBlogEditDraft(null);
+    setSeoEditDraft(null);
+    setImpEditDraft(null);
+  };
+
+  const handleSaveInlineEdit = async (proposal: AdvisorApprovalProposal) => {
+    if (proposal.kind === 'blog' && blogEditDraft) {
+      await onUpdateProposal(proposal.id, { blogDraft: blogEditDraft });
+    } else if (proposal.kind === 'seo' && seoEditDraft) {
+      await onUpdateProposal(proposal.id, { seoDraft: seoEditDraft });
+    } else if (proposal.kind === 'improvement' && impEditDraft) {
+      await onUpdateProposal(proposal.id, { improvementDraft: impEditDraft });
+    }
+    cancelEditProposal();
+  };
 
   const filteredPages = useMemo(() => {
     const pages = quant?.pages || [];
@@ -603,13 +703,24 @@ export function AdminAiAdvisorPanel({
       >
         {(
           [
+            {
+              id: 'queue',
+              label: 'Approvals & Activity',
+              icon: CheckCircle2,
+              badge: pendingProposalsCount > 0 ? pendingProposalsCount : undefined,
+            },
             { id: 'council', label: '5-Persona Council & UK Demand', icon: Users },
             { id: 'competitors', label: 'Live Competitor Tracking', icon: Radar },
             { id: 'ukLocal', label: 'UK & Surrey Keyword Research', icon: MapPin },
             { id: 'blogPlan', label: 'UK Blog & Demand Plan', icon: BookOpen },
             { id: 'pages', label: '31-Page C++/Python Matrix', icon: FileSearch },
             { id: 'ask', label: 'Ask AI Advisor', icon: MessageSquare },
-          ] as const
+          ] as Array<{
+            id: AdvisorSubTab;
+            label: string;
+            icon: typeof Users;
+            badge?: number;
+          }>
         ).map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -628,10 +739,965 @@ export function AdminAiAdvisorPanel({
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{tab.label}</span>
+              {typeof tab.badge === 'number' && tab.badge > 0 && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono tabular-nums leading-none ${
+                    active
+                      ? 'bg-[#00749c] text-white'
+                      : 'bg-[#e6f5fa] text-[#003b4f]'
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
+
+      {/* SUB-TAB 0: Ready Approvals Queue, Clear Plain-English Advice, Activity Log & Report History */}
+      {subTab === 'queue' && (
+        <div className="space-y-6">
+          {/* Plain-English What Needs Doing Summary (SEO + Blogs + Visitor Telemetry) */}
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 space-y-2.5 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-mono text-[#00749c]">
+                  <span className="font-semibold">1. SEO Work Needed</span>
+                  <span>
+                    {proposals.filter((p) => p.kind === 'seo' && p.status === 'pending').length}{' '}
+                    ready
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-[#003b4f]">
+                  {quant && quant.weakestPages.length > 0
+                    ? `${quant.weakestPages[0].routePath} (${quant.weakestPages[0].seoScore}/100 SEO)`
+                    : 'Run audit to rank weak routes'}
+                </p>
+                <p className="text-xs text-[#57626c] leading-relaxed">
+                  {quant && quant.weakestPages.length > 0
+                    ? quant.weakestPages[0].issues[0] ||
+                      'Upgrade meta title, meta description, H1 entity keywords & Schema.'
+                    : 'Python + C++ inspects all 31 routes and drafts ready SEO titles and meta descriptions.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectAdminTab('seo')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer w-fit"
+              >
+                <span>Open SEO &amp; Metadata</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 space-y-2.5 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-mono text-[#00749c]">
+                  <span className="font-semibold">2. Blogs to Publish</span>
+                  <span>
+                    {proposals.filter((p) => p.kind === 'blog' && p.status === 'pending').length}{' '}
+                    waiting
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-[#003b4f]">
+                  {proposals.find((p) => p.kind === 'blog' && p.status === 'pending')?.blogDraft
+                    ?.title ||
+                    report?.blogContentPlan[0]?.title ||
+                    'Auto-drafting competitor-beating UK guides'}
+                </p>
+                <p className="text-xs text-[#57626c] leading-relaxed">
+                  {report?.blogContentPlan[0]?.whyDemandNow ||
+                    'AI Advisor writes 100%-complete UK blog articles targeting competitor keyword gaps and waits for your publish approval.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectAdminTab('guides')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer w-fit"
+              >
+                <span>Open Blog &amp; Guides</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 space-y-2.5 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-mono text-[#00749c]">
+                  <span className="font-semibold">3. Visitor &amp; UX Activity</span>
+                  <span className="tabular-nums">{telemetry?.totalViews ?? 0} views</span>
+                </div>
+                <p className="text-sm font-semibold text-[#003b4f]">
+                  {telemetry && telemetry.topRoutes.length > 0
+                    ? `Top route: ${telemetry.topRoutes[0].path} (${telemetry.topRoutes[0].views} views)`
+                    : 'Telemetry listening across all UK routes'}
+                </p>
+                <p className="text-xs text-[#57626c] leading-relaxed">
+                  {telemetry
+                    ? `Mobile share ${telemetry.mobileSharePct}% · ${
+                        telemetry.lcpP75Ms !== null
+                          ? `LCP ${(telemetry.lcpP75Ms / 1000).toFixed(2)}s`
+                          : 'Sampling Core Web Vitals'
+                      } · ${telemetry.topCarebotTopics.length} CareBot visitor topics tracked.`
+                    : 'Tracks route views, scroll depth, CTAs, and CareBot topics.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubTab('council')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer w-fit"
+              >
+                <span>Inspect Council &amp; Telemetry</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+
+          {/* Automated Work Pattern Generator Bar */}
+          <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-[#003b4f]">
+                  Automated Work Queue — Modify &amp; Approve Before Publishing
+                </h3>
+                <p className="text-xs text-[#57626c] mt-0.5">
+                  Every audit, UK competitor scan, and keyword run automatically drafts publish-ready blog posts, SEO metadata fixes, and UX tasks below with clear proof of who advised them and why.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onScanCompetitors}
+                  disabled={scanningCompetitors}
+                  className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  {scanningCompetitors ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Radar className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                  )}
+                  <span>Scan Competitors</span>
+                </button>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (generatingProposals) return;
+                void onGenerateProposals(customProposalTopic.trim() || undefined).then(() => {
+                  setCustomProposalTopic('');
+                  setProposalStatusFilter('pending');
+                });
+              }}
+              className="flex flex-col sm:flex-row gap-2.5"
+            >
+              <input
+                type="text"
+                maxLength={160}
+                aria-label="Custom topic for competitor-beating blog draft (optional)"
+                value={customProposalTopic}
+                onChange={(e) => setCustomProposalTopic(e.target.value)}
+                placeholder="Optional topic (e.g. WooCommerce HPOS Speed Guide Surrey) — or leave blank to auto-pick top gap"
+                className="flex-1 rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
+              />
+              <button
+                type="submit"
+                disabled={generatingProposals}
+                className="inline-flex items-center justify-center gap-1.5 h-10 rounded-xl bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {generatingProposals ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {generatingProposals
+                    ? 'Preparing Full Drafts…'
+                    : 'Auto-Create Competitor-Beating Blog & SEO Work'}
+                </span>
+              </button>
+            </form>
+
+            {/* Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e9eff2]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'pending', label: `Waiting Approval (${pendingProposalsCount})` },
+                    {
+                      id: 'approved',
+                      label: `Approved (${proposals.filter((p) => p.status === 'approved').length})`,
+                    },
+                    {
+                      id: 'dismissed',
+                      label: `Dismissed (${proposals.filter((p) => p.status === 'dismissed').length})`,
+                    },
+                    { id: 'all', label: `All (${proposals.length})` },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setProposalStatusFilter(st.id)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      proposalStatusFilter === st.id
+                        ? 'bg-[#003b4f] text-white'
+                        : 'bg-[#f7f9fa] text-[#57626c] hover:text-[#003b4f]'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'All Types' },
+                    { id: 'blog', label: 'Ready Blogs' },
+                    { id: 'seo', label: 'SEO Fixes' },
+                    { id: 'improvement', label: 'UX & Code' },
+                  ] as const
+                ).map((kd) => (
+                  <button
+                    key={kd.id}
+                    type="button"
+                    onClick={() => setProposalKindFilter(kd.id)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                      proposalKindFilter === kd.id
+                        ? 'border-[#00749c] bg-[#eef8fc] text-[#003b4f]'
+                        : 'border-[#dde6eb] bg-white text-[#57626c]'
+                    }`}
+                  >
+                    {kd.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Proposals List */}
+            {filteredProposals.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#ccd9e0] bg-[#f7f9fa] p-6 text-center space-y-3">
+                <p className="text-sm text-[#57626c]">
+                  {proposals.length === 0
+                    ? 'Preparing automated competitor-beating blog posts and SEO recommendations from your live site audit. Click above to generate immediately.'
+                    : 'No proposals match this filter. Switch to "All" or generate a new competitor-beating blog draft.'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredProposals.map((proposal) => {
+                  const isBusy = busyProposalId === proposal.id;
+                  const isEditing = editingProposalId === proposal.id;
+                  const blogExpanded = Boolean(expandedBlogIds[proposal.id]);
+                  const kindLabel =
+                    proposal.kind === 'blog'
+                      ? '100%-Ready Competitor-Beating Blog Post'
+                      : proposal.kind === 'seo'
+                        ? 'Ready SEO Metadata Upgrade'
+                        : 'UX, Conversion & Engineering Task';
+
+                  return (
+                    <article
+                      key={proposal.id}
+                      className="rounded-2xl border border-[#dde6eb] bg-[#fcfdfe] p-5 space-y-4"
+                    >
+                      {/* Header + Status */}
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                            <span className="rounded bg-[#e6f5fa] px-2 py-0.5 font-semibold text-[#003b4f]">
+                              {kindLabel}
+                            </span>
+                            <span className={`font-bold uppercase ${priorityTone(proposal.priority)}`}>
+                              {proposal.priority}
+                            </span>
+                            <span
+                              className={`rounded px-2 py-0.5 font-semibold ${
+                                proposal.status === 'approved'
+                                  ? 'bg-[#e7f7ef] text-[#0d653b]'
+                                  : proposal.status === 'dismissed'
+                                    ? 'bg-[#f1f4f6] text-[#57626c]'
+                                    : 'bg-[#fff5db] text-[#8a5300]'
+                              }`}
+                            >
+                              {proposal.status === 'pending'
+                                ? 'Waiting Admin Approval'
+                                : proposal.status === 'approved'
+                                  ? 'Approved'
+                                  : 'Dismissed'}
+                            </span>
+                            <span className="text-[#57626c] tabular-nums">
+                              {new Date(proposal.updatedAtIso).toLocaleString('en-GB', {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                              })}
+                            </span>
+                          </div>
+                        </div>
+
+                        {proposal.publishedUrl && (
+                          <a
+                            href={proposal.publishedUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#e7f7ef] px-3 py-1.5 text-xs font-semibold text-[#0d653b] hover:underline whitespace-nowrap shrink-0"
+                          >
+                            <span>View Live: {proposal.publishedUrl}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+
+                      {/* Provenance Box: WHO ADVISED + WHY */}
+                      <div className="rounded-xl border border-[#e3edf2] bg-[#f4f8fa] p-3.5 space-y-1.5 text-xs">
+                        <p className="text-[#003b4f]">
+                          <span className="font-semibold">Advised &amp; Requested By: </span>
+                          <span className="font-mono text-[#00749c]">{proposal.advisedBy}</span>
+                          {proposal.competitorReference && (
+                            <span className="text-[#57626c]">
+                              {' '}
+                              · Beating: <span className="font-mono">{proposal.competitorReference}</span>
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[#2e2e2e] leading-relaxed">
+                          <span className="font-semibold text-[#003b4f]">Why Advised: </span>
+                          {proposal.whyRecommended}
+                        </p>
+                        {proposal.targetKeywords.length > 0 && (
+                          <p className="text-[#57626c] font-mono">
+                            Keywords: {proposal.targetKeywords.join(' · ')}
+                          </p>
+                        )}
+                        {proposal.decisionNote && (
+                          <p className="text-[#0d653b] font-semibold">
+                            Status Note: {proposal.decisionNote}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* BLOG PROPOSAL BODY */}
+                      {proposal.kind === 'blog' && proposal.blogDraft && (
+                        isEditing && blogEditDraft ? (
+                          <div className="space-y-3 border-t border-[#e9eff2] pt-3 text-xs">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">Article Title</label>
+                                <input
+                                  type="text"
+                                  value={blogEditDraft.title}
+                                  onChange={(e) =>
+                                    setBlogEditDraft({ ...blogEditDraft, title: e.target.value })
+                                  }
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">
+                                  Meta Title ({blogEditDraft.metaTitle.length}/60 recommended)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={blogEditDraft.metaTitle}
+                                  onChange={(e) =>
+                                    setBlogEditDraft({ ...blogEditDraft, metaTitle: e.target.value })
+                                  }
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">URL Slug (/blog/…/)</label>
+                                <input
+                                  type="text"
+                                  value={blogEditDraft.slug}
+                                  onChange={(e) =>
+                                    setBlogEditDraft({ ...blogEditDraft, slug: e.target.value })
+                                  }
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm font-mono text-[#003b4f]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">Category &amp; Reading Time</label>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <input
+                                    type="text"
+                                    value={blogEditDraft.category}
+                                    onChange={(e) =>
+                                      setBlogEditDraft({ ...blogEditDraft, category: e.target.value })
+                                    }
+                                    className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={blogEditDraft.readingTime}
+                                    onChange={(e) =>
+                                      setBlogEditDraft({
+                                        ...blogEditDraft,
+                                        readingTime: e.target.value,
+                                      })
+                                    }
+                                    className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">
+                                Meta Description ({blogEditDraft.description.length}/155 recommended)
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={blogEditDraft.description}
+                                onChange={(e) =>
+                                  setBlogEditDraft({ ...blogEditDraft, description: e.target.value })
+                                }
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">
+                                AI Overview / Answer-First Summary
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={blogEditDraft.summaryAnswer}
+                                onChange={(e) =>
+                                  setBlogEditDraft({
+                                    ...blogEditDraft,
+                                    summaryAnswer: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">
+                                Complete Article Markdown Body
+                              </label>
+                              <textarea
+                                rows={12}
+                                value={blogEditDraft.bodyMarkdown}
+                                onChange={(e) =>
+                                  setBlogEditDraft({
+                                    ...blogEditDraft,
+                                    bodyMarkdown: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2.5 text-xs font-mono text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleSaveInlineEdit(proposal)}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                              >
+                                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Save Modifications</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelEditProposal}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white px-3.5 text-xs font-semibold text-[#57626c] cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Cancel</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <div className="space-y-1">
+                              <p className="text-xs font-mono text-[#00749c]">
+                                /blog/{proposal.blogDraft.slug}/ · {proposal.blogDraft.category} ·{' '}
+                                {proposal.blogDraft.readingTime} ·{' '}
+                                {proposal.blogDraft.bodyMarkdown.split(/\s+/).filter(Boolean).length}{' '}
+                                words · CTA link: {proposal.blogDraft.relatedServicePath}
+                              </p>
+                              <h4 className="text-base font-semibold text-[#003b4f]">
+                                {proposal.blogDraft.title}
+                              </h4>
+                              <p className="text-xs text-[#57626c]">
+                                <span className="font-semibold text-[#003b4f]">SEO Meta Title: </span>
+                                {proposal.blogDraft.metaTitle} ({proposal.blogDraft.metaTitle.length} chars) ·{' '}
+                                <span className="font-semibold text-[#003b4f]">Description: </span>
+                                {proposal.blogDraft.description}
+                              </p>
+                              <p className="text-sm text-[#2e2e2e] leading-relaxed pt-1">
+                                <span className="font-semibold text-[#003b4f]">Quick Answer: </span>
+                                {proposal.blogDraft.summaryAnswer}
+                              </p>
+                            </div>
+
+                            {blogExpanded && (
+                              <div className="rounded-xl border border-[#dde6eb] bg-white p-4 max-h-96 overflow-y-auto text-xs text-[#2e2e2e] whitespace-pre-wrap font-mono leading-relaxed">
+                                {proposal.blogDraft.bodyMarkdown}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedBlogIds((prev) => ({
+                                    ...prev,
+                                    [proposal.id]: !blogExpanded,
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                <span>{blogExpanded ? 'Hide Full Article' : 'Read Full Article'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => beginEditProposal(proposal)}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                <span>Modify Draft</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const bd = proposal.blogDraft!;
+                                  onCreateBlogDraft({
+                                    title: bd.title,
+                                    slugSuggestion: bd.slug,
+                                    targetKeywords: proposal.targetKeywords,
+                                    whyDemandNow: proposal.whyRecommended,
+                                    recommendedH2s: [],
+                                    faqQuestions: [],
+                                    internalLinkTarget: bd.relatedServicePath,
+                                    metaTitle: bd.metaTitle,
+                                    description: bd.description,
+                                    summaryAnswer: bd.summaryAnswer,
+                                    category: bd.category,
+                                    readingTime: bd.readingTime,
+                                    author: bd.author,
+                                    relatedServiceLabel: bd.relatedServiceLabel,
+                                    bodyMarkdown: bd.bodyMarkdown,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                <span>Open Full Editor</span>
+                              </button>
+
+                              {proposal.status !== 'approved' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void onApproveProposal(proposal.id, {
+                                        blogStatus: 'published',
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                    )}
+                                    <span>Approve &amp; Publish Live</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void onApproveProposal(proposal.id, { blogStatus: 'draft' })
+                                    }
+                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] hover:bg-[#dff1f9] disabled:opacity-60 text-[#003b4f] px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                                  >
+                                    <span>Save as Draft</span>
+                                  </button>
+                                </>
+                              )}
+
+                              {proposal.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onDismissProposal(proposal.id)}
+                                  className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] whitespace-nowrap shrink-0 cursor-pointer"
+                                >
+                                  <span>Dismiss</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      )}
+
+                      {/* SEO PROPOSAL BODY */}
+                      {proposal.kind === 'seo' && proposal.seoDraft && (
+                        isEditing && seoEditDraft ? (
+                          <div className="space-y-3 border-t border-[#e9eff2] pt-3 text-xs">
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">
+                                Proposed Meta Title ({seoEditDraft.metaTitle.length}/60 recommended)
+                              </label>
+                              <input
+                                type="text"
+                                value={seoEditDraft.metaTitle}
+                                onChange={(e) =>
+                                  setSeoEditDraft({ ...seoEditDraft, metaTitle: e.target.value })
+                                }
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">
+                                Proposed Meta Description ({seoEditDraft.metaDescription.length}/155 recommended)
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={seoEditDraft.metaDescription}
+                                onChange={(e) =>
+                                  setSeoEditDraft({
+                                    ...seoEditDraft,
+                                    metaDescription: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">H1 Recommendation</label>
+                                <input
+                                  type="text"
+                                  value={seoEditDraft.h1Recommendation}
+                                  onChange={(e) =>
+                                    setSeoEditDraft({
+                                      ...seoEditDraft,
+                                      h1Recommendation: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-xs text-[#003b4f]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">Schema Target</label>
+                                <input
+                                  type="text"
+                                  value={seoEditDraft.schemaRecommendation}
+                                  onChange={(e) =>
+                                    setSeoEditDraft({
+                                      ...seoEditDraft,
+                                      schemaRecommendation: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-xs text-[#003b4f]"
+                                />
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleSaveInlineEdit(proposal)}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-xs font-semibold cursor-pointer"
+                              >
+                                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Save SEO Modifications</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelEditProposal}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white px-3.5 text-xs font-semibold text-[#57626c] cursor-pointer"
+                              >
+                                <span>Cancel</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <p className="text-xs font-mono font-semibold text-[#00749c]">
+                              Target Route: {proposal.seoDraft.routePath}
+                            </p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                              <div className="rounded-xl border border-[#e9eff2] bg-white p-3 space-y-1">
+                                <p className="font-semibold text-[#57626c]">Current Live Title &amp; Meta</p>
+                                <p className="font-semibold text-[#003b4f]">
+                                  {proposal.seoDraft.currentTitle || '—'}
+                                </p>
+                                <p className="text-[#57626c]">
+                                  {proposal.seoDraft.currentDescription || 'Default route description'}
+                                </p>
+                              </div>
+                              <div className="rounded-xl border border-[#b4dfee] bg-[#eef8fc] p-3 space-y-1">
+                                <p className="font-semibold text-[#00749c]">
+                                  Proposed Upgrade ({proposal.seoDraft.metaTitle.length} chars ·{' '}
+                                  {proposal.seoDraft.metaDescription.length} chars)
+                                </p>
+                                <p className="font-semibold text-[#003b4f]">
+                                  {proposal.seoDraft.metaTitle}
+                                </p>
+                                <p className="text-[#2e2e2e]">{proposal.seoDraft.metaDescription}</p>
+                              </div>
+                            </div>
+                            <p className="text-xs text-[#57626c]">
+                              <span className="font-semibold text-[#003b4f]">H1 &amp; Schema Plan: </span>
+                              {proposal.seoDraft.h1Recommendation} · Schema: {proposal.seoDraft.schemaRecommendation}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => beginEditProposal(proposal)}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                <span>Modify SEO</span>
+                              </button>
+                              {proposal.status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onApproveProposal(proposal.id)}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-60 text-white px-4 text-xs font-semibold cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Approve &amp; Apply SEO Live</span>
+                                </button>
+                              )}
+                              {proposal.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onDismissProposal(proposal.id)}
+                                  className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] cursor-pointer"
+                                >
+                                  <span>Dismiss</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      )}
+
+                      {/* IMPROVEMENT PROPOSAL BODY */}
+                      {proposal.kind === 'improvement' && proposal.improvementDraft && (
+                        isEditing && impEditDraft ? (
+                          <div className="space-y-3 border-t border-[#e9eff2] pt-3 text-xs">
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">Action Description</label>
+                              <textarea
+                                rows={2}
+                                value={impEditDraft.action}
+                                onChange={(e) =>
+                                  setImpEditDraft({ ...impEditDraft, action: e.target.value })
+                                }
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">Admin Notes</label>
+                              <input
+                                type="text"
+                                value={impEditDraft.notes}
+                                onChange={(e) =>
+                                  setImpEditDraft({ ...impEditDraft, notes: e.target.value })
+                                }
+                                placeholder="Add implementation notes or target timing…"
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-xs text-[#003b4f]"
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleSaveInlineEdit(proposal)}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] text-white px-4 text-xs font-semibold cursor-pointer"
+                              >
+                                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Save Task</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelEditProposal}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white px-3.5 text-xs font-semibold text-[#57626c] cursor-pointer"
+                              >
+                                <span>Cancel</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <p className="text-xs font-mono text-[#00749c]">
+                              {proposal.improvementDraft.area} · Route:{' '}
+                              {proposal.improvementDraft.targetPath}
+                            </p>
+                            <p className="text-sm text-[#2e2e2e]">
+                              {proposal.improvementDraft.action}
+                            </p>
+                            {proposal.improvementDraft.notes && (
+                              <p className="text-xs text-[#57626c]">
+                                Notes: {proposal.improvementDraft.notes}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => beginEditProposal(proposal)}
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                <span>Modify Task</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSelectAdminTab(
+                                    mapHintToTab(proposal.improvementDraft!.adminToolHint)
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
+                              >
+                                <span>Open Workspace Tool</span>
+                                <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                              </button>
+                              {proposal.status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onApproveProposal(proposal.id)}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] text-white px-4 text-xs font-semibold cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Mark Approved</span>
+                                </button>
+                              )}
+                              {proposal.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onDismissProposal(proposal.id)}
+                                  className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] cursor-pointer"
+                                >
+                                  <span>Dismiss</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Visible AI Advisor Activity Timeline & Historical Reports */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <section className="lg:col-span-7 rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+                  <h3 className="text-base font-semibold text-[#003b4f]">
+                    AI Advisor Activity Feed
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-[#57626c] tabular-nums">
+                  {activityLog.length} logged actions
+                </span>
+              </div>
+
+              {activityLog.length === 0 ? (
+                <p className="text-xs text-[#57626c] py-2">
+                  Audits, competitor scans, auto-drafted competitor-beating posts, edits, and approvals appear here automatically.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#e9eff2] max-h-96 overflow-y-auto">
+                  {activityLog.map((entry) => (
+                    <li key={entry.id} className="py-2.5 space-y-0.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-[#00749c]">
+                          {entry.actor}
+                        </span>
+                        <span className="font-mono text-[#57626c] tabular-nums">
+                          {new Date(entry.timestampIso).toLocaleString('en-GB', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#003b4f] font-medium">{entry.summary}</p>
+                      {entry.details && (
+                        <p className="text-[#57626c]">{entry.details}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="lg:col-span-5 rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <History className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+                  <h3 className="text-base font-semibold text-[#003b4f]">
+                    Saved Audit Report History
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-[#57626c] tabular-nums">
+                  {snapshot?.reportHistory.length ?? 0} reports
+                </span>
+              </div>
+
+              {!snapshot || snapshot.reportHistory.length === 0 ? (
+                <p className="text-xs text-[#57626c] py-2">
+                  Daily and manual site audit reports will appear here with historical SEO &amp; AI Rank score progression.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#e9eff2] text-[#57626c]">
+                        <th className="py-2 pr-2 font-semibold">Date (UK)</th>
+                        <th className="py-2 px-2 font-semibold text-right">Overall</th>
+                        <th className="py-2 px-2 font-semibold text-right">SEO</th>
+                        <th className="py-2 pl-2 font-semibold text-right">AI</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e9eff2] font-mono tabular-nums">
+                      {snapshot.reportHistory.map((rep) => (
+                        <tr key={rep.id} className="hover:bg-[#f7f9fa]">
+                          <td className="py-2 pr-2 text-[#003b4f]">
+                            <div>{rep.ukDateKey}</div>
+                            <div className="font-sans text-[11px] text-[#57626c] truncate max-w-[180px]">
+                              {rep.headline}
+                            </div>
+                          </td>
+                          <td className={`py-2 px-2 text-right font-semibold ${scoreTone(rep.overallScore)}`}>
+                            {rep.overallScore}
+                          </td>
+                          <td className="py-2 px-2 text-right text-[#2e2e2e]">
+                            {rep.googleSeo}
+                          </td>
+                          <td className="py-2 pl-2 text-right text-[#2e2e2e]">
+                            {rep.aiLlmRank}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
 
       {/* SUB-TAB 1: 5-Persona Executive Briefings + UK Demand + Visitor Telemetry */}
       {subTab === 'council' && (

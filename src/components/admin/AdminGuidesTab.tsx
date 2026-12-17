@@ -267,7 +267,7 @@ export function AdminGuidesTab({
     setFormError(null);
     setModalTab('edit');
     setTitle(initialDraft.title);
-    setMetaTitle(initialDraft.title.slice(0, 60));
+    setMetaTitle((initialDraft.metaTitle || initialDraft.title).slice(0, 60));
     setSlug(
       initialDraft.slugSuggestion
         .trim()
@@ -276,33 +276,37 @@ export function AdminGuidesTab({
         .replace(/^-|-$/g, '')
         .slice(0, BLUEPRINT_LIMITS.blogArticle.slug)
     );
-    setDescription(initialDraft.whyDemandNow.slice(0, 155));
-    setSummaryAnswer(initialDraft.whyDemandNow.slice(0, 260));
-    setCategory('WordPress Engineering');
+    setDescription((initialDraft.description || initialDraft.whyDemandNow).slice(0, 155));
+    setSummaryAnswer((initialDraft.summaryAnswer || initialDraft.whyDemandNow).slice(0, BLUEPRINT_LIMITS.blogArticle.summaryAnswer));
+    setCategory(initialDraft.category || 'WordPress Engineering');
     setDatePublished(today);
     setDateModified(today);
-    setReadingTime('6 min read');
-    setAuthor('WPCarePoint Engineering Team');
+    setReadingTime(initialDraft.readingTime || '6 min read');
+    setAuthor(initialDraft.author || 'WPCarePoint Engineering Team');
     setRelatedServicePath(
       initialDraft.internalLinkTarget.startsWith('/')
         ? initialDraft.internalLinkTarget
         : '/services/website-care-support/'
     );
-    setRelatedServiceLabel('Explore UK WordPress Service');
+    setRelatedServiceLabel(initialDraft.relatedServiceLabel || 'Explore UK WordPress Service');
     setCompanionPostPath('');
     setCompanionPostLabel('');
     setStatus('draft');
 
-    const h2Blocks = initialDraft.recommendedH2s
-      .map((h) => `## ${h}\n\nProvide concrete UK technical benchmarks and staging steps here.\n`)
-      .join('\n');
-    const faqBlock =
-      initialDraft.faqQuestions.length > 0
-        ? `## Frequently Asked Questions\n\n${initialDraft.faqQuestions
-            .map((q) => `### ${q}\n\nAnswer clearly in 2–3 direct sentences for Google AI Overviews and LLM extraction.\n`)
-            .join('\n')}`
-        : '';
-    setBodyMarkdown(`${h2Blocks}\n${faqBlock}`.trim());
+    if (initialDraft.bodyMarkdown && initialDraft.bodyMarkdown.trim().length > 40) {
+      setBodyMarkdown(initialDraft.bodyMarkdown.trim());
+    } else {
+      const h2Blocks = initialDraft.recommendedH2s
+        .map((h) => `## ${h}\n\nProvide concrete UK technical benchmarks and staging steps here.\n`)
+        .join('\n');
+      const faqBlock =
+        initialDraft.faqQuestions.length > 0
+          ? `## Frequently Asked Questions\n\n${initialDraft.faqQuestions
+              .map((q) => `### ${q}\n\nAnswer clearly in 2–3 direct sentences for Google AI Overviews and LLM extraction.\n`)
+              .join('\n')}`
+          : '';
+      setBodyMarkdown(`${h2Blocks}\n${faqBlock}`.trim());
+    }
     setEditingMode({ mode: 'new' });
     onConsumeInitialDraft?.();
   }, [initialDraft, onConsumeInitialDraft]);

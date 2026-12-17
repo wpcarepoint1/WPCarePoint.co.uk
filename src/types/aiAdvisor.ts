@@ -145,6 +145,88 @@ export interface BlogOpportunityBrief {
   recommendedH2s: string[];
   faqQuestions: string[];
   internalLinkTarget: string;
+  metaTitle?: string;
+  description?: string;
+  summaryAnswer?: string;
+  category?: string;
+  readingTime?: string;
+  author?: string;
+  relatedServiceLabel?: string;
+  bodyMarkdown?: string;
+}
+
+export type AdvisorProposalKind = 'blog' | 'seo' | 'improvement';
+export type AdvisorProposalStatus = 'pending' | 'approved' | 'dismissed';
+
+export interface AdvisorBlogProposalDraft {
+  title: string;
+  metaTitle: string;
+  slug: string;
+  description: string;
+  summaryAnswer: string;
+  category: string;
+  readingTime: string;
+  author: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  bodyMarkdown: string;
+}
+
+export interface AdvisorSeoProposalDraft {
+  routePath: string;
+  pageLabel: string;
+  currentTitle: string;
+  currentDescription: string;
+  metaTitle: string;
+  metaDescription: string;
+  h1Recommendation: string;
+  schemaRecommendation: string;
+}
+
+export interface AdvisorImprovementProposalDraft {
+  area: 'UX & Conversion' | 'Google SEO' | 'AI / LLM Rank' | 'Speed & Code' | 'Blog & Content';
+  targetPath: string;
+  action: string;
+  adminToolHint: 'overview' | 'seo' | 'seo-cwv-audit' | 'guides' | 'services' | 'brand';
+  notes: string;
+}
+
+export interface AdvisorApprovalProposal {
+  id: string;
+  kind: AdvisorProposalKind;
+  status: AdvisorProposalStatus;
+  priority: 'critical' | 'high' | 'medium';
+  createdAtIso: string;
+  updatedAtIso: string;
+  advisedBy: string;
+  whyRecommended: string;
+  competitorReference?: string;
+  targetKeywords: string[];
+  sourceRunId?: string;
+  blogDraft?: AdvisorBlogProposalDraft;
+  seoDraft?: AdvisorSeoProposalDraft;
+  improvementDraft?: AdvisorImprovementProposalDraft;
+  publishedEntityId?: string;
+  publishedUrl?: string;
+  decisionNote?: string;
+}
+
+export interface AdvisorActivityLogEntry {
+  id: string;
+  timestampIso: string;
+  actor: string;
+  actionType:
+    | 'daily-audit'
+    | 'competitor-scan'
+    | 'uk-research'
+    | 'proposal-created'
+    | 'proposal-edited'
+    | 'proposal-approved'
+    | 'proposal-dismissed'
+    | 'ask-advisor'
+    | 'settings';
+  summary: string;
+  details?: string;
 }
 
 export interface CompetitorGapInsight {
@@ -320,6 +402,8 @@ export interface AiAdvisorStoreSnapshot {
     headline: string;
   }>;
   askHistory: AdvisorAskTurn[];
+  proposals: AdvisorApprovalProposal[];
+  activityLog: AdvisorActivityLogEntry[];
   geminiConfigured: boolean;
   telemetry: TelemetrySnapshot;
 }

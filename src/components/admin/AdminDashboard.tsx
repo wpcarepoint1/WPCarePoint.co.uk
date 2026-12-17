@@ -45,6 +45,7 @@ import {
 import {
   AdminBackendUnavailableError,
   AdminUnauthorizedError,
+  approveAdvisorProposal,
   askAiAdvisor,
   deleteAppointmentRecord,
   deleteBlogArticle,
@@ -54,7 +55,9 @@ import {
   deletePageSeo,
   deletePortfolioItem,
   deleteServiceTrack,
+  dismissAdvisorProposal,
   fetchAdminAuthStatus,
+  generateAdvisorProposals,
   loadAdminWorkspace,
   loadAiAdvisorSnapshot,
   loginAdminPassword,
@@ -77,11 +80,15 @@ import {
   seedDefaultSiteData,
   setupFirstRunPassword,
   toggleManualSlotBlock,
+  updateAdvisorProposal,
   updateAiAdvisorSettings,
   updateAppointmentDetails,
   type AdminAuthMode,
   type AdminSessionPayload,
   type AdminWorkspaceSnapshot,
+  type AdvisorBlogProposalDraft,
+  type AdvisorImprovementProposalDraft,
+  type AdvisorSeoProposalDraft,
   type AiAdvisorStoreSnapshot,
   type BlogOpportunityBrief,
   type UkRegionFocus,
@@ -204,13 +211,18 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     useState(false);
   const [advisorAsking, setAdvisorAsking] = useState(false);
   const [advisorSavingWatchlist, setAdvisorSavingWatchlist] = useState(false);
+  const [advisorGeneratingProposals, setAdvisorGeneratingProposals] =
+    useState(false);
+  const [advisorBusyProposalId, setAdvisorBusyProposalId] = useState<string | null>(
+    null
+  );
   const [advisorBackendUnavailable, setAdvisorBackendUnavailable] =
     useState(false);
   const [advisorError, setAdvisorError] = useState<string | null>(null);
   const [advisorSubTabRequest, setAdvisorSubTabRequest] = useState<{
     tab: AdvisorSubTab;
     key: number;
-  }>({ tab: 'council', key: 0 });
+  }>({ tab: 'queue', key: 0 });
   const [pendingBlogDraft, setPendingBlogDraft] =
     useState<BlogOpportunityBrief | null>(null);
 
@@ -514,6 +526,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     customPublishedBlogRoutes
   ).warningCount;
 
+  const pendingAdvisorCount = (advisorSnapshot?.proposals || []).filter(
+    (p) => p.status === 'pending'
+  ).length;
+
   const navItems: Array<{
     id: TabId;
     label: string;
@@ -522,7 +538,13 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     badge?: number;
   }> = [
     { id: 'overview', label: 'Overview', group: 'Workspace', icon: LayoutDashboard },
-    { id: 'advisor', label: 'AI Advisor', group: 'Workspace', icon: Sparkles },
+    {
+      id: 'advisor',
+      label: 'AI Advisor',
+      group: 'Workspace',
+      icon: Sparkles,
+      badge: pendingAdvisorCount > 0 ? pendingAdvisorCount : undefined,
+    },
     {
       id: 'appointments',
       label: 'Appointments',
@@ -1324,9 +1346,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                     setActiveTab('advisor');
                     return;
                   }
-                  if (tab === 'advisor') {
+                  if (tab === 'advisor:queue' || tab === 'advisor') {
                     setAdvisorSubTabRequest((prev) => ({
-                      tab: 'council',
+                      tab: 'queue',
                       key: prev.key + 1,
                     }));
                     setActiveTab('advisor');
@@ -1369,6 +1391,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               runningUkResearch={advisorRunningUkResearch}
               asking={advisorAsking}
               savingWatchlist={advisorSavingWatchlist}
+              generatingProposals={advisorGeneratingProposals}
+              busyProposalId={advisorBusyProposalId}
               backendUnavailable={advisorBackendUnavailable}
               error={advisorError}
               initialSubTab={advisorSubTabRequest.tab}
@@ -1451,6 +1475,138 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                     }
                   })
                   .finally(() => setAdvisorRunningUkResearch(false));
+              }}
+              onGenerateProposals={async (customTopic?: string) => {
+                if (!authToken || advisorGeneratingProposals) return;
+                setAdvisorGeneratingProposals(true);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    generateAdvisorProposals(token, customTopic)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Prepared new competitor-beating blog & SEO work.');
+                } catch (err) {
+                  if (err instanceof AdminUnauthorizedError) return;
+                  if (err instanceof AdminBackendUnavailableError) {
+                    setAdvisorBackendUnavailable(true);
+                  } else {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Unable to auto-prepare blog & SEO proposals.'
+                    );
+                  }
+                } finally {
+                  setAdvisorGeneratingProposals(false);
+                }
+              }}
+              onUpdateProposal={async (
+                id: string,
+                patch: {
+                  blogDraft?: Partial<AdvisorBlogProposalDraft>;
+                  seoDraft?: Partial<AdvisorSeoProposalDraft>;
+                  improvementDraft?: Partial<AdvisorImprovementProposalDraft>;
+                }
+              ) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    updateAdvisorProposal(token, id, patch)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Saved proposal modifications.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not save proposal edits.'
+                    );
+                  }
+                  throw err;
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
+              }}
+              onApproveProposal={async (
+                id: string,
+                options?: { blogStatus?: 'published' | 'draft'; decisionNote?: string }
+              ) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    approveAdvisorProposal(token, id, options)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  const publishedBlog = res.publishedBlog;
+                  if (publishedBlog) {
+                    setSnapshot((prev) => {
+                      const next = [
+                        publishedBlog,
+                        ...prev.blogPosts.filter((b) => b.id !== publishedBlog.id),
+                      ].sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+                      applyBlogPostsOverride(next);
+                      return { ...prev, blogPosts: next };
+                    });
+                    showToast(
+                      publishedBlog.status === 'published'
+                        ? `Approved & published live to /blog/${publishedBlog.slug}/!`
+                        : `Saved "${publishedBlog.title}" as draft in Blog & Guides.`
+                    );
+                  } else if (res.savedSeo) {
+                    const savedSeo = res.savedSeo;
+                    setSnapshot((prev) => {
+                      const next = [
+                        ...prev.seoPages.filter((p) => p.id !== savedSeo.id),
+                        savedSeo,
+                      ].sort((a, b) => a.routePath.localeCompare(b.routePath));
+                      applySeoPagesOverride(next);
+                      return { ...prev, seoPages: next };
+                    });
+                    showToast(
+                      `Approved & applied live SEO override for ${savedSeo.routePath}.`
+                    );
+                  } else {
+                    showToast('Approved AI Advisor recommendation.');
+                  }
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not approve AI Advisor recommendation.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
+              }}
+              onDismissProposal={async (id: string, reason?: string) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    dismissAdvisorProposal(token, id, reason)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Dismissed AI Advisor proposal.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not dismiss proposal.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
               }}
               onUpdateSettings={async (input) => {
                 setAdvisorSavingWatchlist(true);

@@ -386,6 +386,100 @@ export function AdminOverviewTab({
           </div>
         )}
 
+        {/* Pending Approvals & Clear Plain-English SEO / Blog Advice */}
+        {!advisorBackendUnavailable && (() => {
+          const allProposals = advisorSnapshot?.proposals || [];
+          const pendingProposals = allProposals.filter((p) => p.status === 'pending');
+          const pendingBlogs = pendingProposals.filter((p) => p.kind === 'blog');
+          const pendingSeos = pendingProposals.filter((p) => p.kind === 'seo');
+          const pendingImps = pendingProposals.filter((p) => p.kind === 'improvement');
+          const recentActivity = (advisorSnapshot?.activityLog || []).slice(0, 4);
+
+          return (
+            <div className="space-y-4 pt-3 border-t border-[#e9eff2]">
+              <div className="rounded-xl border border-[#b4dfee] bg-[#eef8fc] p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-mono font-semibold text-[#00749c]">
+                    AI Advisor Work Pattern · Waiting for Admin Approval
+                  </p>
+                  <p className="text-sm font-semibold text-[#003b4f]">
+                    {pendingProposals.length > 0
+                      ? `${pendingBlogs.length} 100%-ready blog ${pendingBlogs.length === 1 ? 'post' : 'posts'} · ${pendingSeos.length} SEO metadata ${pendingSeos.length === 1 ? 'fix' : 'fixes'} · ${pendingImps.length} UX & code tasks ready`
+                      : 'AI Advisor automatically prepares competitor-beating blog posts & SEO upgrades for your approval'}
+                  </p>
+                  {pendingBlogs[0]?.blogDraft && (
+                    <p className="text-xs text-[#2e2e2e]">
+                      <span className="font-semibold text-[#003b4f]">Ready to publish: </span>
+                      “{pendingBlogs[0].blogDraft.title}” ·{' '}
+                      <span className="text-[#57626c]">
+                        Advised by {pendingBlogs[0].advisedBy}
+                      </span>
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('advisor:queue')}
+                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>
+                    {pendingProposals.length > 0
+                      ? `Review & Approve Work (${pendingProposals.length})`
+                      : 'Open Approvals & Activity'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5 space-y-1.5">
+                  <p className="font-semibold text-[#003b4f]">SEO Work Needed</p>
+                  <p className="text-[#57626c] leading-relaxed">
+                    {pendingSeos.length > 0
+                      ? `${pendingSeos.length} ready SEO metadata updates drafted (weakest route: ${pendingSeos[0]?.seoDraft?.routePath || '/'}). ${seoWarningCount > 0 ? `${seoWarningCount} route metadata warnings in catalog.` : ''}`
+                      : seoWarningCount > 0
+                        ? `${seoWarningCount} routes have metadata warnings in SEO & Metadata.`
+                        : 'Route metadata looks healthy; run a fresh audit to spot new keyword CTR uplifts.'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5 space-y-1.5">
+                  <p className="font-semibold text-[#003b4f]">Blog Plan &amp; Live Posts</p>
+                  <p className="text-[#57626c] leading-relaxed">
+                    {publishedGuidesTotal} live blog {publishedGuidesTotal === 1 ? 'post' : 'posts'} ({BLOG_POSTS.length} built-in, {customPublishedGuides} custom).{' '}
+                    {pendingBlogs.length > 0
+                      ? `${pendingBlogs.length} full competitor-beating draft${pendingBlogs.length === 1 ? '' : 's'} ready for 1-click publish.`
+                      : 'AI Advisor will auto-draft new competitor-beating guides after competitor scans.'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5 space-y-1.5">
+                  <p className="font-semibold text-[#003b4f]">Latest AI Advisor Activity</p>
+                  {recentActivity.length > 0 ? (
+                    <ul className="space-y-1 text-[#2e2e2e]">
+                      {recentActivity.map((act) => (
+                        <li key={act.id} className="truncate" title={act.summary}>
+                          <span className="font-mono text-[#00749c]">
+                            {new Date(act.timestampIso).toLocaleTimeString('en-GB', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>{' '}
+                          · {act.summary}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[#57626c] leading-relaxed">
+                      Background audit &amp; proposal engine is active—open AI Advisor to watch live audits, competitor scans, and ready drafts.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Live UK Competitor Tracking + UK & Surrey Local Intent Research Overview Grid */}
         {!advisorBackendUnavailable && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[#e9eff2]">

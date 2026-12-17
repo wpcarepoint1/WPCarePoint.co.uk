@@ -8,8 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CORE_PROTECTED_ROUTES } from '../../src/lib/coreProtectedRoutes.ts';
 import type {
+  AdvisorActivityLogEntry,
+  AdvisorApprovalProposal,
   AdvisorAskTurn,
+  AdvisorBlogProposalDraft,
+  AdvisorImprovementProposalDraft,
+  AdvisorSeoProposalDraft,
   AiAdvisorStoreSnapshot,
+  BlogOpportunityBrief,
   CompetitorGapInsight,
   DailyAiAdvisorReport,
   GroundedSourceLink,
@@ -20,7 +26,17 @@ import type {
   UkLocalKeywordResearchReport,
   UkRegionFocus,
 } from '../../src/types/aiAdvisor.ts';
-import { getAdminWorkspaceSnapshot } from '../admin/workspaceStore.ts';
+import {
+  BLUEPRINT_LIMITS,
+  slugifyDocId,
+  type BlogArticleDoc,
+  type PageSeoDoc,
+} from '../../src/lib/adminTypes.ts';
+import {
+  getAdminWorkspaceSnapshot,
+  saveServerBlogArticle,
+  saveServerPageSeo,
+} from '../admin/workspaceStore.ts';
 import {
   isPrivateOrReservedIp,
   validateAndNormalizeAuditUrl,
@@ -38,13 +54,15 @@ const PYTHON_AGENT_PATH = path.join(__dirname, 'seo_agent.py');
 const ADVISOR_MODEL = 'gemini-4-hydrogen';
 const FAST_ADVISOR_MODEL = 'gemini-3.5-flash-lite';
 const HYDROGEN_TIMEOUT_MS = 16_000;
-const FAST_MODEL_TIMEOUT_MS = 18_000;
+const FAST_MODEL_TIMEOUT_MS = 22_000;
 const SEARCH_GROUNDING_TIMEOUT_MS = 6_000;
 const SEARCH_COOLDOWN_MS = 30 * 60_000;
 const HYDROGEN_COOLDOWN_MS = 20 * 60_000;
 const MAX_WATCHLIST_COMPETITORS = 8;
 const MAX_STORED_REPORTS = 14;
 const MAX_ASK_HISTORY = 20;
+const MAX_STORED_PROPOSALS = 40;
+const MAX_ACTIVITY_LOG = 60;
 
 let searchGroundingCooldownUntil = 0;
 let hydrogenCooldownUntil = 0;
@@ -65,12 +83,15 @@ interface PersistedAdvisorStore {
   askHistory: AdvisorAskTurn[];
   liveCompetitorScan: LiveCompetitorScanReport | null;
   ukLocalResearch: UkLocalKeywordResearchReport | null;
+  proposals: AdvisorApprovalProposal[];
+  activityLog: AdvisorActivityLogEntry[];
 }
 
 let cachedStore: PersistedAdvisorStore | null = null;
 let activeAuditPromise: Promise<DailyAiAdvisorReport> | null = null;
 let activeCompetitorScanPromise: Promise<LiveCompetitorScanReport> | null = null;
 let activeUkResearchPromise: Promise<UkLocalKeywordResearchReport> | null = null;
+let activeProposalSyncPromise: Promise<AdvisorApprovalProposal[]> | null = null;
 
 function defaultWatchlist(): string[] {
   return PRESET_UK_WP_COMPETITORS.slice(0, 4);
@@ -84,7 +105,74 @@ function emptyStore(): PersistedAdvisorStore {
     askHistory: [],
     liveCompetitorScan: null,
     ukLocalResearch: null,
+    proposals: [],
+    activityLog: [],
   };
+}
+
+function hydrateActivityFromStore(store: PersistedAdvisorStore): AdvisorActivityLogEntry[] {
+  if (store.activityLog.length > 0) return store.activityLog;
+  const seeded: AdvisorActivityLogEntry[] = [];
+  for (const r of store.reports.slice(0, 5)) {
+    seeded.push({
+      id: `act-init-${r.id}`,
+      timestampIso: r.generatedAtIso,
+      actor: '5-in-1 AI Growth Council',
+      actionType: 'daily-audit',
+      summary: `Completed full site audit (${r.quantitative.scores.overall}/100 overall · ${r.quantitative.scores.googleSeo} SEO · ${r.quantitative.scores.aiLlmRank} AI Rank)`,
+      details: r.headline,
+    });
+  }
+  if (store.liveCompetitorScan) {
+    seeded.push({
+      id: `act-init-${store.liveCompetitorScan.id}`,
+      timestampIso: store.liveCompetitorScan.scannedAtIso,
+      actor: 'Live Competitor Tracker',
+      actionType: 'competitor-scan',
+      summary: `Scanned ${store.liveCompetitorScan.agenciesReachable}/${store.liveCompetitorScan.agenciesScanned} UK WordPress agencies & extracted keyword gaps`,
+      details: store.liveCompetitorScan.keywordGapMatrix
+        .slice(0, 5)
+        .map((g) => `${g.keyword} (+${g.gap})`)
+        .join(', '),
+    });
+  }
+  if (store.ukLocalResearch) {
+    seeded.push({
+      id: `act-init-${store.ukLocalResearch.id}`,
+      timestampIso: store.ukLocalResearch.generatedAtIso,
+      actor: 'UK & Surrey Local Intent Researcher',
+      actionType: 'uk-research',
+      summary: `Analysed ${store.ukLocalResearch.regionFocus} demand (${store.ukLocalResearch.ukLocalReadinessScore}/100 UK local readiness)`,
+      details: store.ukLocalResearch.seasonalContextLabel,
+    });
+  }
+  for (const a of store.askHistory.slice(0, 3)) {
+    seeded.push({
+      id: `act-init-${a.id}`,
+      timestampIso: a.createdAtIso,
+      actor: 'AI Advisor Council',
+      actionType: 'ask-advisor',
+      summary: `Answered strategy query: "${a.question.slice(0, 90)}"`,
+    });
+  }
+  return seeded
+    .sort((a, b) => b.timestampIso.localeCompare(a.timestampIso))
+    .slice(0, MAX_ACTIVITY_LOG);
+}
+
+function appendActivity(
+  store: PersistedAdvisorStore,
+  entry: Omit<AdvisorActivityLogEntry, 'id' | 'timestampIso'>
+): void {
+  const item: AdvisorActivityLogEntry = {
+    id: `act-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    timestampIso: new Date().toISOString(),
+    actor: entry.actor,
+    actionType: entry.actionType,
+    summary: entry.summary,
+    ...(entry.details ? { details: entry.details } : {}),
+  };
+  store.activityLog = [item, ...store.activityLog].slice(0, MAX_ACTIVITY_LOG);
 }
 
 function readAdvisorStore(): PersistedAdvisorStore {
@@ -97,7 +185,7 @@ function readAdvisorStore(): PersistedAdvisorStore {
     const raw = JSON.parse(
       fs.readFileSync(ADVISOR_STORE_FILE, 'utf-8')
     ) as Partial<PersistedAdvisorStore>;
-    cachedStore = {
+    const hydrated: PersistedAdvisorStore = {
       competitorWatchlist:
         Array.isArray(raw.competitorWatchlist) && raw.competitorWatchlist.length > 0
           ? raw.competitorWatchlist.slice(0, MAX_WATCHLIST_COMPETITORS)
@@ -110,7 +198,17 @@ function readAdvisorStore(): PersistedAdvisorStore {
         : [],
       liveCompetitorScan: raw.liveCompetitorScan ?? null,
       ukLocalResearch: raw.ukLocalResearch ?? null,
+      proposals: Array.isArray(raw.proposals)
+        ? raw.proposals.slice(0, MAX_STORED_PROPOSALS)
+        : [],
+      activityLog: Array.isArray(raw.activityLog)
+        ? raw.activityLog.slice(0, MAX_ACTIVITY_LOG)
+        : [],
     };
+    if (hydrated.activityLog.length === 0) {
+      hydrated.activityLog = hydrateActivityFromStore(hydrated);
+    }
+    cachedStore = hydrated;
     return cachedStore;
   } catch {
     cachedStore = emptyStore();
@@ -122,9 +220,11 @@ function writeAdvisorStore(next: PersistedAdvisorStore): void {
   cachedStore = next;
   try {
     fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(ADVISOR_STORE_FILE, JSON.stringify(next, null, 2), {
+    const tmpFile = `${ADVISOR_STORE_FILE}.${crypto.randomBytes(5).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(next, null, 2), {
       mode: 0o600,
     });
+    fs.renameSync(tmpFile, ADVISOR_STORE_FILE);
   } catch {
     // Non-fatal on ephemeral containers
   }
@@ -1251,6 +1351,7 @@ export async function runDailyAiAdvisorAudit(
         uxAndConversionActions: sanitizedActions,
       };
       persistReport(store, report);
+      await syncAutomatedWorkProposals(store, 'daily-audit').catch(() => {});
       return report;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gemini synthesis failed.';
@@ -1273,6 +1374,7 @@ export async function runDailyAiAdvisorAudit(
         ...fallback,
       };
       persistReport(store, report);
+      await syncAutomatedWorkProposals(store, 'daily-audit').catch(() => {});
       return report;
     }
   })();
@@ -1290,6 +1392,15 @@ function persistReport(
 ): void {
   const filtered = store.reports.filter((r) => r.ukDateKey !== report.ukDateKey);
   store.reports = [report, ...filtered].slice(0, MAX_STORED_REPORTS);
+  appendActivity(store, {
+    actor:
+      report.triggerType === 'daily-auto'
+        ? 'Daily Scheduler · 5-in-1 Council'
+        : '5-in-1 AI Growth Council',
+    actionType: 'daily-audit',
+    summary: `Full site audit scored ${report.quantitative.scores.overall}/100 (SEO ${report.quantitative.scores.googleSeo}, AI Rank ${report.quantitative.scores.aiLlmRank}, UX ${report.quantitative.scores.uxAndWebVitals})`,
+    details: report.headline,
+  });
   writeAdvisorStore(store);
 }
 
@@ -1312,6 +1423,8 @@ export function getAiAdvisorStoreSnapshot(): AiAdvisorStoreSnapshot {
       headline: r.headline,
     })),
     askHistory: store.askHistory,
+    proposals: store.proposals,
+    activityLog: store.activityLog,
     geminiConfigured: hasGeminiApiKey(),
     telemetry: getTelemetrySnapshot(),
   };
@@ -1603,7 +1716,16 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         citations: searchRes.citations,
       };
       store.liveCompetitorScan = scanReport;
+      appendActivity(store, {
+        actor: 'Live Competitor Tracker',
+        actionType: 'competitor-scan',
+        summary: `Scanned ${agenciesReachable}/${agenciesScanned} UK WordPress agencies · Top gap terms: ${keywordGapMatrix
+          .slice(0, 4)
+          .map((g) => g.keyword)
+          .join(', ')}`,
+      });
       writeAdvisorStore(store);
+      await syncAutomatedWorkProposals(store, 'competitor-scan').catch(() => {});
       return scanReport;
     } catch (err) {
       const msg =
@@ -1629,7 +1751,13 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         citations: [],
       };
       store.liveCompetitorScan = scanReport;
+      appendActivity(store, {
+        actor: 'Live Competitor Tracker',
+        actionType: 'competitor-scan',
+        summary: `Scanned ${agenciesReachable}/${agenciesScanned} UK agencies quantitatively (Gemini commentary fallback)`,
+      });
       writeAdvisorStore(store);
+      await syncAutomatedWorkProposals(store, 'competitor-scan').catch(() => {});
       return scanReport;
     }
   })();
@@ -1945,7 +2073,13 @@ export async function runUkKeywordLocalResearch(
         citations: searchRes.citations,
       };
       store.ukLocalResearch = report;
+      appendActivity(store, {
+        actor: 'UK & Surrey Local Intent Researcher',
+        actionType: 'uk-research',
+        summary: `Researched ${regionFocus}${seedTopic ? ` (${seedTopic})` : ''} · UK local score ${ukLocalReadinessScore}/100 · ${sanitizedQueries.length} regional queries`,
+      });
       writeAdvisorStore(store);
+      await syncAutomatedWorkProposals(store, 'uk-research').catch(() => {});
       return report;
     } catch (err) {
       const msg =
@@ -1971,7 +2105,13 @@ export async function runUkKeywordLocalResearch(
         citations: [],
       };
       store.ukLocalResearch = report;
+      appendActivity(store, {
+        actor: 'UK & Surrey Local Intent Researcher',
+        actionType: 'uk-research',
+        summary: `Completed ${regionFocus} quantitative audit (${ukLocalReadinessScore}/100 UK local score)`,
+      });
       writeAdvisorStore(store);
+      await syncAutomatedWorkProposals(store, 'uk-research').catch(() => {});
       return report;
     }
   })();
@@ -1988,6 +2128,7 @@ export function updateAdvisorSettings(input: {
   dailyAutoEnabled?: unknown;
 }): AiAdvisorStoreSnapshot {
   const store = readAdvisorStore();
+  const changes: string[] = [];
   if (Array.isArray(input.competitorWatchlist)) {
     const cleanUrls: string[] = [];
     const seen = new Set<string>();
@@ -2003,9 +2144,18 @@ export function updateAdvisorSettings(input: {
       throw new Error('Keep at least one valid public competitor URL in the watchlist.');
     }
     store.competitorWatchlist = cleanUrls;
+    changes.push(`competitor watchlist (${cleanUrls.length} URLs)`);
   }
   if (typeof input.dailyAutoEnabled === 'boolean') {
     store.dailyAutoEnabled = input.dailyAutoEnabled;
+    changes.push(`daily auto-audit ${input.dailyAutoEnabled ? 'enabled' : 'paused'}`);
+  }
+  if (changes.length > 0) {
+    appendActivity(store, {
+      actor: 'Admin Settings',
+      actionType: 'settings',
+      summary: `Updated ${changes.join(' & ')}`,
+    });
   }
   writeAdvisorStore(store);
   return getAiAdvisorStoreSnapshot();
@@ -2093,25 +2243,937 @@ export async function askAiAdvisorQuestion(
   };
 
   store.askHistory = [turn, ...store.askHistory].slice(0, MAX_ASK_HISTORY);
+  appendActivity(store, {
+    actor: '5-in-1 AI Growth Council',
+    actionType: 'ask-advisor',
+    summary: `Generated multi-engine ranking plan for: "${question.slice(0, 90)}"`,
+  });
   writeAdvisorStore(store);
   return turn;
+}
+
+/* ============================================================================
+ * AUTOMATED WORK PATTERN: COMPETITOR-BEATING BLOG POSTS + SEO FIXES + APPROVALS
+ * ========================================================================== */
+
+const FULL_BLOG_DRAFT_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    metaTitle: { type: 'string' },
+    slug: { type: 'string' },
+    description: { type: 'string' },
+    summaryAnswer: { type: 'string' },
+    category: { type: 'string' },
+    readingTime: { type: 'string' },
+    relatedServiceLabel: { type: 'string' },
+    bodyMarkdown: { type: 'string' },
+  },
+  required: [
+    'title',
+    'metaTitle',
+    'slug',
+    'description',
+    'summaryAnswer',
+    'category',
+    'readingTime',
+    'relatedServiceLabel',
+    'bodyMarkdown',
+  ],
+};
+
+const SEO_PROPOSAL_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          routePath: { type: 'string' },
+          metaTitle: { type: 'string' },
+          metaDescription: { type: 'string' },
+          h1Recommendation: { type: 'string' },
+          schemaRecommendation: { type: 'string' },
+          advisedBy: { type: 'string' },
+          whyRecommended: { type: 'string' },
+          targetKeywords: { type: 'array', items: { type: 'string' } },
+        },
+        required: [
+          'routePath',
+          'metaTitle',
+          'metaDescription',
+          'h1Recommendation',
+          'schemaRecommendation',
+          'advisedBy',
+          'whyRecommended',
+          'targetKeywords',
+        ],
+      },
+    },
+  },
+  required: ['items'],
+};
+
+function getAllTakenBlogSlugs(store: PersistedAdvisorStore): Set<string> {
+  const taken = new Set<string>();
+  const contentBlogDir = path.join(ROOT_DIR, 'content', 'blog');
+  if (fs.existsSync(contentBlogDir)) {
+    for (const file of fs.readdirSync(contentBlogDir)) {
+      if (file.endsWith('.md')) taken.add(file.slice(0, -3).toLowerCase());
+    }
+  }
+  const ws = getAdminWorkspaceSnapshot();
+  for (const post of ws.blogPosts) {
+    taken.add(post.slug.toLowerCase());
+  }
+  for (const p of store.proposals) {
+    if (p.kind === 'blog' && p.status !== 'dismissed' && p.blogDraft?.slug) {
+      taken.add(p.blogDraft.slug.toLowerCase());
+    }
+  }
+  return taken;
+}
+
+function makeUniqueSlug(rawSlug: string, taken: Set<string>): string {
+  const base = slugifyDocId(rawSlug || 'wordpress-uk-guide', 'uk-guide')
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, BLUEPRINT_LIMITS.blogArticle.slug - 6);
+  if (!taken.has(base)) return base;
+  for (let i = 2; i <= 20; i += 1) {
+    const candidate = `${base}-${i}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now().toString(36).slice(-4)}`;
+}
+
+function mapActionAreaToPersona(
+  area: AdvisorImprovementProposalDraft['area']
+): string {
+  switch (area) {
+    case 'UX & Conversion':
+      return 'Experience Marketer + Visitor Telemetry';
+    case 'Google SEO':
+      return 'SEO & AI/LLM Search Expert';
+    case 'AI / LLM Rank':
+      return 'SEO & AI/LLM Search Expert + Senior Developer';
+    case 'Speed & Code':
+      return 'Senior Full-Stack Developer (CWV & Schema)';
+    case 'Blog & Content':
+      return 'UK Market Researcher + Content Strategist';
+  }
+}
+
+async function synthesizeFullCompetitorBeatingBlogPost(input: {
+  topic: BlogOpportunityBrief;
+  competitorInsights: CompetitorGapInsight[];
+  keywordGaps: Array<{ keyword: string; gap: number }>;
+  ukContextSummary: string;
+  takenSlugs: Set<string>;
+  allowedSet: Set<string>;
+}): Promise<{
+  draft: AdvisorBlogProposalDraft;
+  modelUsed: string;
+}> {
+  const relServicePath = normalizeAdvisorRoute(
+    input.topic.internalLinkTarget,
+    input.allowedSet,
+    '/services/website-care-support/'
+  );
+  const candidateSlug = makeUniqueSlug(
+    input.topic.slugSuggestion || input.topic.title,
+    input.takenSlugs
+  );
+
+  if (!hasGeminiApiKey()) {
+    const kwLine =
+      input.topic.targetKeywords.slice(0, 4).join(', ') ||
+      'WordPress maintenance UK, WooCommerce performance';
+    const h2Sections = (
+      input.topic.recommendedH2s.length > 0
+        ? input.topic.recommendedH2s
+        : [
+            'Why Most Generic UK WordPress Agencies Fall Short Here',
+            'Engineering Standards for Speed, Stability & Security',
+            'Practical Step-by-Step Checklist for UK Teams',
+          ]
+    )
+      .map(
+        (h) =>
+          `## ${h}\n\nFor UK businesses targeting sustainable growth across Google Search and AI answer engines, staging-verified workflows, clean Core Web Vitals, and direct engineering accountability matter more than bloated retainers.\n\n- Benchmark LCP under 1.8s and INP under 150ms on live mobile journeys\n- Pair every service page with valid JSON-LD Service and FAQPage schema\n- Link readers cleanly to [${relServicePath}](${relServicePath}) and [book a scoping call](/book-appointment/)`
+      )
+      .join('\n\n');
+    const faqSection =
+      input.topic.faqQuestions.length > 0
+        ? `## Frequently Asked Questions\n\n${input.topic.faqQuestions
+            .map(
+              (q) =>
+                `### ${q}\n\nWPCarePoint executes all updates in isolated staging first, monitors UK uptime from Surrey (RH1 4HW), and documents measurable speed and security improvements clearly.`
+            )
+            .join('\n\n')}`
+        : `## Frequently Asked Questions\n\n### How does WPCarePoint improve on typical UK WordPress agencies?\n\nWe pair senior engineering directly with sub-second static performance, staging QA, and transparent UK scope.`;
+
+    const fallbackDraft: AdvisorBlogProposalDraft = {
+      title: input.topic.title.slice(0, BLUEPRINT_LIMITS.blogArticle.title),
+      metaTitle: input.topic.title.slice(0, 60),
+      slug: candidateSlug,
+      description: `${input.topic.whyDemandNow}`.slice(0, 155),
+      summaryAnswer: `A practical UK engineering breakdown covering ${kwLine}. Designed to close UK competitor content gaps and guide buyers cleanly into production-safe improvements.`,
+      category: 'WordPress Engineering',
+      readingTime: '7 min read',
+      author: 'WPCarePoint Engineering Team',
+      relatedServicePath: relServicePath,
+      relatedServiceLabel: 'Explore UK WordPress Service',
+      bodyMarkdown: `${h2Sections}\n\n${faqSection}`,
+    };
+    return { draft: fallbackDraft, modelUsed: 'Structured Quantitative Draft' };
+  }
+
+  const ai = createAdvisorAiClient();
+  const synth = await runResilientAdvisorInteraction(ai, {
+    systemInstruction: [
+      'You are WPCarePoint UK’s Senior Technical Content & SEO Editor (based in Nutfield, Surrey RH1 4HW; domain wpcarepoint.co.uk).',
+      'Write a COMPLETE, 100% publish-ready British English (en-GB) technical guide designed specifically to outrank the benchmarked UK competitors on both Google Search and AI/LLM search engines (ChatGPT Search, Perplexity, Gemini AI Overviews, Claude).',
+      'Requirements:',
+      '- metaTitle: 42–58 characters (STRICTLY <= 60 characters), keyword-rich and natural.',
+      '- description: 120–152 characters (STRICTLY <= 155 characters), persuasive UK click-through copy.',
+      '- summaryAnswer: 45–80 words Answer-First paragraph directly answering the buyer question with clear takeaways for AI Overviews/LLMs.',
+      '- bodyMarkdown: 850–1,350 words of rich, authoritative Markdown with clear `##` sections, a clear comparison against typical UK agency gaps, concrete bulleted engineering steps, internal markdown links to `[our UK service page](' +
+        relServicePath +
+        ')` and `[Book an Appointment](/book-appointment/)`, and a `## Frequently Asked Questions` section with 3 `### Question?` + crisp direct answers.',
+      '- Never invent fake client reviews, fake certifications, or unverified SLAs.',
+    ].join('\n'),
+    input: JSON.stringify({
+      topicBrief: input.topic,
+      suggestedSlug: candidateSlug,
+      relatedServicePath: relServicePath,
+      competitorWeaknessesToBeat: input.competitorInsights.slice(0, 4).map((c) => ({
+        url: c.competitorUrl,
+        whatTheyDoWell: c.whatTheyDoWell,
+        weaknessToExploit: c.structuralWeakness,
+        howWpcBeatsThem: c.howWpcBeatsThem,
+      })),
+      competitorKeywordGaps: input.keywordGaps.slice(0, 10),
+      ukMarketContext: input.ukContextSummary,
+    }),
+    responseSchema: FULL_BLOG_DRAFT_SCHEMA,
+  });
+
+  const parsed = JSON.parse(extractJsonPayload(synth.text)) as AdvisorBlogProposalDraft;
+  const finalSlug = makeUniqueSlug(parsed.slug || candidateSlug, input.takenSlugs);
+  const clamp = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max);
+
+  return {
+    modelUsed: synth.modelUsed,
+    draft: {
+      title: clamp(parsed.title || input.topic.title, BLUEPRINT_LIMITS.blogArticle.title),
+      metaTitle: clamp(parsed.metaTitle || parsed.title || input.topic.title, 60),
+      slug: finalSlug,
+      description: clamp(parsed.description || input.topic.whyDemandNow, 155),
+      summaryAnswer: clamp(
+        parsed.summaryAnswer || input.topic.whyDemandNow,
+        BLUEPRINT_LIMITS.blogArticle.summaryAnswer
+      ),
+      category: clamp(
+        parsed.category || 'WordPress Engineering',
+        BLUEPRINT_LIMITS.blogArticle.category
+      ),
+      readingTime: clamp(parsed.readingTime || '7 min read', BLUEPRINT_LIMITS.blogArticle.readingTime),
+      author: 'WPCarePoint Engineering Team',
+      relatedServicePath: relServicePath,
+      relatedServiceLabel: clamp(
+        parsed.relatedServiceLabel || 'Explore UK WordPress Service',
+        BLUEPRINT_LIMITS.blogArticle.relatedServiceLabel
+      ),
+      bodyMarkdown: (parsed.bodyMarkdown || '').trim().slice(0, BLUEPRINT_LIMITS.blogArticle.bodyMarkdown),
+    },
+  };
+}
+
+async function buildSeoImprovementProposals(
+  store: PersistedAdvisorStore,
+  pages: SitePageInput[],
+  allowedSet: Set<string>
+): Promise<Array<{
+  seoDraft: AdvisorSeoProposalDraft;
+  advisedBy: string;
+  whyRecommended: string;
+  targetKeywords: string[];
+  priority: 'critical' | 'high' | 'medium';
+}>> {
+  const latestQuant = store.reports[0]?.quantitative;
+  const ukBlueprints = store.ukLocalResearch?.targetSeoStructures || [];
+  const gapKeywords = (
+    store.liveCompetitorScan?.keywordGapMatrix ||
+    latestQuant?.keywordGapMatrix ||
+    []
+  )
+    .slice(0, 8)
+    .map((g) => g.keyword);
+
+  // Pick top 3 priority commercial/weak pages from measured audit or UK blueprints
+  const candidateRoutes: Array<{
+    routePath: string;
+    currentTitle: string;
+    currentDescription: string;
+    issues: string[];
+    seoScore: number;
+  }> = [];
+
+  const auditedPages = latestQuant?.pages || [];
+  const priorityCommercial = auditedPages
+    .filter((p) => !p.routePath.startsWith('/blog/') || p.seoScore < 85)
+    .sort((a, b) => a.seoScore - b.seoScore);
+
+  for (const p of priorityCommercial) {
+    if (candidateRoutes.length >= 3) break;
+    if (!candidateRoutes.some((c) => c.routePath === p.routePath)) {
+      const sitePage = pages.find((sp) => sp.routePath === p.routePath);
+      candidateRoutes.push({
+        routePath: p.routePath,
+        currentTitle: sitePage?.title || p.title || p.routePath,
+        currentDescription: sitePage?.description || '',
+        issues: p.issues,
+        seoScore: p.seoScore,
+      });
+    }
+  }
+
+  for (const bp of ukBlueprints) {
+    if (candidateRoutes.length >= 3) break;
+    const norm = normalizeAdvisorRoute(bp.routePath, allowedSet, '/');
+    if (!candidateRoutes.some((c) => c.routePath === norm)) {
+      const sitePage = pages.find((sp) => sp.routePath === norm);
+      candidateRoutes.push({
+        routePath: norm,
+        currentTitle: sitePage?.title || norm,
+        currentDescription: sitePage?.description || '',
+        issues: ['Align metadata tightly with UK & Surrey local commercial search intent'],
+        seoScore: 76,
+      });
+    }
+  }
+
+  if (candidateRoutes.length === 0) return [];
+
+  if (!hasGeminiApiKey()) {
+    return candidateRoutes.map((cand) => ({
+      seoDraft: {
+        routePath: cand.routePath,
+        pageLabel: cand.routePath === '/' ? 'WPCarePoint Homepage' : cand.routePath,
+        currentTitle: cand.currentTitle,
+        currentDescription: cand.currentDescription,
+        metaTitle: `${cand.currentTitle.slice(0, 44)} | UK & Surrey`.slice(0, 60),
+        metaDescription: `Senior UK WordPress & WooCommerce engineering for ${cand.routePath}. Faster Core Web Vitals, Surrey RH1 support & staging QA.`.slice(
+          0,
+          155
+        ),
+        h1Recommendation: 'Include UK + service entity directly in H1 above the fold.',
+        schemaRecommendation: 'Service + FAQPage + LocalBusiness (Nutfield, Surrey RH1)',
+      },
+      advisedBy: 'SEO & AI Search Expert + Quantitative Audit',
+      whyRecommended:
+        cand.issues[0] || `Measured route SEO score ${cand.seoScore}/100 can capture stronger UK clicks.`,
+      targetKeywords: gapKeywords.slice(0, 3),
+      priority: cand.seoScore < 72 ? 'high' : 'medium',
+    }));
+  }
+
+  const ai = createAdvisorAiClient();
+  const synth = await runResilientAdvisorInteraction(ai, {
+    systemInstruction: [
+      'You are WPCarePoint UK’s Senior SEO & AI Search Expert.',
+      'Generate crisp, ready-to-publish SEO title & meta description upgrades in British English for the candidate routes below.',
+      'STRICT character rules:',
+      '- metaTitle MUST be 38–58 characters (NEVER exceed 60 characters).',
+      '- metaDescription MUST be 110–152 characters (NEVER exceed 155 characters).',
+      '- Explain clearly in `advisedBy` which council specialist recommends the edit (e.g. "SEO & AI/LLM Search Expert + UK Local Strategist") and in `whyRecommended` WHY this boosts CTR, Google UK rank, or LLM citation using concrete data.',
+    ].join('\n'),
+    input: JSON.stringify({
+      candidateRoutes,
+      competitorKeywordGaps: gapKeywords,
+      ukLocalBlueprints: ukBlueprints.slice(0, 4),
+    }),
+    responseSchema: SEO_PROPOSAL_SCHEMA,
+  });
+
+  const parsed = JSON.parse(extractJsonPayload(synth.text)) as {
+    items: Array<{
+      routePath: string;
+      metaTitle: string;
+      metaDescription: string;
+      h1Recommendation: string;
+      schemaRecommendation: string;
+      advisedBy: string;
+      whyRecommended: string;
+      targetKeywords: string[];
+    }>;
+  };
+
+  return (parsed.items || []).slice(0, 4).map((item) => {
+    const normRoute = normalizeAdvisorRoute(item.routePath, allowedSet, '/');
+    const orig =
+      candidateRoutes.find((c) => c.routePath === normRoute) || candidateRoutes[0];
+    return {
+      seoDraft: {
+        routePath: normRoute,
+        pageLabel: normRoute === '/' ? 'WPCarePoint Homepage' : normRoute,
+        currentTitle: orig?.currentTitle || normRoute,
+        currentDescription: orig?.currentDescription || '',
+        metaTitle: item.metaTitle.replace(/\s+/g, ' ').trim().slice(0, 60),
+        metaDescription: item.metaDescription.replace(/\s+/g, ' ').trim().slice(0, 155),
+        h1Recommendation: item.h1Recommendation.trim().slice(0, 180),
+        schemaRecommendation: item.schemaRecommendation.trim().slice(0, 180),
+      },
+      advisedBy: item.advisedBy || 'SEO & AI/LLM Search Expert',
+      whyRecommended: item.whyRecommended,
+      targetKeywords: (item.targetKeywords || []).slice(0, 5),
+      priority: (orig?.seoScore ?? 75) < 75 ? 'high' : 'medium',
+    };
+  });
+}
+
+async function syncAutomatedWorkProposals(
+  store: PersistedAdvisorStore,
+  triggerSource: 'daily-audit' | 'competitor-scan' | 'uk-research' | 'manual-generate',
+  customTopic?: string
+): Promise<AdvisorApprovalProposal[]> {
+  if (activeProposalSyncPromise && triggerSource !== 'manual-generate') {
+    return activeProposalSyncPromise;
+  }
+
+  const runTask = async (): Promise<AdvisorApprovalProposal[]> => {
+    const { pages } = collectOwnSitePages();
+    const { allowedSet } = buildCanonicalRouteLookup(pages);
+    const takenSlugs = getAllTakenBlogSlugs(store);
+    const nowIso = new Date().toISOString();
+    const createdOrUpdated: AdvisorApprovalProposal[] = [];
+
+    const latestReport = store.reports[0] || null;
+    const liveComp = store.liveCompetitorScan || null;
+    const ukResearch = store.ukLocalResearch || null;
+    const keywordGaps =
+      liveComp?.keywordGapMatrix ||
+      latestReport?.quantitative.keywordGapMatrix ||
+      [];
+    const competitorInsights =
+      liveComp?.strategicBreakdowns || latestReport?.competitorBreakdown || [];
+
+    // 1. Prepare 100%-ready Competitor-Beating Blog Post(s) waiting for admin approval
+    const pendingBlogs = store.proposals.filter(
+      (p) => p.kind === 'blog' && p.status === 'pending'
+    );
+    const needBlogDrafts = customTopic
+      ? 1
+      : Math.max(0, 2 - pendingBlogs.length);
+
+    if (needBlogDrafts > 0) {
+      const candidateBriefs: BlogOpportunityBrief[] = [];
+
+      if (customTopic && customTopic.trim()) {
+        const cleanTopic = customTopic.trim();
+        candidateBriefs.push({
+          title: cleanTopic.slice(0, 100),
+          slugSuggestion: slugifyDocId(cleanTopic, 'uk-wordpress-guide'),
+          targetKeywords: [
+            cleanTopic,
+            ...keywordGaps.slice(0, 3).map((g) => g.keyword),
+          ],
+          whyDemandNow: `Requested directly by admin to outrank UK competitors (${store.competitorWatchlist.slice(0, 2).join(', ')}) on high-intent UK search & AI answer queries.`,
+          recommendedH2s: [
+            `${cleanTopic}: What UK Businesses Need Right Now`,
+            'Where Standard WordPress Agencies Fall Short vs WPCarePoint',
+            'Technical Implementation & Core Web Vitals Benchmarks',
+          ],
+          faqQuestions: [
+            `What should UK businesses prioritise first for ${cleanTopic}?`,
+            'How does staging-first engineering protect live revenue?',
+          ],
+          internalLinkTarget: '/services/website-care-support/',
+        });
+      } else {
+        for (const opp of latestReport?.blogContentPlan || []) {
+          const proposedSlug = slugifyDocId(opp.slugSuggestion || opp.title, 'uk-guide');
+          if (!takenSlugs.has(proposedSlug)) {
+            candidateBriefs.push(opp);
+          }
+        }
+        // Fallback synthesis from live competitor keyword gaps + UK research if blogContentPlan exhausted or empty
+        if (candidateBriefs.length < needBlogDrafts) {
+          const topGap = keywordGaps[0]?.keyword || 'managed wordpress care';
+          const secondGap = keywordGaps[1]?.keyword || 'woocommerce checkout speed';
+          const topQuery =
+            ukResearch?.regionalSearchQueries[0]?.query ||
+            `WordPress & ${topGap} for UK & Surrey businesses`;
+          const autoBriefs: BlogOpportunityBrief[] = [
+            {
+              title: `${topQuery}: Complete UK Benchmark Guide vs Legacy Agencies`,
+              slugSuggestion: `${slugifyDocId(topGap, 'uk-wordpress')}-benchmark-guide-uk`,
+              targetKeywords: [
+                topGap,
+                secondGap,
+                'wordpress agency uk',
+                'wordpress support surrey',
+              ],
+              whyDemandNow: `Competitor scan identified high keyword gap (+${keywordGaps[0]?.gap ?? 8}) around "${topGap}" across ${store.competitorWatchlist[0] || 'UK agency watchlist'} paired with live UK & Surrey regional demand.`,
+              recommendedH2s: [
+                `Why UK Businesses Struggle with ${topGap} Today`,
+                'Competitor Benchmark: What Top UK Agencies Miss in Technical Delivery',
+                'Step-by-Step Staging, Schema & Core Web Vitals Checklist',
+              ],
+              faqQuestions: [
+                `How much should UK businesses budget for reliable ${topGap}?`,
+                'How does WPCarePoint measure speed and security improvements without downtime?',
+              ],
+              internalLinkTarget: '/services/website-care-support/',
+            },
+          ];
+          for (const ab of autoBriefs) {
+            if (!takenSlugs.has(ab.slugSuggestion)) {
+              candidateBriefs.push(ab);
+            }
+          }
+        }
+      }
+
+      for (const brief of candidateBriefs.slice(0, needBlogDrafts)) {
+        try {
+          const { draft, modelUsed } = await synthesizeFullCompetitorBeatingBlogPost({
+            topic: brief,
+            competitorInsights,
+            keywordGaps,
+            ukContextSummary:
+              latestReport?.ukDemandNow.seasonalTimingAngle ||
+              ukResearch?.seasonalContextLabel ||
+              'Active UK commercial WordPress demand across Surrey, London & England.',
+            takenSlugs,
+            allowedSet,
+          });
+          takenSlugs.add(draft.slug.toLowerCase());
+
+          const primaryComp =
+            competitorInsights[0]?.competitorUrl ||
+            store.competitorWatchlist[0] ||
+            'UK WordPress agency benchmark';
+          const advisedBy =
+            triggerSource === 'competitor-scan'
+              ? 'SEO & AI Search Expert + Live Competitor Research'
+              : triggerSource === 'uk-research'
+                ? 'UK & Surrey Local Intent Researcher + Experience Marketer'
+                : 'SEO & AI/LLM Search Expert + UK Market Researcher';
+
+          const blogProposal: AdvisorApprovalProposal = {
+            id: `prop-blog-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+            kind: 'blog',
+            status: 'pending',
+            priority: 'critical',
+            createdAtIso: nowIso,
+            updatedAtIso: nowIso,
+            advisedBy,
+            whyRecommended: `${brief.whyDemandNow} Written (${draft.bodyMarkdown.split(/\s+/).length} words, ${modelUsed}) to outrank ${primaryComp} by adding Answer-First summaries, FAQ headings, and direct UK service links.`,
+            competitorReference: primaryComp,
+            targetKeywords: brief.targetKeywords.slice(0, 6),
+            sourceRunId:
+              liveComp?.id || latestReport?.id || ukResearch?.id || triggerSource,
+            blogDraft: draft,
+          };
+
+          store.proposals = [blogProposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+          createdOrUpdated.push(blogProposal);
+          appendActivity(store, {
+            actor: advisedBy,
+            actionType: 'proposal-created',
+            summary: `Prepared 100%-ready competitor-beating blog post "${draft.title}" (waiting for admin publish approval)`,
+            details: `Target slug /blog/${draft.slug}/ · Advised because: ${brief.whyDemandNow.slice(0, 140)}`,
+          });
+        } catch {
+          // Keep going if one draft fails
+        }
+      }
+    }
+
+    // 2. Prepare Ready-to-Apply SEO Work Proposals for weak/priority routes
+    const pendingSeo = store.proposals.filter(
+      (p) => p.kind === 'seo' && p.status === 'pending'
+    );
+    if (pendingSeo.length < 2 || triggerSource === 'manual-generate') {
+      try {
+        const seoItems = await buildSeoImprovementProposals(store, pages, allowedSet);
+        for (const item of seoItems) {
+          const existingSameRoute = store.proposals.find(
+            (p) =>
+              p.kind === 'seo' &&
+              p.status === 'pending' &&
+              p.seoDraft?.routePath === item.seoDraft.routePath
+          );
+          if (existingSameRoute) {
+            existingSameRoute.seoDraft = item.seoDraft;
+            existingSameRoute.advisedBy = item.advisedBy;
+            existingSameRoute.whyRecommended = item.whyRecommended;
+            existingSameRoute.targetKeywords = item.targetKeywords;
+            existingSameRoute.updatedAtIso = nowIso;
+            createdOrUpdated.push(existingSameRoute);
+          } else {
+            const seoProp: AdvisorApprovalProposal = {
+              id: `prop-seo-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+              kind: 'seo',
+              status: 'pending',
+              priority: item.priority,
+              createdAtIso: nowIso,
+              updatedAtIso: nowIso,
+              advisedBy: item.advisedBy,
+              whyRecommended: item.whyRecommended,
+              targetKeywords: item.targetKeywords,
+              sourceRunId: latestReport?.id || ukResearch?.id || triggerSource,
+              seoDraft: item.seoDraft,
+            };
+            store.proposals = [seoProp, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+            createdOrUpdated.push(seoProp);
+            appendActivity(store, {
+              actor: item.advisedBy,
+              actionType: 'proposal-created',
+              summary: `Prepared SEO metadata upgrade for ${item.seoDraft.routePath} (waiting for admin approval)`,
+              details: `New Title (${item.seoDraft.metaTitle.length} chars): "${item.seoDraft.metaTitle}"`,
+            });
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    // 3. Sync Actionable UX / Conversion / Engineering Improvement Tasks
+    const existingActionKeys = new Set(
+      store.proposals
+        .filter((p) => p.kind === 'improvement' && p.status !== 'dismissed')
+        .map((p) =>
+          `${p.improvementDraft?.targetPath}::${p.improvementDraft?.action}`.toLowerCase()
+        )
+    );
+    for (const act of (latestReport?.uxAndConversionActions || []).slice(0, 4)) {
+      const key = `${act.targetPath}::${act.action}`.toLowerCase();
+      if (existingActionKeys.has(key)) continue;
+      existingActionKeys.add(key);
+      const advisedBy = mapActionAreaToPersona(act.area);
+      const impProp: AdvisorApprovalProposal = {
+        id: `prop-imp-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+        kind: 'improvement',
+        status: 'pending',
+        priority: act.priority,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+        advisedBy,
+        whyRecommended: `${act.area} audit finding on ${act.targetPath}. Flagged by ${advisedBy} to boost UK visitor conversion and technical ranking signals.`,
+        targetKeywords: keywordGaps.slice(0, 3).map((g) => g.keyword),
+        sourceRunId: latestReport?.id,
+        improvementDraft: {
+          area: act.area,
+          targetPath: act.targetPath,
+          action: act.action,
+          adminToolHint: act.adminToolHint,
+          notes: '',
+        },
+      };
+      store.proposals = [impProp, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+      createdOrUpdated.push(impProp);
+    }
+
+    writeAdvisorStore(store);
+    return store.proposals;
+  };
+
+  const promise = runTask();
+  if (triggerSource !== 'manual-generate') {
+    activeProposalSyncPromise = promise;
+  }
+  try {
+    return await promise;
+  } finally {
+    if (activeProposalSyncPromise === promise) {
+      activeProposalSyncPromise = null;
+    }
+  }
+}
+
+export async function generateAdvisorWorkProposals(
+  customTopic?: string
+): Promise<{
+  proposals: AdvisorApprovalProposal[];
+  snapshot: AiAdvisorStoreSnapshot;
+}> {
+  const store = readAdvisorStore();
+  if (store.reports.length === 0) {
+    await runDailyAiAdvisorAudit('manual');
+  }
+  const latestStore = readAdvisorStore();
+  const proposals = await syncAutomatedWorkProposals(
+    latestStore,
+    'manual-generate',
+    customTopic
+  );
+  return {
+    proposals,
+    snapshot: getAiAdvisorStoreSnapshot(),
+  };
+}
+
+export function updateAdvisorProposal(
+  proposalId: string,
+  patch: {
+    blogDraft?: Partial<AdvisorBlogProposalDraft>;
+    seoDraft?: Partial<AdvisorSeoProposalDraft>;
+    improvementDraft?: Partial<AdvisorImprovementProposalDraft>;
+  }
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const proposal = store.proposals.find((p) => p.id === proposalId);
+  if (!proposal) {
+    const err = new Error('Advisor proposal not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  const nowIso = new Date().toISOString();
+  if (proposal.kind === 'blog' && proposal.blogDraft && patch.blogDraft) {
+    const nextSlug =
+      typeof patch.blogDraft.slug === 'string' && patch.blogDraft.slug.trim()
+        ? slugifyDocId(patch.blogDraft.slug, 'uk-guide')
+        : proposal.blogDraft.slug;
+    proposal.blogDraft = {
+      ...proposal.blogDraft,
+      ...patch.blogDraft,
+      slug: nextSlug,
+      title: (patch.blogDraft.title ?? proposal.blogDraft.title).slice(
+        0,
+        BLUEPRINT_LIMITS.blogArticle.title
+      ),
+      metaTitle: (patch.blogDraft.metaTitle ?? proposal.blogDraft.metaTitle).slice(
+        0,
+        BLUEPRINT_LIMITS.blogArticle.metaTitle
+      ),
+      description: (patch.blogDraft.description ?? proposal.blogDraft.description).slice(
+        0,
+        BLUEPRINT_LIMITS.blogArticle.description
+      ),
+      summaryAnswer: (
+        patch.blogDraft.summaryAnswer ?? proposal.blogDraft.summaryAnswer
+      ).slice(0, BLUEPRINT_LIMITS.blogArticle.summaryAnswer),
+      bodyMarkdown: (patch.blogDraft.bodyMarkdown ?? proposal.blogDraft.bodyMarkdown).slice(
+        0,
+        BLUEPRINT_LIMITS.blogArticle.bodyMarkdown
+      ),
+    };
+  } else if (proposal.kind === 'seo' && proposal.seoDraft && patch.seoDraft) {
+    proposal.seoDraft = {
+      ...proposal.seoDraft,
+      ...patch.seoDraft,
+      metaTitle: (patch.seoDraft.metaTitle ?? proposal.seoDraft.metaTitle).slice(
+        0,
+        BLUEPRINT_LIMITS.pageSeo.metaTitle
+      ),
+      metaDescription: (
+        patch.seoDraft.metaDescription ?? proposal.seoDraft.metaDescription
+      ).slice(0, BLUEPRINT_LIMITS.pageSeo.metaDescription),
+    };
+  } else if (
+    proposal.kind === 'improvement' &&
+    proposal.improvementDraft &&
+    patch.improvementDraft
+  ) {
+    proposal.improvementDraft = {
+      ...proposal.improvementDraft,
+      ...patch.improvementDraft,
+    };
+  }
+
+  proposal.updatedAtIso = nowIso;
+  appendActivity(store, {
+    actor: 'Admin Editor',
+    actionType: 'proposal-edited',
+    summary:
+      proposal.kind === 'blog'
+        ? `Modified ready blog draft "${proposal.blogDraft?.title}"`
+        : proposal.kind === 'seo'
+          ? `Modified SEO proposal for ${proposal.seoDraft?.routePath}`
+          : `Updated improvement task for ${proposal.improvementDraft?.targetPath}`,
+  });
+  writeAdvisorStore(store);
+  return {
+    proposal,
+    snapshot: getAiAdvisorStoreSnapshot(),
+  };
+}
+
+export function approveAdvisorProposal(
+  proposalId: string,
+  options?: {
+    blogStatus?: 'published' | 'draft';
+    decisionNote?: string;
+  }
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+  publishedBlog?: BlogArticleDoc;
+  savedSeo?: PageSeoDoc;
+} {
+  const store = readAdvisorStore();
+  const proposal = store.proposals.find((p) => p.id === proposalId);
+  if (!proposal) {
+    const err = new Error('Advisor proposal not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  const nowIso = new Date().toISOString();
+  const todayIso = nowIso.slice(0, 10);
+  let publishedBlog: BlogArticleDoc | undefined;
+  let savedSeo: PageSeoDoc | undefined;
+
+  if (proposal.kind === 'blog' && proposal.blogDraft) {
+    const publishStatus = options?.blogStatus === 'draft' ? 'draft' : 'published';
+    publishedBlog = saveServerBlogArticle(null, {
+      ...proposal.blogDraft,
+      datePublished: todayIso,
+      dateModified: todayIso,
+      status: publishStatus,
+      isBuiltInOverride: false,
+    });
+    proposal.status = 'approved';
+    proposal.publishedEntityId = publishedBlog.id;
+    proposal.publishedUrl = `/blog/${publishedBlog.slug}/`;
+    proposal.decisionNote =
+      publishStatus === 'published'
+        ? `Approved & published live to /blog/${publishedBlog.slug}/ (Advised by ${proposal.advisedBy})`
+        : `Saved as draft "/blog/${publishedBlog.slug}/" in Blog & Guides`;
+    appendActivity(store, {
+      actor: 'Admin Approval',
+      actionType: 'proposal-approved',
+      summary:
+        publishStatus === 'published'
+          ? `Approved & published live blog "/blog/${publishedBlog.slug}/"`
+          : `Approved & saved draft "${publishedBlog.title}" to Blog & Guides`,
+      details: `Originated from: ${proposal.advisedBy}`,
+    });
+  } else if (proposal.kind === 'seo' && proposal.seoDraft) {
+    savedSeo = saveServerPageSeo({
+      routePath: proposal.seoDraft.routePath,
+      pageLabel: proposal.seoDraft.pageLabel,
+      metaTitle: proposal.seoDraft.metaTitle,
+      metaDescription: proposal.seoDraft.metaDescription,
+      ogTitle: proposal.seoDraft.metaTitle,
+      ogDescription: proposal.seoDraft.metaDescription,
+      robotsIndex: true,
+      schemaType: 'WebPage + Service + FAQPage',
+    });
+    proposal.status = 'approved';
+    proposal.publishedEntityId = savedSeo.id;
+    proposal.publishedUrl = savedSeo.routePath;
+    proposal.decisionNote = `Approved & applied live SEO override for ${savedSeo.routePath}`;
+    appendActivity(store, {
+      actor: 'Admin Approval',
+      actionType: 'proposal-approved',
+      summary: `Approved & applied live SEO override on ${savedSeo.routePath}`,
+      details: `Title set to "${savedSeo.metaTitle}" · Advised by ${proposal.advisedBy}`,
+    });
+  } else if (proposal.kind === 'improvement' && proposal.improvementDraft) {
+    proposal.status = 'approved';
+    proposal.decisionNote =
+      options?.decisionNote || 'Approved & marked completed by admin.';
+    appendActivity(store, {
+      actor: 'Admin Approval',
+      actionType: 'proposal-approved',
+      summary: `Approved ${proposal.improvementDraft.area} task on ${proposal.improvementDraft.targetPath}`,
+      details: proposal.improvementDraft.action,
+    });
+  }
+
+  proposal.updatedAtIso = nowIso;
+  writeAdvisorStore(store);
+
+  return {
+    proposal,
+    snapshot: getAiAdvisorStoreSnapshot(),
+    ...(publishedBlog ? { publishedBlog } : {}),
+    ...(savedSeo ? { savedSeo } : {}),
+  };
+}
+
+export function dismissAdvisorProposal(
+  proposalId: string,
+  reason?: string
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const proposal = store.proposals.find((p) => p.id === proposalId);
+  if (!proposal) {
+    const err = new Error('Advisor proposal not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  proposal.status = 'dismissed';
+  proposal.updatedAtIso = new Date().toISOString();
+  if (reason?.trim()) {
+    proposal.decisionNote = reason.trim().slice(0, 300);
+  }
+  appendActivity(store, {
+    actor: 'Admin Review',
+    actionType: 'proposal-dismissed',
+    summary:
+      proposal.kind === 'blog'
+        ? `Dismissed blog proposal "${proposal.blogDraft?.title}"`
+        : proposal.kind === 'seo'
+          ? `Dismissed SEO proposal for ${proposal.seoDraft?.routePath}`
+          : `Dismissed improvement task on ${proposal.improvementDraft?.targetPath}`,
+  });
+  writeAdvisorStore(store);
+  return {
+    proposal,
+    snapshot: getAiAdvisorStoreSnapshot(),
+  };
+}
+
+export function ensureAdvisorBackgroundBootstrap(): void {
+  const store = readAdvisorStore();
+  if (store.reports.length === 0 && !activeAuditPromise) {
+    void runDailyAiAdvisorAudit('daily-auto').catch(() => {});
+    return;
+  }
+  if (
+    store.proposals.length === 0 &&
+    !activeProposalSyncPromise &&
+    !activeAuditPromise
+  ) {
+    void syncAutomatedWorkProposals(store, 'daily-audit').catch(() => {});
+  }
 }
 
 export function startDailyAdvisorScheduler(): void {
   const checkAndRunDaily = () => {
     const store = readAdvisorStore();
-    if (!store.dailyAutoEnabled || !hasGeminiApiKey()) return;
+    if (!store.dailyAutoEnabled) return;
     const { ukDateKey } = getUkDateAndTime();
-    const alreadyRanToday = store.reports.some(
-      (r) => r.ukDateKey === ukDateKey && r.geminiStatus === 'connected'
-    );
+    const alreadyRanToday = store.reports.some((r) => r.ukDateKey === ukDateKey);
     if (!alreadyRanToday && !activeAuditPromise) {
       void runDailyAiAdvisorAudit('daily-auto').catch(() => {});
+    } else if (
+      store.proposals.length === 0 &&
+      !activeProposalSyncPromise &&
+      !activeAuditPromise
+    ) {
+      void syncAutomatedWorkProposals(store, 'daily-audit').catch(() => {});
     }
   };
 
-  // Run once shortly after boot (non-blocking) and re-check every 6 hours for new UK day
-  const bootTimer = setTimeout(checkAndRunDaily, 25_000);
+  // Run promptly after boot (non-blocking) and re-check every 6 hours for new UK day
+  const bootTimer = setTimeout(checkAndRunDaily, 4_000);
   bootTimer.unref?.();
   const intervalTimer = setInterval(checkAndRunDaily, 6 * 60 * 60 * 1000);
   intervalTimer.unref?.();

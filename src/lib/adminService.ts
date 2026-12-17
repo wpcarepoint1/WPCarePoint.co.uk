@@ -600,7 +600,14 @@ export async function toggleManualSlotBlock(
 }
 
 export type {
+  AdvisorActivityLogEntry,
+  AdvisorApprovalProposal,
   AdvisorAskTurn,
+  AdvisorBlogProposalDraft,
+  AdvisorImprovementProposalDraft,
+  AdvisorProposalKind,
+  AdvisorProposalStatus,
+  AdvisorSeoProposalDraft,
   AiAdvisorStoreSnapshot,
   BlogOpportunityBrief,
   DailyAiAdvisorReport,
@@ -727,4 +734,104 @@ export async function askAiAdvisor(
   });
 }
 
+export async function generateAdvisorProposals(
+  token: string,
+  customTopic?: string
+): Promise<{
+  proposals: import('../types/aiAdvisor').AdvisorApprovalProposal[];
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Auto-creating competitor-beating blog & SEO proposals requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    proposals: import('../types/aiAdvisor').AdvisorApprovalProposal[];
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>('/api/admin/advisor/proposals/generate', {
+    method: 'POST',
+    token,
+    body: customTopic ? { customTopic } : {},
+  });
+}
 
+export async function updateAdvisorProposal(
+  token: string,
+  id: string,
+  patch: {
+    blogDraft?: Partial<import('../types/aiAdvisor').AdvisorBlogProposalDraft>;
+    seoDraft?: Partial<import('../types/aiAdvisor').AdvisorSeoProposalDraft>;
+    improvementDraft?: Partial<import('../types/aiAdvisor').AdvisorImprovementProposalDraft>;
+  }
+): Promise<{
+  proposal: import('../types/aiAdvisor').AdvisorApprovalProposal;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Modifying AI Advisor proposals requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    proposal: import('../types/aiAdvisor').AdvisorApprovalProposal;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>(`/api/admin/advisor/proposals/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    token,
+    body: patch,
+  });
+}
+
+export async function approveAdvisorProposal(
+  token: string,
+  id: string,
+  options?: {
+    blogStatus?: 'published' | 'draft';
+    decisionNote?: string;
+  }
+): Promise<{
+  proposal: import('../types/aiAdvisor').AdvisorApprovalProposal;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  publishedBlog?: BlogArticleDoc;
+  savedSeo?: PageSeoDoc;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Approving AI Advisor proposals requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    proposal: import('../types/aiAdvisor').AdvisorApprovalProposal;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+    publishedBlog?: BlogArticleDoc;
+    savedSeo?: PageSeoDoc;
+  }>(`/api/admin/advisor/proposals/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+    token,
+    body: options || {},
+  });
+}
+
+export async function dismissAdvisorProposal(
+  token: string,
+  id: string,
+  reason?: string
+): Promise<{
+  proposal: import('../types/aiAdvisor').AdvisorApprovalProposal;
+  snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Dismissing AI Advisor proposals requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<{
+    proposal: import('../types/aiAdvisor').AdvisorApprovalProposal;
+    snapshot: import('../types/aiAdvisor').AiAdvisorStoreSnapshot;
+  }>(`/api/admin/advisor/proposals/${encodeURIComponent(id)}/dismiss`, {
+    method: 'POST',
+    token,
+    body: reason ? { reason } : {},
+  });
+}

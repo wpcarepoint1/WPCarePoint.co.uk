@@ -61,12 +61,17 @@ import {
 } from './server/audit/cwvSeoAudit.ts';
 import { recordTelemetryBeacon } from './server/advisor/telemetryStore.ts';
 import {
+  approveAdvisorProposal,
   askAiAdvisorQuestion,
+  dismissAdvisorProposal,
+  ensureAdvisorBackgroundBootstrap,
+  generateAdvisorWorkProposals,
   getAiAdvisorStoreSnapshot,
   runDailyAiAdvisorAudit,
   runLiveCompetitorTrackingScan,
   runUkKeywordLocalResearch,
   startDailyAdvisorScheduler,
+  updateAdvisorProposal,
   updateAdvisorSettings,
 } from './server/advisor/aiAdvisorEngine.ts';
 import type { UkRegionFocus } from './src/types/aiAdvisor.ts';
@@ -1351,6 +1356,7 @@ async function startServer() {
   app.get('/api/admin/advisor/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
+    ensureAdvisorBackgroundBootstrap();
     res.json(getAiAdvisorStoreSnapshot());
   });
 
@@ -1514,6 +1520,135 @@ async function startServer() {
     }
   });
 
+  app.post('/api/admin/advisor/proposals/generate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const ip = getClientIp(req);
+    const rate = cwvAuditRateLimiter.check(`advisor-prop-gen:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Proposal generation rate limit reached. Please wait a moment and try again.',
+      });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const customTopic =
+        typeof body.customTopic === 'string'
+          ? body.customTopic.trim().slice(0, 160)
+          : undefined;
+      const result = await generateAdvisorWorkProposals(customTopic || undefined);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to generate competitor-beating blog & SEO proposals.',
+      });
+    }
+  });
+
+  app.patch('/api/admin/advisor/proposals/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch: {
+        blogDraft?: Record<string, unknown>;
+        seoDraft?: Record<string, unknown>;
+        improvementDraft?: Record<string, unknown>;
+      } = {};
+      if (body.blogDraft && typeof body.blogDraft === 'object') {
+        patch.blogDraft = body.blogDraft as Record<string, unknown>;
+      }
+      if (body.seoDraft && typeof body.seoDraft === 'object') {
+        patch.seoDraft = body.seoDraft as Record<string, unknown>;
+      }
+      if (body.improvementDraft && typeof body.improvementDraft === 'object') {
+        patch.improvementDraft = body.improvementDraft as Record<string, unknown>;
+      }
+      const result = updateAdvisorProposal(req.params.id, patch);
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to update AI Advisor proposal.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/proposals/:id/approve', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const blogStatus =
+        body.blogStatus === 'draft' || body.blogStatus === 'published'
+          ? body.blogStatus
+          : undefined;
+      const decisionNote =
+        typeof body.decisionNote === 'string'
+          ? body.decisionNote.trim().slice(0, 300)
+          : undefined;
+      const result = approveAdvisorProposal(req.params.id, {
+        ...(blogStatus ? { blogStatus } : {}),
+        ...(decisionNote ? { decisionNote } : {}),
+      });
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to approve AI Advisor proposal.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/proposals/:id/dismiss', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const reason =
+        typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : undefined;
+      const result = dismissAdvisorProposal(req.params.id, reason);
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to dismiss AI Advisor proposal.',
+      });
+    }
+  });
+
   registerCareBotRoutes(app);
 
   const APPROVED_CANONICAL_PATHS = new Set<string>([
@@ -1558,8 +1693,22 @@ async function startServer() {
     return lower.endsWith('/') ? lower : `${lower}/`;
   };
 
+  const isPublishedDynamicBlogRoute = (pathname: string): boolean => {
+    const canonical = toTrailingSlashRoute(pathname);
+    if (!canonical.startsWith('/blog/') || canonical === '/blog/') {
+      return false;
+    }
+    return getPublicCmsPayload().blogPosts.some(
+      (post) => post.status === 'published' && `/blog/${post.slug.toLowerCase()}/` === canonical
+    );
+  };
+
   const isApprovedAppRoute = (pathname: string): boolean => {
-    return APPROVED_CANONICAL_PATHS.has(toTrailingSlashRoute(pathname));
+    const canonical = toTrailingSlashRoute(pathname);
+    return (
+      APPROVED_CANONICAL_PATHS.has(canonical) ||
+      isPublishedDynamicBlogRoute(canonical)
+    );
   };
 
   const isAdminEntryRoute = (pathname: string): boolean => {
@@ -1840,7 +1989,7 @@ async function startServer() {
 
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
 
-      if (!APPROVED_CANONICAL_PATHS.has(canonicalRoute)) {
+      if (!isApprovedAppRoute(canonicalRoute)) {
         const notFoundEntry = getCachedStaticAsset(
           path.join(distPath, '404.html'),
           'text/html; charset=utf-8'
@@ -1859,7 +2008,18 @@ async function startServer() {
           ? path.join(distPath, 'index.html')
           : path.join(distPath, canonicalRoute.replace(/^\/|\/$/g, ''), 'index.html');
 
-      const pageEntry = getCachedStaticAsset(targetFile, 'text/html; charset=utf-8');
+      const pageEntry =
+        getCachedStaticAsset(targetFile, 'text/html; charset=utf-8') ||
+        (canonicalRoute.startsWith('/blog/')
+          ? getCachedStaticAsset(
+              path.join(distPath, 'blog', 'index.html'),
+              'text/html; charset=utf-8'
+            ) ||
+            getCachedStaticAsset(
+              path.join(distPath, 'index.html'),
+              'text/html; charset=utf-8'
+            )
+          : null);
       if (!pageEntry) {
         res.status(404).send('Not found');
         return;
