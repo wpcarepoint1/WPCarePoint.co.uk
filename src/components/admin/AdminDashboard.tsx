@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Headphones,
   HelpCircle,
   Inbox,
   KeyRound,
@@ -28,6 +29,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -47,23 +49,33 @@ import {
   AdminUnauthorizedError,
   approveAdvisorProposal,
   askAiAdvisor,
+  createContentBrief,
   deleteAppointmentRecord,
   deleteBlogArticle,
   deleteCarePlan,
   deleteClientLead,
+  deleteContentBrief,
   deleteFaqItem,
   deletePageSeo,
   deletePortfolioItem,
   deleteServiceTrack,
   dismissAdvisorProposal,
+  executeAdvisorProposal,
   fetchAdminAuthStatus,
   generateAdvisorProposals,
+  isStaticAdminSession,
   loadAdminWorkspace,
   loadAiAdvisorSnapshot,
   loginAdminPassword,
   logoutAdminSession,
   markAppointmentConvertedToLead,
+  queueContentImprovement,
+  refreshContentStrategy,
+  rejectAdvisorProposal,
   rescheduleAppointmentSlot,
+  retryAdvisorProposalExecution,
+  rollbackAdvisorExecution,
+  runAdvisorAutomationCycle,
   runAiAdvisorDailyAudit,
   runUkLocalKeywordResearch,
   saveBlogArticle,
@@ -78,11 +90,24 @@ import {
   saveSiteSettings,
   scanLiveCompetitors,
   seedDefaultSiteData,
+  sendBriefToApprovalQueue,
   setupFirstRunPassword,
+  syncSearchConsole,
   toggleManualSlotBlock,
+  transitionAdvisorProposalStatus,
+  updateAdvisorAutomationConfig,
   updateAdvisorProposal,
   updateAiAdvisorSettings,
   updateAppointmentDetails,
+  updateContentBrief,
+  addLeadFollowUp,
+  addLeadNote,
+  downloadBusinessIntelligenceReportCsv,
+  fetchBusinessIntelligenceReport,
+  queueBusinessRecommendation,
+  queueConversionRecommendation,
+  updateLeadFollowUp,
+  verifyAdvisorExecution,
   type AdminAuthMode,
   type AdminSessionPayload,
   type AdminWorkspaceSnapshot,
@@ -93,6 +118,12 @@ import {
   type BlogOpportunityBrief,
   type UkRegionFocus,
 } from '../../lib/adminService';
+import type {
+  AdvisorAutomationConfig,
+  AdvisorProposalCategory,
+  ContentBriefInput,
+  ContentBriefPatch,
+} from '../../types/aiAdvisor';
 import { AdminOverviewTab } from './AdminOverviewTab';
 import { AdminAiAdvisorPanel, type AdvisorSubTab } from './AdminAiAdvisorPanel';
 import { AdminBrandTab } from './AdminBrandTab';
@@ -111,10 +142,75 @@ import {
   AdminAuditTab,
   AdminCareBotTab,
 } from './AdminSystemTabs';
+import { AdminCareOperationsTab } from './AdminCareOperationsTab';
+import {
+  acknowledgeCareReminderApi,
+  addCareIncidentNoteApi,
+  archiveCareClientApi,
+  archiveCareWebsiteApi,
+  completeCareTaskApi,
+  createCareBackupApi,
+  createCareClientApi,
+  createCareIncidentApi,
+  createCareSecurityIssueApi,
+  createCareTaskApi,
+  createCareWebsiteApi,
+  downloadCareReportCsvApi,
+  fetchCareOverview,
+  generateCareReportApi,
+  queueCareRecommendationApi,
+  rescheduleCareTaskApi,
+  runCareAutomationApi,
+  runCareWebsiteCheckApi,
+  updateCareBackupApi,
+  updateCareIncidentApi,
+  updateCareSecurityIssueApi,
+} from '../../lib/careOperationsService';
+import type { CareOperationsStoreSnapshot } from '../../types/careOperations';
+import { AdminSupportDeskTab } from './AdminSupportDeskTab';
+import {
+  acknowledgeSupportReminderApi,
+  addSupportTicketEntryApi,
+  archiveSupportTicketApi,
+  createIncidentFromTicketApi,
+  createKbArticleApi,
+  createSupportTicketApi,
+  createTaskFromTicketApi,
+  downloadSupportReportCsvApi,
+  fetchSupportOverview,
+  generateSupportReportApi,
+  queueSupportRecommendationApi,
+  runSupportAutomationApi,
+  saveSupportSlaSettingsApi,
+  updateKbArticleApi,
+  updateSupportTicketApi,
+} from '../../lib/supportDeskService';
+import type { SupportDeskSnapshot } from '../../types/supportDesk';
+import {
+  askAdvisorPlatformChatApi,
+  convertStrategyToPlanApi,
+  createActionPlanApi,
+  createCentralResearchApi,
+  createProjectMemoryApi,
+  exportPlatformReportApi,
+  fetchAdvisorPlatform,
+  generateBusinessStrategyApi,
+  queuePlatformRecommendationApi,
+  refreshAdvisorPlatformContext,
+  runPlatformFeatureApi,
+  togglePlatformFeatureApi,
+  updateActionPlanApi,
+  updateBusinessStrategyApi,
+  updateProjectMemoryApi,
+  validateRecommendationQualityApi,
+} from '../../lib/advisorPlatformService';
+import type { AdvisorPlatformSnapshot } from '../../types/advisorPlatform';
 
 type TabId =
   | 'overview'
   | 'advisor'
+  | 'care'
+  | 'support'
   | 'appointments'
   | 'leads'
   | 'brand'
@@ -216,13 +312,31 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [advisorBusyProposalId, setAdvisorBusyProposalId] = useState<string | null>(
     null
   );
+  const [advisorBusyExecutionId, setAdvisorBusyExecutionId] = useState<string | null>(
+    null
+  );
+  const [advisorSyncingGsc, setAdvisorSyncingGsc] = useState(false);
+  const [advisorRefreshingStrategy, setAdvisorRefreshingStrategy] = useState(false);
+  const [advisorBusyBriefId, setAdvisorBusyBriefId] = useState<string | null>(null);
+  const [advisorBusyStrategyRoute, setAdvisorBusyStrategyRoute] = useState<string | null>(null);
+  const [advisorRunningAutomation, setAdvisorRunningAutomation] = useState(false);
+  const [advisorSavingAutomation, setAdvisorSavingAutomation] = useState(false);
   const [advisorBackendUnavailable, setAdvisorBackendUnavailable] =
     useState(false);
   const [advisorError, setAdvisorError] = useState<string | null>(null);
+  const [careSnapshot, setCareSnapshot] = useState<CareOperationsStoreSnapshot | null>(null);
+  const [careLoading, setCareLoading] = useState(false);
+  const [careError, setCareError] = useState<string | null>(null);
+  const [supportSnapshot, setSupportSnapshot] = useState<SupportDeskSnapshot | null>(null);
+  const [supportLoading, setSupportLoading] = useState(false);
+  const [supportError, setSupportError] = useState<string | null>(null);
+  const [platformSnapshot, setPlatformSnapshot] = useState<AdvisorPlatformSnapshot | null>(null);
+  const [platformLoading, setPlatformLoading] = useState(false);
+  const [platformError, setPlatformError] = useState<string | null>(null);
   const [advisorSubTabRequest, setAdvisorSubTabRequest] = useState<{
     tab: AdvisorSubTab;
     key: number;
-  }>({ tab: 'queue', key: 0 });
+  }>({ tab: 'platform', key: 0 });
   const [pendingBlogDraft, setPendingBlogDraft] =
     useState<BlogOpportunityBrief | null>(null);
 
@@ -365,30 +479,38 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     applyCareBotOverride,
   ]);
 
-  const refreshAdvisor = useCallback(async () => {
-    if (!authToken) return;
-    setAdvisorLoading(true);
-    setAdvisorError(null);
-    try {
-      const adv = await loadAiAdvisorSnapshot(authToken);
-      setAdvisorSnapshot(adv);
-      setAdvisorBackendUnavailable(false);
-    } catch (err) {
-      if (err instanceof AdminUnauthorizedError) {
-        handleSessionExpired(err.message);
-        return;
+  const refreshAdvisor = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!authToken) return;
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setAdvisorLoading(true);
+        setAdvisorError(null);
       }
-      if (err instanceof AdminBackendUnavailableError) {
-        setAdvisorBackendUnavailable(true);
-      } else {
-        setAdvisorError(
-          err instanceof Error ? err.message : 'Unable to load AI Advisor status.'
-        );
+      try {
+        const adv = await loadAiAdvisorSnapshot(authToken);
+        setAdvisorSnapshot(adv);
+        setAdvisorBackendUnavailable(false);
+      } catch (err) {
+        if (err instanceof AdminUnauthorizedError) {
+          handleSessionExpired(err.message);
+          return;
+        }
+        if (err instanceof AdminBackendUnavailableError) {
+          setAdvisorBackendUnavailable(true);
+        } else if (!silent) {
+          setAdvisorError(
+            err instanceof Error ? err.message : 'Unable to load AI Advisor status.'
+          );
+        }
+      } finally {
+        if (!silent) {
+          setAdvisorLoading(false);
+        }
       }
-    } finally {
-      setAdvisorLoading(false);
-    }
-  }, [authToken, handleSessionExpired]);
+    },
+    [authToken, handleSessionExpired]
+  );
 
   useEffect(() => {
     if (authToken) {
@@ -396,6 +518,122 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       void refreshAdvisor();
     }
   }, [authToken, refreshWorkspace, refreshAdvisor]);
+
+  const advisorNeedsBootstrapPoll = Boolean(
+    authToken &&
+      !isStaticAdminSession(authToken) &&
+      !advisorBackendUnavailable &&
+      (!advisorSnapshot ||
+        !advisorSnapshot.latestReport ||
+        !advisorSnapshot.liveCompetitorScan ||
+        !advisorSnapshot.ukLocalResearch ||
+        advisorSnapshot.proposals.length === 0)
+  );
+
+  useEffect(() => {
+    if (!advisorNeedsBootstrapPoll) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (attempts > 24) {
+        window.clearInterval(timer);
+        return;
+      }
+      void refreshAdvisor({ silent: true });
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [advisorNeedsBootstrapPoll, refreshAdvisor]);
+
+  useEffect(() => {
+    if (
+      activeTab === 'advisor' &&
+      authToken &&
+      !isStaticAdminSession(authToken) &&
+      (!advisorSnapshot ||
+        !advisorSnapshot.latestReport ||
+        !advisorSnapshot.liveCompetitorScan ||
+        !advisorSnapshot.ukLocalResearch)
+    ) {
+      void refreshAdvisor({ silent: Boolean(advisorSnapshot) });
+    }
+  }, [activeTab, authToken, advisorSnapshot, refreshAdvisor]);
+
+  const refreshCare = useCallback(async () => {
+    if (!authToken || isStaticAdminSession(authToken)) return;
+    setCareLoading(true);
+    setCareError(null);
+    try {
+      const snap = await fetchCareOverview(authToken);
+      setCareSnapshot(snap);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSessionExpired();
+        return;
+      }
+      setCareError(err instanceof Error ? err.message : 'Unable to load Care & Maintenance data.');
+    } finally {
+      setCareLoading(false);
+    }
+  }, [authToken, handleSessionExpired]);
+
+  const refreshSupport = useCallback(async () => {
+    if (!authToken || isStaticAdminSession(authToken)) return;
+    setSupportLoading(true);
+    setSupportError(null);
+    try {
+      const snap = await fetchSupportOverview(authToken);
+      setSupportSnapshot(snap);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSessionExpired();
+        return;
+      }
+      setSupportError(err instanceof Error ? err.message : 'Unable to load Support Desk data.');
+    } finally {
+      setSupportLoading(false);
+    }
+  }, [authToken, handleSessionExpired]);
+
+  useEffect(() => {
+    if (
+      (activeTab === 'care' || activeTab === 'support') &&
+      authToken &&
+      !isStaticAdminSession(authToken) &&
+      !careSnapshot
+    ) {
+      void refreshCare();
+    }
+  }, [activeTab, authToken, careSnapshot, refreshCare]);
+
+  const refreshPlatform = useCallback(async () => {
+    if (!authToken || isStaticAdminSession(authToken)) return;
+    setPlatformLoading(true);
+    setPlatformError(null);
+    try {
+      const snap = await fetchAdvisorPlatform(authToken);
+      setPlatformSnapshot(snap);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSessionExpired();
+        return;
+      }
+      setPlatformError(err instanceof Error ? err.message : 'Unable to load AI Intelligence Hub.');
+    } finally {
+      setPlatformLoading(false);
+    }
+  }, [authToken, handleSessionExpired]);
+
+  useEffect(() => {
+    if (activeTab === 'advisor' && authToken && !isStaticAdminSession(authToken) && !platformSnapshot) {
+      void refreshPlatform();
+    }
+  }, [activeTab, authToken, platformSnapshot, refreshPlatform]);
+
+  useEffect(() => {
+    if (activeTab === 'support' && authToken && !isStaticAdminSession(authToken) && !supportSnapshot) {
+      void refreshSupport();
+    }
+  }, [activeTab, authToken, supportSnapshot, refreshSupport]);
 
   const applyAuthenticatedSession = (session: AdminSessionPayload) => {
     setAuthToken(session.token);
@@ -527,7 +765,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   ).warningCount;
 
   const pendingAdvisorCount = (advisorSnapshot?.proposals || []).filter(
-    (p) => p.status === 'pending'
+    (p) => p.status === 'pending' || p.status === 'new'
   ).length;
 
   const navItems: Array<{
@@ -544,6 +782,27 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       group: 'Workspace',
       icon: Sparkles,
       badge: pendingAdvisorCount > 0 ? pendingAdvisorCount : undefined,
+    },
+    {
+      id: 'care',
+      label: 'Care & Maintenance',
+      group: 'Workspace',
+      icon: Wrench,
+      badge:
+        careSnapshot && careSnapshot.summary.metrics.overdueTasks + careSnapshot.summary.metrics.openIncidents > 0
+          ? careSnapshot.summary.metrics.overdueTasks + careSnapshot.summary.metrics.openIncidents
+          : undefined,
+    },
+    {
+      id: 'support',
+      label: 'Support Desk',
+      group: 'Workspace',
+      icon: Headphones,
+      badge:
+        supportSnapshot &&
+        supportSnapshot.metrics.newTickets + supportSnapshot.metrics.escalatedTickets > 0
+          ? supportSnapshot.metrics.newTickets + supportSnapshot.metrics.escalatedTickets
+          : undefined,
     },
     {
       id: 'appointments',
@@ -1393,11 +1652,21 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               savingWatchlist={advisorSavingWatchlist}
               generatingProposals={advisorGeneratingProposals}
               busyProposalId={advisorBusyProposalId}
+              busyExecutionId={advisorBusyExecutionId}
+              syncingGsc={advisorSyncingGsc}
+              refreshingStrategy={advisorRefreshingStrategy}
+              busyBriefId={advisorBusyBriefId}
+              busyStrategyRoute={advisorBusyStrategyRoute}
               backendUnavailable={advisorBackendUnavailable}
               error={advisorError}
               initialSubTab={advisorSubTabRequest.tab}
               initialSubTabKey={advisorSubTabRequest.key}
               onDismissError={() => setAdvisorError(null)}
+              onRetryConnection={() => {
+                setAdvisorBackendUnavailable(false);
+                void checkBackendAuthStatus();
+                void refreshAdvisor();
+              }}
               onRefresh={() => void refreshAdvisor()}
               onRunDailyAudit={() => {
                 if (!authToken || advisorRunningAudit) return;
@@ -1501,12 +1770,43 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   setAdvisorGeneratingProposals(false);
                 }
               }}
+              onForceScanCompetitors={() => {
+                if (!authToken || advisorScanningCompetitors) return;
+                setAdvisorScanningCompetitors(true);
+                setAdvisorError(null);
+                void runMutation((token) =>
+                  scanLiveCompetitors(token, { force: true })
+                )
+                  .then((res) => {
+                    setAdvisorSnapshot(res.snapshot);
+                    showToast(
+                      `Forced live scan finished (${res.scan.agenciesReachable}/${res.scan.agenciesScanned} UK competitors inspected).`
+                    );
+                  })
+                  .catch((err) => {
+                    if (err instanceof AdminUnauthorizedError) return;
+                    if (err instanceof AdminBackendUnavailableError) {
+                      setAdvisorBackendUnavailable(true);
+                    } else {
+                      setAdvisorError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Failed to force live competitor scan.'
+                      );
+                    }
+                  })
+                  .finally(() => setAdvisorScanningCompetitors(false));
+              }}
+              runningAutomationCycle={advisorRunningAutomation}
+              savingAutomation={advisorSavingAutomation}
               onUpdateProposal={async (
                 id: string,
                 patch: {
                   blogDraft?: Partial<AdvisorBlogProposalDraft>;
                   seoDraft?: Partial<AdvisorSeoProposalDraft>;
                   improvementDraft?: Partial<AdvisorImprovementProposalDraft>;
+                  category?: AdvisorProposalCategory;
+                  priority?: 'critical' | 'high' | 'medium';
                 }
               ) => {
                 if (!authToken) return;
@@ -1531,9 +1831,41 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   setAdvisorBusyProposalId(null);
                 }
               }}
+              onTransitionProposalStatus={async (
+                id: string,
+                status: 'new' | 'pending',
+                note?: string
+              ) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    transitionAdvisorProposalStatus(token, id, status, note)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(`Proposal moved to ${status}.`);
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not update proposal status.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
+              }}
               onApproveProposal={async (
                 id: string,
-                options?: { blogStatus?: 'published' | 'draft'; decisionNote?: string }
+                options?: {
+                  blogStatus?: 'published' | 'draft';
+                  decisionNote?: string;
+                  executeImmediately?: boolean;
+                  confirmExecution?: boolean;
+                  allowOverwriteBuiltIn?: boolean;
+                }
               ) => {
                 if (!authToken) return;
                 setAdvisorBusyProposalId(id);
@@ -1572,7 +1904,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                       `Approved & applied live SEO override for ${savedSeo.routePath}.`
                     );
                   } else {
-                    showToast('Approved AI Advisor recommendation.');
+                    showToast('Proposal approved. Confirm execution to apply live changes.');
                   }
                 } catch (err) {
                   if (!(err instanceof AdminUnauthorizedError)) {
@@ -1580,6 +1912,136 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                       err instanceof Error
                         ? err.message
                         : 'Could not approve AI Advisor recommendation.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
+              }}
+              onExecuteProposal={async (
+                id: string,
+                options: {
+                  confirmExecution: boolean;
+                  blogStatus?: 'published' | 'draft';
+                  allowOverwriteBuiltIn?: boolean;
+                }
+              ) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    executeAdvisorProposal(token, id, options)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  if (res.publishedBlog) {
+                    const publishedBlog = res.publishedBlog;
+                    setSnapshot((prev) => {
+                      const next = [
+                        publishedBlog,
+                        ...prev.blogPosts.filter((b) => b.id !== publishedBlog.id),
+                      ].sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+                      applyBlogPostsOverride(next);
+                      return { ...prev, blogPosts: next };
+                    });
+                    showToast(
+                      publishedBlog.status === 'published'
+                        ? `Executed & published live to /blog/${publishedBlog.slug}/!`
+                        : `Executed & saved "${publishedBlog.title}" as draft.`
+                    );
+                  } else if (res.savedSeo) {
+                    const savedSeo = res.savedSeo;
+                    setSnapshot((prev) => {
+                      const next = [
+                        ...prev.seoPages.filter((p) => p.id !== savedSeo.id),
+                        savedSeo,
+                      ].sort((a, b) => a.routePath.localeCompare(b.routePath));
+                      applySeoPagesOverride(next);
+                      return { ...prev, seoPages: next };
+                    });
+                    showToast(
+                      `Executed live SEO update for ${savedSeo.routePath}.`
+                    );
+                  } else {
+                    showToast('Execution completed.');
+                  }
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not execute approved proposal.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
+              }}
+              onRetryProposal={async (
+                id: string,
+                options?: {
+                  blogStatus?: 'published' | 'draft';
+                  allowOverwriteBuiltIn?: boolean;
+                }
+              ) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    retryAdvisorProposalExecution(token, id, options)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  if (res.publishedBlog) {
+                    const publishedBlog = res.publishedBlog;
+                    setSnapshot((prev) => {
+                      const next = [
+                        publishedBlog,
+                        ...prev.blogPosts.filter((b) => b.id !== publishedBlog.id),
+                      ].sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+                      applyBlogPostsOverride(next);
+                      return { ...prev, blogPosts: next };
+                    });
+                  } else if (res.savedSeo) {
+                    const savedSeo = res.savedSeo;
+                    setSnapshot((prev) => {
+                      const next = [
+                        ...prev.seoPages.filter((p) => p.id !== savedSeo.id),
+                        savedSeo,
+                      ].sort((a, b) => a.routePath.localeCompare(b.routePath));
+                      applySeoPagesOverride(next);
+                      return { ...prev, seoPages: next };
+                    });
+                  }
+                  showToast('Retry execution succeeded.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Retry execution failed.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyProposalId(null);
+                }
+              }}
+              onRejectProposal={async (id: string, reason?: string) => {
+                if (!authToken) return;
+                setAdvisorBusyProposalId(id);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    rejectAdvisorProposal(token, id, reason)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Rejected AI Advisor proposal.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not reject proposal.'
                     );
                   }
                 } finally {
@@ -1595,17 +2057,453 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                     dismissAdvisorProposal(token, id, reason)
                   );
                   setAdvisorSnapshot(res.snapshot);
-                  showToast('Dismissed AI Advisor proposal.');
+                  showToast('Rejected AI Advisor proposal.');
                 } catch (err) {
                   if (!(err instanceof AdminUnauthorizedError)) {
                     setAdvisorError(
                       err instanceof Error
                         ? err.message
-                        : 'Could not dismiss proposal.'
+                        : 'Could not reject proposal.'
                     );
                   }
                 } finally {
                   setAdvisorBusyProposalId(null);
+                }
+              }}
+              onUpdateAutomationConfig={async (
+                patch: Partial<AdvisorAutomationConfig>
+              ) => {
+                setAdvisorSavingAutomation(true);
+                setAdvisorError(null);
+                try {
+                  const updated = await runMutation((token) =>
+                    updateAdvisorAutomationConfig(token, patch)
+                  );
+                  setAdvisorSnapshot(updated);
+                  showToast('Automation schedule settings saved.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not save automation settings.'
+                    );
+                  }
+                  throw err;
+                } finally {
+                  setAdvisorSavingAutomation(false);
+                }
+              }}
+              onRunAutomationCycle={async (options?: { force?: boolean }) => {
+                setAdvisorRunningAutomation(true);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    runAdvisorAutomationCycle(token, options)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(
+                    `Automation cycle finished (${res.ranJobs.length} ran, ${res.skippedJobs.length} skipped, ${res.failedJobs.length} failed).`
+                  );
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Automation cycle failed.'
+                    );
+                  }
+                } finally {
+                  setAdvisorRunningAutomation(false);
+                }
+              }}
+              onVerifyExecution={async (executionId: string) => {
+                setAdvisorBusyExecutionId(executionId);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    verifyAdvisorExecution(token, executionId)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(
+                    `Verification finished for ${res.execution.target}: ${res.execution.verification?.status || 'checked'}.`
+                  );
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not verify execution record.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyExecutionId(null);
+                }
+              }}
+              onRollbackExecution={async (
+                executionId: string,
+                options: { confirmRollback: boolean; reason?: string }
+              ) => {
+                setAdvisorBusyExecutionId(executionId);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    rollbackAdvisorExecution(token, executionId, options)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  if (res.originalExecution.proposalKind === 'seo') {
+                    const targetRoute = res.originalExecution.target;
+                    setSnapshot((prev) => {
+                      const next = res.restoredSeo
+                        ? [
+                            ...prev.seoPages.filter((p) => p.routePath !== targetRoute),
+                            res.restoredSeo,
+                          ].sort((a, b) => a.routePath.localeCompare(b.routePath))
+                        : prev.seoPages.filter((p) => p.routePath !== targetRoute);
+                      applySeoPagesOverride(next);
+                      return { ...prev, seoPages: next };
+                    });
+                  } else if (res.originalExecution.proposalKind === 'blog') {
+                    const slug = res.originalExecution.target
+                      .replace(/^\/blog\//, '')
+                      .replace(/\/$/, '');
+                    setSnapshot((prev) => {
+                      const next = res.restoredBlog
+                        ? [
+                            res.restoredBlog,
+                            ...prev.blogPosts.filter((b) => b.slug !== slug),
+                          ].sort((a, b) => b.datePublished.localeCompare(a.datePublished))
+                        : prev.blogPosts.filter((b) => b.slug !== slug);
+                      applyBlogPostsOverride(next);
+                      return { ...prev, blogPosts: next };
+                    });
+                  }
+                  showToast(
+                    `Rolled back ${res.originalExecution.target} (${res.rollbackExecution.verification?.status || 'done'}).`
+                  );
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not roll back execution record.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyExecutionId(null);
+                }
+              }}
+              onSyncSearchConsole={async (days = 28) => {
+                setAdvisorSyncingGsc(true);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    syncSearchConsole(token, days)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(res.message);
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not sync Google Search Console metrics.'
+                    );
+                  }
+                } finally {
+                  setAdvisorSyncingGsc(false);
+                }
+              }}
+              onRefreshStrategy={async () => {
+                setAdvisorRefreshingStrategy(true);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) => refreshContentStrategy(token));
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(
+                    `Content strategy refreshed (${res.strategy.pagesAnalyzed} canonical routes analysed).`
+                  );
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not refresh content strategy intelligence.'
+                    );
+                  }
+                } finally {
+                  setAdvisorRefreshingStrategy(false);
+                }
+              }}
+              onQueueContentImprovement={async (input) => {
+                setAdvisorBusyStrategyRoute(input.routePath);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    queueContentImprovement(token, input)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(
+                    `Queued SEO improvement for ${input.routePath} (awaiting approval).`
+                  );
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not queue content improvement proposal.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyStrategyRoute(null);
+                }
+              }}
+              onCreateContentBrief={async (input: ContentBriefInput) => {
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    createContentBrief(token, input)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(`Created editable brief: "${res.brief.title}".`);
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not create content brief.'
+                    );
+                  }
+                }
+              }}
+              onUpdateContentBrief={async (briefId: string, patch: ContentBriefPatch) => {
+                setAdvisorBusyBriefId(briefId);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    updateContentBrief(token, briefId, patch)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(`Saved changes to "${res.brief.title}".`);
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not update content brief.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyBriefId(null);
+                }
+              }}
+              onQueueContentBrief={async (briefId: string) => {
+                setAdvisorBusyBriefId(briefId);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    sendBriefToApprovalQueue(token, briefId)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast(
+                    `Sent brief "${res.brief.title}" to Approvals & Execution queue.`
+                  );
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not send brief to approval queue.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyBriefId(null);
+                }
+              }}
+              onDeleteContentBrief={async (briefId: string) => {
+                setAdvisorBusyBriefId(briefId);
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    deleteContentBrief(token, briefId)
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Deleted content brief.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not delete content brief.'
+                    );
+                  }
+                } finally {
+                  setAdvisorBusyBriefId(null);
+                }
+              }}
+              onQueueConversionRecommendation={async (rec) => {
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    queueConversionRecommendation(token, {
+                      recommendationId: rec.id,
+                      targetRoute: rec.targetRoute,
+                      title: rec.title,
+                      recommendedChange: rec.recommendedChange,
+                      priority: rec.priority,
+                      evidence: rec.evidence,
+                      aiInterpretation: rec.aiInterpretation,
+                      category: rec.category,
+                    })
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Queued conversion recommendation for human approval.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not queue conversion recommendation.'
+                    );
+                  }
+                }
+              }}
+              onFetchBiReport={async (params) =>
+                runMutation((token) => fetchBusinessIntelligenceReport(token, params))
+              }
+              onExportBiReportCsv={async (params) => {
+                const exported = await runMutation((token) =>
+                  downloadBusinessIntelligenceReportCsv(token, params)
+                );
+                showToast(`Exported ${exported.filename}`);
+                return exported;
+              }}
+              onQueueBiRecommendation={async (rec) => {
+                setAdvisorError(null);
+                try {
+                  const res = await runMutation((token) =>
+                    queueBusinessRecommendation(token, {
+                      recommendationId: rec.id,
+                      title: rec.title,
+                      businessArea: rec.businessArea,
+                      targetRouteOrModule: rec.targetRouteOrModule,
+                      suggestedAction: rec.implementationSteps.join(' '),
+                      priority: rec.priority,
+                      verifiedEvidence: rec.verifiedEvidence,
+                      aiInterpretation: rec.aiInterpretation,
+                      expectedBenefit: rec.expectedBenefit,
+                    })
+                  );
+                  setAdvisorSnapshot(res.snapshot);
+                  showToast('Queued BI recommendation for human approval.');
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not queue BI recommendation.'
+                    );
+                  }
+                }
+              }}
+              platformSnapshot={platformSnapshot}
+              platformLoading={platformLoading}
+              platformError={platformError}
+              onPlatformRefresh={async () => {
+                setPlatformError(null);
+                const snap = await runMutation((token) => refreshAdvisorPlatformContext(token));
+                setPlatformSnapshot(snap);
+              }}
+              onPlatformGenerateStrategy={async (input) => {
+                const res = await runMutation((token) => generateBusinessStrategyApi(token, input));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformUpdateStrategy={async (id, patch) => {
+                const res = await runMutation((token) => updateBusinessStrategyApi(token, id, patch));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformConvertStrategyToPlan={async (id) => {
+                const res = await runMutation((token) => convertStrategyToPlanApi(token, id));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformCreatePlan={async (input) => {
+                const res = await runMutation((token) => createActionPlanApi(token, input));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformUpdatePlan={async (id, patch) => {
+                const res = await runMutation((token) => updateActionPlanApi(token, id, patch));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformCreateResearch={async (input) => {
+                const res = await runMutation((token) => createCentralResearchApi(token, input));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformSendChat={async (input) => {
+                const res = await runMutation((token) => askAdvisorPlatformChatApi(token, input));
+                setPlatformSnapshot(res.snapshot);
+                return res.session.id;
+              }}
+              onPlatformCreateMemory={async (input) => {
+                const res = await runMutation((token) => createProjectMemoryApi(token, input));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformUpdateMemory={async (id, patch) => {
+                const res = await runMutation((token) => updateProjectMemoryApi(token, id, patch));
+                setPlatformSnapshot(res.snapshot);
+              }}
+              onPlatformValidateQuality={(input) =>
+                runMutation((token) => validateRecommendationQualityApi(token, input))
+              }
+              onPlatformQueueRecommendation={async (input) => {
+                const res = await runMutation((token) => queuePlatformRecommendationApi(token, input));
+                setPlatformSnapshot(res.snapshot);
+                void refreshAdvisor({ silent: true });
+                showToast('Queued Intelligence Hub recommendation for human approval.');
+              }}
+              onPlatformToggleFeature={async (featureId, enabled) => {
+                const res = await runMutation((token) =>
+                  togglePlatformFeatureApi(token, featureId, enabled)
+                );
+                setPlatformSnapshot(res.snapshot);
+                showToast(enabled ? 'AI feature enabled.' : 'AI feature disabled.');
+              }}
+              onPlatformRunFeature={async (featureId) => {
+                const res = await runMutation((token) =>
+                  runPlatformFeatureApi(token, featureId)
+                );
+                setPlatformSnapshot(res.snapshot);
+                void refreshAdvisor({ silent: true });
+                showToast(res.summary);
+              }}
+              onPlatformExportReport={async (reportId, format) => {
+                const res = await runMutation((token) =>
+                  exportPlatformReportApi(token, reportId, format)
+                );
+                showToast(`Downloaded ${res.filename}`);
+              }}
+              onUpdateLeadFollowUpStatus={async (leadId, followUpId, status) => {
+                setAdvisorError(null);
+                try {
+                  const updated = await runMutation((token) =>
+                    updateLeadFollowUp(token, leadId, followUpId, { status })
+                  );
+                  setSnapshot((prev) => ({
+                    ...prev,
+                    leads: prev.leads.map((l) => (l.id === updated.id ? updated : l)),
+                  }));
+                  const refreshed = await runMutation((token) =>
+                    loadAiAdvisorSnapshot(token)
+                  );
+                  setAdvisorSnapshot(refreshed);
+                  showToast(`Follow-up marked ${status}.`);
+                } catch (err) {
+                  if (!(err instanceof AdminUnauthorizedError)) {
+                    setAdvisorError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not update follow-up status.'
+                    );
+                  }
                 }
               }}
               onUpdateSettings={async (input) => {
@@ -1997,6 +2895,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   ...prev,
                   leads: [saved, ...prev.leads.filter((l) => l.id !== saved.id)],
                 }));
+                void runMutation((token) => loadAiAdvisorSnapshot(token))
+                  .then((adv) => setAdvisorSnapshot(adv))
+                  .catch(() => {});
                 showToast(`Saved lead "${saved.clientName}".`);
               }}
               onDelete={async (id, clientName) => {
@@ -2005,7 +2906,232 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   ...prev,
                   leads: prev.leads.filter((l) => l.id !== id),
                 }));
+                void runMutation((token) => loadAiAdvisorSnapshot(token))
+                  .then((adv) => setAdvisorSnapshot(adv))
+                  .catch(() => {});
                 showToast(`Deleted lead "${clientName}".`);
+              }}
+              onAddFollowUp={async (leadId, input) => {
+                const updated = await runMutation((token) =>
+                  addLeadFollowUp(token, leadId, input)
+                );
+                setSnapshot((prev) => ({
+                  ...prev,
+                  leads: prev.leads.map((l) => (l.id === updated.id ? updated : l)),
+                }));
+                void runMutation((token) => loadAiAdvisorSnapshot(token))
+                  .then((adv) => setAdvisorSnapshot(adv))
+                  .catch(() => {});
+                showToast('Scheduled lead follow-up.');
+                return updated;
+              }}
+              onUpdateFollowUp={async (leadId, followUpId, patch) => {
+                const updated = await runMutation((token) =>
+                  updateLeadFollowUp(token, leadId, followUpId, patch)
+                );
+                setSnapshot((prev) => ({
+                  ...prev,
+                  leads: prev.leads.map((l) => (l.id === updated.id ? updated : l)),
+                }));
+                void runMutation((token) => loadAiAdvisorSnapshot(token))
+                  .then((adv) => setAdvisorSnapshot(adv))
+                  .catch(() => {});
+                showToast(`Updated follow-up (${patch.status || 'saved'}).`);
+                return updated;
+              }}
+              onAddNote={async (leadId, note) => {
+                const updated = await runMutation((token) =>
+                  addLeadNote(token, leadId, note)
+                );
+                setSnapshot((prev) => ({
+                  ...prev,
+                  leads: prev.leads.map((l) => (l.id === updated.id ? updated : l)),
+                }));
+                void runMutation((token) => loadAiAdvisorSnapshot(token))
+                  .then((adv) => setAdvisorSnapshot(adv))
+                  .catch(() => {});
+                showToast('Added lead note.');
+                return updated;
+              }}
+            />
+          )}
+
+          {activeTab === 'care' && (
+            <AdminCareOperationsTab
+              snapshot={careSnapshot}
+              loading={careLoading}
+              error={careError}
+              onRefresh={refreshCare}
+              onCreateClient={async (input) => {
+                const res = await runMutation((token) => createCareClientApi(token, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onArchiveClient={async (id, archived) => {
+                const res = await runMutation((token) => archiveCareClientApi(token, id, archived));
+                setCareSnapshot(res.snapshot);
+              }}
+              onCreateWebsite={async (input) => {
+                const res = await runMutation((token) => createCareWebsiteApi(token, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onArchiveWebsite={async (id, archived) => {
+                const res = await runMutation((token) => archiveCareWebsiteApi(token, id, archived));
+                setCareSnapshot(res.snapshot);
+              }}
+              onRunHealthCheck={async (websiteId) => {
+                const res = await runMutation((token) => runCareWebsiteCheckApi(token, websiteId));
+                setCareSnapshot(res.snapshot);
+              }}
+              onCreateTask={async (input) => {
+                const res = await runMutation((token) => createCareTaskApi(token, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onCompleteTask={async (id, note) => {
+                const res = await runMutation((token) => completeCareTaskApi(token, id, note));
+                setCareSnapshot(res.snapshot);
+              }}
+              onRescheduleTask={async (id, dueDateIso, reason) => {
+                const res = await runMutation((token) => rescheduleCareTaskApi(token, id, dueDateIso, reason));
+                setCareSnapshot(res.snapshot);
+              }}
+              onCreateBackup={async (input) => {
+                const res = await runMutation((token) => createCareBackupApi(token, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onUpdateBackup={async (id, input) => {
+                const res = await runMutation((token) => updateCareBackupApi(token, id, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onCreateSecurityIssue={async (input) => {
+                const res = await runMutation((token) => createCareSecurityIssueApi(token, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onUpdateSecurityIssue={async (id, input) => {
+                const res = await runMutation((token) => updateCareSecurityIssueApi(token, id, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onCreateIncident={async (input) => {
+                const res = await runMutation((token) => createCareIncidentApi(token, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onUpdateIncident={async (id, input) => {
+                const res = await runMutation((token) => updateCareIncidentApi(token, id, input));
+                setCareSnapshot(res.snapshot);
+              }}
+              onAddIncidentNote={async (id, message, internalOnly) => {
+                const res = await runMutation((token) => addCareIncidentNoteApi(token, id, message, internalOnly));
+                setCareSnapshot(res.snapshot);
+              }}
+              onGenerateReport={(params) =>
+                runMutation((token) => generateCareReportApi(token, params))
+              }
+              onExportReportCsv={(params) =>
+                runMutation((token) => downloadCareReportCsvApi(token, params))
+              }
+              onRunAutomation={async () => {
+                const res = await runMutation((token) => runCareAutomationApi(token));
+                setCareSnapshot(res.snapshot);
+              }}
+              onAcknowledgeReminder={async (id) => {
+                const res = await runMutation((token) => acknowledgeCareReminderApi(token, id));
+                setCareSnapshot(res.snapshot);
+              }}
+              onQueueRecommendation={async (rec) => {
+                const res = await runMutation((token) =>
+                  queueCareRecommendationApi(token, {
+                    recommendationId: rec.id,
+                    title: rec.title,
+                    websiteName: rec.websiteName,
+                    category: rec.category,
+                    suggestedAction: rec.suggestedAction,
+                    priority: rec.priority,
+                    verifiedEvidence: rec.verifiedEvidence,
+                    aiInterpretation: rec.aiInterpretation,
+                  })
+                );
+                setCareSnapshot(res.snapshot);
+                void refreshAdvisor({ silent: true });
+              }}
+            />
+          )}
+
+          {activeTab === 'support' && (
+            <AdminSupportDeskTab
+              snapshot={supportSnapshot}
+              careSnapshot={careSnapshot}
+              loading={supportLoading}
+              error={supportError}
+              onRefresh={refreshSupport}
+              onCreateTicket={async (input) => {
+                const res = await runMutation((token) => createSupportTicketApi(token, input));
+                setSupportSnapshot(res.snapshot);
+                return res.ticket;
+              }}
+              onUpdateTicket={async (id, input) => {
+                const res = await runMutation((token) => updateSupportTicketApi(token, id, input));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onArchiveTicket={async (id, archived) => {
+                const res = await runMutation((token) => archiveSupportTicketApi(token, id, archived));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onAddEntry={async (id, input) => {
+                const res = await runMutation((token) => addSupportTicketEntryApi(token, id, input));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onCreateIncidentFromTicket={async (id) => {
+                const res = await runMutation((token) => createIncidentFromTicketApi(token, id));
+                setSupportSnapshot(res.snapshot);
+                void refreshCare();
+                return res.incidentId;
+              }}
+              onCreateTaskFromTicket={async (id, dueDateIso) => {
+                const res = await runMutation((token) => createTaskFromTicketApi(token, id, dueDateIso));
+                setSupportSnapshot(res.snapshot);
+                void refreshCare();
+                return res.taskId;
+              }}
+              onCreateKb={async (input) => {
+                const res = await runMutation((token) => createKbArticleApi(token, input));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onUpdateKb={async (id, input) => {
+                const res = await runMutation((token) => updateKbArticleApi(token, id, input));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onSaveSla={async (slaConfig) => {
+                const res = await runMutation((token) => saveSupportSlaSettingsApi(token, slaConfig));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onRunAutomation={async () => {
+                const res = await runMutation((token) => runSupportAutomationApi(token));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onAcknowledgeReminder={async (id) => {
+                const res = await runMutation((token) => acknowledgeSupportReminderApi(token, id));
+                setSupportSnapshot(res.snapshot);
+              }}
+              onGenerateReport={(params) =>
+                runMutation((token) => generateSupportReportApi(token, params))
+              }
+              onExportReportCsv={(params) =>
+                runMutation((token) => downloadSupportReportCsvApi(token, params))
+              }
+              onQueueRecommendation={async (rec) => {
+                const res = await runMutation((token) =>
+                  queueSupportRecommendationApi(token, {
+                    recommendationId: rec.id,
+                    title: rec.title,
+                    kind: rec.kind,
+                    suggestedNextAction: rec.suggestedNextAction,
+                    priority: rec.priority,
+                    verifiedEvidence: rec.verifiedEvidence,
+                    aiInterpretation: rec.aiInterpretation,
+                    ticketId: rec.ticketId,
+                  })
+                );
+                setSupportSnapshot(res.snapshot);
+                void refreshAdvisor({ silent: true });
               }}
             />
           )}

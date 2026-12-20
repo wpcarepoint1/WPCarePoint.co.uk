@@ -11,13 +11,27 @@ import type {
   AdvisorActivityLogEntry,
   AdvisorApprovalProposal,
   AdvisorAskTurn,
+  AdvisorAutomationConfig,
+  AdvisorAutomationJobId,
+  AdvisorAutomationJobState,
   AdvisorBlogProposalDraft,
+  AdvisorExecutionRecord,
   AdvisorImprovementProposalDraft,
   AdvisorSeoProposalDraft,
   AiAdvisorStoreSnapshot,
+  BiPeriodPreset,
+  BiReportCategory,
+  BiReportPayload,
   BlogOpportunityBrief,
   CompetitorGapInsight,
+  ContentBrief,
+  ContentBriefInput,
+  ContentBriefPatch,
+  ContentGapHistorySnapshot,
+  ContentIntentType,
+  ContentStrategySnapshot,
   DailyAiAdvisorReport,
+  GoogleSearchConsoleState,
   GroundedSourceLink,
   LiveCompetitorScanReport,
   QuantitativeEngineAudit,
@@ -34,7 +48,11 @@ import {
 } from '../../src/lib/adminTypes.ts';
 import {
   getAdminWorkspaceSnapshot,
+  removeServerFaqsByIds,
+  restoreServerBlogSnapshot,
+  restoreServerPageSeoSnapshot,
   saveServerBlogArticle,
+  saveServerFaqItem,
   saveServerPageSeo,
 } from '../admin/workspaceStore.ts';
 import {
@@ -42,7 +60,53 @@ import {
   validateAndNormalizeAuditUrl,
 } from '../audit/cwvSeoAudit.ts';
 import { hasGeminiApiKey } from '../carebot/geminiClient.ts';
+import {
+  annotateRollbackEligibility,
+  buildExecutionMonitoringMetrics,
+  buildSeoFieldDiffs,
+  buildSeoPerformanceIntelligence,
+  enrichProposalQuality,
+  verifyPublicHtmlOutput,
+  verifyStoredBlogChange,
+  verifyStoredSeoChange,
+} from './advisorIntelligenceHelpers.ts';
+import {
+  DEFAULT_AUTOMATION_CONFIG,
+  appendHistoryEntry,
+  buildKeywordIntelligenceSummary,
+  computeCompetitorScanDiff,
+  computeProposalDedupeKey,
+  createDefaultAutomationJobs,
+  getBuiltInBlogSlugs,
+  hydrateAutomationJobs,
+  inferPotentialImpact,
+  inferProposalCategory,
+  isJobDue,
+  normalizeAndAnnotateProposals,
+  runWithBoundedRetry,
+  sanitizeAutomationConfig,
+  updateJobState,
+  validateBlogExecutionInput,
+  validateSeoExecutionInput,
+} from './advisorWorkflowHelpers.ts';
+import {
+  buildContentBriefFromInput,
+  buildContentStrategySnapshot,
+} from './contentStrategyEngine.ts';
+import { buildConversionIntelligenceSnapshot } from './conversionIntelligenceEngine.ts';
+import {
+  buildBusinessIntelligenceSnapshot,
+  generateBiReport,
+  serializeBiReportToCsv,
+  type BiEngineInput,
+} from './businessIntelligenceEngine.ts';
+import {
+  getSearchConsoleState,
+  syncSearchConsoleMetrics,
+} from './searchConsoleService.ts';
 import { getTelemetrySnapshot } from './telemetryStore.ts';
+import { getCareBiAggregateMetrics } from '../care/careOperationsStore.ts';
+import { getSupportBiAggregateMetrics } from '../support/supportDeskStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,8 +125,15 @@ const HYDROGEN_COOLDOWN_MS = 20 * 60_000;
 const MAX_WATCHLIST_COMPETITORS = 8;
 const MAX_STORED_REPORTS = 14;
 const MAX_ASK_HISTORY = 20;
-const MAX_STORED_PROPOSALS = 40;
-const MAX_ACTIVITY_LOG = 60;
+const MAX_STORED_PROPOSALS = 60;
+const MAX_EXECUTION_HISTORY = 80;
+const MAX_COMPETITOR_HISTORY = 12;
+const MAX_UK_RESEARCH_HISTORY = 12;
+const MAX_CONTENT_BRIEFS = 50;
+const MAX_CONTENT_GAP_HISTORY = 12;
+const MAX_ACTIVITY_LOG = 120;
+const COMPETITOR_DEDUPE_WINDOW_MS = 10 * 60_000;
+const UK_RESEARCH_DEDUPE_WINDOW_MS = 10 * 60_000;
 
 let searchGroundingCooldownUntil = 0;
 let hydrogenCooldownUntil = 0;
@@ -82,9 +153,17 @@ interface PersistedAdvisorStore {
   reports: DailyAiAdvisorReport[];
   askHistory: AdvisorAskTurn[];
   liveCompetitorScan: LiveCompetitorScanReport | null;
+  competitorScanHistory: LiveCompetitorScanReport[];
   ukLocalResearch: UkLocalKeywordResearchReport | null;
+  ukResearchHistory: UkLocalKeywordResearchReport[];
   proposals: AdvisorApprovalProposal[];
+  executionHistory: AdvisorExecutionRecord[];
   activityLog: AdvisorActivityLogEntry[];
+  automationConfig: AdvisorAutomationConfig;
+  automationJobs: AdvisorAutomationJobState[];
+  contentBriefs: ContentBrief[];
+  contentGapHistory: ContentGapHistorySnapshot[];
+  lastStrategyRefreshIso: string | null;
 }
 
 let cachedStore: PersistedAdvisorStore | null = null;
@@ -92,21 +171,36 @@ let activeAuditPromise: Promise<DailyAiAdvisorReport> | null = null;
 let activeCompetitorScanPromise: Promise<LiveCompetitorScanReport> | null = null;
 let activeUkResearchPromise: Promise<UkLocalKeywordResearchReport> | null = null;
 let activeProposalSyncPromise: Promise<AdvisorApprovalProposal[]> | null = null;
+let activeAutomationCyclePromise: Promise<{
+  ranJobs: string[];
+  skippedJobs: string[];
+  failedJobs: Array<{ id: string; error: string }>;
+  snapshot: AiAdvisorStoreSnapshot;
+}> | null = null;
 
 function defaultWatchlist(): string[] {
   return PRESET_UK_WP_COMPETITORS.slice(0, 4);
 }
 
 function emptyStore(): PersistedAdvisorStore {
+  const automationConfig = { ...DEFAULT_AUTOMATION_CONFIG };
   return {
     competitorWatchlist: defaultWatchlist(),
     dailyAutoEnabled: true,
     reports: [],
     askHistory: [],
     liveCompetitorScan: null,
+    competitorScanHistory: [],
     ukLocalResearch: null,
+    ukResearchHistory: [],
     proposals: [],
+    executionHistory: [],
     activityLog: [],
+    automationConfig,
+    automationJobs: createDefaultAutomationJobs(automationConfig),
+    contentBriefs: [],
+    contentGapHistory: [],
+    lastStrategyRefreshIso: null,
   };
 }
 
@@ -168,9 +262,13 @@ function appendActivity(
     id: `act-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     timestampIso: new Date().toISOString(),
     actor: entry.actor,
+    status: entry.status || 'info',
     actionType: entry.actionType,
     summary: entry.summary,
     ...(entry.details ? { details: entry.details } : {}),
+    ...(entry.errorMessage ? { errorMessage: entry.errorMessage } : {}),
+    ...(typeof entry.retryCount === 'number' ? { retryCount: entry.retryCount } : {}),
+    ...(entry.relatedProposalId ? { relatedProposalId: entry.relatedProposalId } : {}),
   };
   store.activityLog = [item, ...store.activityLog].slice(0, MAX_ACTIVITY_LOG);
 }
@@ -185,25 +283,67 @@ function readAdvisorStore(): PersistedAdvisorStore {
     const raw = JSON.parse(
       fs.readFileSync(ADVISOR_STORE_FILE, 'utf-8')
     ) as Partial<PersistedAdvisorStore>;
+    const automationConfig = sanitizeAutomationConfig(
+      DEFAULT_AUTOMATION_CONFIG,
+      raw.automationConfig && typeof raw.automationConfig === 'object'
+        ? (raw.automationConfig as unknown as Record<string, unknown>)
+        : {}
+    );
+    const liveCompetitorScan = raw.liveCompetitorScan ?? null;
+    const competitorScanHistory = Array.isArray(raw.competitorScanHistory)
+      ? raw.competitorScanHistory.slice(0, MAX_COMPETITOR_HISTORY)
+      : liveCompetitorScan
+        ? [liveCompetitorScan]
+        : [];
+    const ukLocalResearch = raw.ukLocalResearch ?? null;
+    const ukResearchHistory = Array.isArray(raw.ukResearchHistory)
+      ? raw.ukResearchHistory.slice(0, MAX_UK_RESEARCH_HISTORY)
+      : ukLocalResearch
+        ? [ukLocalResearch]
+        : [];
+    const builtInSlugs = new Set(getBuiltInBlogSlugs(ROOT_DIR));
+    const proposals = normalizeAndAnnotateProposals(
+      Array.isArray(raw.proposals)
+        ? raw.proposals.slice(0, MAX_STORED_PROPOSALS)
+        : [],
+      builtInSlugs
+    );
     const hydrated: PersistedAdvisorStore = {
       competitorWatchlist:
         Array.isArray(raw.competitorWatchlist) && raw.competitorWatchlist.length > 0
           ? raw.competitorWatchlist.slice(0, MAX_WATCHLIST_COMPETITORS)
           : defaultWatchlist(),
       dailyAutoEnabled:
-        typeof raw.dailyAutoEnabled === 'boolean' ? raw.dailyAutoEnabled : true,
+        typeof raw.dailyAutoEnabled === 'boolean'
+          ? raw.dailyAutoEnabled
+          : automationConfig.dailyAuditEnabled,
       reports: Array.isArray(raw.reports) ? raw.reports.slice(0, MAX_STORED_REPORTS) : [],
       askHistory: Array.isArray(raw.askHistory)
         ? raw.askHistory.slice(0, MAX_ASK_HISTORY)
         : [],
-      liveCompetitorScan: raw.liveCompetitorScan ?? null,
-      ukLocalResearch: raw.ukLocalResearch ?? null,
-      proposals: Array.isArray(raw.proposals)
-        ? raw.proposals.slice(0, MAX_STORED_PROPOSALS)
+      liveCompetitorScan,
+      competitorScanHistory,
+      ukLocalResearch,
+      ukResearchHistory,
+      proposals,
+      executionHistory: Array.isArray(raw.executionHistory)
+        ? raw.executionHistory.slice(0, MAX_EXECUTION_HISTORY)
         : [],
       activityLog: Array.isArray(raw.activityLog)
         ? raw.activityLog.slice(0, MAX_ACTIVITY_LOG)
         : [],
+      automationConfig,
+      automationJobs: hydrateAutomationJobs(raw.automationJobs, automationConfig),
+      contentBriefs: Array.isArray(raw.contentBriefs)
+        ? raw.contentBriefs.slice(0, MAX_CONTENT_BRIEFS)
+        : [],
+      contentGapHistory: Array.isArray(raw.contentGapHistory)
+        ? raw.contentGapHistory.slice(0, MAX_CONTENT_GAP_HISTORY)
+        : [],
+      lastStrategyRefreshIso:
+        typeof raw.lastStrategyRefreshIso === 'string'
+          ? raw.lastStrategyRefreshIso
+          : null,
     };
     if (hydrated.activityLog.length === 0) {
       hydrated.activityLog = hydrateActivityFromStore(hydrated);
@@ -1392,11 +1532,22 @@ function persistReport(
 ): void {
   const filtered = store.reports.filter((r) => r.ukDateKey !== report.ukDateKey);
   store.reports = [report, ...filtered].slice(0, MAX_STORED_REPORTS);
+  const nowIso = new Date().toISOString();
+  const nextDue = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  store.automationJobs = updateJobState(store.automationJobs, 'dailyReport', {
+    status: 'succeeded',
+    lastRunAtIso: nowIso,
+    lastSuccessAtIso: nowIso,
+    nextDueAtIso: nextDue,
+    lastError: null,
+    lastSummary: `Report ${report.ukDateKey} · Overall ${report.quantitative.scores.overall}/100`,
+  });
   appendActivity(store, {
     actor:
       report.triggerType === 'daily-auto'
         ? 'Daily Scheduler · 5-in-1 Council'
         : '5-in-1 AI Growth Council',
+    status: report.geminiStatus === 'connected' ? 'success' : 'warning',
     actionType: 'daily-audit',
     summary: `Full site audit scored ${report.quantitative.scores.overall}/100 (SEO ${report.quantitative.scores.googleSeo}, AI Rank ${report.quantitative.scores.aiLlmRank}, UX ${report.quantitative.scores.uxAndWebVitals})`,
     details: report.headline,
@@ -1406,13 +1557,117 @@ function persistReport(
 
 export function getAiAdvisorStoreSnapshot(): AiAdvisorStoreSnapshot {
   const store = readAdvisorStore();
+  const ws = getAdminWorkspaceSnapshot();
   const latestReport = store.reports[0] || null;
+  const telemetry = getTelemetrySnapshot();
+  const builtInSlugsArr = getBuiltInBlogSlugs(ROOT_DIR);
+  const builtInSlugsSet = new Set(builtInSlugsArr);
+  const normalizedBase = normalizeAndAnnotateProposals(
+    store.proposals,
+    builtInSlugsSet
+  );
+  const normalizedProposals = normalizedBase.map((p) =>
+    enrichProposalQuality(p, normalizedBase, latestReport)
+  );
+  const latestScan = store.liveCompetitorScan ?? store.competitorScanHistory[0] ?? null;
+  const prevScan =
+    store.competitorScanHistory.find((s) => s.id !== latestScan?.id) || null;
+  const competitorScanDiff = computeCompetitorScanDiff(latestScan, prevScan);
+  const keywordIntelligence = buildKeywordIntelligenceSummary({
+    ukResearch: store.ukLocalResearch,
+    latestReport,
+    proposals: normalizedProposals,
+    telemetry,
+  });
+  const annotatedExecutions = annotateRollbackEligibility(
+    store.executionHistory.slice(0, MAX_EXECUTION_HISTORY),
+    ws.seoPages,
+    ws.blogPosts
+  );
+  const performanceIntelligence = buildSeoPerformanceIntelligence({
+    reports: store.reports,
+    executions: annotatedExecutions,
+    proposals: normalizedProposals,
+    seoPages: ws.seoPages,
+    keywordIntelligence,
+    competitorScanDiff,
+    liveCompetitorScan: latestScan,
+  });
+  const executionMonitoring = buildExecutionMonitoringMetrics({
+    executions: annotatedExecutions,
+    proposals: normalizedProposals,
+    latestReport,
+    liveCompetitorScan: latestScan,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+  });
+  const searchConsole = getSearchConsoleState();
+  const contentStrategy = buildContentStrategySnapshot({
+    rootDir: ROOT_DIR,
+    seoPages: ws.seoPages,
+    blogPosts: ws.blogPosts,
+    faqs: ws.faqs,
+    services: ws.services,
+    latestReport,
+    reportCount: store.reports.length,
+    liveCompetitorScan: latestScan,
+    competitorHistoryCount: store.competitorScanHistory.length,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+    ukHistoryCount: store.ukResearchHistory.length,
+    searchConsole,
+    proposals: normalizedProposals,
+    executions: annotatedExecutions,
+    briefs: store.contentBriefs || [],
+    gapHistory: store.contentGapHistory || [],
+    automationConfig: store.automationConfig,
+    lastStrategyRefreshIso: store.lastStrategyRefreshIso || null,
+  });
+  const conversionIntelligence = buildConversionIntelligenceSnapshot({
+    rootDir: ROOT_DIR,
+    seoPages: ws.seoPages,
+    blogPosts: ws.blogPosts,
+    services: ws.services,
+    leads: ws.leads,
+    appointments: ws.appointments,
+    telemetry,
+    proposals: normalizedProposals,
+    contentStrategy,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+  });
+  const businessIntelligence = buildBusinessIntelligenceSnapshot({
+    leads: ws.leads,
+    appointments: ws.appointments,
+    auditLogs: ws.auditLogs,
+    proposals: normalizedProposals,
+    executionHistory: annotatedExecutions,
+    activityLog: store.activityLog,
+    automationJobs: store.automationJobs,
+    performanceIntelligence,
+    searchConsole,
+    contentStrategy,
+    conversionIntelligence,
+    liveCompetitorScan: latestScan,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+    reportHistoryCount: store.reports.length,
+    careOperations: getCareBiAggregateMetrics(),
+    supportDesk: getSupportBiAggregateMetrics(),
+  });
+
   return {
     competitorWatchlist: store.competitorWatchlist,
     dailyAutoEnabled: store.dailyAutoEnabled,
     latestReport,
-    liveCompetitorScan: store.liveCompetitorScan ?? null,
+    liveCompetitorScan: latestScan,
+    competitorScanHistory: store.competitorScanHistory.slice(0, MAX_COMPETITOR_HISTORY),
+    competitorScanDiff,
     ukLocalResearch: store.ukLocalResearch ?? null,
+    ukResearchHistory: store.ukResearchHistory.slice(0, MAX_UK_RESEARCH_HISTORY),
+    keywordIntelligence,
+    performanceIntelligence,
+    executionMonitoring,
+    searchConsole,
+    contentStrategy,
+    conversionIntelligence,
+    businessIntelligence,
     reportHistory: store.reports.map((r) => ({
       id: r.id,
       ukDateKey: r.ukDateKey,
@@ -1423,10 +1678,14 @@ export function getAiAdvisorStoreSnapshot(): AiAdvisorStoreSnapshot {
       headline: r.headline,
     })),
     askHistory: store.askHistory,
-    proposals: store.proposals,
+    proposals: normalizedProposals,
+    executionHistory: annotatedExecutions,
     activityLog: store.activityLog,
+    automationConfig: store.automationConfig,
+    automationJobs: store.automationJobs,
+    builtInBlogSlugs: builtInSlugsArr,
     geminiConfigured: hasGeminiApiKey(),
-    telemetry: getTelemetrySnapshot(),
+    telemetry,
   };
 }
 
@@ -1552,9 +1811,74 @@ function buildDeterministicCompetitorInsights(
   };
 }
 
-export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorScanReport> {
+function recordCompetitorScanResult(
+  store: PersistedAdvisorStore,
+  scanReport: LiveCompetitorScanReport
+): void {
+  store.liveCompetitorScan = scanReport;
+  store.competitorScanHistory = [
+    scanReport,
+    ...store.competitorScanHistory.filter((s) => s.id !== scanReport.id),
+  ].slice(0, MAX_COMPETITOR_HISTORY);
+  const nowIso = new Date().toISOString();
+  const nextDue = new Date(
+    Date.now() + store.automationConfig.competitorScanIntervalHours * 60 * 60 * 1000
+  ).toISOString();
+  store.automationJobs = updateJobState(store.automationJobs, 'competitorScan', {
+    status: 'succeeded',
+    lastRunAtIso: nowIso,
+    lastSuccessAtIso: nowIso,
+    nextDueAtIso: nextDue,
+    lastError: null,
+    lastSummary: `Scanned ${scanReport.agenciesReachable}/${scanReport.agenciesScanned} agencies · ${scanReport.keywordGapMatrix.length} gaps`,
+  });
+}
+
+function recordUkResearchResult(
+  store: PersistedAdvisorStore,
+  report: UkLocalKeywordResearchReport
+): void {
+  store.ukLocalResearch = report;
+  store.ukResearchHistory = [
+    report,
+    ...store.ukResearchHistory.filter((r) => r.id !== report.id),
+  ].slice(0, MAX_UK_RESEARCH_HISTORY);
+  const nowIso = new Date().toISOString();
+  const nextDue = new Date(
+    Date.now() + store.automationConfig.keywordResearchIntervalHours * 60 * 60 * 1000
+  ).toISOString();
+  store.automationJobs = updateJobState(store.automationJobs, 'keywordResearch', {
+    status: 'succeeded',
+    lastRunAtIso: nowIso,
+    lastSuccessAtIso: nowIso,
+    nextDueAtIso: nextDue,
+    lastError: null,
+    lastSummary: `${report.regionFocus} · ${report.ukLocalReadinessScore}/100 UK local score · ${report.regionalSearchQueries.length} queries`,
+  });
+}
+
+export async function runLiveCompetitorTrackingScan(options?: {
+  force?: boolean;
+}): Promise<LiveCompetitorScanReport> {
   if (activeCompetitorScanPromise) {
     return activeCompetitorScanPromise;
+  }
+
+  // Avoid unnecessary duplicate scans within cooldown window unless explicitly forced
+  const currentStore = readAdvisorStore();
+  if (!options?.force && currentStore.liveCompetitorScan) {
+    const ageMs =
+      Date.now() - new Date(currentStore.liveCompetitorScan.scannedAtIso).getTime();
+    if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < COMPETITOR_DEDUPE_WINDOW_MS) {
+      appendActivity(currentStore, {
+        actor: 'Live Competitor Tracker',
+        status: 'info',
+        actionType: 'competitor-scan',
+        summary: `Skipped redundant scan (recent scan ${Math.max(1, Math.round(ageMs / 60000))}m ago; use Force Rescan to override)`,
+      });
+      writeAdvisorStore(currentStore);
+      return currentStore.liveCompetitorScan;
+    }
   }
 
   activeCompetitorScanPromise = (async () => {
@@ -1625,7 +1949,13 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         newGapTermsSinceLastScan,
         citations: [],
       };
-      store.liveCompetitorScan = scanReport;
+      recordCompetitorScanResult(store, scanReport);
+      appendActivity(store, {
+        actor: 'Live Competitor Tracker',
+        status: 'warning',
+        actionType: 'competitor-scan',
+        summary: `Scanned ${agenciesReachable}/${agenciesScanned} UK agencies quantitatively (Gemini key missing)`,
+      });
       writeAdvisorStore(store);
       return scanReport;
     }
@@ -1715,9 +2045,10 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         newGapTermsSinceLastScan,
         citations: searchRes.citations,
       };
-      store.liveCompetitorScan = scanReport;
+      recordCompetitorScanResult(store, scanReport);
       appendActivity(store, {
         actor: 'Live Competitor Tracker',
+        status: 'success',
         actionType: 'competitor-scan',
         summary: `Scanned ${agenciesReachable}/${agenciesScanned} UK WordPress agencies · Top gap terms: ${keywordGapMatrix
           .slice(0, 4)
@@ -1725,7 +2056,9 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
           .join(', ')}`,
       });
       writeAdvisorStore(store);
-      await syncAutomatedWorkProposals(store, 'competitor-scan').catch(() => {});
+      if (store.automationConfig.autoProposalGenerationEnabled) {
+        await syncAutomatedWorkProposals(store, 'competitor-scan').catch(() => {});
+      }
       return scanReport;
     } catch (err) {
       const msg =
@@ -1750,14 +2083,18 @@ export async function runLiveCompetitorTrackingScan(): Promise<LiveCompetitorSca
         newGapTermsSinceLastScan,
         citations: [],
       };
-      store.liveCompetitorScan = scanReport;
+      recordCompetitorScanResult(store, scanReport);
       appendActivity(store, {
         actor: 'Live Competitor Tracker',
+        status: 'warning',
         actionType: 'competitor-scan',
         summary: `Scanned ${agenciesReachable}/${agenciesScanned} UK agencies quantitatively (Gemini commentary fallback)`,
+        errorMessage: msg,
       });
       writeAdvisorStore(store);
-      await syncAutomatedWorkProposals(store, 'competitor-scan').catch(() => {});
+      if (store.automationConfig.autoProposalGenerationEnabled) {
+        await syncAutomatedWorkProposals(store, 'competitor-scan').catch(() => {});
+      }
       return scanReport;
     }
   })();
@@ -1919,10 +2256,36 @@ function buildBaselineTargetSeoStructures(
 
 export async function runUkKeywordLocalResearch(
   regionFocus: UkRegionFocus = 'All England & Surrey',
-  rawSeedTopic = ''
+  rawSeedTopic = '',
+  options?: { force?: boolean }
 ): Promise<UkLocalKeywordResearchReport> {
   if (activeUkResearchPromise) {
     return activeUkResearchPromise;
+  }
+
+  const normalizedSeed = rawSeedTopic.trim().slice(0, 160);
+  const existingStore = readAdvisorStore();
+  if (!options?.force && existingStore.ukLocalResearch) {
+    const prev = existingStore.ukLocalResearch;
+    const ageMs = Date.now() - new Date(prev.generatedAtIso).getTime();
+    const matchesQuery =
+      prev.regionFocus === regionFocus &&
+      prev.seedTopic.trim().toLowerCase() === normalizedSeed.toLowerCase();
+    if (
+      matchesQuery &&
+      Number.isFinite(ageMs) &&
+      ageMs >= 0 &&
+      ageMs < UK_RESEARCH_DEDUPE_WINDOW_MS
+    ) {
+      appendActivity(existingStore, {
+        actor: 'UK & Surrey Local Intent Researcher',
+        status: 'info',
+        actionType: 'uk-research',
+        summary: `Reused recent ${regionFocus} keyword research (${Math.max(1, Math.round(ageMs / 60000))}m old; force to rescan)`,
+      });
+      writeAdvisorStore(existingStore);
+      return prev;
+    }
   }
 
   activeUkResearchPromise = (async () => {
@@ -1930,7 +2293,7 @@ export async function runUkKeywordLocalResearch(
     const { ukDateKey, ukTimestampLabel } = getUkDateAndTime();
     const telemetrySummary = getTelemetrySnapshot();
     const { pages, aiInfra } = collectOwnSitePages();
-    const seedTopic = rawSeedTopic.trim().slice(0, 160);
+    const seedTopic = normalizedSeed;
 
     const quantitative = await runPythonQuantitativeAnalyzer({
       ukDate: ukDateKey,
@@ -1992,7 +2355,13 @@ export async function runUkKeywordLocalResearch(
         routeReadinessMatrix,
         citations: [],
       };
-      store.ukLocalResearch = report;
+      recordUkResearchResult(store, report);
+      appendActivity(store, {
+        actor: 'UK & Surrey Local Intent Researcher',
+        status: 'warning',
+        actionType: 'uk-research',
+        summary: `Audited ${regionFocus} quantitatively (${ukLocalReadinessScore}/100 UK local score; Gemini key missing)`,
+      });
       writeAdvisorStore(store);
       return report;
     }
@@ -2072,14 +2441,17 @@ export async function runUkKeywordLocalResearch(
         routeReadinessMatrix,
         citations: searchRes.citations,
       };
-      store.ukLocalResearch = report;
+      recordUkResearchResult(store, report);
       appendActivity(store, {
         actor: 'UK & Surrey Local Intent Researcher',
+        status: 'success',
         actionType: 'uk-research',
         summary: `Researched ${regionFocus}${seedTopic ? ` (${seedTopic})` : ''} · UK local score ${ukLocalReadinessScore}/100 · ${sanitizedQueries.length} regional queries`,
       });
       writeAdvisorStore(store);
-      await syncAutomatedWorkProposals(store, 'uk-research').catch(() => {});
+      if (store.automationConfig.autoProposalGenerationEnabled) {
+        await syncAutomatedWorkProposals(store, 'uk-research').catch(() => {});
+      }
       return report;
     } catch (err) {
       const msg =
@@ -2104,14 +2476,18 @@ export async function runUkKeywordLocalResearch(
         routeReadinessMatrix,
         citations: [],
       };
-      store.ukLocalResearch = report;
+      recordUkResearchResult(store, report);
       appendActivity(store, {
         actor: 'UK & Surrey Local Intent Researcher',
+        status: 'warning',
         actionType: 'uk-research',
         summary: `Completed ${regionFocus} quantitative audit (${ukLocalReadinessScore}/100 UK local score)`,
+        errorMessage: msg,
       });
       writeAdvisorStore(store);
-      await syncAutomatedWorkProposals(store, 'uk-research').catch(() => {});
+      if (store.automationConfig.autoProposalGenerationEnabled) {
+        await syncAutomatedWorkProposals(store, 'uk-research').catch(() => {});
+      }
       return report;
     }
   })();
@@ -2925,7 +3301,10 @@ export function updateAdvisorProposal(
     blogDraft?: Partial<AdvisorBlogProposalDraft>;
     seoDraft?: Partial<AdvisorSeoProposalDraft>;
     improvementDraft?: Partial<AdvisorImprovementProposalDraft>;
-  }
+    category?: AdvisorApprovalProposal['category'];
+    priority?: AdvisorApprovalProposal['priority'];
+  },
+  actorLabel = 'Password Session'
 ): {
   proposal: AdvisorApprovalProposal;
   snapshot: AiAdvisorStoreSnapshot;
@@ -2937,8 +3316,15 @@ export function updateAdvisorProposal(
     (err as Error & { statusCode?: number }).statusCode = 404;
     throw err;
   }
+  if (proposal.status === 'completed' || proposal.status === 'in_progress') {
+    const err = new Error('Completed or executing proposals cannot be edited directly. Create a new proposal instead.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
 
   const nowIso = new Date().toISOString();
+  const builtInSlugs = new Set(getBuiltInBlogSlugs(ROOT_DIR));
+
   if (proposal.kind === 'blog' && proposal.blogDraft && patch.blogDraft) {
     const nextSlug =
       typeof patch.blogDraft.slug === 'string' && patch.blogDraft.slug.trim()
@@ -2967,6 +3353,7 @@ export function updateAdvisorProposal(
         0,
         BLUEPRINT_LIMITS.blogArticle.bodyMarkdown
       ),
+      overwriteProtected: builtInSlugs.has(nextSlug.toLowerCase()),
     };
   } else if (proposal.kind === 'seo' && proposal.seoDraft && patch.seoDraft) {
     proposal.seoDraft = {
@@ -2991,15 +3378,34 @@ export function updateAdvisorProposal(
     };
   }
 
+  if (patch.category) {
+    proposal.category = patch.category;
+  }
+  if (patch.priority) {
+    proposal.priority = patch.priority;
+    proposal.potentialImpact = inferPotentialImpact(patch.priority);
+  }
+
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
   proposal.updatedAtIso = nowIso;
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'edited',
+    fromStatus: proposal.status,
+    toStatus: proposal.status,
+    note: 'Proposal edited before execution.',
+  });
+  normalizeAndAnnotateProposals(store.proposals, builtInSlugs);
   appendActivity(store, {
-    actor: 'Admin Editor',
+    actor: actorLabel,
+    status: 'info',
     actionType: 'proposal-edited',
+    relatedProposalId: proposal.id,
     summary:
       proposal.kind === 'blog'
-        ? `Modified ready blog draft "${proposal.blogDraft?.title}"`
+        ? `Edited blog draft "${proposal.blogDraft?.title}"`
         : proposal.kind === 'seo'
-          ? `Modified SEO proposal for ${proposal.seoDraft?.routePath}`
+          ? `Edited SEO proposal for ${proposal.seoDraft?.routePath}`
           : `Updated improvement task for ${proposal.improvementDraft?.targetPath}`,
   });
   writeAdvisorStore(store);
@@ -3009,17 +3415,577 @@ export function updateAdvisorProposal(
   };
 }
 
+export function transitionAdvisorProposalStatus(
+  proposalId: string,
+  targetStatus: 'pending' | 'new',
+  note?: string,
+  actorLabel = 'Password Session'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const proposal = store.proposals.find((p) => p.id === proposalId);
+  if (!proposal) {
+    const err = new Error('Advisor proposal not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+  if (proposal.status === 'completed' || proposal.status === 'in_progress') {
+    const err = new Error('Cannot move an executing or completed proposal back to queue.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
+  const fromStatus = proposal.status;
+  proposal.status = targetStatus;
+  proposal.updatedAtIso = new Date().toISOString();
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'submitted',
+    fromStatus,
+    toStatus: targetStatus,
+    note: note || `Moved status from ${fromStatus} to ${targetStatus}.`,
+  });
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'info',
+    actionType: 'proposal-status',
+    relatedProposalId: proposal.id,
+    summary: `Moved proposal ${proposal.id} from ${fromStatus} to ${targetStatus}`,
+  });
+  writeAdvisorStore(store);
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+function appendExecutionRecord(
+  store: PersistedAdvisorStore,
+  record: AdvisorExecutionRecord
+): void {
+  store.executionHistory = [record, ...store.executionHistory].slice(
+    0,
+    MAX_EXECUTION_HISTORY
+  );
+}
+
+export function executeAdvisorProposal(
+  proposalId: string,
+  options?: {
+    blogStatus?: 'published' | 'draft';
+    confirmExecution?: boolean;
+    allowOverwriteBuiltIn?: boolean;
+    retryAttempt?: number;
+  },
+  actorLabel = 'Password Session'
+): {
+  proposal: AdvisorApprovalProposal;
+  execution: AdvisorExecutionRecord;
+  snapshot: AiAdvisorStoreSnapshot;
+  publishedBlog?: BlogArticleDoc;
+  savedSeo?: PageSeoDoc;
+} {
+  if (!options?.confirmExecution) {
+    const err = new Error(
+      'Explicit human execution confirmation (confirmExecution: true) is required before applying changes.'
+    );
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+
+  const store = readAdvisorStore();
+  const proposal = store.proposals.find((p) => p.id === proposalId);
+  if (!proposal) {
+    const err = new Error('Advisor proposal not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  if (proposal.status === 'completed') {
+    const err = new Error('This proposal has already been executed. Duplicate execution is blocked.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
+  if (proposal.status === 'in_progress') {
+    const err = new Error('This proposal is currently executing. Wait for it to finish.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
+  if (proposal.status !== 'approved' && proposal.status !== 'failed') {
+    const err = new Error(
+      `Only approved (or failed-retry) proposals can be executed. Current status: ${proposal.status}.`
+    );
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
+
+  const startedAtIso = new Date().toISOString();
+  const retryAttempt =
+    typeof options.retryAttempt === 'number'
+      ? options.retryAttempt
+      : proposal.status === 'failed'
+        ? (proposal.executionRetries || 0) + 1
+        : 0;
+  const fromStatus = proposal.status;
+  proposal.status = 'in_progress';
+  proposal.executionRetries = retryAttempt;
+  proposal.updatedAtIso = startedAtIso;
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: retryAttempt > 0 ? 'execution-retried' : 'execution-started',
+    fromStatus,
+    toStatus: 'in_progress',
+    note:
+      retryAttempt > 0
+        ? `Retrying execution (attempt #${retryAttempt}).`
+        : 'Confirmed execution started.',
+  });
+  writeAdvisorStore(store);
+
+  const execId = `exec-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  const builtInSlugs = new Set(getBuiltInBlogSlugs(ROOT_DIR));
+  const { pages } = collectOwnSitePages();
+  const { allowedSet } = buildCanonicalRouteLookup(pages);
+  const category = proposal.category || inferProposalCategory(proposal);
+  let publishedBlog: BlogArticleDoc | undefined;
+  let savedSeo: PageSeoDoc | undefined;
+
+  try {
+    if (proposal.kind === 'blog' && proposal.blogDraft) {
+      const check = validateBlogExecutionInput(
+        proposal,
+        builtInSlugs,
+        Boolean(options.allowOverwriteBuiltIn)
+      );
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+
+      const publishStatus = options.blogStatus === 'draft' ? 'draft' : 'published';
+      const todayIso = startedAtIso.slice(0, 10);
+      const wsBefore = getAdminWorkspaceSnapshot();
+      const prevBlog =
+        wsBefore.blogPosts.find((b) => b.slug === check.slug) || null;
+
+      publishedBlog = saveServerBlogArticle(null, {
+        ...proposal.blogDraft,
+        slug: check.slug,
+        datePublished: prevBlog?.datePublished || todayIso,
+        dateModified: todayIso,
+        status: publishStatus,
+        isBuiltInOverride: builtInSlugs.has(check.slug),
+      });
+
+      const wsAfter = getAdminWorkspaceSnapshot();
+      const actualBlog =
+        wsAfter.blogPosts.find((b) => b.slug === publishedBlog!.slug) || null;
+      const verification = verifyStoredBlogChange(
+        {
+          slug: publishedBlog.slug,
+          title: publishedBlog.title,
+          status: publishedBlog.status,
+          metaTitle: publishedBlog.metaTitle,
+          description: publishedBlog.description,
+        },
+        actualBlog
+      );
+      if (verification.status === 'failed') {
+        throw new Error(
+          `Post-write verification failed for /blog/${publishedBlog.slug}/: ${verification.notes.join(' ')}`
+        );
+      }
+
+      const beforeRecord = prevBlog
+        ? (JSON.parse(JSON.stringify(prevBlog)) as Record<string, unknown>)
+        : null;
+      const afterRecord = JSON.parse(
+        JSON.stringify(actualBlog || publishedBlog)
+      ) as Record<string, unknown>;
+      const fieldDiffs = buildSeoFieldDiffs(beforeRecord, afterRecord, 'blog');
+      const completedAtIso = new Date().toISOString();
+      const targetUrl = `/blog/${publishedBlog.slug}/`;
+      const execution: AdvisorExecutionRecord = {
+        id: execId,
+        proposalId: proposal.id,
+        proposalKind: 'blog',
+        category,
+        operation: publishStatus === 'published' ? 'blog-publish' : 'blog-draft-save',
+        target: targetUrl,
+        status: 'completed',
+        actor: actorLabel,
+        approvedBy: proposal.approvedBy || actorLabel,
+        approvedAtIso: proposal.approvedAtIso || startedAtIso,
+        startedAtIso,
+        completedAtIso,
+        retryAttempt,
+        summary:
+          publishStatus === 'published'
+            ? `Published blog article "${publishedBlog.title}" to ${targetUrl} (verified: ${verification.status})`
+            : `Saved blog draft "${publishedBlog.title}" in workspace (${targetUrl}, verified: ${verification.status})`,
+        beforeState: beforeRecord,
+        afterState: afterRecord,
+        fieldDiffs,
+        verification,
+        appliedTimestamp: (actualBlog || publishedBlog).updatedAt,
+      };
+
+      proposal.status = 'completed';
+      proposal.executedBy = actorLabel;
+      proposal.executedAtIso = completedAtIso;
+      proposal.executionId = execId;
+      proposal.executionError = undefined;
+      proposal.publishedEntityId = publishedBlog.id;
+      proposal.publishedUrl = targetUrl;
+      proposal.decisionNote = execution.summary;
+      proposal.executionSnapshot = {
+        operation: execution.operation,
+        targetRouteOrSlug: targetUrl,
+        before: beforeRecord,
+        after: afterRecord,
+      };
+      proposal.updatedAtIso = completedAtIso;
+      appendHistoryEntry(proposal, {
+        actor: actorLabel,
+        action: 'execution-completed',
+        fromStatus: 'in_progress',
+        toStatus: 'completed',
+        note: execution.summary,
+      });
+      appendHistoryEntry(proposal, {
+        actor: actorLabel,
+        action: 'execution-verified',
+        fromStatus: 'completed',
+        toStatus: 'completed',
+        note: `Storage verification status: ${verification.status}.`,
+      });
+      appendExecutionRecord(store, execution);
+      appendActivity(store, {
+        actor: actorLabel,
+        status: verification.status === 'verified' ? 'success' : 'warning',
+        actionType: publishStatus === 'published' ? 'blog-published' : 'seo-executed',
+        relatedProposalId: proposal.id,
+        retryCount: retryAttempt,
+        summary: execution.summary,
+        details: `Execution ID: ${execId} · Verification: ${verification.status}`,
+      });
+      writeAdvisorStore(store);
+
+      return {
+        proposal,
+        execution,
+        snapshot: getAiAdvisorStoreSnapshot(),
+        publishedBlog,
+      };
+    }
+
+    if (proposal.kind === 'seo' && proposal.seoDraft) {
+      const check = validateSeoExecutionInput(proposal, allowedSet);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+
+      const wsBefore = getAdminWorkspaceSnapshot();
+      const prevSeo =
+        wsBefore.seoPages.find((s) => s.routePath === check.normalizedRoute) || null;
+
+      savedSeo = saveServerPageSeo({
+        routePath: check.normalizedRoute,
+        pageLabel: proposal.seoDraft.pageLabel || check.normalizedRoute,
+        metaTitle: proposal.seoDraft.metaTitle.trim(),
+        metaDescription: proposal.seoDraft.metaDescription.trim(),
+        ogTitle: (proposal.seoDraft.ogTitle || proposal.seoDraft.metaTitle).trim(),
+        ogDescription: (
+          proposal.seoDraft.ogDescription || proposal.seoDraft.metaDescription
+        ).trim(),
+        robotsIndex: true,
+        schemaType: check.schemaType,
+        canonicalUrl: check.normalizedCanonical,
+        internalLinks: proposal.seoDraft.internalLinksToAdd || [],
+        contentOptimizationNote:
+          proposal.seoDraft.contentOptimizationNote ||
+          proposal.seoDraft.h1Recommendation,
+        appliedProposalId: proposal.id,
+      });
+
+      const addedFaqIds: string[] = [];
+      const addedFaqQuestions: Array<{ question: string }> = [];
+      if (Array.isArray(proposal.seoDraft.faqItemsToAdd)) {
+        const existingFaqQuestions = new Set(
+          wsBefore.faqs.map((f) => f.question.trim().toLowerCase())
+        );
+        for (const faq of proposal.seoDraft.faqItemsToAdd.slice(0, 5)) {
+          if (
+            faq.question?.trim().length >= 5 &&
+            faq.answer?.trim().length >= 10 &&
+            !existingFaqQuestions.has(faq.question.trim().toLowerCase())
+          ) {
+            const savedFaq = saveServerFaqItem(null, {
+              question: faq.question.trim(),
+              answer: faq.answer.trim(),
+              category: `SEO ${check.normalizedRoute}`,
+              visible: true,
+              sortOrder: wsBefore.faqs.length + addedFaqIds.length + 1,
+            });
+            addedFaqIds.push(savedFaq.id);
+            addedFaqQuestions.push({ question: savedFaq.question });
+          }
+        }
+      }
+
+      const wsAfter = getAdminWorkspaceSnapshot();
+      const actualSeo =
+        wsAfter.seoPages.find((s) => s.routePath === check.normalizedRoute) || null;
+      const verification = verifyStoredSeoChange(
+        {
+          metaTitle: proposal.seoDraft.metaTitle.trim(),
+          metaDescription: proposal.seoDraft.metaDescription.trim(),
+          canonicalUrl: check.normalizedCanonical,
+          schemaType: check.schemaType,
+          internalLinks: proposal.seoDraft.internalLinksToAdd,
+        },
+        actualSeo,
+        addedFaqQuestions,
+        wsAfter.faqs
+      );
+      if (verification.status === 'failed') {
+        throw new Error(
+          `Post-write verification failed for ${check.normalizedRoute}: ${verification.notes.join(' ')}`
+        );
+      }
+
+      const beforeRecord = prevSeo
+        ? (JSON.parse(JSON.stringify(prevSeo)) as Record<string, unknown>)
+        : null;
+      const afterRecord: Record<string, unknown> = {
+        ...(JSON.parse(JSON.stringify(actualSeo || savedSeo)) as Record<string, unknown>),
+        faqsAdded: addedFaqIds.length,
+        addedFaqIds,
+      };
+      const fieldDiffs = buildSeoFieldDiffs(beforeRecord, afterRecord, 'seo');
+      const completedAtIso = new Date().toISOString();
+      const operation: AdvisorExecutionRecord['operation'] = proposal.seoDraft
+        .canonicalUrl
+        ? 'seo-canonical-update'
+        : proposal.seoDraft.faqItemsToAdd?.length
+          ? 'seo-faq-update'
+          : proposal.seoDraft.internalLinksToAdd?.length
+            ? 'seo-internal-links'
+            : proposal.seoDraft.structuredDataType
+              ? 'seo-structured-data'
+              : 'seo-metadata-update';
+
+      const execution: AdvisorExecutionRecord = {
+        id: execId,
+        proposalId: proposal.id,
+        proposalKind: 'seo',
+        category,
+        operation,
+        target: savedSeo.routePath,
+        status: 'completed',
+        actor: actorLabel,
+        approvedBy: proposal.approvedBy || actorLabel,
+        approvedAtIso: proposal.approvedAtIso || startedAtIso,
+        startedAtIso,
+        completedAtIso,
+        retryAttempt,
+        summary: `Applied SEO override to ${savedSeo.routePath}${addedFaqIds.length > 0 ? ` (+${addedFaqIds.length} FAQ items)` : ''} (verified: ${verification.status})`,
+        beforeState: beforeRecord,
+        afterState: afterRecord,
+        fieldDiffs,
+        verification,
+        appliedTimestamp: (actualSeo || savedSeo).updatedAt,
+      };
+
+      proposal.status = 'completed';
+      proposal.executedBy = actorLabel;
+      proposal.executedAtIso = completedAtIso;
+      proposal.executionId = execId;
+      proposal.executionError = undefined;
+      proposal.publishedEntityId = savedSeo.id;
+      proposal.publishedUrl = savedSeo.routePath;
+      proposal.decisionNote = execution.summary;
+      proposal.executionSnapshot = {
+        operation,
+        targetRouteOrSlug: savedSeo.routePath,
+        before: beforeRecord,
+        after: afterRecord,
+      };
+      proposal.updatedAtIso = completedAtIso;
+      appendHistoryEntry(proposal, {
+        actor: actorLabel,
+        action: 'execution-completed',
+        fromStatus: 'in_progress',
+        toStatus: 'completed',
+        note: execution.summary,
+      });
+      appendHistoryEntry(proposal, {
+        actor: actorLabel,
+        action: 'execution-verified',
+        fromStatus: 'completed',
+        toStatus: 'completed',
+        note: `Storage verification status: ${verification.status}.`,
+      });
+      appendExecutionRecord(store, execution);
+      appendActivity(store, {
+        actor: actorLabel,
+        status: verification.status === 'verified' ? 'success' : 'warning',
+        actionType: 'seo-executed',
+        relatedProposalId: proposal.id,
+        retryCount: retryAttempt,
+        summary: execution.summary,
+        details: `Title: "${savedSeo.metaTitle}" · Execution ID: ${execId} · Verification: ${verification.status}`,
+      });
+      writeAdvisorStore(store);
+
+      return {
+        proposal,
+        execution,
+        snapshot: getAiAdvisorStoreSnapshot(),
+        savedSeo,
+      };
+    }
+
+    // Improvement task recorded as executed/completed after human sign-off
+    if (proposal.kind === 'improvement' && proposal.improvementDraft) {
+      const completedAtIso = new Date().toISOString();
+      const afterRecord = {
+        action: proposal.improvementDraft.action,
+        notes: proposal.improvementDraft.notes,
+      };
+      const verification = {
+        status: 'manual_required' as const,
+        verifiedAtIso: completedAtIso,
+        checks: [
+          {
+            field: 'Advisory Record',
+            expected: 'Recorded as completed after sign-off',
+            actual: 'Recorded in execution history',
+            matched: true,
+            source: 'workspace-store' as const,
+          },
+        ],
+        publicOutputChecked: false,
+        notes: [
+          'Advisory improvement items do not alter stored CMS fields automatically. Manually verify the change on the target route.',
+        ],
+      };
+      const execution: AdvisorExecutionRecord = {
+        id: execId,
+        proposalId: proposal.id,
+        proposalKind: 'improvement',
+        category,
+        operation: 'improvement-record',
+        target: proposal.improvementDraft.targetPath,
+        status: 'completed',
+        actor: actorLabel,
+        approvedBy: proposal.approvedBy || actorLabel,
+        approvedAtIso: proposal.approvedAtIso || startedAtIso,
+        startedAtIso,
+        completedAtIso,
+        retryAttempt,
+        summary: `Completed ${proposal.improvementDraft.area} action on ${proposal.improvementDraft.targetPath} (manual verification required)`,
+        beforeState: null,
+        afterState: afterRecord,
+        fieldDiffs: buildSeoFieldDiffs(null, afterRecord, 'improvement'),
+        verification,
+      };
+      proposal.status = 'completed';
+      proposal.executedBy = actorLabel;
+      proposal.executedAtIso = completedAtIso;
+      proposal.executionId = execId;
+      proposal.executionError = undefined;
+      proposal.decisionNote = execution.summary;
+      proposal.updatedAtIso = completedAtIso;
+      appendHistoryEntry(proposal, {
+        actor: actorLabel,
+        action: 'execution-completed',
+        fromStatus: 'in_progress',
+        toStatus: 'completed',
+        note: execution.summary,
+      });
+      appendExecutionRecord(store, execution);
+      appendActivity(store, {
+        actor: actorLabel,
+        status: 'warning',
+        actionType: 'seo-executed',
+        relatedProposalId: proposal.id,
+        summary: execution.summary,
+      });
+      writeAdvisorStore(store);
+      return {
+        proposal,
+        execution,
+        snapshot: getAiAdvisorStoreSnapshot(),
+      };
+    }
+
+    throw new Error('Proposal payload is incomplete and cannot be executed.');
+  } catch (err) {
+    const completedAtIso = new Date().toISOString();
+    const errorMessage =
+      err instanceof Error ? err.message : 'SEO execution failed unexpectedly.';
+    const target =
+      proposal.seoDraft?.routePath ||
+      (proposal.blogDraft?.slug ? `/blog/${proposal.blogDraft.slug}/` : '') ||
+      proposal.improvementDraft?.targetPath ||
+      proposal.id;
+    const execution: AdvisorExecutionRecord = {
+      id: execId,
+      proposalId: proposal.id,
+      proposalKind: proposal.kind,
+      category,
+      operation: proposal.kind === 'blog' ? 'blog-publish' : 'seo-metadata-update',
+      target,
+      status: 'failed',
+      actor: actorLabel,
+      startedAtIso,
+      completedAtIso,
+      retryAttempt,
+      summary: `Failed to execute ${proposal.kind} proposal for ${target}`,
+      errorMessage,
+    };
+    proposal.status = 'failed';
+    proposal.executionError = errorMessage;
+    proposal.updatedAtIso = completedAtIso;
+    appendHistoryEntry(proposal, {
+      actor: actorLabel,
+      action: 'execution-failed',
+      fromStatus: 'in_progress',
+      toStatus: 'failed',
+      note: errorMessage,
+    });
+    appendExecutionRecord(store, execution);
+    appendActivity(store, {
+      actor: actorLabel,
+      status: 'error',
+      actionType: 'execution-failed',
+      relatedProposalId: proposal.id,
+      retryCount: retryAttempt,
+      summary: execution.summary,
+      errorMessage,
+    });
+    writeAdvisorStore(store);
+
+    const wrapped = new Error(errorMessage);
+    (wrapped as Error & { statusCode?: number }).statusCode = 400;
+    throw wrapped;
+  }
+}
+
 export function approveAdvisorProposal(
   proposalId: string,
   options?: {
     blogStatus?: 'published' | 'draft';
     decisionNote?: string;
-  }
+    executeImmediately?: boolean;
+    confirmExecution?: boolean;
+    allowOverwriteBuiltIn?: boolean;
+  },
+  actorLabel = 'Password Session'
 ): {
   proposal: AdvisorApprovalProposal;
   snapshot: AiAdvisorStoreSnapshot;
   publishedBlog?: BlogArticleDoc;
   savedSeo?: PageSeoDoc;
+  execution?: AdvisorExecutionRecord;
 } {
   const store = readAdvisorStore();
   const proposal = store.proposals.find((p) => p.id === proposalId);
@@ -3028,84 +3994,85 @@ export function approveAdvisorProposal(
     (err as Error & { statusCode?: number }).statusCode = 404;
     throw err;
   }
-
-  const nowIso = new Date().toISOString();
-  const todayIso = nowIso.slice(0, 10);
-  let publishedBlog: BlogArticleDoc | undefined;
-  let savedSeo: PageSeoDoc | undefined;
-
-  if (proposal.kind === 'blog' && proposal.blogDraft) {
-    const publishStatus = options?.blogStatus === 'draft' ? 'draft' : 'published';
-    publishedBlog = saveServerBlogArticle(null, {
-      ...proposal.blogDraft,
-      datePublished: todayIso,
-      dateModified: todayIso,
-      status: publishStatus,
-      isBuiltInOverride: false,
-    });
-    proposal.status = 'approved';
-    proposal.publishedEntityId = publishedBlog.id;
-    proposal.publishedUrl = `/blog/${publishedBlog.slug}/`;
-    proposal.decisionNote =
-      publishStatus === 'published'
-        ? `Approved & published live to /blog/${publishedBlog.slug}/ (Advised by ${proposal.advisedBy})`
-        : `Saved as draft "/blog/${publishedBlog.slug}/" in Blog & Guides`;
-    appendActivity(store, {
-      actor: 'Admin Approval',
-      actionType: 'proposal-approved',
-      summary:
-        publishStatus === 'published'
-          ? `Approved & published live blog "/blog/${publishedBlog.slug}/"`
-          : `Approved & saved draft "${publishedBlog.title}" to Blog & Guides`,
-      details: `Originated from: ${proposal.advisedBy}`,
-    });
-  } else if (proposal.kind === 'seo' && proposal.seoDraft) {
-    savedSeo = saveServerPageSeo({
-      routePath: proposal.seoDraft.routePath,
-      pageLabel: proposal.seoDraft.pageLabel,
-      metaTitle: proposal.seoDraft.metaTitle,
-      metaDescription: proposal.seoDraft.metaDescription,
-      ogTitle: proposal.seoDraft.metaTitle,
-      ogDescription: proposal.seoDraft.metaDescription,
-      robotsIndex: true,
-      schemaType: 'WebPage + Service + FAQPage',
-    });
-    proposal.status = 'approved';
-    proposal.publishedEntityId = savedSeo.id;
-    proposal.publishedUrl = savedSeo.routePath;
-    proposal.decisionNote = `Approved & applied live SEO override for ${savedSeo.routePath}`;
-    appendActivity(store, {
-      actor: 'Admin Approval',
-      actionType: 'proposal-approved',
-      summary: `Approved & applied live SEO override on ${savedSeo.routePath}`,
-      details: `Title set to "${savedSeo.metaTitle}" · Advised by ${proposal.advisedBy}`,
-    });
-  } else if (proposal.kind === 'improvement' && proposal.improvementDraft) {
-    proposal.status = 'approved';
-    proposal.decisionNote =
-      options?.decisionNote || 'Approved & marked completed by admin.';
-    appendActivity(store, {
-      actor: 'Admin Approval',
-      actionType: 'proposal-approved',
-      summary: `Approved ${proposal.improvementDraft.area} task on ${proposal.improvementDraft.targetPath}`,
-      details: proposal.improvementDraft.action,
-    });
+  if (proposal.status === 'completed' || proposal.status === 'in_progress') {
+    const err = new Error('Proposal has already been executed or is currently running.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
   }
 
+  const nowIso = new Date().toISOString();
+  const fromStatus = proposal.status;
+  proposal.status = 'approved';
+  proposal.approvedBy = actorLabel;
+  proposal.approvedAtIso = nowIso;
   proposal.updatedAtIso = nowIso;
+  proposal.decisionNote =
+    options?.decisionNote?.trim() ||
+    `Approved by ${actorLabel}. Ready for confirmed execution.`;
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'approved',
+    fromStatus,
+    toStatus: 'approved',
+    note: proposal.decisionNote,
+  });
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'proposal-approved',
+    relatedProposalId: proposal.id,
+    summary:
+      proposal.kind === 'blog'
+        ? `Approved blog proposal "${proposal.blogDraft?.title}"`
+        : proposal.kind === 'seo'
+          ? `Approved SEO proposal for ${proposal.seoDraft?.routePath}`
+          : `Approved ${proposal.improvementDraft?.area} task on ${proposal.improvementDraft?.targetPath}`,
+    details: proposal.decisionNote,
+  });
   writeAdvisorStore(store);
+
+  if (options?.executeImmediately && options?.confirmExecution) {
+    const execRes = executeAdvisorProposal(
+      proposalId,
+      {
+        blogStatus: options.blogStatus,
+        confirmExecution: true,
+        allowOverwriteBuiltIn: options.allowOverwriteBuiltIn,
+      },
+      actorLabel
+    );
+    return execRes;
+  }
 
   return {
     proposal,
     snapshot: getAiAdvisorStoreSnapshot(),
-    ...(publishedBlog ? { publishedBlog } : {}),
-    ...(savedSeo ? { savedSeo } : {}),
   };
 }
 
-export function dismissAdvisorProposal(
+export function retryAdvisorProposalExecution(
   proposalId: string,
-  reason?: string
+  options?: {
+    blogStatus?: 'published' | 'draft';
+    allowOverwriteBuiltIn?: boolean;
+  },
+  actorLabel = 'Password Session'
+) {
+  return executeAdvisorProposal(
+    proposalId,
+    {
+      confirmExecution: true,
+      blogStatus: options?.blogStatus,
+      allowOverwriteBuiltIn: options?.allowOverwriteBuiltIn,
+    },
+    actorLabel
+  );
+}
+
+export function rejectAdvisorProposal(
+  proposalId: string,
+  reason?: string,
+  actorLabel = 'Password Session'
 ): {
   proposal: AdvisorApprovalProposal;
   snapshot: AiAdvisorStoreSnapshot;
@@ -3117,21 +4084,40 @@ export function dismissAdvisorProposal(
     (err as Error & { statusCode?: number }).statusCode = 404;
     throw err;
   }
+  if (proposal.status === 'completed' || proposal.status === 'in_progress') {
+    const err = new Error('Cannot reject an executing or already-completed proposal.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
 
-  proposal.status = 'dismissed';
-  proposal.updatedAtIso = new Date().toISOString();
+  const nowIso = new Date().toISOString();
+  const fromStatus = proposal.status;
+  proposal.status = 'rejected';
+  proposal.rejectedBy = actorLabel;
+  proposal.rejectedAtIso = nowIso;
+  proposal.updatedAtIso = nowIso;
   if (reason?.trim()) {
     proposal.decisionNote = reason.trim().slice(0, 300);
   }
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'rejected',
+    fromStatus,
+    toStatus: 'rejected',
+    note: proposal.decisionNote || 'Rejected by administrator.',
+  });
   appendActivity(store, {
-    actor: 'Admin Review',
-    actionType: 'proposal-dismissed',
+    actor: actorLabel,
+    status: 'warning',
+    actionType: 'proposal-rejected',
+    relatedProposalId: proposal.id,
     summary:
       proposal.kind === 'blog'
-        ? `Dismissed blog proposal "${proposal.blogDraft?.title}"`
+        ? `Rejected blog proposal "${proposal.blogDraft?.title}"`
         : proposal.kind === 'seo'
-          ? `Dismissed SEO proposal for ${proposal.seoDraft?.routePath}`
-          : `Dismissed improvement task on ${proposal.improvementDraft?.targetPath}`,
+          ? `Rejected SEO proposal for ${proposal.seoDraft?.routePath}`
+          : `Rejected improvement task on ${proposal.improvementDraft?.targetPath}`,
+    ...(proposal.decisionNote ? { details: proposal.decisionNote } : {}),
   });
   writeAdvisorStore(store);
   return {
@@ -3140,41 +4126,1835 @@ export function dismissAdvisorProposal(
   };
 }
 
+export function dismissAdvisorProposal(
+  proposalId: string,
+  reason?: string,
+  actorLabel = 'Password Session'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  return rejectAdvisorProposal(proposalId, reason, actorLabel);
+}
+
+export function updateAutomationConfig(
+  patch: Record<string, unknown>,
+  actorLabel = 'Password Session'
+): AiAdvisorStoreSnapshot {
+  const store = readAdvisorStore();
+  const nextConfig = sanitizeAutomationConfig(store.automationConfig, patch);
+  store.automationConfig = nextConfig;
+  store.dailyAutoEnabled = nextConfig.dailyAuditEnabled;
+  store.automationJobs = hydrateAutomationJobs(store.automationJobs, nextConfig);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'info',
+    actionType: 'settings',
+    summary: `Updated automation settings (Audit: ${nextConfig.dailyAuditEnabled ? 'On' : 'Off'}, Competitors: ${nextConfig.competitorScanEnabled ? `${nextConfig.competitorScanIntervalHours}h` : 'Off'}, Keywords: ${nextConfig.keywordResearchEnabled ? `${nextConfig.keywordResearchIntervalHours}h` : 'Off'}, Retries: ${nextConfig.maxRetries})`,
+  });
+  writeAdvisorStore(store);
+  return getAiAdvisorStoreSnapshot();
+}
+
+export async function runScheduledAutomationCycle(options?: {
+  force?: boolean;
+  jobs?: AdvisorAutomationJobId[];
+  actorLabel?: string;
+}): Promise<{
+  ranJobs: string[];
+  skippedJobs: string[];
+  failedJobs: Array<{ id: string; error: string }>;
+  snapshot: AiAdvisorStoreSnapshot;
+}> {
+  if (activeAutomationCyclePromise) {
+    return activeAutomationCyclePromise;
+  }
+
+  activeAutomationCyclePromise = (async () => {
+    const actor = options?.actorLabel || 'Automation Scheduler';
+    const store = readAdvisorStore();
+    const requested = options?.jobs ? new Set(options.jobs) : null;
+    const force = Boolean(options?.force);
+    const ranJobs: string[] = [];
+    const skippedJobs: string[] = [];
+    const failedJobs: Array<{ id: string; error: string }> = [];
+    const maxRetries = store.automationConfig.maxRetries;
+
+    const executeTrackedJob = async (
+      jobId: AdvisorAutomationJobId,
+      intervalHours: number,
+      fn: () => Promise<string>
+    ) => {
+      const freshStore = readAdvisorStore();
+      const job = freshStore.automationJobs.find((j) => j.id === jobId);
+      if (!job) return;
+      if (requested && !requested.has(jobId)) return;
+      if (!force && !isJobDue(job, intervalHours)) {
+        skippedJobs.push(jobId);
+        return;
+      }
+
+      const startMs = Date.now();
+      const startedIso = new Date(startMs).toISOString();
+      freshStore.automationJobs = updateJobState(freshStore.automationJobs, jobId, {
+        status: 'running',
+        lastRunAtIso: startedIso,
+        attemptCount: job.attemptCount + 1,
+      });
+      writeAdvisorStore(freshStore);
+
+      try {
+        const { result: summary, retriesUsed } = await runWithBoundedRetry(
+          async () => fn(),
+          maxRetries,
+          (attempt, err) => {
+            const s = readAdvisorStore();
+            appendActivity(s, {
+              actor,
+              status: 'warning',
+              actionType: 'execution-retry',
+              retryCount: attempt,
+              summary: `Retrying scheduled job "${job.label}" (attempt ${attempt}/${maxRetries})`,
+              errorMessage: err instanceof Error ? err.message : String(err),
+            });
+            writeAdvisorStore(s);
+          }
+        );
+
+        const doneStore = readAdvisorStore();
+        const doneIso = new Date().toISOString();
+        doneStore.automationJobs = updateJobState(doneStore.automationJobs, jobId, {
+          status: 'succeeded',
+          lastSuccessAtIso: doneIso,
+          nextDueAtIso: new Date(
+            Date.now() + intervalHours * 60 * 60 * 1000
+          ).toISOString(),
+          retryCount: retriesUsed,
+          durationMs: Date.now() - startMs,
+          lastError: null,
+          lastSummary: summary,
+        });
+        appendActivity(doneStore, {
+          actor,
+          status: 'success',
+          actionType: 'automation-run',
+          retryCount: retriesUsed,
+          summary: `Completed scheduled job "${job.label}"`,
+          details: summary,
+        });
+        writeAdvisorStore(doneStore);
+        ranJobs.push(jobId);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const failStore = readAdvisorStore();
+        failStore.automationJobs = updateJobState(failStore.automationJobs, jobId, {
+          status: 'failed',
+          durationMs: Date.now() - startMs,
+          lastError: msg,
+        });
+        appendActivity(failStore, {
+          actor,
+          status: 'error',
+          actionType: 'execution-failed',
+          summary: `Scheduled job "${job.label}" failed`,
+          errorMessage: msg,
+        });
+        writeAdvisorStore(failStore);
+        failedJobs.push({ id: jobId, error: msg });
+      }
+    };
+
+    await executeTrackedJob('dailyAudit', 24, async () => {
+      const rep = await runDailyAiAdvisorAudit('daily-auto');
+      return `Scored ${rep.quantitative.scores.overall}/100 across ${rep.quantitative.scores.pagesAudited} pages`;
+    });
+
+    await executeTrackedJob(
+      'competitorScan',
+      store.automationConfig.competitorScanIntervalHours,
+      async () => {
+        const scan = await runLiveCompetitorTrackingScan({ force });
+        return `${scan.agenciesReachable}/${scan.agenciesScanned} UK agencies reachable`;
+      }
+    );
+
+    await executeTrackedJob(
+      'keywordResearch',
+      store.automationConfig.keywordResearchIntervalHours,
+      async () => {
+        const uk = await runUkKeywordLocalResearch('All England & Surrey', '');
+        return `${uk.ukLocalReadinessScore}/100 local score · ${uk.regionalSearchQueries.length} queries`;
+      }
+    );
+
+    if (store.automationConfig.autoProposalGenerationEnabled || requested?.has('proposalSync')) {
+      await executeTrackedJob('proposalSync', 24, async () => {
+        const latestStore = readAdvisorStore();
+        const list = await syncAutomatedWorkProposals(latestStore, 'daily-audit');
+        return `${list.length} total tracked proposals`;
+      });
+    }
+
+    return {
+      ranJobs,
+      skippedJobs,
+      failedJobs,
+      snapshot: getAiAdvisorStoreSnapshot(),
+    };
+  })();
+
+  try {
+    return await activeAutomationCyclePromise;
+  } finally {
+    activeAutomationCyclePromise = null;
+  }
+}
+
+let activeFullBootstrapPromise: Promise<void> | null = null;
+
+async function runAdvisorBootstrapSequence(): Promise<void> {
+  try {
+    let store = readAdvisorStore();
+
+    if (store.reports.length === 0) {
+      await runDailyAiAdvisorAudit('daily-auto').catch((err) => {
+        console.warn(
+          '[AI Advisor] Background daily audit skipped:',
+          err instanceof Error ? err.message : String(err)
+        );
+      });
+      store = readAdvisorStore();
+    }
+
+    if (!store.liveCompetitorScan) {
+      await runLiveCompetitorTrackingScan().catch((err) => {
+        console.warn(
+          '[AI Advisor] Background competitor scan skipped:',
+          err instanceof Error ? err.message : String(err)
+        );
+      });
+      store = readAdvisorStore();
+    }
+
+    if (!store.ukLocalResearch) {
+      await runUkKeywordLocalResearch('All England & Surrey', '').catch((err) => {
+        console.warn(
+          '[AI Advisor] Background UK & Surrey research skipped:',
+          err instanceof Error ? err.message : String(err)
+        );
+      });
+      store = readAdvisorStore();
+    }
+
+    if (store.proposals.length === 0 && !activeProposalSyncPromise) {
+      await syncAutomatedWorkProposals(store, 'daily-audit').catch((err) => {
+        console.warn(
+          '[AI Advisor] Background proposal sync skipped:',
+          err instanceof Error ? err.message : String(err)
+        );
+      });
+    }
+  } finally {
+    activeFullBootstrapPromise = null;
+  }
+}
+
 export function ensureAdvisorBackgroundBootstrap(): void {
   const store = readAdvisorStore();
-  if (store.reports.length === 0 && !activeAuditPromise) {
-    void runDailyAiAdvisorAudit('daily-auto').catch(() => {});
+  const needsBootstrap =
+    store.reports.length === 0 ||
+    !store.liveCompetitorScan ||
+    !store.ukLocalResearch ||
+    store.proposals.length === 0;
+  if (!needsBootstrap || activeFullBootstrapPromise) {
     return;
   }
-  if (
-    store.proposals.length === 0 &&
-    !activeProposalSyncPromise &&
-    !activeAuditPromise
-  ) {
-    void syncAutomatedWorkProposals(store, 'daily-audit').catch(() => {});
-  }
+  activeFullBootstrapPromise = runAdvisorBootstrapSequence();
 }
 
 export function startDailyAdvisorScheduler(): void {
   const checkAndRunDaily = () => {
     const store = readAdvisorStore();
-    if (!store.dailyAutoEnabled) return;
-    const { ukDateKey } = getUkDateAndTime();
-    const alreadyRanToday = store.reports.some((r) => r.ukDateKey === ukDateKey);
-    if (!alreadyRanToday && !activeAuditPromise) {
-      void runDailyAiAdvisorAudit('daily-auto').catch(() => {});
-    } else if (
-      store.proposals.length === 0 &&
-      !activeProposalSyncPromise &&
-      !activeAuditPromise
+    if (
+      store.dailyAutoEnabled &&
+      !activeAuditPromise &&
+      !activeFullBootstrapPromise &&
+      !activeAutomationCyclePromise
     ) {
-      void syncAutomatedWorkProposals(store, 'daily-audit').catch(() => {});
+      void runScheduledAutomationCycle({ actorLabel: 'Daily UK Scheduler' }).catch(() => {});
+      return;
     }
+
+    ensureAdvisorBackgroundBootstrap();
   };
 
-  // Run promptly after boot (non-blocking) and re-check every 6 hours for new UK day
-  const bootTimer = setTimeout(checkAndRunDaily, 4_000);
+  // Run promptly after boot (non-blocking) and re-check every 6 hours for due jobs
+  const bootTimer = setTimeout(checkAndRunDaily, 1_000);
   bootTimer.unref?.();
   const intervalTimer = setInterval(checkAndRunDaily, 6 * 60 * 60 * 1000);
   intervalTimer.unref?.();
 }
+
+export async function verifyExecutionRecord(
+  execId: string,
+  actorLabel = 'Password Session'
+): Promise<{
+  execution: AdvisorExecutionRecord;
+  snapshot: AiAdvisorStoreSnapshot;
+}> {
+  const store = readAdvisorStore();
+  const exec = store.executionHistory.find((e) => e.id === execId);
+  if (!exec) {
+    const err = new Error('Execution record not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  const ws = getAdminWorkspaceSnapshot();
+  let verification = exec.verification;
+
+  if (exec.proposalKind === 'seo') {
+    const actualSeo = ws.seoPages.find((s) => s.routePath === exec.target) || null;
+    const expected = (exec.afterState || null) as Partial<PageSeoDoc> | null;
+    if (!expected || !expected.metaTitle) {
+      verification = {
+        status: actualSeo ? 'manual_required' : 'failed',
+        verifiedAtIso: new Date().toISOString(),
+        checks: [],
+        publicOutputChecked: false,
+        notes: [
+          actualSeo
+            ? 'Legacy execution record lacks full expected metadata; inspect the route manually.'
+            : 'SEO override is no longer present in workspace store.',
+        ],
+      };
+    } else {
+      verification = verifyStoredSeoChange(
+        {
+          metaTitle: expected.metaTitle,
+          metaDescription: expected.metaDescription || '',
+          canonicalUrl: expected.canonicalUrl,
+          schemaType: expected.schemaType || 'WebPage',
+          internalLinks: expected.internalLinks,
+        },
+        actualSeo
+      );
+      const htmlProbe = await verifyPublicHtmlOutput(exec.target, {
+        metaTitle: expected.metaTitle,
+        metaDescription: expected.metaDescription,
+        canonicalUrl: expected.canonicalUrl,
+      });
+      verification.publicOutputChecked = htmlProbe.checked;
+      verification.publicOutputStatus = htmlProbe.statusLabel;
+      verification.checks = [...verification.checks, ...htmlProbe.checks];
+      verification.notes = [...verification.notes, htmlProbe.note];
+      if (
+        verification.status === 'verified' &&
+        htmlProbe.checked &&
+        htmlProbe.statusLabel === 'spa-hydrated-override'
+      ) {
+        verification.status = 'manual_required';
+      }
+    }
+  } else if (exec.proposalKind === 'blog') {
+    const slug = exec.target.replace(/^\/blog\//, '').replace(/\/$/, '');
+    const actualBlog = ws.blogPosts.find((b) => b.slug === slug) || null;
+    const expected = (exec.afterState || null) as Partial<BlogArticleDoc> | null;
+    verification = verifyStoredBlogChange(
+      expected && expected.slug && expected.title
+        ? {
+            slug: expected.slug,
+            title: expected.title,
+            status: expected.status === 'published' ? 'published' : 'draft',
+            metaTitle: expected.metaTitle,
+            description: expected.description,
+          }
+        : null,
+      actualBlog
+    );
+    if (actualBlog && actualBlog.status === 'published') {
+      const htmlProbe = await verifyPublicHtmlOutput(exec.target, {
+        metaTitle: actualBlog.metaTitle,
+        metaDescription: actualBlog.description,
+      });
+      verification.publicOutputChecked = htmlProbe.checked;
+      verification.publicOutputStatus = htmlProbe.statusLabel;
+      verification.checks = [...verification.checks, ...htmlProbe.checks];
+      verification.notes = [...verification.notes, htmlProbe.note];
+    }
+  } else {
+    verification = {
+      status: 'manual_required',
+      verifiedAtIso: new Date().toISOString(),
+      checks: [],
+      publicOutputChecked: false,
+      notes: ['Improvement records require manual browser or content verification.'],
+    };
+  }
+
+  exec.verification = verification;
+  appendActivity(store, {
+    actor: actorLabel,
+    status:
+      verification.status === 'verified'
+        ? 'success'
+        : verification.status === 'failed'
+          ? 'error'
+          : 'warning',
+    actionType: 'execution-verified',
+    relatedProposalId: exec.proposalId,
+    summary: `Re-verified execution ${exec.id} on ${exec.target}: ${verification.status}`,
+    details: verification.notes.join(' '),
+  });
+  writeAdvisorStore(store);
+
+  return {
+    execution: exec,
+    snapshot: getAiAdvisorStoreSnapshot(),
+  };
+}
+
+export function rollbackExecutionRecord(
+  execId: string,
+  options: {
+    confirmRollback?: boolean;
+    reason?: string;
+  },
+  actorLabel = 'Password Session'
+): {
+  rollbackExecution: AdvisorExecutionRecord;
+  originalExecution: AdvisorExecutionRecord;
+  snapshot: AiAdvisorStoreSnapshot;
+  restoredSeo?: PageSeoDoc | null;
+  restoredBlog?: BlogArticleDoc | null;
+} {
+  if (!options?.confirmRollback) {
+    const err = new Error(
+      'Explicit human rollback confirmation (confirmRollback: true) is required.'
+    );
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+
+  const store = readAdvisorStore();
+  const ws = getAdminWorkspaceSnapshot();
+  const annotated = annotateRollbackEligibility(
+    store.executionHistory,
+    ws.seoPages,
+    ws.blogPosts
+  );
+  const annotatedTarget = annotated.find((e) => e.id === execId);
+  const original = store.executionHistory.find((e) => e.id === execId);
+
+  if (!original || !annotatedTarget) {
+    const err = new Error('Execution record not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  if (!annotatedTarget.eligibleForRollback) {
+    const reason =
+      annotatedTarget.rollbackBlockedReason || 'Execution is not eligible for rollback.';
+    appendActivity(store, {
+      actor: actorLabel,
+      status: 'warning',
+      actionType: 'rollback-blocked',
+      relatedProposalId: original.proposalId,
+      summary: `Rollback blocked for execution ${original.id} (${original.target})`,
+      details: reason,
+    });
+    writeAdvisorStore(store);
+    const err = new Error(reason);
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
+
+  const startedAtIso = new Date().toISOString();
+  const rollbackExecId = `rb-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  let restoredSeo: PageSeoDoc | null | undefined;
+  let restoredBlog: BlogArticleDoc | null | undefined;
+  let verification;
+  let summary = '';
+
+  if (original.proposalKind === 'seo') {
+    const prevSeo = (original.beforeState || null) as PageSeoDoc | null;
+    restoredSeo = restoreServerPageSeoSnapshot(original.target, prevSeo);
+
+    const addedFaqIdsRaw = original.afterState?.addedFaqIds;
+    let removedFaqCount = 0;
+    if (Array.isArray(addedFaqIdsRaw) && addedFaqIdsRaw.length > 0) {
+      removedFaqCount = removeServerFaqsByIds(addedFaqIdsRaw as string[]);
+    }
+
+    const wsAfter = getAdminWorkspaceSnapshot();
+    const actualSeo =
+      wsAfter.seoPages.find((s) => s.routePath === original.target) || null;
+    if (!prevSeo) {
+      verification = {
+        status: actualSeo === null ? ('verified' as const) : ('failed' as const),
+        verifiedAtIso: new Date().toISOString(),
+        checks: [
+          {
+            field: 'SEO Override',
+            expected: 'Removed (restored to built-in default)',
+            actual: actualSeo ? `Still present (${actualSeo.metaTitle})` : 'Absent as expected',
+            matched: actualSeo === null,
+            source: 'workspace-store' as const,
+          },
+        ],
+        publicOutputChecked: false,
+        notes: [
+          actualSeo === null
+            ? 'SEO override was cleanly removed and restored to built-in defaults.'
+            : 'Failed to remove SEO override during rollback.',
+        ],
+      };
+    } else {
+      verification = verifyStoredSeoChange(
+        {
+          metaTitle: prevSeo.metaTitle,
+          metaDescription: prevSeo.metaDescription,
+          canonicalUrl: prevSeo.canonicalUrl,
+          schemaType: prevSeo.schemaType,
+          internalLinks: prevSeo.internalLinks,
+        },
+        actualSeo
+      );
+    }
+    summary = `Rolled back SEO execution ${original.id} on ${original.target}${removedFaqCount > 0 ? ` (removed ${removedFaqCount} FAQ item(s))` : ''} — verification: ${verification.status}`;
+  } else if (original.proposalKind === 'blog') {
+    const slug = original.target.replace(/^\/blog\//, '').replace(/\/$/, '');
+    const prevBlog = (original.beforeState || null) as BlogArticleDoc | null;
+    restoredBlog = restoreServerBlogSnapshot(slug, prevBlog);
+
+    const wsAfter = getAdminWorkspaceSnapshot();
+    const actualBlog = wsAfter.blogPosts.find((b) => b.slug === slug) || null;
+    verification = verifyStoredBlogChange(
+      prevBlog
+        ? {
+            slug: prevBlog.slug,
+            title: prevBlog.title,
+            status: prevBlog.status,
+            metaTitle: prevBlog.metaTitle,
+            description: prevBlog.description,
+          }
+        : null,
+      actualBlog
+    );
+    summary = `Rolled back blog execution ${original.id} on ${original.target} — verification: ${verification.status}`;
+  } else {
+    const err = new Error('Rollback is only supported for SEO and blog executions.');
+    (err as Error & { statusCode?: number }).statusCode = 409;
+    throw err;
+  }
+
+  const completedAtIso = new Date().toISOString();
+  const fieldDiffs = buildSeoFieldDiffs(
+    original.afterState || null,
+    original.beforeState || null,
+    original.proposalKind
+  );
+  const rollbackExecution: AdvisorExecutionRecord = {
+    id: rollbackExecId,
+    proposalId: original.proposalId,
+    proposalKind: original.proposalKind,
+    category: original.category,
+    operation: original.proposalKind === 'blog' ? 'blog-rollback' : 'seo-rollback',
+    target: original.target,
+    status: verification.status === 'failed' ? 'failed' : 'completed',
+    actor: actorLabel,
+    startedAtIso,
+    completedAtIso,
+    retryAttempt: 0,
+    summary: options.reason?.trim()
+      ? `${summary} · Reason: ${options.reason.trim().slice(0, 200)}`
+      : summary,
+    beforeState: original.afterState || null,
+    afterState: original.beforeState || null,
+    fieldDiffs,
+    verification,
+    rollbackOfExecutionId: original.id,
+  };
+
+  if (rollbackExecution.status === 'completed') {
+    original.rolledBackAtIso = completedAtIso;
+    original.rolledBackBy = actorLabel;
+    original.rollbackExecutionId = rollbackExecId;
+  }
+
+  const proposal = store.proposals.find((p) => p.id === original.proposalId);
+  if (proposal && rollbackExecution.status === 'completed') {
+    proposal.status = 'approved';
+    proposal.updatedAtIso = completedAtIso;
+    proposal.decisionNote = rollbackExecution.summary;
+    appendHistoryEntry(proposal, {
+      actor: actorLabel,
+      action: 'execution-rolled-back',
+      fromStatus: 'completed',
+      toStatus: 'approved',
+      note: rollbackExecution.summary,
+    });
+  }
+
+  appendExecutionRecord(store, rollbackExecution);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: rollbackExecution.status === 'completed' ? 'warning' : 'error',
+    actionType: 'execution-rollback',
+    relatedProposalId: original.proposalId,
+    summary: rollbackExecution.summary,
+    details: `Rollback ID: ${rollbackExecId} · Original ID: ${original.id}`,
+  });
+  writeAdvisorStore(store);
+
+  return {
+    rollbackExecution,
+    originalExecution: original,
+    snapshot: getAiAdvisorStoreSnapshot(),
+    restoredSeo,
+    restoredBlog,
+  };
+}
+
+export async function syncSearchConsoleData(
+  options?: { days?: number },
+  actorLabel = 'Password Session'
+): Promise<{
+  synced: boolean;
+  message: string;
+  searchConsole: GoogleSearchConsoleState;
+  snapshot: AiAdvisorStoreSnapshot;
+}> {
+  const result = await syncSearchConsoleMetrics(options);
+  const store = readAdvisorStore();
+  appendActivity(store, {
+    actor: actorLabel,
+    status: result.synced ? 'success' : 'warning',
+    actionType: 'gsc-sync',
+    summary: result.synced
+      ? `Synced Google Search Console performance snapshot`
+      : `Google Search Console sync skipped or failed`,
+    details: result.message,
+  });
+  writeAdvisorStore(store);
+  return {
+    synced: result.synced,
+    message: result.message,
+    searchConsole: result.state,
+    snapshot: getAiAdvisorStoreSnapshot(),
+  };
+}
+
+export { getSearchConsoleState };
+
+function buildStrategyForStore(store: PersistedAdvisorStore): ContentStrategySnapshot {
+  const ws = getAdminWorkspaceSnapshot();
+  const latestReport = store.reports[0] || null;
+  const builtInSlugsSet = new Set(getBuiltInBlogSlugs(ROOT_DIR));
+  const normalizedProposals = normalizeAndAnnotateProposals(
+    store.proposals,
+    builtInSlugsSet
+  );
+  const latestScan =
+    store.liveCompetitorScan ?? store.competitorScanHistory[0] ?? null;
+  return buildContentStrategySnapshot({
+    rootDir: ROOT_DIR,
+    seoPages: ws.seoPages,
+    blogPosts: ws.blogPosts,
+    faqs: ws.faqs,
+    services: ws.services,
+    latestReport,
+    reportCount: store.reports.length,
+    liveCompetitorScan: latestScan,
+    competitorHistoryCount: store.competitorScanHistory.length,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+    ukHistoryCount: store.ukResearchHistory.length,
+    searchConsole: getSearchConsoleState(),
+    proposals: normalizedProposals,
+    executions: store.executionHistory.slice(0, MAX_EXECUTION_HISTORY),
+    briefs: store.contentBriefs || [],
+    gapHistory: store.contentGapHistory || [],
+    automationConfig: store.automationConfig,
+    lastStrategyRefreshIso: store.lastStrategyRefreshIso || null,
+  });
+}
+
+export function refreshContentStrategySnapshot(actorLabel = 'Admin'): {
+  strategy: ContentStrategySnapshot;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const nowIso = new Date().toISOString();
+  store.lastStrategyRefreshIso = nowIso;
+  const computed = buildStrategyForStore(store);
+
+  const historyEntry: ContentGapHistorySnapshot = {
+    capturedAtIso: nowIso,
+    totalGaps: computed.counts.contentOpportunities,
+    highValueGaps: computed.counts.highValueOpportunities,
+    topTopics: computed.contentGaps.slice(0, 5).map((g) => g.topic),
+    pagesAnalyzed: computed.pagesAnalyzed,
+    overlapAlerts: computed.counts.overlapAlerts,
+  };
+  store.contentGapHistory = [historyEntry, ...(store.contentGapHistory || [])].slice(
+    0,
+    MAX_CONTENT_GAP_HISTORY
+  );
+
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'content-strategy-refreshed',
+    summary: `Refreshed content strategy intelligence (${computed.pagesAnalyzed} canonical routes · ${computed.counts.contentOpportunities} opportunities · ${computed.counts.overlapAlerts} overlap alerts)`,
+  });
+  writeAdvisorStore(store);
+
+  const snapshot = getAiAdvisorStoreSnapshot();
+  return {
+    strategy: snapshot.contentStrategy,
+    snapshot,
+  };
+}
+
+export function generateContentBriefRecord(
+  input: ContentBriefInput,
+  actorLabel = 'Admin'
+): {
+  brief: ContentBrief;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const primaryKeyword = (input.primaryKeyword || '').trim();
+  if (primaryKeyword.length < 3) {
+    throw new Error('Primary keyword must be at least 3 characters.');
+  }
+  const store = readAdvisorStore();
+  const strategy = buildStrategyForStore(store);
+  const gapSource = input.sourceGapId
+    ? strategy.contentGaps.find((g) => g.id === input.sourceGapId) || null
+    : null;
+  const existingRoutes = strategy.pages.map((p) => p.routePath);
+
+  const brief = buildContentBriefFromInput(
+    { ...input, primaryKeyword },
+    existingRoutes,
+    actorLabel,
+    gapSource
+  );
+  store.contentBriefs = [brief, ...(store.contentBriefs || [])].slice(
+    0,
+    MAX_CONTENT_BRIEFS
+  );
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'content-brief-created',
+    summary: `Created editable ${brief.targetType} brief: "${brief.title}"`,
+    details: `Primary keyword: ${brief.primaryKeyword} · Intent: ${brief.targetIntent}`,
+  });
+  writeAdvisorStore(store);
+
+  return { brief, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+const VALID_BRIEF_INTENTS = new Set<ContentIntentType>([
+  'Commercial',
+  'Transactional',
+  'Informational',
+  'Navigational',
+  'Local Commercial',
+]);
+
+const VALID_BRIEF_STATUSES = new Set([
+  'draft',
+  'approved',
+  'sent_to_queue',
+  'archived',
+]);
+
+function sanitizeStringArray(value: unknown, maxItems = 12, maxLen = 240): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .filter((v): v is string => typeof v === 'string')
+    .map((s) => s.trim().slice(0, maxLen))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+export function updateContentBriefRecord(
+  briefId: string,
+  patch: ContentBriefPatch,
+  actorLabel = 'Admin'
+): {
+  brief: ContentBrief;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const idx = (store.contentBriefs || []).findIndex((b) => b.id === briefId);
+  if (idx === -1) {
+    throw new Error('Content brief not found.');
+  }
+  const current = store.contentBriefs[idx];
+  const updated: ContentBrief = { ...current, updatedAtIso: new Date().toISOString() };
+
+  if (typeof patch.title === 'string' && patch.title.trim()) {
+    updated.title = patch.title.trim().slice(0, 140);
+  }
+  if (typeof patch.slugSuggestion === 'string' && patch.slugSuggestion.trim()) {
+    updated.slugSuggestion = slugifyDocId(patch.slugSuggestion).slice(0, 72) || current.slugSuggestion;
+  }
+  if (typeof patch.targetRoute === 'string' && patch.targetRoute.trim().startsWith('/')) {
+    const cleanRoute = patch.targetRoute.trim().slice(0, 140);
+    if (!cleanRoute.startsWith('/69admin') && !cleanRoute.startsWith('/api')) {
+      updated.targetRoute = cleanRoute.endsWith('/') ? cleanRoute : `${cleanRoute}/`;
+    }
+  }
+  if (patch.targetIntent && VALID_BRIEF_INTENTS.has(patch.targetIntent)) {
+    updated.targetIntent = patch.targetIntent;
+  }
+  if (typeof patch.primaryKeyword === 'string' && patch.primaryKeyword.trim().length >= 3) {
+    updated.primaryKeyword = patch.primaryKeyword.trim().slice(0, 120);
+  }
+  const secondary = sanitizeStringArray(patch.secondaryTopics, 12, 120);
+  if (secondary) updated.secondaryTopics = secondary;
+  const headings = sanitizeStringArray(patch.suggestedHeadings, 14, 180);
+  if (headings) updated.suggestedHeadings = headings;
+  const questions = sanitizeStringArray(patch.questionsToAnswer, 12, 220);
+  if (questions) updated.questionsToAnswer = questions;
+  const relPages = sanitizeStringArray(patch.relevantExistingPages, 8, 140);
+  if (relPages) updated.relevantExistingPages = relPages.filter((r) => r.startsWith('/'));
+  const structure = sanitizeStringArray(patch.suggestedStructure, 12, 240);
+  if (structure) updated.suggestedStructure = structure;
+  if (Array.isArray(patch.internalLinkOpportunities)) {
+    updated.internalLinkOpportunities = patch.internalLinkOpportunities
+      .filter(
+        (l): l is { targetRoute: string; anchorText: string } =>
+          Boolean(l) &&
+          typeof l.targetRoute === 'string' &&
+          l.targetRoute.startsWith('/') &&
+          typeof l.anchorText === 'string' &&
+          l.anchorText.trim().length > 0
+      )
+      .map((l) => ({
+        targetRoute: l.targetRoute.trim().slice(0, 140),
+        anchorText: l.anchorText.trim().slice(0, 100),
+      }))
+      .slice(0, 8);
+  }
+  if (typeof patch.recommendedMetaTitle === 'string') {
+    updated.recommendedMetaTitle = patch.recommendedMetaTitle.trim().slice(0, 120);
+  }
+  if (typeof patch.recommendedMetaDescription === 'string') {
+    updated.recommendedMetaDescription = patch.recommendedMetaDescription.trim().slice(0, 220);
+  }
+  if (typeof patch.notes === 'string') {
+    updated.notes = patch.notes.trim().slice(0, 1600);
+  }
+  if (patch.status && VALID_BRIEF_STATUSES.has(patch.status)) {
+    updated.status = patch.status;
+  }
+
+  store.contentBriefs[idx] = updated;
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'info',
+    actionType: 'content-brief-updated',
+    summary: `Updated content brief: "${updated.title}" (${updated.status})`,
+  });
+  writeAdvisorStore(store);
+
+  return { brief: updated, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+export function deleteContentBriefRecord(
+  briefId: string,
+  actorLabel = 'Admin'
+): {
+  deletedId: string;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const existing = (store.contentBriefs || []).find((b) => b.id === briefId);
+  if (!existing) {
+    throw new Error('Content brief not found.');
+  }
+  store.contentBriefs = store.contentBriefs.filter((b) => b.id !== briefId);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'info',
+    actionType: 'content-brief-updated',
+    summary: `Removed content brief: "${existing.title}"`,
+  });
+  writeAdvisorStore(store);
+
+  return { deletedId: briefId, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+export function sendContentBriefToApprovalQueue(
+  briefId: string,
+  actorLabel = 'Admin'
+): {
+  brief: ContentBrief;
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const store = readAdvisorStore();
+  const idx = (store.contentBriefs || []).findIndex((b) => b.id === briefId);
+  if (idx === -1) {
+    throw new Error('Content brief not found.');
+  }
+  const brief = store.contentBriefs[idx];
+
+  // Prevent duplicate queued proposals from the same brief
+  if (brief.linkedProposalId) {
+    const existingProp = store.proposals.find((p) => p.id === brief.linkedProposalId);
+    if (existingProp && existingProp.status !== 'rejected' && existingProp.status !== 'dismissed') {
+      return {
+        brief,
+        proposal: existingProp,
+        snapshot: getAiAdvisorStoreSnapshot(),
+      };
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const proposalId = `prop-brief-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  const builtInSlugs = new Set(getBuiltInBlogSlugs(ROOT_DIR));
+
+  let proposal: AdvisorApprovalProposal;
+
+  if (brief.targetType === 'blog') {
+    const bodyLines = [
+      `# ${brief.title}`,
+      '',
+      `> Draft structured from Content Brief (${brief.primaryKeyword} · ${brief.targetIntent}). Review and expand every section with verified UK facts before approving publication.`,
+      '',
+      ...brief.suggestedHeadings.flatMap((h) => [`## ${h}`, '', '_Write clear, plain-English UK guidance for this section._', '']),
+      '## Key Questions Answered',
+      '',
+      ...brief.questionsToAnswer.map((q) => `### ${q}\n\n_Add a concise, verifiable answer._\n`),
+      '## Internal Linking Checklist',
+      '',
+      ...brief.internalLinkOpportunities.map((l) => `- [${l.anchorText}](${l.targetRoute})`),
+      '',
+    ];
+    const slug = slugifyDocId(brief.slugSuggestion || brief.title).slice(0, 72) || 'uk-wordpress-guide';
+    const blogDraft: AdvisorBlogProposalDraft = {
+      title: brief.title,
+      metaTitle: brief.recommendedMetaTitle || `${brief.title} | WPCarePoint UK`,
+      slug,
+      description:
+        brief.recommendedMetaDescription ||
+        `Practical UK WordPress guide covering ${brief.primaryKeyword}.`,
+      summaryAnswer: `Structured draft addressing ${brief.primaryKeyword} for ${brief.targetIntent.toLowerCase()} search intent.`,
+      category: 'WordPress SEO & Performance',
+      readingTime: '6 min read',
+      author: 'WPCarePoint Editorial Team',
+      relatedServicePath:
+        brief.relevantExistingPages.find((r) => r.startsWith('/services/')) || '/services/',
+      relatedServiceLabel: 'WPCarePoint Services',
+      bodyMarkdown: bodyLines.join('\n'),
+      focusKeywords: [brief.primaryKeyword, ...brief.secondaryTopics.slice(0, 4)],
+      internalLinkSuggestions: brief.internalLinkOpportunities.map((l) => ({
+        anchorText: l.anchorText,
+        targetPath: l.targetRoute,
+      })),
+      faqSuggestions: brief.questionsToAnswer.slice(0, 3).map((q) => ({
+        question: q,
+        answer: 'Complete this answer with verified WPCarePoint UK guidance before publishing.',
+      })),
+      overwriteProtected: builtInSlugs.has(slug),
+    };
+
+    proposal = {
+      id: proposalId,
+      kind: 'blog',
+      category: 'Content',
+      status: 'pending',
+      priority: 'high',
+      potentialImpact: 'High',
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+      advisedBy: `Content Strategy Engine (${actorLabel})`,
+      whyRecommended: `Content brief "${brief.title}" sent to the human approval queue targeting "${brief.primaryKeyword}" (${brief.targetIntent} intent). No public content has been published.`,
+      supportingEvidence: [
+        `Target route: /blog/${slug}/`,
+        `Secondary topics: ${brief.secondaryTopics.join(', ')}`,
+      ],
+      targetKeywords: [brief.primaryKeyword, ...brief.secondaryTopics.slice(0, 4)],
+      blogDraft,
+      approvalHistory: [],
+    };
+    appendHistoryEntry(proposal, {
+      actor: actorLabel,
+      action: 'created',
+      toStatus: 'pending',
+      note: `Queued from editable content brief (${brief.id}) for human review.`,
+    });
+  } else {
+    const seoDraft: AdvisorSeoProposalDraft = {
+      routePath: brief.targetRoute.startsWith('/services/') ? brief.targetRoute : '/services/',
+      pageLabel: brief.title,
+      currentTitle: '',
+      currentDescription: '',
+      metaTitle: brief.recommendedMetaTitle || `${brief.title} | WPCarePoint UK`,
+      metaDescription: brief.recommendedMetaDescription || `UK WordPress service covering ${brief.primaryKeyword}.`,
+      h1Recommendation: brief.title,
+      schemaRecommendation: 'Service + BreadcrumbList + FAQPage',
+      structuredDataType: 'Service',
+      internalLinksToAdd: brief.internalLinkOpportunities.map((l) => ({
+        anchorText: l.anchorText,
+        targetPath: l.targetRoute,
+      })),
+      faqItemsToAdd: brief.questionsToAnswer.slice(0, 3).map((q) => ({
+        question: q,
+        answer: 'Complete this FAQ answer before approving live update.',
+      })),
+      contentOptimizationNote: `Service page brief headings: ${brief.suggestedHeadings.join(' | ')}`,
+    };
+
+    proposal = {
+      id: proposalId,
+      kind: 'seo',
+      category: 'SEO',
+      status: 'pending',
+      priority: 'high',
+      potentialImpact: 'High',
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+      advisedBy: `Content Strategy Engine (${actorLabel})`,
+      whyRecommended: `Service brief "${brief.title}" queued for human approval. Existing published routes remain untouched until approved and executed.`,
+      supportingEvidence: [
+        `Target route: ${seoDraft.routePath}`,
+        `Intent: ${brief.targetIntent}`,
+      ],
+      targetKeywords: [brief.primaryKeyword, ...brief.secondaryTopics.slice(0, 4)],
+      seoDraft,
+      approvalHistory: [],
+    };
+    appendHistoryEntry(proposal, {
+      actor: actorLabel,
+      action: 'created',
+      toStatus: 'pending',
+      note: `Queued from service content brief (${brief.id}) for human review.`,
+    });
+  }
+
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  store.contentBriefs[idx] = {
+    ...brief,
+    status: 'sent_to_queue',
+    linkedProposalId: proposal.id,
+    updatedAtIso: nowIso,
+  };
+
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'content-brief-queued',
+    relatedProposalId: proposal.id,
+    summary: `Sent content brief "${brief.title}" to Approvals & Execution queue (awaiting human approval)`,
+  });
+  writeAdvisorStore(store);
+
+  return {
+    brief: store.contentBriefs[idx],
+    proposal,
+    snapshot: getAiAdvisorStoreSnapshot(),
+  };
+}
+
+export function queueContentImprovementProposal(
+  input: {
+    routePath: string;
+    recommendedTitle?: string;
+    recommendedMetaDescription?: string;
+    h1Recommendation?: string;
+    contentOptimizationNote?: string;
+    internalLinksToAdd?: Array<{ targetRoute: string; anchorText: string }>;
+    faqSuggestions?: string[];
+  },
+  actorLabel = 'Admin'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const rawRoute = (input.routePath || '').trim();
+  if (!rawRoute.startsWith('/') || rawRoute.startsWith('/69admin') || rawRoute.startsWith('/api')) {
+    throw new Error('A valid public canonical routePath is required.');
+  }
+  const normalizedRoute = rawRoute.endsWith('/') ? rawRoute : `${rawRoute}/`;
+  const store = readAdvisorStore();
+  const strategy = buildStrategyForStore(store);
+  const page = strategy.pages.find((p) => p.routePath === normalizedRoute);
+  if (!page) {
+    throw new Error(`Canonical route "${normalizedRoute}" was not found in the analyzed site corpus.`);
+  }
+  const suggestion = strategy.improvements.find((i) => i.routePath === normalizedRoute);
+
+  const nowIso = new Date().toISOString();
+  const metaTitle = (input.recommendedTitle || suggestion?.recommendedTitle || page.title)
+    .trim()
+    .slice(0, 120);
+  const metaDescription = (
+    input.recommendedMetaDescription ||
+    suggestion?.recommendedMetaDescription ||
+    page.metaDescription
+  )
+    .trim()
+    .slice(0, 220);
+
+  const internalLinksToAdd = (
+    input.internalLinksToAdd || suggestion?.internalLinkSuggestions || []
+  )
+    .filter((l) => l.targetRoute.startsWith('/') && l.anchorText.trim().length > 0)
+    .slice(0, 5)
+    .map((l) => ({
+      targetPath: l.targetRoute.trim(),
+      anchorText: l.anchorText.trim(),
+    }));
+
+  const faqItemsToAdd = (input.faqSuggestions || suggestion?.faqSuggestions || [])
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((q) => ({
+      question: q.trim().slice(0, 180),
+      answer: 'Complete this FAQ answer with verified WPCarePoint UK information before approving execution.',
+    }));
+
+  const seoDraft: AdvisorSeoProposalDraft = {
+    routePath: normalizedRoute,
+    pageLabel: page.title.split('|')[0].trim().slice(0, 72) || normalizedRoute,
+    currentTitle: page.title,
+    currentDescription: page.metaDescription,
+    metaTitle,
+    metaDescription,
+    h1Recommendation: (input.h1Recommendation || page.h1).trim().slice(0, 120),
+    schemaRecommendation: page.pageType === 'blog' ? 'Article + BreadcrumbList' : 'Service + BreadcrumbList + FAQPage',
+    internalLinksToAdd,
+    faqItemsToAdd,
+    contentOptimizationNote: (
+      input.contentOptimizationNote ||
+      suggestion?.reasons.join(' ') ||
+      `Heuristic improvement recommendation for ${normalizedRoute}.`
+    ).slice(0, 800),
+  };
+
+  const proposal: AdvisorApprovalProposal = {
+    id: `prop-imp-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    kind: 'seo',
+    category: 'SEO',
+    status: 'pending',
+    priority: suggestion?.priority || 'medium',
+    potentialImpact: suggestion?.priority === 'critical' || suggestion?.priority === 'high' ? 'High' : 'Medium',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+    advisedBy: `Content Improvement Engine (${actorLabel})`,
+    whyRecommended:
+      suggestion?.reasons.join(' ') ||
+      `Optimisation queued for ${normalizedRoute} based on internal heuristic checks (not Google ranking factors).`,
+    supportingEvidence: [
+      `Current heuristic quality score: ${page.qualityAssessment.overallHeuristicScore}/100 (${page.wordCount} words, ${page.internalLinkCount} outbound links, ${page.inboundLinkCount} inbound links).`,
+      `Intent: ${page.intent}`,
+    ],
+    targetKeywords: [page.primaryKeyword, ...page.secondaryKeywords.slice(0, 3)],
+    seoDraft,
+    approvalHistory: [],
+  };
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'created',
+    toStatus: 'pending',
+    note: `Queued from Content Strategy improvements for ${normalizedRoute}. Published content remains unchanged until approved & executed.`,
+  });
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+
+  // Check duplicate warning against active proposals
+  const duplicate = store.proposals.find(
+    (p) =>
+      p.status !== 'rejected' &&
+      p.status !== 'dismissed' &&
+      p.status !== 'completed' &&
+      p.dedupeKey === proposal.dedupeKey
+  );
+  if (duplicate) {
+    proposal.duplicateOfId = duplicate.id;
+    proposal.duplicateWarning = `An active proposal (${duplicate.id}) already targets ${normalizedRoute}. Review before approving both.`;
+  }
+
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'content-improvement-queued',
+    relatedProposalId: proposal.id,
+    summary: `Queued SEO improvement for ${normalizedRoute} (pending human approval)`,
+  });
+  writeAdvisorStore(store);
+
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+export function queueConversionRecommendationProposal(
+  input: {
+    recommendationId: string;
+    targetRoute: string;
+    title: string;
+    recommendedChange: string;
+    priority?: 'critical' | 'high' | 'medium';
+    evidence?: string[];
+    aiInterpretation?: string;
+    category?: string;
+  },
+  actorLabel = 'Admin'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const rawRoute = (input.targetRoute || '/').trim();
+  if (!rawRoute.startsWith('/') || rawRoute.startsWith('/69admin') || rawRoute.startsWith('/api')) {
+    throw new Error('A valid public targetRoute is required.');
+  }
+  const cleanTitle = (input.title || '').trim().slice(0, 140);
+  if (cleanTitle.length < 4) {
+    throw new Error('Recommendation title is required.');
+  }
+  const cleanChange = (input.recommendedChange || '').trim().slice(0, 900);
+  if (cleanChange.length < 8) {
+    throw new Error('Recommended change description is required.');
+  }
+
+  const store = readAdvisorStore();
+  const nowIso = new Date().toISOString();
+  const improvementDraft: AdvisorImprovementProposalDraft = {
+    area: 'UX & Conversion',
+    targetPath: rawRoute,
+    action: `${cleanTitle}: ${cleanChange}`.slice(0, 400),
+    adminToolHint: rawRoute.startsWith('/services/') ? 'services' : 'overview',
+    notes: [
+      input.aiInterpretation ? `Interpretation: ${input.aiInterpretation.slice(0, 400)}` : '',
+      `Source recommendation: ${input.recommendationId.slice(0, 80)} (${input.category || 'conversion'})`,
+      'Requires explicit human approval before any public website edits.',
+    ]
+      .filter(Boolean)
+      .join(' | '),
+  };
+
+  const priority =
+    input.priority === 'critical' || input.priority === 'high' || input.priority === 'medium'
+      ? input.priority
+      : 'high';
+
+  const proposal: AdvisorApprovalProposal = {
+    id: `prop-conv-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    kind: 'improvement',
+    category: 'UX',
+    status: 'pending',
+    priority,
+    potentialImpact: priority === 'critical' || priority === 'high' ? 'High' : 'Medium',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+    advisedBy: `Conversion Intelligence Engine (${actorLabel})`,
+    whyRecommended: `${cleanTitle}. ${input.aiInterpretation || cleanChange}`.slice(0, 600),
+    supportingEvidence: Array.isArray(input.evidence)
+      ? input.evidence.map((e) => String(e).trim().slice(0, 220)).filter(Boolean).slice(0, 6)
+      : [`Target route: ${rawRoute}`],
+    targetKeywords: [],
+    improvementDraft,
+    approvalHistory: [],
+  };
+
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'created',
+    toStatus: 'pending',
+    note: `Queued from Conversion Intelligence for ${rawRoute}. No public website files were modified.`,
+  });
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+
+  const duplicate = store.proposals.find(
+    (p) =>
+      p.status !== 'rejected' &&
+      p.status !== 'dismissed' &&
+      p.status !== 'completed' &&
+      p.dedupeKey === proposal.dedupeKey
+  );
+  if (duplicate) {
+    proposal.duplicateOfId = duplicate.id;
+    proposal.duplicateWarning = `An active proposal (${duplicate.id}) already targets this recommendation.`;
+  }
+
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'conversion-recommendation-queued',
+    relatedProposalId: proposal.id,
+    summary: `Queued conversion recommendation "${cleanTitle}" for ${rawRoute} (pending human approval)`,
+  });
+  writeAdvisorStore(store);
+
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+function buildBiEngineInputFromCurrentState(): BiEngineInput {
+  const store = readAdvisorStore();
+  const ws = getAdminWorkspaceSnapshot();
+  const latestReport = store.reports[0] || null;
+  const telemetry = getTelemetrySnapshot();
+  const builtInSlugsSet = new Set(getBuiltInBlogSlugs(ROOT_DIR));
+  const normalizedBase = normalizeAndAnnotateProposals(store.proposals, builtInSlugsSet);
+  const normalizedProposals = normalizedBase.map((p) =>
+    enrichProposalQuality(p, normalizedBase, latestReport)
+  );
+  const latestScan = store.liveCompetitorScan ?? store.competitorScanHistory[0] ?? null;
+  const prevScan = store.competitorScanHistory.find((s) => s.id !== latestScan?.id) || null;
+  const competitorScanDiff = computeCompetitorScanDiff(latestScan, prevScan);
+  const keywordIntelligence = buildKeywordIntelligenceSummary({
+    ukResearch: store.ukLocalResearch,
+    latestReport,
+    proposals: normalizedProposals,
+    telemetry,
+  });
+  const annotatedExecutions = annotateRollbackEligibility(
+    store.executionHistory.slice(0, MAX_EXECUTION_HISTORY),
+    ws.seoPages,
+    ws.blogPosts
+  );
+  const performanceIntelligence = buildSeoPerformanceIntelligence({
+    reports: store.reports,
+    executions: annotatedExecutions,
+    proposals: normalizedProposals,
+    seoPages: ws.seoPages,
+    keywordIntelligence,
+    competitorScanDiff,
+    liveCompetitorScan: latestScan,
+  });
+  const searchConsole = getSearchConsoleState();
+  const contentStrategy = buildContentStrategySnapshot({
+    rootDir: ROOT_DIR,
+    seoPages: ws.seoPages,
+    blogPosts: ws.blogPosts,
+    faqs: ws.faqs,
+    services: ws.services,
+    latestReport,
+    reportCount: store.reports.length,
+    liveCompetitorScan: latestScan,
+    competitorHistoryCount: store.competitorScanHistory.length,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+    ukHistoryCount: store.ukResearchHistory.length,
+    searchConsole,
+    proposals: normalizedProposals,
+    executions: annotatedExecutions,
+    briefs: store.contentBriefs || [],
+    gapHistory: store.contentGapHistory || [],
+    automationConfig: store.automationConfig,
+    lastStrategyRefreshIso: store.lastStrategyRefreshIso || null,
+  });
+  const conversionIntelligence = buildConversionIntelligenceSnapshot({
+    rootDir: ROOT_DIR,
+    seoPages: ws.seoPages,
+    blogPosts: ws.blogPosts,
+    services: ws.services,
+    leads: ws.leads,
+    appointments: ws.appointments,
+    telemetry,
+    proposals: normalizedProposals,
+    contentStrategy,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+  });
+
+  return {
+    leads: ws.leads,
+    appointments: ws.appointments,
+    auditLogs: ws.auditLogs,
+    proposals: normalizedProposals,
+    executionHistory: annotatedExecutions,
+    activityLog: store.activityLog,
+    automationJobs: store.automationJobs,
+    performanceIntelligence,
+    searchConsole,
+    contentStrategy,
+    conversionIntelligence,
+    liveCompetitorScan: latestScan,
+    ukLocalResearch: store.ukLocalResearch ?? null,
+    reportHistoryCount: store.reports.length,
+    careOperations: getCareBiAggregateMetrics(),
+    supportDesk: getSupportBiAggregateMetrics(),
+  };
+}
+
+export function generateBusinessIntelligenceReport(options: {
+  category: BiReportCategory;
+  period: BiPeriodPreset;
+  startDate?: string;
+  endDate?: string;
+}): BiReportPayload {
+  return generateBiReport(buildBiEngineInputFromCurrentState(), options);
+}
+
+export function exportBusinessIntelligenceReportCsv(options: {
+  category: BiReportCategory;
+  period: BiPeriodPreset;
+  startDate?: string;
+  endDate?: string;
+}): { filename: string; csv: string; report: BiReportPayload } {
+  const report = generateBusinessIntelligenceReport(options);
+  const { filename, csv } = serializeBiReportToCsv(report);
+  return { filename, csv, report };
+}
+
+function mapBiAreaToProposalCategory(
+  businessArea: string
+): AdvisorApprovalProposal['category'] {
+  const lower = businessArea.toLowerCase();
+  if (lower.includes('content')) return 'Content';
+  if (lower.includes('conversion') || lower.includes('lead') || lower.includes('follow-up')) {
+    return 'UX';
+  }
+  if (lower.includes('automation') || lower.includes('workflow')) {
+    return 'Technical SEO';
+  }
+  return 'SEO';
+}
+
+export function queueBusinessRecommendationProposal(
+  input: {
+    recommendationId: string;
+    title: string;
+    businessArea: string;
+    targetRouteOrModule: string;
+    suggestedAction: string;
+    priority?: 'critical' | 'high' | 'medium';
+    verifiedEvidence?: string[];
+    aiInterpretation?: string;
+    expectedBenefit?: string;
+  },
+  actorLabel = 'Admin'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const cleanId = (input.recommendationId || '').trim().slice(0, 80);
+  if (!cleanId) {
+    throw new Error('recommendationId is required.');
+  }
+  const cleanTitle = (input.title || '').trim().slice(0, 140);
+  if (cleanTitle.length < 4) {
+    throw new Error('Recommendation title is required.');
+  }
+  const cleanArea = (input.businessArea || 'SEO').trim().slice(0, 60);
+  const cleanTarget = (input.targetRouteOrModule || '/').trim().slice(0, 140);
+  const cleanAction = (input.suggestedAction || '').trim().slice(0, 900);
+  if (cleanAction.length < 6) {
+    throw new Error('suggestedAction is required.');
+  }
+
+  const store = readAdvisorStore();
+  const nowIso = new Date().toISOString();
+  const priority =
+    input.priority === 'critical' || input.priority === 'high' || input.priority === 'medium'
+      ? input.priority
+      : 'medium';
+
+  const targetPath = cleanTarget.startsWith('/') ? cleanTarget : '/';
+  const lowerArea = cleanArea.toLowerCase();
+  const area: AdvisorImprovementProposalDraft['area'] = lowerArea.includes('content')
+    ? 'Blog & Content'
+    : lowerArea.includes('conversion') || lowerArea.includes('lead') || lowerArea.includes('follow-up')
+      ? 'UX & Conversion'
+      : lowerArea.includes('automation')
+        ? 'Speed & Code'
+        : 'Google SEO';
+  const adminToolHint: AdvisorImprovementProposalDraft['adminToolHint'] =
+    lowerArea.includes('content') || cleanTarget.toLowerCase().includes('blog')
+      ? 'guides'
+      : lowerArea.includes('seo') || cleanTarget.toLowerCase().includes('gsc')
+        ? 'seo'
+        : lowerArea.includes('conversion') && targetPath.startsWith('/services/')
+          ? 'services'
+          : 'overview';
+
+  const improvementDraft: AdvisorImprovementProposalDraft = {
+    area,
+    targetPath,
+    action: `${cleanTitle}: ${cleanAction}`.slice(0, 420),
+    adminToolHint,
+    notes: [
+      `BI source ID: ${cleanId}`,
+      `Target module/route: ${cleanTarget}`,
+      input.aiInterpretation ? `Interpretation: ${input.aiInterpretation.slice(0, 320)}` : '',
+      input.expectedBenefit ? `Potential benefit: ${input.expectedBenefit.slice(0, 220)}` : '',
+      'Queued strictly for human review and approval before any execution.',
+    ]
+      .filter(Boolean)
+      .join(' | '),
+  };
+
+  const proposal: AdvisorApprovalProposal = {
+    id: `prop-bi-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    kind: 'improvement',
+    category: mapBiAreaToProposalCategory(cleanArea),
+    status: 'pending',
+    priority,
+    potentialImpact: priority === 'critical' || priority === 'high' ? 'High' : 'Medium',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+    advisedBy: `Business Intelligence Engine (${actorLabel})`,
+    whyRecommended: `${cleanTitle}. ${input.aiInterpretation || cleanAction}`.slice(0, 600),
+    supportingEvidence:
+      Array.isArray(input.verifiedEvidence) && input.verifiedEvidence.length > 0
+        ? input.verifiedEvidence
+            .map((e) => String(e).trim().slice(0, 220))
+            .filter(Boolean)
+            .slice(0, 6)
+        : [`Source module: ${cleanTarget}`],
+    targetKeywords: [],
+    improvementDraft,
+    approvalHistory: [],
+  };
+
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'created',
+    toStatus: 'pending',
+    note: `Queued from Business Intelligence Centre (${cleanId}). No automated execution occurred.`,
+  });
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+
+  const duplicate = store.proposals.find((p) => {
+    if (p.status === 'rejected' || p.status === 'dismissed' || p.status === 'completed') {
+      return false;
+    }
+    const notes = (p.improvementDraft?.notes || '').toLowerCase();
+    return notes.includes(cleanId.toLowerCase()) || p.dedupeKey === proposal.dedupeKey;
+  });
+  if (duplicate) {
+    proposal.duplicateOfId = duplicate.id;
+    proposal.duplicateWarning = `An active proposal (${duplicate.id}) already tracks "${cleanId}". Review before approving both.`;
+  }
+
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'bi-recommendation-queued',
+    relatedProposalId: proposal.id,
+    summary: `Queued BI recommendation "${cleanTitle}" (${cleanArea}) for human approval`,
+  });
+  writeAdvisorStore(store);
+
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+export function queueCareRecommendationProposal(
+  input: {
+    recommendationId: string;
+    title: string;
+    websiteName: string;
+    category: string;
+    suggestedAction: string;
+    priority?: 'critical' | 'high' | 'medium';
+    verifiedEvidence?: string[];
+    aiInterpretation?: string;
+  },
+  actorLabel = 'Admin'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const cleanId = (input.recommendationId || '').trim().slice(0, 80);
+  if (!cleanId) throw new Error('recommendationId is required.');
+  const cleanTitle = (input.title || '').trim().slice(0, 140);
+  if (cleanTitle.length < 4) throw new Error('Recommendation title is required.');
+  const cleanAction = (input.suggestedAction || '').trim().slice(0, 900);
+  if (cleanAction.length < 6) throw new Error('suggestedAction is required.');
+  const cleanWebsite = (input.websiteName || 'Care Operations').trim().slice(0, 100);
+  const priority =
+    input.priority === 'critical' || input.priority === 'high' || input.priority === 'medium'
+      ? input.priority
+      : 'medium';
+
+  const store = readAdvisorStore();
+  const nowIso = new Date().toISOString();
+  const improvementDraft: AdvisorImprovementProposalDraft = {
+    area: 'Speed & Code',
+    targetPath: '/',
+    action: `[Care & Maintenance — ${cleanWebsite}] ${cleanTitle}: ${cleanAction}`.slice(0, 420),
+    adminToolHint: 'overview',
+    notes: [
+      `Care source ID: ${cleanId}`,
+      `Category: ${(input.category || 'maintenance').slice(0, 40)}`,
+      input.aiInterpretation ? `Interpretation: ${input.aiInterpretation.slice(0, 320)}` : '',
+      'Queued strictly for human review and manual execution. Zero automated WordPress changes will occur.',
+    ]
+      .filter(Boolean)
+      .join(' | '),
+  };
+
+  const proposal: AdvisorApprovalProposal = {
+    id: `prop-care-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    kind: 'improvement',
+    category: input.category === 'security' ? 'Technical SEO' : 'SEO',
+    status: 'pending',
+    priority,
+    potentialImpact: priority === 'critical' || priority === 'high' ? 'High' : 'Medium',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+    advisedBy: `Care & Maintenance AI (${actorLabel})`,
+    whyRecommended: `${cleanTitle}. ${input.aiInterpretation || cleanAction}`.slice(0, 600),
+    supportingEvidence:
+      Array.isArray(input.verifiedEvidence) && input.verifiedEvidence.length > 0
+        ? input.verifiedEvidence.map((v) => String(v).trim().slice(0, 220)).filter(Boolean).slice(0, 6)
+        : [`Website: ${cleanWebsite}`],
+    targetKeywords: [],
+    improvementDraft,
+    approvalHistory: [],
+  };
+
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'created',
+    toStatus: 'pending',
+    note: `Queued from Care & Maintenance Operations (${cleanId}). Human review required; zero automatic changes to client sites.`,
+  });
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+
+  const duplicate = store.proposals.find((p) => {
+    if (p.status === 'rejected' || p.status === 'dismissed' || p.status === 'completed') {
+      return false;
+    }
+    return (p.improvementDraft?.notes || '').toLowerCase().includes(cleanId.toLowerCase());
+  });
+  if (duplicate) {
+    proposal.duplicateOfId = duplicate.id;
+    proposal.duplicateWarning = `An active proposal (${duplicate.id}) already tracks "${cleanId}".`;
+  }
+
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'care-recommendation-queued',
+    relatedProposalId: proposal.id,
+    summary: `Queued Care & Maintenance recommendation "${cleanTitle}" for human approval`,
+  });
+  writeAdvisorStore(store);
+
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+export function queueSupportRecommendationProposal(
+  input: {
+    recommendationId: string;
+    title: string;
+    kind: string;
+    suggestedNextAction: string;
+    priority?: 'critical' | 'high' | 'medium';
+    verifiedEvidence?: string[];
+    aiInterpretation?: string;
+    ticketId?: string | null;
+  },
+  actorLabel = 'Admin'
+): {
+  proposal: AdvisorApprovalProposal;
+  snapshot: AiAdvisorStoreSnapshot;
+} {
+  const cleanId = (input.recommendationId || '').trim().slice(0, 80);
+  if (!cleanId) throw new Error('recommendationId is required.');
+  const cleanTitle = (input.title || '').trim().slice(0, 140);
+  if (cleanTitle.length < 4) throw new Error('Recommendation title is required.');
+  const cleanAction = (input.suggestedNextAction || '').trim().slice(0, 900);
+  if (cleanAction.length < 6) throw new Error('suggestedNextAction is required.');
+  const priority =
+    input.priority === 'critical' || input.priority === 'high' || input.priority === 'medium'
+      ? input.priority
+      : 'medium';
+
+  const store = readAdvisorStore();
+  const nowIso = new Date().toISOString();
+  const improvementDraft: AdvisorImprovementProposalDraft = {
+    area: 'UX & Conversion',
+    targetPath: '/',
+    action: `[Support Desk${input.ticketId ? ` — ${input.ticketId}` : ''}] ${cleanTitle}: ${cleanAction}`.slice(0, 420),
+    adminToolHint: 'overview',
+    notes: [
+      `Support source ID: ${cleanId}`,
+      `Kind: ${(input.kind || 'support').slice(0, 40)}`,
+      input.aiInterpretation ? `Interpretation: ${input.aiInterpretation.slice(0, 320)}` : '',
+      'Queued strictly for human review. Zero automated ticket closures, priority edits, client emails, or WordPress changes.',
+    ]
+      .filter(Boolean)
+      .join(' | '),
+  };
+
+  const proposal: AdvisorApprovalProposal = {
+    id: `prop-sup-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    kind: 'improvement',
+    category: 'Technical SEO',
+    status: 'pending',
+    priority,
+    potentialImpact: priority === 'critical' || priority === 'high' ? 'High' : 'Medium',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+    advisedBy: `Support Desk AI (${actorLabel})`,
+    whyRecommended: `${cleanTitle}. ${input.aiInterpretation || cleanAction}`.slice(0, 600),
+    supportingEvidence:
+      Array.isArray(input.verifiedEvidence) && input.verifiedEvidence.length > 0
+        ? input.verifiedEvidence.map((v) => String(v).trim().slice(0, 220)).filter(Boolean).slice(0, 6)
+        : [`Source: Support Desk (${cleanId})`],
+    targetKeywords: [],
+    improvementDraft,
+    approvalHistory: [],
+  };
+
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'created',
+    toStatus: 'pending',
+    note: `Queued from Support Desk (${cleanId}). Human review required; zero automatic ticket or site changes.`,
+  });
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+
+  const duplicate = store.proposals.find((p) => {
+    if (p.status === 'rejected' || p.status === 'dismissed' || p.status === 'completed') {
+      return false;
+    }
+    return (p.improvementDraft?.notes || '').toLowerCase().includes(cleanId.toLowerCase());
+  });
+  if (duplicate) {
+    proposal.duplicateOfId = duplicate.id;
+    proposal.duplicateWarning = `An active proposal (${duplicate.id}) already tracks "${cleanId}".`;
+  }
+
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'support-recommendation-queued',
+    relatedProposalId: proposal.id,
+    summary: `Queued Support Desk recommendation "${cleanTitle}" for human approval`,
+  });
+  writeAdvisorStore(store);
+
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+
+export function getPlatformModelNames(): { primaryModelName: string; fallbackModelName: string } {
+  return {
+    primaryModelName: FAST_ADVISOR_MODEL,
+    fallbackModelName: ADVISOR_MODEL,
+  };
+}
+
+export async function runPlatformGeminiSynthesis(params: {
+  systemInstruction: string;
+  input: string;
+  responseSchema?: Record<string, unknown>;
+}): Promise<{ text: string; modelUsed: string; tokensUsed: number | null }> {
+  const ai = createAdvisorAiClient();
+  const res = await runResilientAdvisorInteraction(ai, {
+    systemInstruction: params.systemInstruction,
+    input: params.input,
+    responseSchema: params.responseSchema,
+  });
+  return {
+    text: params.responseSchema ? extractJsonPayload(res.text) : res.text,
+    modelUsed: res.modelUsed,
+    tokensUsed: null,
+  };
+}
+
+export function queuePlatformRecommendationProposal(
+  input: {
+    sourceRef: string;
+    title: string;
+    summary: string;
+    recommendedAction: string;
+    priority?: 'critical' | 'high' | 'medium';
+    evidence?: string[];
+    specialistRole?: string;
+    category?: 'Technical SEO' | 'Content Strategy' | 'UX & Conversion';
+  },
+  actorLabel = 'Admin'
+): { proposal: AdvisorApprovalProposal; snapshot: AiAdvisorStoreSnapshot } {
+  const cleanSourceRef = (input.sourceRef || '').trim().slice(0, 120);
+  if (!cleanSourceRef) throw new Error('sourceRef is required.');
+  const cleanTitle = (input.title || '').trim().slice(0, 140);
+  if (cleanTitle.length < 4) throw new Error('Recommendation title is required.');
+  const cleanAction = (input.recommendedAction || '').trim().slice(0, 900);
+  if (cleanAction.length < 6) throw new Error('recommendedAction is required.');
+  const priority =
+    input.priority === 'critical' || input.priority === 'high' || input.priority === 'medium'
+      ? input.priority
+      : 'medium';
+
+  const store = readAdvisorStore();
+  const nowIso = new Date().toISOString();
+  const improvementDraft: AdvisorImprovementProposalDraft = {
+    area: input.category === 'Content Strategy' ? 'Blog & Content' : 'UX & Conversion',
+    targetPath: '/',
+    action: `[AI Intelligence Hub — ${cleanSourceRef}] ${cleanTitle}: ${cleanAction}`.slice(0, 420),
+    adminToolHint: 'overview',
+    notes: [
+      `Platform source: ${cleanSourceRef}`,
+      input.specialistRole ? `Specialist: ${input.specialistRole.slice(0, 40)}` : '',
+      input.summary ? `Summary: ${input.summary.slice(0, 260)}` : '',
+      'Queued strictly for human review. Zero automated website, ticket, email, or WhatsApp changes.',
+    ]
+      .filter(Boolean)
+      .join(' | '),
+  };
+
+  const proposal: AdvisorApprovalProposal = {
+    id: `prop-plat-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    kind: 'improvement',
+    category: input.category === 'Content Strategy' ? 'Content' : input.category === 'UX & Conversion' ? 'UX' : 'Technical SEO',
+    status: 'pending',
+    priority,
+    potentialImpact: priority === 'critical' || priority === 'high' ? 'High' : 'Medium',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+    advisedBy: `AI Intelligence Hub (${actorLabel})`,
+    whyRecommended: `${cleanTitle}. ${input.summary || cleanAction}`.slice(0, 600),
+    supportingEvidence:
+      Array.isArray(input.evidence) && input.evidence.length > 0
+        ? input.evidence.map((v) => String(v).trim().slice(0, 240)).filter(Boolean).slice(0, 8)
+        : [`Source: ${cleanSourceRef}`],
+    targetKeywords: [],
+    improvementDraft,
+    approvalHistory: [],
+  };
+
+  appendHistoryEntry(proposal, {
+    actor: actorLabel,
+    action: 'created',
+    toStatus: 'pending',
+    note: `Queued from AI Intelligence Hub (${cleanSourceRef}). Human approval required.`,
+  });
+  proposal.dedupeKey = computeProposalDedupeKey(proposal);
+
+  const duplicate = store.proposals.find((p) => {
+    if (p.status === 'rejected' || p.status === 'dismissed' || p.status === 'completed') {
+      return false;
+    }
+    return (p.improvementDraft?.notes || '').toLowerCase().includes(cleanSourceRef.toLowerCase());
+  });
+  if (duplicate) {
+    proposal.duplicateOfId = duplicate.id;
+    proposal.duplicateWarning = `An active proposal (${duplicate.id}) already tracks "${cleanSourceRef}".`;
+  }
+
+  store.proposals = [proposal, ...store.proposals].slice(0, MAX_STORED_PROPOSALS);
+  appendActivity(store, {
+    actor: actorLabel,
+    status: 'success',
+    actionType: 'platform-recommendation-queued',
+    relatedProposalId: proposal.id,
+    summary: `Queued Intelligence Hub recommendation "${cleanTitle}" for human approval`,
+  });
+  writeAdvisorStore(store);
+
+  return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
+}
+

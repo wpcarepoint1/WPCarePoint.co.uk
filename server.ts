@@ -27,6 +27,8 @@ import {
   verifyAdminSessionToken,
 } from './server/auth/adminPasswordAuth.ts';
 import {
+  addServerLeadFollowUp,
+  addServerLeadNote,
   createPublicServerBooking,
   deleteServerAppointment,
   deleteServerBlogArticle,
@@ -54,6 +56,7 @@ import {
   seedDefaultServerWorkspace,
   toggleServerManualSlotBlock,
   updateServerAppointment,
+  updateServerLeadFollowUp,
 } from './server/admin/workspaceStore.ts';
 import {
   runCwvSeoUrlAudit,
@@ -63,18 +66,125 @@ import { recordTelemetryBeacon } from './server/advisor/telemetryStore.ts';
 import {
   approveAdvisorProposal,
   askAiAdvisorQuestion,
+  deleteContentBriefRecord,
   dismissAdvisorProposal,
   ensureAdvisorBackgroundBootstrap,
+  executeAdvisorProposal,
+  exportBusinessIntelligenceReportCsv,
   generateAdvisorWorkProposals,
+  generateBusinessIntelligenceReport,
+  generateContentBriefRecord,
   getAiAdvisorStoreSnapshot,
+  getSearchConsoleState,
+  queueBusinessRecommendationProposal,
+  queueCareRecommendationProposal,
+  queuePlatformRecommendationProposal,
+  queueSupportRecommendationProposal,
+  queueContentImprovementProposal,
+  queueConversionRecommendationProposal,
+  getPlatformModelNames,
+  runPlatformGeminiSynthesis,
+  refreshContentStrategySnapshot,
+  rejectAdvisorProposal,
+  retryAdvisorProposalExecution,
+  rollbackExecutionRecord,
   runDailyAiAdvisorAudit,
   runLiveCompetitorTrackingScan,
+  runScheduledAutomationCycle,
   runUkKeywordLocalResearch,
+  sendContentBriefToApprovalQueue,
   startDailyAdvisorScheduler,
+  syncSearchConsoleData,
+  transitionAdvisorProposalStatus,
   updateAdvisorProposal,
   updateAdvisorSettings,
+  updateAutomationConfig,
+  updateContentBriefRecord,
+  verifyExecutionRecord,
 } from './server/advisor/aiAdvisorEngine.ts';
-import type { UkRegionFocus } from './src/types/aiAdvisor.ts';
+import {
+  askAdvisorPlatformChat,
+  convertStrategyToActionPlan,
+  createActionPlan,
+  createCentralResearchEntry,
+  createProjectMemory,
+  evaluateRecommendationQuality,
+  generateBusinessStrategy,
+  getAdvisorControlCentreSnapshot,
+  getAdvisorPlatformSnapshot,
+  invalidateAdvisorContextCache,
+  setAdvisorFeatureEnabled,
+  setFeatureProcessing,
+  updateActionPlan,
+  updateBusinessStrategy,
+  updateProjectMemory,
+  type PlatformDependencies,
+} from './server/advisor/advisorPlatformEngine.ts';
+import {
+  serializeUnifiedReportToCsv,
+  serializeUnifiedReportToMarkdown,
+} from './server/advisor/advisorControlCentre.ts';
+import type {
+  AdvisorAutomationJobId,
+  BiPeriodPreset,
+  BiReportCategory,
+  ContentBriefPatch,
+  ContentIntentType,
+  UkRegionFocus,
+} from './src/types/aiAdvisor.ts';
+import {
+  acknowledgeCareReminder,
+  addCareIncidentNote,
+  archiveCareClient,
+  archiveCareWebsite,
+  completeCareMaintenanceTask,
+  createCareBackupRecord,
+  createCareClient,
+  createCareIncident,
+  createCareMaintenanceTask,
+  createCareSecurityIssue,
+  createCareWebsite,
+  generateCareServiceReport,
+  getCareOperationsSnapshot,
+  getCareWebsiteById,
+  recordCareMonitoringCheck,
+  rescheduleCareMaintenanceTask,
+  runCareInternalAutomationCheck,
+  serializeCareReportToCsv,
+  updateCareBackupRecord,
+  updateCareClient,
+  updateCareIncident,
+  updateCareMaintenanceTask,
+  updateCarePlans,
+  updateCareSecurityIssue,
+  updateCareWebsite,
+} from './server/care/careOperationsStore.ts';
+import { runSafeWebsiteHealthCheck } from './server/care/websiteHealthMonitor.ts';
+import type {
+  CareReportAudience,
+  CareReportPeriod,
+  CareReportScope,
+} from './src/types/careOperations.ts';
+import {
+  acknowledgeSupportReminder,
+  addSupportTicketEntry,
+  archiveSupportTicket,
+  createIncidentFromTicket,
+  createKbArticle,
+  createMaintenanceTaskFromTicket,
+  createSupportTicket,
+  generateSupportReport,
+  getSupportDeskSnapshot,
+  runSupportInternalAutomation,
+  serializeSupportReportToCsv,
+  updateKbArticle,
+  updateSupportSlaConfig,
+  updateSupportTicket,
+} from './server/support/supportDeskStore.ts';
+import type {
+  SupportReportAudience,
+  SupportReportType,
+} from './src/types/supportDesk.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1195,13 +1305,74 @@ async function startServer() {
 
   app.post('/api/admin/leads', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!requireAdminPasswordSession(req, res)) return;
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
-      res.json(saveServerClientLead(id, body));
+      res.json(saveServerClientLead(id, body, session.label));
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid lead payload.' });
+    }
+  });
+
+  app.post('/api/admin/leads/:id/followups', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const updated = addServerLeadFollowUp(
+        String(req.params.id || '').trim(),
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.status(201).json(updated);
+    } catch (err) {
+      const code = (err as Error & { statusCode?: number }).statusCode || 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to schedule follow-up.',
+      });
+    }
+  });
+
+  app.patch('/api/admin/leads/:id/followups/:followUpId', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const updated = updateServerLeadFollowUp(
+        String(req.params.id || '').trim(),
+        String(req.params.followUpId || '').trim(),
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json(updated);
+    } catch (err) {
+      const code = (err as Error & { statusCode?: number }).statusCode || 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to update follow-up.',
+      });
+    }
+  });
+
+  app.post('/api/admin/leads/:id/notes', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const noteText = typeof body.note === 'string' ? body.note : '';
+      const updated = addServerLeadNote(
+        String(req.params.id || '').trim(),
+        noteText,
+        session.label
+      );
+      res.status(201).json(updated);
+    } catch (err) {
+      const code = (err as Error & { statusCode?: number }).statusCode || 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to add lead note.',
+      });
     }
   });
 
@@ -1266,11 +1437,12 @@ async function startServer() {
 
   app.post('/api/admin/appointments/:id/convert', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!requireAdminPasswordSession(req, res)) return;
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const leadId = typeof body.leadId === 'string' ? body.leadId : '';
-      res.json(markServerAppointmentConverted(req.params.id, leadId));
+      res.json(markServerAppointmentConverted(req.params.id, leadId, session.label));
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Conversion failed.' });
     }
@@ -1458,7 +1630,9 @@ async function startServer() {
       return;
     }
     try {
-      const scan = await runLiveCompetitorTrackingScan();
+      const body = (req.body || {}) as Record<string, unknown>;
+      const force = Boolean(body.force);
+      const scan = await runLiveCompetitorTrackingScan({ force });
       res.json({
         scan,
         snapshot: getAiAdvisorStoreSnapshot(),
@@ -1505,7 +1679,10 @@ async function startServer() {
         typeof body.seedTopic === 'string'
           ? body.seedTopic.trim().slice(0, 160)
           : '';
-      const research = await runUkKeywordLocalResearch(regionFocus, seedTopic);
+      const force = Boolean(body.force);
+      const research = await runUkKeywordLocalResearch(regionFocus, seedTopic, {
+        force,
+      });
       res.json({
         research,
         snapshot: getAiAdvisorStoreSnapshot(),
@@ -1552,13 +1729,16 @@ async function startServer() {
 
   app.patch('/api/admin/advisor/proposals/:id', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!requireAdminPasswordSession(req, res)) return;
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const patch: {
         blogDraft?: Record<string, unknown>;
         seoDraft?: Record<string, unknown>;
         improvementDraft?: Record<string, unknown>;
+        category?: 'SEO' | 'Content' | 'Technical SEO' | 'Performance' | 'UX';
+        priority?: 'critical' | 'high' | 'medium';
       } = {};
       if (body.blogDraft && typeof body.blogDraft === 'object') {
         patch.blogDraft = body.blogDraft as Record<string, unknown>;
@@ -1569,7 +1749,23 @@ async function startServer() {
       if (body.improvementDraft && typeof body.improvementDraft === 'object') {
         patch.improvementDraft = body.improvementDraft as Record<string, unknown>;
       }
-      const result = updateAdvisorProposal(req.params.id, patch);
+      if (
+        body.category === 'SEO' ||
+        body.category === 'Content' ||
+        body.category === 'Technical SEO' ||
+        body.category === 'Performance' ||
+        body.category === 'UX'
+      ) {
+        patch.category = body.category;
+      }
+      if (
+        body.priority === 'critical' ||
+        body.priority === 'high' ||
+        body.priority === 'medium'
+      ) {
+        patch.priority = body.priority;
+      }
+      const result = updateAdvisorProposal(req.params.id, patch, session.label);
       res.json(result);
     } catch (err) {
       const statusCode =
@@ -1588,9 +1784,43 @@ async function startServer() {
     }
   });
 
+  app.post('/api/admin/advisor/proposals/:id/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const targetStatus = body.status === 'new' ? 'new' : 'pending';
+      const note =
+        typeof body.note === 'string' ? body.note.trim().slice(0, 300) : undefined;
+      const result = transitionAdvisorProposalStatus(
+        req.params.id,
+        targetStatus,
+        note,
+        session.label
+      );
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to update proposal lifecycle status.',
+      });
+    }
+  });
+
   app.post('/api/admin/advisor/proposals/:id/approve', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!requireAdminPasswordSession(req, res)) return;
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const blogStatus =
@@ -1601,10 +1831,20 @@ async function startServer() {
         typeof body.decisionNote === 'string'
           ? body.decisionNote.trim().slice(0, 300)
           : undefined;
-      const result = approveAdvisorProposal(req.params.id, {
-        ...(blogStatus ? { blogStatus } : {}),
-        ...(decisionNote ? { decisionNote } : {}),
-      });
+      const executeImmediately = Boolean(body.executeImmediately);
+      const confirmExecution = Boolean(body.confirmExecution);
+      const allowOverwriteBuiltIn = Boolean(body.allowOverwriteBuiltIn);
+      const result = approveAdvisorProposal(
+        req.params.id,
+        {
+          ...(blogStatus ? { blogStatus } : {}),
+          ...(decisionNote ? { decisionNote } : {}),
+          executeImmediately,
+          confirmExecution,
+          allowOverwriteBuiltIn,
+        },
+        session.label
+      );
       res.json(result);
     } catch (err) {
       const statusCode =
@@ -1623,14 +1863,115 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/advisor/proposals/:id/dismiss', (req, res) => {
+  app.post('/api/admin/advisor/proposals/:id/execute', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!requireAdminPasswordSession(req, res)) return;
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const blogStatus =
+        body.blogStatus === 'draft' || body.blogStatus === 'published'
+          ? body.blogStatus
+          : undefined;
+      const result = executeAdvisorProposal(
+        req.params.id,
+        {
+          confirmExecution: Boolean(body.confirmExecution),
+          ...(blogStatus ? { blogStatus } : {}),
+          allowOverwriteBuiltIn: Boolean(body.allowOverwriteBuiltIn),
+        },
+        session.label
+      );
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to execute approved SEO proposal.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/proposals/:id/retry', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const blogStatus =
+        body.blogStatus === 'draft' || body.blogStatus === 'published'
+          ? body.blogStatus
+          : undefined;
+      const result = retryAdvisorProposalExecution(
+        req.params.id,
+        {
+          ...(blogStatus ? { blogStatus } : {}),
+          allowOverwriteBuiltIn: Boolean(body.allowOverwriteBuiltIn),
+        },
+        session.label
+      );
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to retry failed proposal execution.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/proposals/:id/reject', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const reason =
         typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : undefined;
-      const result = dismissAdvisorProposal(req.params.id, reason);
+      const result = rejectAdvisorProposal(req.params.id, reason, session.label);
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to reject AI Advisor proposal.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/proposals/:id/dismiss', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const reason =
+        typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : undefined;
+      const result = dismissAdvisorProposal(req.params.id, reason, session.label);
       res.json(result);
     } catch (err) {
       const statusCode =
@@ -1645,6 +1986,1703 @@ async function startServer() {
           err instanceof Error
             ? err.message
             : 'Unable to dismiss AI Advisor proposal.',
+      });
+    }
+  });
+
+  app.put('/api/admin/advisor/automation', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const snapshot = updateAutomationConfig(body, session.label);
+      res.json(snapshot);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to update AI Advisor automation settings.',
+      });
+    }
+  });
+
+  const VALID_AUTOMATION_JOBS = new Set<AdvisorAutomationJobId>([
+    'dailyAudit',
+    'competitorScan',
+    'keywordResearch',
+    'proposalSync',
+    'dailyReport',
+  ]);
+
+  app.post('/api/admin/advisor/automation/run-cycle', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    const ip = getClientIp(req);
+    const rate = cwvAuditRateLimiter.check(`advisor-auto-cycle:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Automation cycle rate limit reached. Please wait a moment before running again.',
+      });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const force = Boolean(body.force);
+      const jobs = Array.isArray(body.jobs)
+        ? body.jobs.filter(
+            (j): j is AdvisorAutomationJobId =>
+              typeof j === 'string' && VALID_AUTOMATION_JOBS.has(j as AdvisorAutomationJobId)
+          )
+        : undefined;
+      const result = await runScheduledAutomationCycle({
+        force,
+        ...(jobs && jobs.length > 0 ? { jobs } : {}),
+        actorLabel: session.label,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to execute scheduled automation cycle.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/executions/:id/verify', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = await verifyExecutionRecord(req.params.id, session.label);
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to verify SEO execution record.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/executions/:id/rollback', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const reason =
+        typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : undefined;
+      const result = rollbackExecutionRecord(
+        req.params.id,
+        {
+          confirmRollback: Boolean(body.confirmRollback),
+          ...(reason ? { reason } : {}),
+        },
+        session.label
+      );
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to roll back SEO execution record.',
+      });
+    }
+  });
+
+  app.get('/api/admin/advisor/gsc/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    res.json(getSearchConsoleState());
+  });
+
+  app.post('/api/admin/advisor/gsc/sync', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const days =
+        typeof body.days === 'number' && Number.isFinite(body.days)
+          ? Math.min(90, Math.max(7, Math.round(body.days)))
+          : 28;
+      const result = await syncSearchConsoleData({ days }, session.label);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to sync Google Search Console metrics.',
+      });
+    }
+  });
+
+  // WPCP-P2.52-V01: Content Strategy Intelligence & Editable Content Briefs
+  app.get('/api/admin/advisor/strategy', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    res.json(getAiAdvisorStoreSnapshot().contentStrategy);
+  });
+
+  app.post('/api/admin/advisor/strategy/refresh', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = refreshContentStrategySnapshot(session.label);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to refresh content strategy intelligence.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/strategy/improvements/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const routePath = typeof body.routePath === 'string' ? body.routePath.trim() : '';
+      if (!routePath || !routePath.startsWith('/')) {
+        res.status(400).json({ error: 'Valid routePath is required.' });
+        return;
+      }
+      const result = queueContentImprovementProposal(
+        {
+          routePath,
+          ...(typeof body.recommendedTitle === 'string'
+            ? { recommendedTitle: body.recommendedTitle }
+            : {}),
+          ...(typeof body.recommendedMetaDescription === 'string'
+            ? { recommendedMetaDescription: body.recommendedMetaDescription }
+            : {}),
+          ...(typeof body.h1Recommendation === 'string'
+            ? { h1Recommendation: body.h1Recommendation }
+            : {}),
+          ...(typeof body.contentOptimizationNote === 'string'
+            ? { contentOptimizationNote: body.contentOptimizationNote }
+            : {}),
+          ...(Array.isArray(body.faqSuggestions)
+            ? {
+                faqSuggestions: body.faqSuggestions.filter(
+                  (v): v is string => typeof v === 'string'
+                ),
+              }
+            : {}),
+          ...(Array.isArray(body.internalLinksToAdd)
+            ? {
+                internalLinksToAdd: body.internalLinksToAdd.filter(
+                  (l): l is { targetRoute: string; anchorText: string } =>
+                    Boolean(l) &&
+                    typeof (l as Record<string, unknown>).targetRoute === 'string' &&
+                    typeof (l as Record<string, unknown>).anchorText === 'string'
+                ),
+              }
+            : {}),
+        },
+        session.label
+      );
+      res.json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to queue content improvement proposal.';
+      res.status(msg.includes('not found') || msg.includes('required') ? 400 : 500).json({
+        error: msg,
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/briefs', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const targetType = body.targetType === 'service' ? 'service' : 'blog';
+      const primaryKeyword =
+        typeof body.primaryKeyword === 'string' ? body.primaryKeyword.trim() : '';
+      if (primaryKeyword.length < 3) {
+        res.status(400).json({ error: 'primaryKeyword must be at least 3 characters.' });
+        return;
+      }
+      const validRegions = new Set(['Surrey', 'London & South East', 'England', 'UK']);
+      const region =
+        typeof body.region === 'string' && validRegions.has(body.region)
+          ? (body.region as 'Surrey' | 'London & South East' | 'England' | 'UK')
+          : undefined;
+      const result = generateContentBriefRecord(
+        {
+          targetType,
+          primaryKeyword,
+          ...(typeof body.title === 'string' ? { title: body.title } : {}),
+          ...(typeof body.targetIntent === 'string'
+            ? { targetIntent: body.targetIntent as ContentIntentType }
+            : {}),
+          ...(region ? { region } : {}),
+          ...(Array.isArray(body.secondaryTopics)
+            ? {
+                secondaryTopics: body.secondaryTopics.filter(
+                  (v): v is string => typeof v === 'string'
+                ),
+              }
+            : {}),
+          ...(typeof body.notes === 'string' ? { notes: body.notes } : {}),
+          ...(typeof body.sourceGapId === 'string' ? { sourceGapId: body.sourceGapId } : {}),
+        },
+        session.label
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to create content brief.',
+      });
+    }
+  });
+
+  app.patch('/api/admin/advisor/briefs/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const briefId = String(req.params.id || '').trim();
+      const body = (req.body || {}) as ContentBriefPatch;
+      const result = updateContentBriefRecord(briefId, body, session.label);
+      res.json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to update content brief.';
+      res.status(msg.includes('not found') ? 404 : 400).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/briefs/:id/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const briefId = String(req.params.id || '').trim();
+      const result = sendContentBriefToApprovalQueue(briefId, session.label);
+      res.json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to send content brief to approval queue.';
+      res.status(msg.includes('not found') ? 404 : 400).json({ error: msg });
+    }
+  });
+
+  app.delete('/api/admin/advisor/briefs/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const briefId = String(req.params.id || '').trim();
+      const result = deleteContentBriefRecord(briefId, session.label);
+      res.json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to delete content brief.';
+      res.status(msg.includes('not found') ? 404 : 400).json({ error: msg });
+    }
+  });
+
+  app.get('/api/admin/advisor/conversion', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const snapshot = getAiAdvisorStoreSnapshot();
+      res.json(snapshot.conversionIntelligence);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to load conversion intelligence.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/conversion/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const priority =
+        body.priority === 'critical' || body.priority === 'high' || body.priority === 'medium'
+          ? body.priority
+          : 'high';
+      const result = queueConversionRecommendationProposal(
+        {
+          recommendationId:
+            typeof body.recommendationId === 'string' ? body.recommendationId : 'conv-manual',
+          targetRoute: typeof body.targetRoute === 'string' ? body.targetRoute : '/',
+          title: typeof body.title === 'string' ? body.title : '',
+          recommendedChange:
+            typeof body.recommendedChange === 'string' ? body.recommendedChange : '',
+          priority,
+          evidence: Array.isArray(body.evidence)
+            ? body.evidence.filter((v): v is string => typeof v === 'string')
+            : undefined,
+          aiInterpretation:
+            typeof body.aiInterpretation === 'string' ? body.aiInterpretation : undefined,
+          category: typeof body.category === 'string' ? body.category : undefined,
+        },
+        session.label
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to queue conversion recommendation.',
+      });
+    }
+  });
+
+  // WPCP-P2.54-V01: Unified Business Intelligence, Executive Reporting & Export APIs
+  const VALID_BI_CATEGORIES = new Set<BiReportCategory>([
+    'executive',
+    'seo_activity',
+    'content_strategy',
+    'conversion_intelligence',
+    'lead_pipeline',
+    'automation_operational',
+    'approval_execution',
+  ]);
+  const VALID_BI_PERIODS = new Set<BiPeriodPreset>(['7d', '30d', '90d', 'all', 'custom']);
+
+  app.get('/api/admin/advisor/bi', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(getAiAdvisorStoreSnapshot().businessIntelligence);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to load Business Intelligence snapshot.',
+      });
+    }
+  });
+
+  app.get('/api/admin/advisor/bi/report', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const rawCategory =
+        typeof req.query.category === 'string' ? req.query.category.trim() : 'executive';
+      if (!VALID_BI_CATEGORIES.has(rawCategory as BiReportCategory)) {
+        res.status(400).json({ error: 'Invalid report category requested.' });
+        return;
+      }
+      const rawPeriod =
+        typeof req.query.period === 'string' ? req.query.period.trim() : '30d';
+      if (!VALID_BI_PERIODS.has(rawPeriod as BiPeriodPreset)) {
+        res.status(400).json({ error: 'Invalid period preset. Use 7d, 30d, 90d, all, or custom.' });
+        return;
+      }
+      const startDate =
+        typeof req.query.startDate === 'string' ? req.query.startDate.trim() : undefined;
+      const endDate =
+        typeof req.query.endDate === 'string' ? req.query.endDate.trim() : undefined;
+      const format =
+        typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json';
+      if (format !== 'json' && format !== 'csv') {
+        res.status(400).json({ error: 'Invalid format. Use json or csv.' });
+        return;
+      }
+
+      const opts = {
+        category: rawCategory as BiReportCategory,
+        period: rawPeriod as BiPeriodPreset,
+        ...(startDate ? { startDate } : {}),
+        ...(endDate ? { endDate } : {}),
+      };
+
+      if (format === 'csv') {
+        const { filename, csv } = exportBusinessIntelligenceReportCsv(opts);
+        const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.status(200).send(csv);
+        return;
+      }
+
+      res.json(generateBusinessIntelligenceReport(opts));
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to generate Business Intelligence report.';
+      const statusCode = /invalid|requires|must be|startDate|endDate/i.test(msg) ? 400 : 500;
+      res.status(statusCode).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/bi/recommendations/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const priority =
+        body.priority === 'critical' || body.priority === 'high' || body.priority === 'medium'
+          ? body.priority
+          : 'medium';
+      const result = queueBusinessRecommendationProposal(
+        {
+          recommendationId:
+            typeof body.recommendationId === 'string' ? body.recommendationId : '',
+          title: typeof body.title === 'string' ? body.title : '',
+          businessArea: typeof body.businessArea === 'string' ? body.businessArea : 'SEO',
+          targetRouteOrModule:
+            typeof body.targetRouteOrModule === 'string' ? body.targetRouteOrModule : '/',
+          suggestedAction:
+            typeof body.suggestedAction === 'string' ? body.suggestedAction : '',
+          priority,
+          verifiedEvidence: Array.isArray(body.verifiedEvidence)
+            ? body.verifiedEvidence.filter((v): v is string => typeof v === 'string')
+            : undefined,
+          aiInterpretation:
+            typeof body.aiInterpretation === 'string' ? body.aiInterpretation : undefined,
+          expectedBenefit:
+            typeof body.expectedBenefit === 'string' ? body.expectedBenefit : undefined,
+        },
+        session.label
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to queue Business Intelligence recommendation.',
+      });
+    }
+  });
+
+  // WPCP-P2.57-V01: Advanced AI Advisor Intelligence Platform APIs
+  const platformModelNames = getPlatformModelNames();
+  const platformDeps: PlatformDependencies = {
+    getAdvisorSnapshot: getAiAdvisorStoreSnapshot,
+    runGeminiSynthesis: runPlatformGeminiSynthesis,
+    primaryModelName: platformModelNames.primaryModelName,
+    fallbackModelName: platformModelNames.fallbackModelName,
+  };
+  const platformWriteLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 40 });
+  const platformErrorStatus = (msg: string): number => {
+    if (/not found/i.test(msg)) return 404;
+    return 400;
+  };
+
+  app.get('/api/admin/advisor/platform', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(getAdvisorPlatformSnapshot(platformDeps));
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load AI Intelligence Platform.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/context/refresh', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      invalidateAdvisorContextCache();
+      res.json(getAdvisorPlatformSnapshot(platformDeps));
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to refresh intelligence context.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/strategies/generate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!platformWriteLimiter.check(`plat-ai:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Please wait before running another analysis.' });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const result = await generateBusinessStrategy(
+        {
+          businessArea: body.businessArea,
+          focusPrompt: body.focusPrompt,
+          useGemini: body.useGemini !== false,
+        },
+        platformDeps
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to generate strategy.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/advisor/platform/strategies/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(updateBusinessStrategy(req.params.id, (req.body || {}) as Record<string, unknown>, platformDeps));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update strategy.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/strategies/:id/to-plan', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      res.status(201).json(convertStrategyToActionPlan(req.params.id, platformDeps, session.label));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to convert strategy to action plan.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/plans', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      res.status(201).json(createActionPlan((req.body || {}) as Record<string, unknown>, platformDeps, session.label));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create action plan.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/advisor/platform/plans/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(updateActionPlan(req.params.id, (req.body || {}) as Record<string, unknown>, platformDeps));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update action plan.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/research', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      res.status(201).json(createCentralResearchEntry((req.body || {}) as Record<string, unknown>, platformDeps, session.label));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to save research entry.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/chat', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!platformWriteLimiter.check(`plat-ai:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending another message.' });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const result = await askAdvisorPlatformChat(
+        {
+          question: body.question,
+          sessionId: body.sessionId,
+          specialistRole: body.specialistRole,
+          reportingPeriod: body.reportingPeriod,
+          useGemini: body.useGemini !== false,
+        },
+        platformDeps
+      );
+      res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to process AI Advisor question.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/memory', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      res.status(201).json(createProjectMemory((req.body || {}) as Record<string, unknown>, platformDeps, session.label));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to save project memory.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/advisor/platform/memory/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(updateProjectMemory(req.params.id, (req.body || {}) as Record<string, unknown>, platformDeps));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update project memory.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/quality/validate', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const proposals = getAiAdvisorStoreSnapshot().proposals;
+      const assessment = evaluateRecommendationQuality(
+        {
+          proposalId: typeof body.proposalId === 'string' ? body.proposalId : null,
+          title: typeof body.title === 'string' ? body.title : '',
+          whyRecommended: typeof body.whyRecommended === 'string' ? body.whyRecommended : '',
+          actionText: typeof body.actionText === 'string' ? body.actionText : '',
+          supportingEvidence: Array.isArray(body.supportingEvidence)
+            ? body.supportingEvidence.filter((v): v is string => typeof v === 'string')
+            : [],
+        },
+        proposals
+      );
+      res.json(assessment);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Unable to validate recommendation.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/recommendations/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const existing = getAiAdvisorStoreSnapshot().proposals;
+      const title = typeof body.title === 'string' ? body.title : '';
+      const summary = typeof body.summary === 'string' ? body.summary : '';
+      const recommendedAction = typeof body.recommendedAction === 'string' ? body.recommendedAction : '';
+      const evidence = Array.isArray(body.evidence)
+        ? body.evidence.filter((v): v is string => typeof v === 'string')
+        : [];
+      const qc = evaluateRecommendationQuality(
+        { title, whyRecommended: summary, actionText: recommendedAction, supportingEvidence: evidence },
+        existing
+      );
+      if (qc.overallVerdict === 'block') {
+        res.status(400).json({
+          error: `Recommendation blocked by quality control: ${qc.flags.filter((f) => !f.passed).map((f) => f.detail).join(' ')}`,
+          qualityAssessment: qc,
+        });
+        return;
+      }
+      const priority =
+        body.priority === 'critical' || body.priority === 'high' || body.priority === 'medium'
+          ? body.priority
+          : 'medium';
+      const queued = queuePlatformRecommendationProposal(
+        {
+          sourceRef: typeof body.sourceRef === 'string' ? body.sourceRef : '',
+          title,
+          summary,
+          recommendedAction,
+          priority,
+          evidence,
+          specialistRole: typeof body.specialistRole === 'string' ? body.specialistRole : undefined,
+          category:
+            body.category === 'Content Strategy' || body.category === 'UX & Conversion'
+              ? body.category
+              : 'Technical SEO',
+        },
+        session.label
+      );
+      invalidateAdvisorContextCache();
+      res.status(201).json({
+        proposal: queued.proposal,
+        qualityAssessment: qc,
+        snapshot: getAdvisorPlatformSnapshot(platformDeps),
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Unable to queue recommendation.',
+      });
+    }
+  });
+
+  app.get('/api/admin/advisor/platform/control-centre', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(getAdvisorControlCentreSnapshot(platformDeps));
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load AI Control Centre.',
+      });
+    }
+  });
+
+  app.patch('/api/admin/advisor/platform/features/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      if (typeof body.enabled !== 'boolean') {
+        res.status(400).json({ error: 'Field "enabled" must be a boolean.' });
+        return;
+      }
+      const result = setAdvisorFeatureEnabled(req.params.id, body.enabled, platformDeps);
+      res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update AI feature status.';
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/advisor/platform/features/:id/run', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!platformWriteLimiter.check(`plat-run:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Please wait before running another AI feature.' });
+      return;
+    }
+    const featureId = req.params.id;
+    const current = getAdvisorControlCentreSnapshot(platformDeps);
+    const entry = current.features.find((f) => f.id === featureId);
+    if (!entry) {
+      res.status(404).json({ error: 'Feature not found in AI Feature Registry.' });
+      return;
+    }
+    if (entry.activationStatus === 'config_required') {
+      res.status(400).json({
+        error: entry.configRequirements[0] || `Configuration required before running "${entry.name}".`,
+      });
+      return;
+    }
+    if (entry.activationStatus === 'available_disabled') {
+      res.status(400).json({
+        error: `"${entry.name}" is currently disabled. Enable it before running an analysis.`,
+      });
+      return;
+    }
+    if (!entry.canRunFromHub) {
+      res.status(400).json({
+        error: `"${entry.name}" requires interactive input. Click "Open Feature" to use it directly.`,
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    setFeatureProcessing(featureId, true);
+    try {
+      let summary = `Executed ${entry.name}.`;
+      switch (featureId) {
+        case 'ai-daily-audit':
+        case 'ai-page-matrix': {
+          await runDailyAiAdvisorAudit('manual');
+          summary = 'Daily AI SEO & Demand Audit completed.';
+          break;
+        }
+        case 'ai-proposal-generator': {
+          await generateAdvisorWorkProposals(
+            typeof body.topic === 'string' ? body.topic : undefined
+          );
+          summary = 'New pending-only proposals generated for human review.';
+          break;
+        }
+        case 'ai-competitor-scan': {
+          await runLiveCompetitorTrackingScan({ force: body.force === true });
+          summary = 'Competitor gap scan completed.';
+          break;
+        }
+        case 'ai-uk-research': {
+          await runUkKeywordLocalResearch(
+            typeof body.regionFocus === 'string'
+              ? (body.regionFocus as 'All England & Surrey' | 'Surrey & South East' | 'London & Home Counties' | 'UK National')
+              : 'All England & Surrey',
+            typeof body.seedTopic === 'string' ? body.seedTopic : ''
+          );
+          summary = 'UK & Surrey keyword research completed.';
+          break;
+        }
+        case 'ai-content-strategy': {
+          refreshContentStrategySnapshot(session.label);
+          summary = 'Content strategy & overlap analysis refreshed.';
+          break;
+        }
+        case 'ai-conversion-intelligence':
+        case 'ai-business-intelligence': {
+          invalidateAdvisorContextCache();
+          getAiAdvisorStoreSnapshot();
+          summary = `${entry.name} snapshot refreshed from live records.`;
+          break;
+        }
+        case 'ai-automation-engine': {
+          await runScheduledAutomationCycle({ force: body.force === true });
+          summary = 'Smart automation safety cycle executed.';
+          break;
+        }
+        case 'ai-care-intelligence': {
+          getCareSnap();
+          summary = 'WordPress Care intelligence refreshed from health checks, tasks, backups, and incidents.';
+          break;
+        }
+        case 'ai-support-intelligence': {
+          getSupportDeskSnapshot(getAiAdvisorStoreSnapshot().proposals);
+          summary = 'Support Desk intelligence refreshed (zero client PII exposed).';
+          break;
+        }
+        case 'ai-cross-module': {
+          invalidateAdvisorContextCache();
+          summary = '16-source cross-module intelligence context refreshed.';
+          break;
+        }
+        case 'ai-business-strategist': {
+          await generateBusinessStrategy(
+            {
+              businessArea:
+                typeof body.businessArea === 'string' ? body.businessArea : 'Business operations',
+              focusPrompt:
+                typeof body.focusPrompt === 'string' ? body.focusPrompt : 'Quarterly operational priorities',
+              useGemini: body.useGemini !== false,
+            },
+            platformDeps
+          );
+          summary = 'New 15-field business strategy generated.';
+          break;
+        }
+        default: {
+          res.status(400).json({ error: `Feature "${featureId}" cannot be executed from the hub.` });
+          return;
+        }
+      }
+      invalidateAdvisorContextCache();
+      res.json({
+        featureId,
+        summary,
+        snapshot: getAdvisorPlatformSnapshot(platformDeps),
+        advisorSnapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : `Unable to execute ${entry.name}.`;
+      res.status(platformErrorStatus(msg)).json({ error: msg });
+    } finally {
+      setFeatureProcessing(featureId, false);
+    }
+  });
+
+  app.get('/api/admin/advisor/platform/reports/:id/export', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      const report = cc.reports.find((r) => r.id === req.params.id);
+      if (!report) {
+        res.status(404).json({ error: 'Report not found.' });
+        return;
+      }
+      const format = req.query.format === 'md' || req.query.format === 'markdown' ? 'md' : 'csv';
+      if (format === 'md') {
+        const out = serializeUnifiedReportToMarkdown(report);
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${out.filename}"`);
+        res.send(out.markdown);
+      } else {
+        const out = serializeUnifiedReportToCsv(report);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${out.filename}"`);
+        res.send(out.csv);
+      }
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to export report.',
+      });
+    }
+  });
+
+  // WPCP-P2.55-V01: WordPress Care & Maintenance Operations Centre APIs
+  const getCareSnap = () => {
+    try {
+      const proposals = getAiAdvisorStoreSnapshot().proposals;
+      return getCareOperationsSnapshot(proposals);
+    } catch {
+      return getCareOperationsSnapshot([]);
+    }
+  };
+  const careErrorStatus = (msg: string): number => {
+    if (/not found/i.test(msg)) return 404;
+    if (/DUPLICATE_WEBSITE/i.test(msg)) return 409;
+    if (/RATE_LIMITED/i.test(msg)) return 429;
+    if (/already running/i.test(msg)) return 409;
+    return 400;
+  };
+
+  app.get('/api/admin/care/overview', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(getCareSnap());
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load Care & Maintenance overview.',
+      });
+    }
+  });
+
+  app.put('/api/admin/care/plans', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const plans = updateCarePlans(req.body?.plans, session.label);
+      res.json({ plans, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update maintenance plans.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/clients', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const client = createCareClient((req.body || {}) as Record<string, unknown>, session.label);
+      res.status(201).json({ client, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create client.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/care/clients/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const client = updateCareClient(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ client, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update client.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/clients/:id/archive', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const archived = req.body?.archived !== false;
+      const client = archiveCareClient(req.params.id, archived, session.label);
+      res.json({ client, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to archive client.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/websites', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const website = createCareWebsite((req.body || {}) as Record<string, unknown>, session.label);
+      res.status(201).json({ website, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to register website.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/care/websites/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const website = updateCareWebsite(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ website, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update website.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/websites/:id/archive', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const archived = req.body?.archived !== false;
+      const website = archiveCareWebsite(req.params.id, archived, session.label);
+      res.json({ website, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to archive website.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/websites/:id/check', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const website = getCareWebsiteById(req.params.id);
+      if (!website) {
+        res.status(404).json({ error: 'Registered website not found.' });
+        return;
+      }
+      if (website.archived) {
+        res.status(400).json({ error: 'Archived websites cannot be monitored.' });
+        return;
+      }
+      const actorKey = `${session.uid}:${getClientIp(req)}`;
+      const checkResult = await runSafeWebsiteHealthCheck(website, actorKey);
+      const saved = recordCareMonitoringCheck(checkResult, session.label);
+      res.json({ check: saved, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to run safe health check.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/tasks', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const task = createCareMaintenanceTask(
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.status(201).json({ task, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create maintenance task.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/care/tasks/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const task = updateCareMaintenanceTask(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ task, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update maintenance task.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/tasks/:id/complete', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const note = typeof req.body?.note === 'string' ? req.body.note : '';
+      const task = completeCareMaintenanceTask(req.params.id, note, session.label);
+      res.json({ task, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to complete maintenance task.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/tasks/:id/reschedule', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+      const task = rescheduleCareMaintenanceTask(
+        req.params.id,
+        req.body?.dueDateIso,
+        reason,
+        session.label
+      );
+      res.json({ task, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to reschedule maintenance task.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/backups', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const backup = createCareBackupRecord(
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.status(201).json({ backup, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to record backup.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/care/backups/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const backup = updateCareBackupRecord(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ backup, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update backup record.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/security-issues', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const issue = createCareSecurityIssue(
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.status(201).json({ issue, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to log security issue.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/care/security-issues/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const issue = updateCareSecurityIssue(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ issue, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update security issue.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/incidents', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const incident = createCareIncident(
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.status(201).json({ incident, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create incident.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/care/incidents/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const incident = updateCareIncident(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ incident, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update incident.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/incidents/:id/notes', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const incident = addCareIncidentNote(
+        req.params.id,
+        req.body?.message,
+        Boolean(req.body?.internalOnly),
+        session.label
+      );
+      res.json({ incident, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to add incident note.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.get('/api/admin/care/reports', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const scopeRaw = typeof req.query.scope === 'string' ? req.query.scope.trim() : '';
+      if (scopeRaw !== 'website' && scopeRaw !== 'client') {
+        res.status(400).json({ error: 'Invalid scope. Use website or client.' });
+        return;
+      }
+      const id = typeof req.query.id === 'string' ? req.query.id.trim() : '';
+      if (!id) {
+        res.status(400).json({ error: 'Subject id is required.' });
+        return;
+      }
+      const audienceRaw =
+        typeof req.query.audience === 'string' ? req.query.audience.trim() : 'internal';
+      if (audienceRaw !== 'internal' && audienceRaw !== 'client') {
+        res.status(400).json({ error: 'Invalid audience. Use internal or client.' });
+        return;
+      }
+      const periodRaw = typeof req.query.period === 'string' ? req.query.period.trim() : '30d';
+      const validPeriods = new Set<CareReportPeriod>(['7d', '30d', '90d', 'all', 'custom']);
+      if (!validPeriods.has(periodRaw as CareReportPeriod)) {
+        res.status(400).json({ error: 'Invalid period preset.' });
+        return;
+      }
+      const startDate =
+        typeof req.query.startDate === 'string' ? req.query.startDate.trim() : undefined;
+      const endDate =
+        typeof req.query.endDate === 'string' ? req.query.endDate.trim() : undefined;
+      const format =
+        typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json';
+      if (format !== 'json' && format !== 'csv') {
+        res.status(400).json({ error: 'Invalid format. Use json or csv.' });
+        return;
+      }
+      const report = generateCareServiceReport({
+        scope: scopeRaw as CareReportScope,
+        id,
+        audience: audienceRaw as CareReportAudience,
+        period: periodRaw as CareReportPeriod,
+        startDate,
+        endDate,
+      });
+      if (format === 'csv') {
+        const { filename, csv } = serializeCareReportToCsv(report);
+        const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.status(200).send(csv);
+        return;
+      }
+      res.json(report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to generate service report.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/automation/run', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = runCareInternalAutomationCheck(session.label);
+      res.json({ result, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to run internal automation check.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/reminders/:id/acknowledge', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const reminder = acknowledgeCareReminder(req.params.id, session.label);
+      res.json({ reminder, snapshot: getCareSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to acknowledge reminder.';
+      res.status(careErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/care/recommendations/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const priority =
+        body.priority === 'critical' || body.priority === 'high' || body.priority === 'medium'
+          ? body.priority
+          : 'medium';
+      const queued = queueCareRecommendationProposal(
+        {
+          recommendationId:
+            typeof body.recommendationId === 'string' ? body.recommendationId : '',
+          title: typeof body.title === 'string' ? body.title : '',
+          websiteName:
+            typeof body.websiteName === 'string' ? body.websiteName : 'Care Operations',
+          category: typeof body.category === 'string' ? body.category : 'maintenance',
+          suggestedAction:
+            typeof body.suggestedAction === 'string' ? body.suggestedAction : '',
+          priority,
+          verifiedEvidence: Array.isArray(body.verifiedEvidence)
+            ? body.verifiedEvidence.filter((v): v is string => typeof v === 'string')
+            : undefined,
+          aiInterpretation:
+            typeof body.aiInterpretation === 'string' ? body.aiInterpretation : undefined,
+        },
+        session.label
+      );
+      res.status(201).json({ proposal: queued.proposal, snapshot: getCareSnap() });
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to queue Care & Maintenance recommendation.',
+      });
+    }
+  });
+
+  // WPCP-P2.56-V01: Support Desk, Technical Ticketing & Client Service Request APIs
+  const getSupportSnap = () => {
+    try {
+      const proposals = getAiAdvisorStoreSnapshot().proposals;
+      return getSupportDeskSnapshot(proposals);
+    } catch {
+      return getSupportDeskSnapshot([]);
+    }
+  };
+  const supportErrorStatus = (msg: string): number => {
+    if (/not found/i.test(msg)) return 404;
+    if (/already running/i.test(msg)) return 409;
+    return 400;
+  };
+  const supportWriteLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+
+  app.get('/api/admin/support/overview', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(getSupportSnap());
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load Support Desk overview.',
+      });
+    }
+  });
+
+  app.post('/api/admin/support/tickets', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!supportWriteLimiter.check(`sup:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Please slow down.' });
+      return;
+    }
+    try {
+      const ticket = createSupportTicket((req.body || {}) as Record<string, unknown>, session.label);
+      res.status(201).json({ ticket, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create support ticket.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/support/tickets/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const ticket = updateSupportTicket(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ ticket, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update support ticket.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/tickets/:id/archive', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const archived = req.body?.archived !== false;
+      const ticket = archiveSupportTicket(req.params.id, archived, session.label);
+      res.json({ ticket, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to archive support ticket.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/tickets/:id/entries', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const ticket = addSupportTicketEntry(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ ticket, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to record ticket entry.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/tickets/:id/create-incident', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = createIncidentFromTicket(req.params.id, session.label);
+      res.status(201).json({ ...result, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create incident from ticket.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/tickets/:id/create-task', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = createMaintenanceTaskFromTicket(
+        req.params.id,
+        req.body?.dueDateIso,
+        session.label
+      );
+      res.status(201).json({ ...result, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create maintenance task from ticket.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/kb', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const article = createKbArticle((req.body || {}) as Record<string, unknown>, session.label);
+      res.status(201).json({ article, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create KB article.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.patch('/api/admin/support/kb/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const article = updateKbArticle(
+        req.params.id,
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({ article, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update KB article.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.put('/api/admin/support/settings', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const slaConfig = updateSupportSlaConfig(req.body?.slaConfig ?? req.body, session.label);
+      res.json({ slaConfig, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update SLA settings.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/automation/run', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = runSupportInternalAutomation(session.label);
+      res.json({ result, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to run support automation.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/reminders/:id/acknowledge', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const reminder = acknowledgeSupportReminder(req.params.id, session.label);
+      res.json({ reminder, snapshot: getSupportSnap() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to acknowledge reminder.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.get('/api/admin/support/reports', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const validTypes = new Set<SupportReportType>([
+        'daily',
+        'weekly',
+        'monthly',
+        'custom',
+        'client_internal',
+        'website_technical',
+        'priority_category',
+        'resolution_activity',
+      ]);
+      const typeRaw = typeof req.query.reportType === 'string' ? req.query.reportType.trim() : 'weekly';
+      if (!validTypes.has(typeRaw as SupportReportType)) {
+        res.status(400).json({ error: 'Invalid reportType.' });
+        return;
+      }
+      const audienceRaw = typeof req.query.audience === 'string' ? req.query.audience.trim() : 'internal';
+      if (audienceRaw !== 'internal' && audienceRaw !== 'client') {
+        res.status(400).json({ error: 'Invalid audience. Use internal or client.' });
+        return;
+      }
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json';
+      if (format !== 'json' && format !== 'csv') {
+        res.status(400).json({ error: 'Invalid format. Use json or csv.' });
+        return;
+      }
+      const report = generateSupportReport({
+        reportType: typeRaw as SupportReportType,
+        audience: audienceRaw as SupportReportAudience,
+        subjectId: typeof req.query.subjectId === 'string' ? req.query.subjectId.trim() : undefined,
+        startDate: typeof req.query.startDate === 'string' ? req.query.startDate.trim() : undefined,
+        endDate: typeof req.query.endDate === 'string' ? req.query.endDate.trim() : undefined,
+      });
+      if (format === 'csv') {
+        const { filename, csv } = serializeSupportReportToCsv(report);
+        const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.status(200).send(csv);
+        return;
+      }
+      res.json(report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to generate support report.';
+      res.status(supportErrorStatus(msg)).json({ error: msg });
+    }
+  });
+
+  app.post('/api/admin/support/recommendations/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const priority =
+        body.priority === 'critical' || body.priority === 'high' || body.priority === 'medium'
+          ? body.priority
+          : 'medium';
+      const queued = queueSupportRecommendationProposal(
+        {
+          recommendationId: typeof body.recommendationId === 'string' ? body.recommendationId : '',
+          title: typeof body.title === 'string' ? body.title : '',
+          kind: typeof body.kind === 'string' ? body.kind : 'support',
+          suggestedNextAction:
+            typeof body.suggestedNextAction === 'string' ? body.suggestedNextAction : '',
+          priority,
+          verifiedEvidence: Array.isArray(body.verifiedEvidence)
+            ? body.verifiedEvidence.filter((v): v is string => typeof v === 'string')
+            : undefined,
+          aiInterpretation:
+            typeof body.aiInterpretation === 'string' ? body.aiInterpretation : undefined,
+          ticketId: typeof body.ticketId === 'string' ? body.ticketId : null,
+        },
+        session.label
+      );
+      res.status(201).json({ proposal: queued.proposal, snapshot: getSupportSnap() });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Unable to queue recommendation.',
       });
     }
   });

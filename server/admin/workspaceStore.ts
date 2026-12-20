@@ -22,6 +22,8 @@ import {
   isValidEmail,
   slugifyDocId,
   trimTo,
+  LEAD_PRIORITIES,
+  LEAD_SOURCE_CATEGORIES,
   type AppointmentDoc,
   type AppointmentSlotDoc,
   type AppointmentStatus,
@@ -33,6 +35,12 @@ import {
   type CarePlanDoc,
   type ClientLeadDoc,
   type FaqItemDoc,
+  type FollowUpStatus,
+  type LeadActivityEvent,
+  type LeadAttribution,
+  type LeadFollowUpRecord,
+  type LeadPriority,
+  type LeadSourceCategory,
   type LeadStatus,
   type PageSeoDoc,
   type PortfolioItemDoc,
@@ -554,6 +562,37 @@ export function saveServerPageSeo(body: Record<string, unknown>): PageSeoDoc {
     throw new Error('Route label, meta title (3+ chars), and meta description (15+ chars) are required.');
   }
 
+  const rawCanonical =
+    typeof body.canonicalUrl === 'string' ? body.canonicalUrl.trim() : '';
+  const canonicalUrl = rawCanonical
+    ? rawCanonical.startsWith('https://wpcarepoint.co.uk/')
+      ? rawCanonical.slice(0, 260)
+      : rawCanonical.startsWith('/') && !rawCanonical.startsWith('//')
+        ? `https://wpcarepoint.co.uk${rawCanonical}`.slice(0, 260)
+        : undefined
+    : undefined;
+
+  const rawLinks = Array.isArray(body.internalLinks) ? body.internalLinks : [];
+  const internalLinks = rawLinks
+    .filter(
+      (item): item is { anchorText: string; targetPath: string } =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as { anchorText?: unknown }).anchorText === 'string' &&
+        typeof (item as { targetPath?: unknown }).targetPath === 'string'
+    )
+    .map((item) => ({
+      anchorText: cleanText(item.anchorText, 120),
+      targetPath: cleanText(item.targetPath, 180),
+    }))
+    .filter((item) => item.anchorText.length >= 2 && item.targetPath.startsWith('/'))
+    .slice(0, 12);
+
+  const contentOptimizationNote = cleanText(body.contentOptimizationNote, 1200);
+  const appliedProposalId = cleanText(body.appliedProposalId, 120);
+
+  const existing = ws.seoPages.find((p) => p.id === docId);
+
   const saved: PageSeoDoc = {
     id: docId,
     routePath: cleanRoute,
@@ -569,6 +608,24 @@ export function saveServerPageSeo(body: Record<string, unknown>): PageSeoDoc {
     schemaType:
       cleanText(body.schemaType || 'WebPage', BLUEPRINT_LIMITS.pageSeo.schemaType) ||
       'WebPage',
+    ...(canonicalUrl || existing?.canonicalUrl
+      ? { canonicalUrl: canonicalUrl || existing?.canonicalUrl }
+      : {}),
+    ...(internalLinks.length > 0
+      ? { internalLinks }
+      : existing?.internalLinks
+        ? { internalLinks: existing.internalLinks }
+        : {}),
+    ...(contentOptimizationNote
+      ? { contentOptimizationNote }
+      : existing?.contentOptimizationNote
+        ? { contentOptimizationNote: existing.contentOptimizationNote }
+        : {}),
+    ...(appliedProposalId
+      ? { appliedProposalId }
+      : existing?.appliedProposalId
+        ? { appliedProposalId: existing.appliedProposalId }
+        : {}),
     updatedAt: new Date().toISOString(),
     updatedBy: 'wpc-owner',
   };
@@ -699,15 +756,97 @@ export function deleteServerBlogArticle(id: string): void {
   writeWorkspace(ws);
 }
 
+const VALID_LEAD_PRIORITY_SET = new Set<string>(LEAD_PRIORITIES);
+const VALID_LEAD_SOURCE_SET = new Set<string>(LEAD_SOURCE_CATEGORIES);
+const VALID_FOLLOWUP_STATUS_SET = new Set<FollowUpStatus>([
+  'scheduled',
+  'completed',
+  'missed',
+  'cancelled',
+]);
+const VALID_FOLLOWUP_CHANNEL_SET = new Set<'email' | 'call' | 'meeting' | 'note'>([
+  'email',
+  'call',
+  'meeting',
+  'note',
+]);
+
+function sanitizeLeadPriority(raw: unknown, fallback: LeadPriority = 'medium'): LeadPriority {
+  return typeof raw === 'string' && VALID_LEAD_PRIORITY_SET.has(raw)
+    ? (raw as LeadPriority)
+    : fallback;
+}
+
+function sanitizeFollowUpStatus(raw: unknown): FollowUpStatus | undefined {
+  return typeof raw === 'string' && VALID_FOLLOWUP_STATUS_SET.has(raw as FollowUpStatus)
+    ? (raw as FollowUpStatus)
+    : undefined;
+}
+
+function sanitizeLeadAttribution(raw: unknown): LeadAttribution | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const obj = raw as Record<string, unknown>;
+  // Never guess missing attribution — strictly preserve 'unknown' when absent or invalid.
+  const sourceCategory: LeadSourceCategory =
+    typeof obj.sourceCategory === 'string' && VALID_LEAD_SOURCE_SET.has(obj.sourceCategory)
+      ? (obj.sourceCategory as LeadSourceCategory)
+      : 'unknown';
+  const rawLanding = cleanText(obj.landingPage, BLUEPRINT_LIMITS.lead.landingPage);
+  const landingPage =
+    rawLanding && rawLanding.startsWith('/') && !rawLanding.startsWith('//') && !rawLanding.startsWith('/69admin') && !rawLanding.startsWith('/api')
+      ? rawLanding
+      : '';
+  const referrer = cleanText(obj.referrer, BLUEPRINT_LIMITS.lead.referrer);
+  const utmSource = cleanText(obj.utmSource, BLUEPRINT_LIMITS.lead.utm);
+  const utmMedium = cleanText(obj.utmMedium, BLUEPRINT_LIMITS.lead.utm);
+  const utmCampaign = cleanText(obj.utmCampaign, BLUEPRINT_LIMITS.lead.utm);
+  const utmTerm = cleanText(obj.utmTerm, BLUEPRINT_LIMITS.lead.utm);
+  const utmContent = cleanText(obj.utmContent, BLUEPRINT_LIMITS.lead.utm);
+
+  const result: LeadAttribution = { sourceCategory };
+  if (landingPage) result.landingPage = landingPage;
+  if (referrer) result.referrer = referrer;
+  if (utmSource) result.utmSource = utmSource;
+  if (utmMedium) result.utmMedium = utmMedium;
+  if (utmCampaign) result.utmCampaign = utmCampaign;
+  if (utmTerm) result.utmTerm = utmTerm;
+  if (utmContent) result.utmContent = utmContent;
+  return result;
+}
+
+function makeLeadActivity(
+  actor: string,
+  type: LeadActivityEvent['type'],
+  summary: string
+): LeadActivityEvent {
+  return {
+    id: `lrev-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`,
+    timestampIso: new Date().toISOString(),
+    actor: cleanText(actor, 60) || 'Admin',
+    type,
+    summary: cleanText(summary, 280) || 'Lead updated',
+  };
+}
+
+function pushLeadActivity(
+  existing: LeadActivityEvent[] | undefined,
+  event: LeadActivityEvent
+): LeadActivityEvent[] {
+  return [event, ...(Array.isArray(existing) ? existing : [])].slice(0, 40);
+}
+
 export function saveServerClientLead(
   id: string | null,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  actorLabel = 'Admin'
 ): ClientLeadDoc {
   const ws = readWorkspace();
   const existing = id ? ws.leads.find((l) => l.id === id) || null : null;
   const clientName = cleanText(body.clientName, BLUEPRINT_LIMITS.lead.clientName);
   const clientEmail = cleanText(body.clientEmail, BLUEPRINT_LIMITS.lead.clientEmail);
-  const rawStatus = typeof body.status === 'string' ? body.status : 'new';
+  const rawStatus = typeof body.status === 'string' ? body.status : existing?.status || 'new';
   const status: LeadStatus = VALID_LEAD_STATUSES.has(rawStatus as LeadStatus)
     ? (rawStatus as LeadStatus)
     : 'new';
@@ -720,6 +859,81 @@ export function saveServerClientLead(
   const docId =
     existing?.id || `lead-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 
+  const priority = sanitizeLeadPriority(body.priority, existing?.priority || 'medium');
+  const followUpDate = cleanText(
+    body.followUpDate !== undefined ? body.followUpDate : existing?.followUpDate || '',
+    BLUEPRINT_LIMITS.lead.followUpDate
+  );
+  const followUpStatus =
+    sanitizeFollowUpStatus(body.followUpStatus) ??
+    (followUpDate ? existing?.followUpStatus || 'scheduled' : existing?.followUpStatus);
+
+  const sanitizedAttribution =
+    body.attribution !== undefined
+      ? sanitizeLeadAttribution(body.attribution) || { sourceCategory: 'unknown' }
+      : existing?.attribution || { sourceCategory: 'unknown' };
+
+  let activityLog: LeadActivityEvent[] = Array.isArray(existing?.activityLog)
+    ? [...existing.activityLog]
+    : [];
+
+  if (!existing) {
+    activityLog = pushLeadActivity(
+      activityLog,
+      makeLeadActivity(
+        actorLabel,
+        'created',
+        `Lead added (${status}, ${priority} priority, source: ${sanitizedAttribution.sourceCategory})`
+      )
+    );
+  } else {
+    const changes: string[] = [];
+    if (existing.status !== status) {
+      activityLog = pushLeadActivity(
+        activityLog,
+        makeLeadActivity(
+          actorLabel,
+          'status_changed',
+          `Status changed from ${existing.status} to ${status}`
+        )
+      );
+      changes.push('status');
+    }
+    if ((existing.priority || 'medium') !== priority) {
+      activityLog = pushLeadActivity(
+        activityLog,
+        makeLeadActivity(
+          actorLabel,
+          'priority_changed',
+          `Priority changed from ${existing.priority || 'medium'} to ${priority}`
+        )
+      );
+      changes.push('priority');
+    }
+    const prevSource = existing.attribution?.sourceCategory || 'unknown';
+    const prevLanding = existing.attribution?.landingPage || '';
+    if (
+      prevSource !== sanitizedAttribution.sourceCategory ||
+      prevLanding !== (sanitizedAttribution.landingPage || '')
+    ) {
+      activityLog = pushLeadActivity(
+        activityLog,
+        makeLeadActivity(
+          actorLabel,
+          'attribution_updated',
+          `Attribution updated to ${sanitizedAttribution.sourceCategory}${sanitizedAttribution.landingPage ? ` (${sanitizedAttribution.landingPage})` : ''}`
+        )
+      );
+      changes.push('attribution');
+    }
+    if (changes.length === 0) {
+      activityLog = pushLeadActivity(
+        activityLog,
+        makeLeadActivity(actorLabel, 'updated', 'Lead details updated')
+      );
+    }
+  }
+
   const saved: ClientLeadDoc = {
     id: docId,
     clientName,
@@ -731,9 +945,14 @@ export function saveServerClientLead(
     ),
     budgetGbp: cleanText(body.budgetGbp, BLUEPRINT_LIMITS.lead.budgetGbp),
     status,
-    followUpDate: cleanText(body.followUpDate, BLUEPRINT_LIMITS.lead.followUpDate),
+    priority,
+    followUpDate,
+    ...(followUpStatus ? { followUpStatus } : {}),
     nextAction: cleanText(body.nextAction, BLUEPRINT_LIMITS.lead.nextAction),
     source: cleanText(body.source, BLUEPRINT_LIMITS.lead.source),
+    attribution: sanitizedAttribution,
+    followUps: Array.isArray(existing?.followUps) ? existing.followUps : [],
+    activityLog,
     notes: cleanText(body.notes, BLUEPRINT_LIMITS.lead.notes),
     createdAt: existing ? existing.createdAt : now,
     updatedAt: now,
@@ -745,10 +964,189 @@ export function saveServerClientLead(
     ws,
     existing ? 'update' : 'create',
     'leads',
-    `${existing ? 'Updated' : 'Added'} lead "${saved.clientName}" (${saved.status})`
+    `${existing ? 'Updated' : 'Added'} lead "${saved.clientName}" (${saved.status}, ${saved.priority} priority)`
   );
   writeWorkspace(ws);
   return saved;
+}
+
+export function addServerLeadFollowUp(
+  leadId: string,
+  input: Record<string, unknown>,
+  actorLabel = 'Admin'
+): ClientLeadDoc {
+  const ws = readWorkspace();
+  const idx = ws.leads.findIndex((l) => l.id === leadId);
+  if (idx === -1) {
+    const err = new Error('Lead not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+  const existing = ws.leads[idx];
+  const rawDate = cleanText(input.scheduledAtIso || input.scheduledDate, 40);
+  if (!rawDate || !/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+    throw new Error('A valid follow-up date (YYYY-MM-DD) is required.');
+  }
+  const scheduledAtIso = rawDate.length === 10 ? `${rawDate}T09:00:00.000Z` : rawDate;
+  const rawChannel = typeof input.channel === 'string' ? input.channel : 'email';
+  const channel: LeadFollowUpRecord['channel'] = VALID_FOLLOWUP_CHANNEL_SET.has(
+    rawChannel as LeadFollowUpRecord['channel']
+  )
+    ? (rawChannel as LeadFollowUpRecord['channel'])
+    : 'email';
+  const summary = cleanText(input.summary, 280);
+  if (summary.length < 2) {
+    throw new Error('Please provide a short follow-up summary.');
+  }
+  const now = new Date().toISOString();
+  const record: LeadFollowUpRecord = {
+    id: `fu-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`,
+    scheduledAtIso,
+    status: 'scheduled',
+    channel,
+    summary,
+    createdAtIso: now,
+    createdBy: cleanText(actorLabel, 60) || 'Admin',
+  };
+
+  const updatedFollowUps = [record, ...(existing.followUps || [])].slice(0, 40);
+  const updated: ClientLeadDoc = {
+    ...existing,
+    followUpDate: scheduledAtIso.slice(0, 10),
+    followUpStatus: 'scheduled',
+    nextAction: summary.slice(0, BLUEPRINT_LIMITS.lead.nextAction),
+    followUps: updatedFollowUps,
+    activityLog: pushLeadActivity(
+      existing.activityLog,
+      makeLeadActivity(
+        actorLabel,
+        'followup_scheduled',
+        `Scheduled ${channel} follow-up for ${scheduledAtIso.slice(0, 10)}: "${summary}"`
+      )
+    ),
+    updatedAt: now,
+  };
+  ws.leads[idx] = updated;
+  appendAudit(
+    ws,
+    'update',
+    'leads',
+    `Scheduled follow-up for "${updated.clientName}" on ${scheduledAtIso.slice(0, 10)}`
+  );
+  writeWorkspace(ws);
+  return updated;
+}
+
+export function updateServerLeadFollowUp(
+  leadId: string,
+  followUpId: string,
+  patch: Record<string, unknown>,
+  actorLabel = 'Admin'
+): ClientLeadDoc {
+  const ws = readWorkspace();
+  const idx = ws.leads.findIndex((l) => l.id === leadId);
+  if (idx === -1) {
+    const err = new Error('Lead not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+  const existing = ws.leads[idx];
+  const followUps = [...(existing.followUps || [])];
+  const fuIdx = followUps.findIndex((f) => f.id === followUpId);
+  if (fuIdx === -1) {
+    const err = new Error('Follow-up record not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+  const current = followUps[fuIdx];
+  const nextStatus = sanitizeFollowUpStatus(patch.status) || current.status;
+  const rawDate = patch.scheduledAtIso || patch.scheduledDate;
+  const nextDate =
+    typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawDate.trim())
+      ? rawDate.trim().length === 10
+        ? `${rawDate.trim()}T09:00:00.000Z`
+        : rawDate.trim()
+      : current.scheduledAtIso;
+  const nextSummary =
+    typeof patch.summary === 'string' && patch.summary.trim().length >= 2
+      ? cleanText(patch.summary, 280)
+      : current.summary;
+  const now = new Date().toISOString();
+
+  followUps[fuIdx] = {
+    ...current,
+    status: nextStatus,
+    scheduledAtIso: nextDate,
+    summary: nextSummary,
+    ...(nextStatus === 'completed' ? { completedAtIso: now } : {}),
+  };
+
+  const nextScheduled = followUps
+    .filter((f) => f.status === 'scheduled')
+    .sort((a, b) => a.scheduledAtIso.localeCompare(b.scheduledAtIso))[0];
+
+  const updated: ClientLeadDoc = {
+    ...existing,
+    followUpDate: nextScheduled ? nextScheduled.scheduledAtIso.slice(0, 10) : '',
+    followUpStatus: nextScheduled ? 'scheduled' : nextStatus,
+    followUps,
+    activityLog: pushLeadActivity(
+      existing.activityLog,
+      makeLeadActivity(
+        actorLabel,
+        'followup_updated',
+        `Follow-up "${nextSummary}" marked ${nextStatus}`
+      )
+    ),
+    updatedAt: now,
+  };
+  ws.leads[idx] = updated;
+  appendAudit(
+    ws,
+    'update',
+    'leads',
+    `Updated follow-up for "${updated.clientName}" (${nextStatus})`
+  );
+  writeWorkspace(ws);
+  return updated;
+}
+
+export function addServerLeadNote(
+  leadId: string,
+  noteText: string,
+  actorLabel = 'Admin'
+): ClientLeadDoc {
+  const ws = readWorkspace();
+  const idx = ws.leads.findIndex((l) => l.id === leadId);
+  if (idx === -1) {
+    const err = new Error('Lead not found.');
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+  const cleanNote = cleanText(noteText, 600);
+  if (cleanNote.length < 2) {
+    throw new Error('Please enter a note of at least 2 characters.');
+  }
+  const existing = ws.leads[idx];
+  const now = new Date().toISOString();
+  const stamp = now.slice(0, 10);
+  const appended = existing.notes?.trim()
+    ? `[${stamp}] ${cleanNote}\n${existing.notes.trim()}`
+    : `[${stamp}] ${cleanNote}`;
+
+  const updated: ClientLeadDoc = {
+    ...existing,
+    notes: appended.slice(0, BLUEPRINT_LIMITS.lead.notes),
+    activityLog: pushLeadActivity(
+      existing.activityLog,
+      makeLeadActivity(actorLabel, 'note_added', cleanNote.slice(0, 220))
+    ),
+    updatedAt: now,
+  };
+  ws.leads[idx] = updated;
+  appendAudit(ws, 'update', 'leads', `Added note on lead "${updated.clientName}"`);
+  writeWorkspace(ws);
+  return updated;
 }
 
 export function deleteServerClientLead(id: string): void {
@@ -982,6 +1380,8 @@ export function createPublicServerBooking(body: Record<string, unknown>): Appoin
   const bookingId = `apt-${ts.toLowerCase()}-${rnd.toLowerCase()}`;
   const bookingRef = `WPC-APT-${ts.slice(-5)}-${rnd}`;
 
+  const optionalAttribution = sanitizeLeadAttribution(body.attribution);
+
   const appointment: AppointmentDoc = {
     id: bookingId,
     bookingRef,
@@ -999,6 +1399,7 @@ export function createPublicServerBooking(body: Record<string, unknown>): Appoin
     serviceInterest,
     notes,
     status: 'confirmed',
+    ...(optionalAttribution ? { attribution: optionalAttribution } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -1166,19 +1567,51 @@ export function deleteServerAppointment(id: string): void {
 
 export function markServerAppointmentConverted(
   id: string,
-  leadId: string
+  leadId: string,
+  actorLabel = 'Admin'
 ): AppointmentDoc {
   const ws = readWorkspace();
   const existing = ws.appointments.find((a) => a.id === id);
   if (!existing) {
     throw new Error('Appointment not found.');
   }
+  const cleanLeadId = cleanText(leadId, 128);
+  const now = new Date().toISOString();
   const updated: AppointmentDoc = {
     ...existing,
-    convertedLeadId: cleanText(leadId, 128),
-    updatedAt: new Date().toISOString(),
+    convertedLeadId: cleanLeadId,
+    updatedAt: now,
   };
   ws.appointments = ws.appointments.map((a) => (a.id === id ? updated : a));
+
+  const leadIdx = ws.leads.findIndex((l) => l.id === cleanLeadId);
+  if (leadIdx !== -1) {
+    const lead = ws.leads[leadIdx];
+    const hasExplicitAttribution =
+      lead.attribution && lead.attribution.sourceCategory !== 'unknown';
+    const nextAttribution: LeadAttribution = hasExplicitAttribution
+      ? lead.attribution!
+      : existing.attribution && existing.attribution.sourceCategory !== 'unknown'
+        ? existing.attribution
+        : {
+            sourceCategory: 'consultation',
+            landingPage: '/book-appointment/',
+          };
+    ws.leads[leadIdx] = {
+      ...lead,
+      attribution: nextAttribution,
+      activityLog: pushLeadActivity(
+        lead.activityLog,
+        makeLeadActivity(
+          actorLabel,
+          'appointment_converted',
+          `Converted from consultation booking ${existing.bookingRef} (${existing.date} ${existing.time})`
+        )
+      ),
+      updatedAt: now,
+    };
+  }
+
   writeWorkspace(ws);
   return updated;
 }
@@ -1332,3 +1765,115 @@ export function seedDefaultServerWorkspace(): ServerAdminWorkspaceSnapshot {
   writeWorkspace(ws);
   return getAdminWorkspaceSnapshot();
 }
+
+export function restoreServerPageSeoSnapshot(
+  routePath: string,
+  previousDoc: PageSeoDoc | null
+): PageSeoDoc | null {
+  const ws = readWorkspace();
+  const cleanRoute = routePath.startsWith('/') ? routePath : `/${routePath}`;
+  const normalizedRoute =
+    cleanRoute !== '/' && !cleanRoute.endsWith('/') ? `${cleanRoute}/` : cleanRoute;
+  const docId = routePathToSeoDocId(normalizedRoute);
+
+  if (!previousDoc) {
+    ws.seoPages = ws.seoPages.filter(
+      (p) => p.id !== docId && p.routePath !== normalizedRoute
+    );
+    appendAudit(
+      ws,
+      'delete',
+      'seoPages',
+      `Rolled back SEO override for ${normalizedRoute} to built-in default`
+    );
+    writeWorkspace(ws);
+    return null;
+  }
+
+  const restored: PageSeoDoc = {
+    ...previousDoc,
+    id: previousDoc.id || docId,
+    routePath: previousDoc.routePath || normalizedRoute,
+    updatedAt: new Date().toISOString(),
+    updatedBy: 'wpc-owner',
+  };
+  ws.seoPages = [
+    ...ws.seoPages.filter(
+      (p) => p.id !== restored.id && p.routePath !== restored.routePath
+    ),
+    restored,
+  ];
+  appendAudit(
+    ws,
+    'update',
+    'seoPages',
+    `Rolled back SEO metadata for ${restored.routePath} to previous snapshot`
+  );
+  writeWorkspace(ws);
+  return restored;
+}
+
+export function restoreServerBlogSnapshot(
+  slug: string,
+  previousDoc: BlogArticleDoc | null
+): BlogArticleDoc | null {
+  const ws = readWorkspace();
+  const cleanSlug = slugifyDocId(slug, 'uk-guide');
+
+  if (!previousDoc) {
+    ws.blogPosts = ws.blogPosts.filter(
+      (b) => b.slug !== cleanSlug && b.id !== cleanSlug
+    );
+    appendAudit(
+      ws,
+      'delete',
+      'blogPosts',
+      `Rolled back newly created blog post "/blog/${cleanSlug}/"`
+    );
+    writeWorkspace(ws);
+    return null;
+  }
+
+  const restored: BlogArticleDoc = {
+    ...previousDoc,
+    id: previousDoc.id || cleanSlug,
+    slug: previousDoc.slug || cleanSlug,
+    updatedAt: new Date().toISOString(),
+    updatedBy: 'wpc-owner',
+  };
+  ws.blogPosts = [
+    restored,
+    ...ws.blogPosts.filter(
+      (b) => b.id !== restored.id && b.slug !== restored.slug
+    ),
+  ];
+  appendAudit(
+    ws,
+    'update',
+    'blogPosts',
+    `Rolled back blog post "/blog/${restored.slug}/" to previous snapshot`
+  );
+  writeWorkspace(ws);
+  return restored;
+}
+
+export function removeServerFaqsByIds(faqIds: string[]): number {
+  if (!Array.isArray(faqIds) || faqIds.length === 0) return 0;
+  const idSet = new Set(faqIds.filter((id) => typeof id === 'string' && id.trim().length > 0));
+  if (idSet.size === 0) return 0;
+  const ws = readWorkspace();
+  const beforeCount = ws.faqs.length;
+  ws.faqs = ws.faqs.filter((f) => !idSet.has(f.id));
+  const removed = beforeCount - ws.faqs.length;
+  if (removed > 0) {
+    appendAudit(
+      ws,
+      'delete',
+      'faqs',
+      `Rolled back ${removed} FAQ item(s) created by an advisor execution`
+    );
+    writeWorkspace(ws);
+  }
+  return removed;
+}
+

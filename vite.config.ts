@@ -2053,6 +2053,10 @@ export default defineConfig(({command}) => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          const distAiStudioAttachments = path.join(distDir, 'assets', 'aistudio');
+          if (fs.existsSync(distAiStudioAttachments)) {
+            fs.rmSync(distAiStudioAttachments, {recursive: true, force: true});
+          }
           const srcImages = path.resolve(__dirname, 'src/assets/images');
           const distImages = path.resolve(distDir, 'src/assets/images');
           if (fs.existsSync(distDir) && fs.existsSync(srcImages)) {

@@ -3,7 +3,9 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   BookOpen,
+  Brain,
   Briefcase,
   Check,
   CheckCircle2,
@@ -33,22 +35,56 @@ import {
 } from 'lucide-react';
 import type {
   AdvisorApprovalProposal,
+  AdvisorAutomationConfig,
   AdvisorBlogProposalDraft,
   AdvisorImprovementProposalDraft,
   AdvisorPersonaBrief,
+  AdvisorProposalCategory,
+  AdvisorProposalStatus,
   AdvisorSeoProposalDraft,
   AiAdvisorStoreSnapshot,
   BlogOpportunityBrief,
+  ContentBriefInput,
+  ContentBriefPatch,
   UkRegionFocus,
+} from '../../types/aiAdvisor';
+import {
+  AdvisorAutomationAndLogsTab,
+  AdvisorCompetitorHistorySection,
+  AdvisorExecutionHistorySection,
+  AdvisorKeywordIntelligenceSection,
+} from './AdminAdvisorExtras';
+import { AdminAdvisorIntelligenceTab } from './AdminAdvisorIntelligenceTab';
+import { AdminContentStrategyTab } from './AdminContentStrategyTab';
+import { AdminConversionIntelligenceTab } from './AdminConversionIntelligenceTab';
+import { AdminBusinessIntelligenceTab } from './AdminBusinessIntelligenceTab';
+import { AdminAdvisorPlatformTab } from './AdminAdvisorPlatformTab';
+import type {
+  AdvisorPlatformSnapshot,
+  RecommendationQualityAssessment,
+} from '../../types/advisorPlatform';
+import type { FollowUpStatus } from '../../lib/adminTypes';
+import type {
+  BiBusinessRecommendation,
+  BiPeriodPreset,
+  BiReportCategory,
+  BiReportPayload,
+  ConversionRecommendationItem,
 } from '../../types/aiAdvisor';
 
 export type AdvisorSubTab =
+  | 'platform'
   | 'queue'
   | 'council'
   | 'competitors'
   | 'ukLocal'
   | 'blogPlan'
   | 'pages'
+  | 'strategy'
+  | 'conversion'
+  | 'bi'
+  | 'performance'
+  | 'automation'
   | 'ask';
 
 const PRESET_UK_AGENCIES: string[] = [
@@ -77,14 +113,20 @@ interface AdminAiAdvisorPanelProps {
   savingWatchlist: boolean;
   generatingProposals?: boolean;
   busyProposalId?: string | null;
+  busyExecutionId?: string | null;
+  syncingGsc?: boolean;
+  runningAutomationCycle?: boolean;
+  savingAutomation?: boolean;
   backendUnavailable: boolean;
   error: string | null;
   initialSubTab?: AdvisorSubTab;
   initialSubTabKey?: number;
   onDismissError: () => void;
+  onRetryConnection?: () => void;
   onRefresh: () => void;
   onRunDailyAudit: () => void;
   onScanCompetitors: () => void;
+  onForceScanCompetitors?: () => void;
   onRunUkResearch: (regionFocus: UkRegionFocus, seedTopic: string) => void;
   onGenerateProposals: (customTopic?: string) => Promise<void>;
   onUpdateProposal: (
@@ -93,20 +135,130 @@ interface AdminAiAdvisorPanelProps {
       blogDraft?: Partial<AdvisorBlogProposalDraft>;
       seoDraft?: Partial<AdvisorSeoProposalDraft>;
       improvementDraft?: Partial<AdvisorImprovementProposalDraft>;
+      category?: AdvisorProposalCategory;
+      priority?: 'critical' | 'high' | 'medium';
     }
+  ) => Promise<void>;
+  onTransitionProposalStatus?: (
+    id: string,
+    status: 'new' | 'pending',
+    note?: string
   ) => Promise<void>;
   onApproveProposal: (
     id: string,
     options?: {
       blogStatus?: 'published' | 'draft';
       decisionNote?: string;
+      executeImmediately?: boolean;
+      confirmExecution?: boolean;
+      allowOverwriteBuiltIn?: boolean;
     }
   ) => Promise<void>;
+  onExecuteProposal?: (
+    id: string,
+    options: {
+      confirmExecution: boolean;
+      blogStatus?: 'published' | 'draft';
+      allowOverwriteBuiltIn?: boolean;
+    }
+  ) => Promise<void>;
+  onRetryProposal?: (
+    id: string,
+    options?: {
+      blogStatus?: 'published' | 'draft';
+      allowOverwriteBuiltIn?: boolean;
+    }
+  ) => Promise<void>;
+  onRejectProposal?: (id: string, reason?: string) => Promise<void>;
   onDismissProposal: (id: string, reason?: string) => Promise<void>;
   onUpdateSettings: (input: {
     competitorWatchlist?: string[];
     dailyAutoEnabled?: boolean;
   }) => Promise<void>;
+  onUpdateAutomationConfig?: (
+    patch: Partial<AdvisorAutomationConfig>
+  ) => Promise<void>;
+  onRunAutomationCycle?: (options?: { force?: boolean }) => Promise<void>;
+  onVerifyExecution?: (executionId: string) => Promise<void>;
+  onRollbackExecution?: (
+    executionId: string,
+    options: { confirmRollback: boolean; reason?: string }
+  ) => Promise<void>;
+  onSyncSearchConsole?: (days?: number) => Promise<void>;
+  refreshingStrategy?: boolean;
+  busyBriefId?: string | null;
+  busyStrategyRoute?: string | null;
+  onRefreshStrategy?: () => Promise<void>;
+  onQueueContentImprovement?: (input: {
+    routePath: string;
+    recommendedTitle?: string;
+    recommendedMetaDescription?: string;
+    h1Recommendation?: string;
+    contentOptimizationNote?: string;
+    internalLinksToAdd?: Array<{ targetRoute: string; anchorText: string }>;
+    faqSuggestions?: string[];
+  }) => Promise<void>;
+  onCreateContentBrief?: (input: ContentBriefInput) => Promise<void>;
+  onUpdateContentBrief?: (briefId: string, patch: ContentBriefPatch) => Promise<void>;
+  onQueueContentBrief?: (briefId: string) => Promise<void>;
+  onDeleteContentBrief?: (briefId: string) => Promise<void>;
+  onQueueConversionRecommendation?: (rec: ConversionRecommendationItem) => Promise<void>;
+  onUpdateLeadFollowUpStatus?: (
+    leadId: string,
+    followUpId: string,
+    status: FollowUpStatus
+  ) => Promise<void>;
+  onFetchBiReport?: (params: {
+    category: BiReportCategory;
+    period: BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }) => Promise<BiReportPayload>;
+  onExportBiReportCsv?: (params: {
+    category: BiReportCategory;
+    period: BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }) => Promise<{ filename: string }>;
+  onQueueBiRecommendation?: (rec: BiBusinessRecommendation) => Promise<void>;
+  platformSnapshot?: AdvisorPlatformSnapshot | null;
+  platformLoading?: boolean;
+  platformError?: string | null;
+  onPlatformRefresh?: () => Promise<void>;
+  onPlatformGenerateStrategy?: (input: { businessArea: string; focusPrompt?: string; useGemini?: boolean }) => Promise<void>;
+  onPlatformUpdateStrategy?: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onPlatformConvertStrategyToPlan?: (id: string) => Promise<void>;
+  onPlatformCreatePlan?: (input: Record<string, unknown>) => Promise<void>;
+  onPlatformUpdatePlan?: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onPlatformCreateResearch?: (input: Record<string, unknown>) => Promise<void>;
+  onPlatformSendChat?: (input: {
+    question: string;
+    sessionId?: string;
+    specialistRole: string;
+    reportingPeriod: string;
+    useGemini?: boolean;
+  }) => Promise<string>;
+  onPlatformCreateMemory?: (input: Record<string, unknown>) => Promise<void>;
+  onPlatformUpdateMemory?: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onPlatformValidateQuality?: (input: {
+    title: string;
+    whyRecommended?: string;
+    actionText?: string;
+    supportingEvidence?: string[];
+  }) => Promise<RecommendationQualityAssessment>;
+  onPlatformQueueRecommendation?: (input: {
+    sourceRef: string;
+    title: string;
+    summary: string;
+    recommendedAction: string;
+    priority: 'critical' | 'high' | 'medium';
+    evidence: string[];
+    specialistRole?: string;
+    category?: 'Technical SEO' | 'Content Strategy' | 'UX & Conversion';
+  }) => Promise<void>;
+  onPlatformToggleFeature?: (featureId: string, enabled: boolean) => Promise<void>;
+  onPlatformRunFeature?: (featureId: string) => Promise<void>;
+  onPlatformExportReport?: (reportId: string, format: 'csv' | 'md') => Promise<void>;
   onAskQuestion: (question: string, targetKeywords: string[]) => Promise<void>;
   onSelectAdminTab: (tab: string) => void;
   onCreateBlogDraft: (opportunity: BlogOpportunityBrief) => void;
@@ -185,20 +337,67 @@ export function AdminAiAdvisorPanel({
   savingWatchlist,
   generatingProposals = false,
   busyProposalId = null,
+  busyExecutionId = null,
+  syncingGsc = false,
+  runningAutomationCycle = false,
+  savingAutomation = false,
   backendUnavailable,
   error,
-  initialSubTab = 'queue',
+  initialSubTab = 'platform',
   initialSubTabKey = 0,
   onDismissError,
+  onRetryConnection,
   onRefresh,
   onRunDailyAudit,
   onScanCompetitors,
+  onForceScanCompetitors,
   onRunUkResearch,
   onGenerateProposals,
   onUpdateProposal,
+  onTransitionProposalStatus,
   onApproveProposal,
+  onExecuteProposal,
+  onRetryProposal,
+  onRejectProposal,
   onDismissProposal,
   onUpdateSettings,
+  onUpdateAutomationConfig,
+  onRunAutomationCycle,
+  onVerifyExecution,
+  onRollbackExecution,
+  onSyncSearchConsole,
+  refreshingStrategy = false,
+  busyBriefId = null,
+  busyStrategyRoute = null,
+  onRefreshStrategy,
+  onQueueContentImprovement,
+  onCreateContentBrief,
+  onUpdateContentBrief,
+  onQueueContentBrief,
+  onDeleteContentBrief,
+  onQueueConversionRecommendation,
+  onUpdateLeadFollowUpStatus,
+  onFetchBiReport,
+  onExportBiReportCsv,
+  onQueueBiRecommendation,
+  platformSnapshot = null,
+  platformLoading = false,
+  platformError = null,
+  onPlatformRefresh,
+  onPlatformGenerateStrategy,
+  onPlatformUpdateStrategy,
+  onPlatformConvertStrategyToPlan,
+  onPlatformCreatePlan,
+  onPlatformUpdatePlan,
+  onPlatformCreateResearch,
+  onPlatformSendChat,
+  onPlatformCreateMemory,
+  onPlatformUpdateMemory,
+  onPlatformValidateQuality,
+  onPlatformQueueRecommendation,
+  onPlatformToggleFeature,
+  onPlatformRunFeature,
+  onPlatformExportReport,
   onAskQuestion,
   onSelectAdminTab,
   onCreateBlogDraft,
@@ -225,12 +424,21 @@ export function AdminAiAdvisorPanel({
   // Queue / Approval & Activity controls
   const [customProposalTopic, setCustomProposalTopic] = useState('');
   const [proposalStatusFilter, setProposalStatusFilter] = useState<
-    'pending' | 'approved' | 'dismissed' | 'all'
+    'new' | 'pending' | 'approved' | 'in_progress' | 'completed' | 'failed' | 'rejected' | 'all'
   >('pending');
   const [proposalKindFilter, setProposalKindFilter] = useState<
     'all' | 'blog' | 'seo' | 'improvement'
   >('all');
+  const [proposalCategoryFilter, setProposalCategoryFilter] = useState<
+    'all' | AdvisorProposalCategory
+  >('all');
   const [expandedBlogIds, setExpandedBlogIds] = useState<Record<string, boolean>>({});
+  const [expandedHistoryIds, setExpandedHistoryIds] = useState<Record<string, boolean>>({});
+  const [confirmExecuteId, setConfirmExecuteId] = useState<string | null>(null);
+  const [confirmExecuteBlogMode, setConfirmExecuteBlogMode] = useState<'published' | 'draft'>('draft');
+  const [allowOverwriteBuiltInMap, setAllowOverwriteBuiltInMap] = useState<Record<string, boolean>>({});
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
   const [editingProposalId, setEditingProposalId] = useState<string | null>(null);
   const [blogEditDraft, setBlogEditDraft] = useState<AdvisorBlogProposalDraft | null>(null);
   const [seoEditDraft, setSeoEditDraft] = useState<AdvisorSeoProposalDraft | null>(null);
@@ -243,27 +451,42 @@ export function AdminAiAdvisorPanel({
     }
   }, [initialSubTab, initialSubTabKey]);
 
+  const normalizeStatus = (status: AdvisorProposalStatus): Exclude<AdvisorProposalStatus, 'dismissed'> =>
+    status === 'dismissed' ? 'rejected' : status;
+
   const report = snapshot?.latestReport || null;
   const quant = report?.quantitative || null;
   const liveCompScan = snapshot?.liveCompetitorScan || null;
   const ukResearch = snapshot?.ukLocalResearch || null;
   const proposals = snapshot?.proposals || [];
   const activityLog = snapshot?.activityLog || [];
-  const pendingProposalsCount = proposals.filter((p) => p.status === 'pending').length;
+  const builtInBlogSlugs = snapshot?.builtInBlogSlugs || [];
+  const executionHistory = snapshot?.executionHistory || [];
+  const pendingProposalsCount = proposals.filter((p) => {
+    const st = normalizeStatus(p.status);
+    return st === 'pending' || st === 'new';
+  }).length;
   const effectiveWatchlist =
     watchlistDraft ?? snapshot?.competitorWatchlist ?? [];
 
   const filteredProposals = useMemo(() => {
     return proposals.filter((p) => {
-      if (proposalStatusFilter !== 'all' && p.status !== proposalStatusFilter) {
+      const normalized = normalizeStatus(p.status);
+      if (proposalStatusFilter !== 'all' && normalized !== proposalStatusFilter) {
         return false;
       }
       if (proposalKindFilter !== 'all' && p.kind !== proposalKindFilter) {
         return false;
       }
+      if (
+        proposalCategoryFilter !== 'all' &&
+        (p.category || 'SEO') !== proposalCategoryFilter
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [proposals, proposalStatusFilter, proposalKindFilter]);
+  }, [proposals, proposalStatusFilter, proposalKindFilter, proposalCategoryFilter]);
 
   const beginEditProposal = (proposal: AdvisorApprovalProposal) => {
     setEditingProposalId(proposal.id);
@@ -320,13 +543,25 @@ export function AdminAiAdvisorPanel({
             className="h-5 w-5 text-[#8a5300] shrink-0 mt-0.5"
             aria-hidden="true"
           />
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <h2 className="text-base font-semibold text-[#003b4f]">
-              Full-Stack Server Required for Python + C++ + Gemini 4 AI Advisor
+              AI Advisor Backend Unavailable
             </h2>
-            <p className="text-sm text-[#57626c] leading-relaxed">
-              The Daily AI Advisor runs Python 3.11 HTML/Schema analysis, native C++17 TF-IDF &amp; readability scoring, competitor inspections, and Google Search grounded Gemini 4 reports on the Node.js server. Launch the full-stack server to activate these live reports.
+            <p className="text-sm text-[#57626c] leading-relaxed max-w-2xl">
+              The Daily AI Advisor runs site HTML analysis, competitor inspections, keyword research, and draft generation on the Node.js server. Check that the server is running and retry connecting.
             </p>
+            {onRetryConnection && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={onRetryConnection}
+                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Retry Connection</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -608,11 +843,42 @@ export function AdminAiAdvisorPanel({
           report.searchGroundingNotice && (
             <div
               role="status"
-              className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-2.5 text-xs text-[#57626c] leading-relaxed"
+              className="rounded-xl bg-[#f7f9fa] px-4 py-2.5 text-xs text-[#57626c] leading-relaxed"
             >
               {report.searchGroundingNotice}
             </div>
           )}
+
+        {(!report || !liveCompScan || !ukResearch || proposals.length === 0) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl bg-[#eef8fc] px-4 py-3 text-xs text-[#003b4f] flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="inline-flex items-center gap-2 min-w-0">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00749c] shrink-0" aria-hidden="true" />
+              <span className="leading-relaxed">
+                <span className="font-semibold">Preparing live AI Advisor data:</span>{' '}
+                {[
+                  report ? 'Site Audit ready' : 'Site Audit running',
+                  liveCompScan ? 'Competitors ready' : 'Competitor Scan queued',
+                  ukResearch ? 'UK Keywords ready' : 'UK & Surrey Research queued',
+                  proposals.length > 0
+                    ? `${proposals.length} proposals ready`
+                    : 'Drafting proposals',
+                ].join(' · ')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={loading}
+              className="font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Check now
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Primary KPI Strip */}
@@ -695,64 +961,115 @@ export function AdminAiAdvisorPanel({
         </div>
       </section>
 
-      {/* Workspace Sub-Navigation Tabs */}
-      <div
-        role="tablist"
-        aria-label="AI Advisor modules"
-        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#dde6eb] bg-white p-1.5 w-fit max-w-full"
-      >
-        {(
-          [
-            {
-              id: 'queue',
-              label: 'Approvals & Activity',
-              icon: CheckCircle2,
-              badge: pendingProposalsCount > 0 ? pendingProposalsCount : undefined,
-            },
-            { id: 'council', label: '5-Persona Council & UK Demand', icon: Users },
-            { id: 'competitors', label: 'Live Competitor Tracking', icon: Radar },
-            { id: 'ukLocal', label: 'UK & Surrey Keyword Research', icon: MapPin },
-            { id: 'blogPlan', label: 'UK Blog & Demand Plan', icon: BookOpen },
-            { id: 'pages', label: '31-Page C++/Python Matrix', icon: FileSearch },
-            { id: 'ask', label: 'Ask AI Advisor', icon: MessageSquare },
-          ] as Array<{
-            id: AdvisorSubTab;
-            label: string;
-            icon: typeof Users;
-            badge?: number;
-          }>
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#003b4f] text-white'
-                  : 'text-[#57626c] hover:text-[#003b4f] hover:bg-[#f7f9fa]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{tab.label}</span>
-              {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono tabular-nums leading-none ${
-                    active
-                      ? 'bg-[#00749c] text-white'
-                      : 'bg-[#e6f5fa] text-[#003b4f]'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Workspace Sub-Navigation Tabs — single-line horizontal scroll on narrow screens */}
+      <div className="overflow-x-auto pb-1 -mx-1 px-1">
+        <div
+          role="tablist"
+          aria-label="AI Advisor modules"
+          className="inline-flex flex-nowrap items-center gap-1 rounded-xl border border-[#dde6eb] bg-white p-1.5 min-w-max"
+        >
+          {(
+            [
+              {
+                id: 'platform',
+                label: 'Intelligence Hub',
+                icon: Brain,
+                count: platformSnapshot?.crossModuleInsights?.length || undefined,
+              },
+              {
+                id: 'queue',
+                label: 'Approvals & Execution',
+                icon: CheckCircle2,
+                count: pendingProposalsCount > 0 ? pendingProposalsCount : undefined,
+              },
+              { id: 'council', label: 'Council & UK Demand', icon: Users },
+              {
+                id: 'competitors',
+                label: 'Competitors',
+                icon: Radar,
+                count: liveCompScan?.agenciesReachable || undefined,
+              },
+              {
+                id: 'ukLocal',
+                label: 'UK & Surrey Keywords',
+                icon: MapPin,
+                count: ukResearch?.regionalSearchQueries?.length || undefined,
+              },
+              { id: 'blogPlan', label: 'Blog Plan', icon: BookOpen },
+              { id: 'pages', label: '31-Page Matrix', icon: FileSearch },
+              {
+                id: 'strategy',
+                label: 'Content Strategy',
+                icon: Target,
+                count: snapshot?.contentStrategy?.counts?.contentOpportunities || undefined,
+              },
+              {
+                id: 'conversion',
+                label: 'Conversion & Leads',
+                icon: Users,
+                count:
+                  snapshot?.conversionIntelligence?.leadPipeline?.overdueFollowUps ||
+                  snapshot?.conversionIntelligence?.recommendations?.length ||
+                  undefined,
+              },
+              {
+                id: 'bi',
+                label: 'Business Intelligence',
+                icon: BarChart3,
+                count:
+                  snapshot?.businessIntelligence?.recommendations?.filter(
+                    (r) => !r.alreadyInQueue
+                  ).length || undefined,
+              },
+              {
+                id: 'performance',
+                label: 'Performance & GSC',
+                icon: TrendingUp,
+              },
+              {
+                id: 'automation',
+                label: 'Automation & Logs',
+                icon: Clock,
+                count: snapshot?.automationJobs?.filter((j) => j.status === 'failed').length || undefined,
+              },
+              { id: 'ask', label: 'Ask Advisor', icon: MessageSquare },
+            ] as Array<{
+              id: AdvisorSubTab;
+              label: string;
+              icon: typeof Users;
+              count?: number;
+            }>
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSubTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#003b4f] text-white'
+                    : 'text-[#57626c] hover:text-[#003b4f] hover:bg-[#f7f9fa]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && tab.count > 0 && (
+                  <span
+                    className={`font-mono tabular-nums text-[11px] leading-none ${
+                      active ? 'text-[#9bdcf1]' : 'text-[#00749c]'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* SUB-TAB 0: Ready Approvals Queue, Clear Plain-English Advice, Activity Log & Report History */}
@@ -920,18 +1237,37 @@ export function AdminAiAdvisorPanel({
             </form>
 
             {/* Filter Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e9eff2]">
+            <div className="space-y-2.5 pt-2 border-t border-[#e9eff2]">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'pending', label: `Waiting Approval (${pendingProposalsCount})` },
                     {
-                      id: 'approved',
-                      label: `Approved (${proposals.filter((p) => p.status === 'approved').length})`,
+                      id: 'new',
+                      label: `New (${proposals.filter((p) => normalizeStatus(p.status) === 'new').length})`,
                     },
                     {
-                      id: 'dismissed',
-                      label: `Dismissed (${proposals.filter((p) => p.status === 'dismissed').length})`,
+                      id: 'pending',
+                      label: `Pending (${proposals.filter((p) => normalizeStatus(p.status) === 'pending').length})`,
+                    },
+                    {
+                      id: 'approved',
+                      label: `Approved (${proposals.filter((p) => normalizeStatus(p.status) === 'approved').length})`,
+                    },
+                    {
+                      id: 'in_progress',
+                      label: `In Progress (${proposals.filter((p) => normalizeStatus(p.status) === 'in_progress').length})`,
+                    },
+                    {
+                      id: 'completed',
+                      label: `Completed (${proposals.filter((p) => normalizeStatus(p.status) === 'completed').length})`,
+                    },
+                    {
+                      id: 'failed',
+                      label: `Failed (${proposals.filter((p) => normalizeStatus(p.status) === 'failed').length})`,
+                    },
+                    {
+                      id: 'rejected',
+                      label: `Rejected (${proposals.filter((p) => normalizeStatus(p.status) === 'rejected').length})`,
                     },
                     { id: 'all', label: `All (${proposals.length})` },
                   ] as const
@@ -940,7 +1276,7 @@ export function AdminAiAdvisorPanel({
                     key={st.id}
                     type="button"
                     onClick={() => setProposalStatusFilter(st.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       proposalStatusFilter === st.id
                         ? 'bg-[#003b4f] text-white'
                         : 'bg-[#f7f9fa] text-[#57626c] hover:text-[#003b4f]'
@@ -951,28 +1287,56 @@ export function AdminAiAdvisorPanel({
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'all', label: 'All Types' },
-                    { id: 'blog', label: 'Ready Blogs' },
-                    { id: 'seo', label: 'SEO Fixes' },
-                    { id: 'improvement', label: 'UX & Code' },
-                  ] as const
-                ).map((kd) => (
-                  <button
-                    key={kd.id}
-                    type="button"
-                    onClick={() => setProposalKindFilter(kd.id)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                      proposalKindFilter === kd.id
-                        ? 'border-[#00749c] bg-[#eef8fc] text-[#003b4f]'
-                        : 'border-[#dde6eb] bg-white text-[#57626c]'
-                    }`}
-                  >
-                    {kd.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All Types' },
+                      { id: 'blog', label: 'Ready Blogs' },
+                      { id: 'seo', label: 'SEO Fixes' },
+                      { id: 'improvement', label: 'UX & Code' },
+                    ] as const
+                  ).map((kd) => (
+                    <button
+                      key={kd.id}
+                      type="button"
+                      onClick={() => setProposalKindFilter(kd.id)}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                        proposalKindFilter === kd.id
+                          ? 'border-[#00749c] bg-[#eef8fc] text-[#003b4f]'
+                          : 'border-[#dde6eb] bg-white text-[#57626c]'
+                      }`}
+                    >
+                      {kd.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      'all',
+                      'SEO',
+                      'Content',
+                      'Technical SEO',
+                      'Performance',
+                      'UX',
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setProposalCategoryFilter(cat)}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                        proposalCategoryFilter === cat
+                          ? 'border-[#003b4f] bg-[#003b4f] text-white'
+                          : 'border-[#e9eff2] bg-[#f7f9fa] text-[#57626c] hover:text-[#003b4f]'
+                      }`}
+                    >
+                      {cat === 'all' ? 'All Categories' : cat}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -986,55 +1350,83 @@ export function AdminAiAdvisorPanel({
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="divide-y divide-[#e9eff2] border-t border-[#e9eff2]">
                 {filteredProposals.map((proposal) => {
                   const isBusy = busyProposalId === proposal.id;
                   const isEditing = editingProposalId === proposal.id;
                   const blogExpanded = Boolean(expandedBlogIds[proposal.id]);
+                  const historyExpanded = Boolean(expandedHistoryIds[proposal.id]);
+                  const normStatus = normalizeStatus(proposal.status);
                   const kindLabel =
                     proposal.kind === 'blog'
-                      ? '100%-Ready Competitor-Beating Blog Post'
+                      ? 'Blog Post'
                       : proposal.kind === 'seo'
-                        ? 'Ready SEO Metadata Upgrade'
-                        : 'UX, Conversion & Engineering Task';
+                        ? 'SEO Upgrade'
+                        : 'UX & Code Task';
+                  const statusLabelMap: Record<Exclude<AdvisorProposalStatus, 'dismissed'>, string> = {
+                    new: 'New',
+                    pending: 'Pending Approval',
+                    approved: 'Approved (Ready to Execute)',
+                    in_progress: 'In Progress',
+                    completed: 'Completed',
+                    failed: 'Execution Failed',
+                    rejected: 'Rejected',
+                  };
+                  const statusColorMap: Record<Exclude<AdvisorProposalStatus, 'dismissed'>, string> = {
+                    new: 'text-[#00749c]',
+                    pending: 'text-[#8a5300]',
+                    approved: 'text-[#00749c]',
+                    in_progress: 'text-[#00749c]',
+                    completed: 'text-[#0d653b]',
+                    failed: 'text-[#b91c1c]',
+                    rejected: 'text-[#57626c]',
+                  };
+                  const isOverwriteProtected = Boolean(
+                    proposal.kind === 'blog' &&
+                      proposal.blogDraft &&
+                      (proposal.blogDraft.overwriteProtected ||
+                        builtInBlogSlugs.includes(proposal.blogDraft.slug))
+                  );
+                  const isLocked = normStatus === 'completed' || normStatus === 'in_progress';
 
                   return (
                     <article
                       key={proposal.id}
-                      className="rounded-2xl border border-[#dde6eb] bg-[#fcfdfe] p-5 space-y-4"
+                      className="py-5 first:pt-4 last:pb-1 space-y-3.5"
                     >
-                      {/* Header + Status */}
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                            <span className="rounded bg-[#e6f5fa] px-2 py-0.5 font-semibold text-[#003b4f]">
-                              {kindLabel}
-                            </span>
-                            <span className={`font-bold uppercase ${priorityTone(proposal.priority)}`}>
-                              {proposal.priority}
-                            </span>
-                            <span
-                              className={`rounded px-2 py-0.5 font-semibold ${
-                                proposal.status === 'approved'
-                                  ? 'bg-[#e7f7ef] text-[#0d653b]'
-                                  : proposal.status === 'dismissed'
-                                    ? 'bg-[#f1f4f6] text-[#57626c]'
-                                    : 'bg-[#fff5db] text-[#8a5300]'
-                              }`}
-                            >
-                              {proposal.status === 'pending'
-                                ? 'Waiting Admin Approval'
-                                : proposal.status === 'approved'
-                                  ? 'Approved'
-                                  : 'Dismissed'}
-                            </span>
-                            <span className="text-[#57626c] tabular-nums">
-                              {new Date(proposal.updatedAtIso).toLocaleString('en-GB', {
-                                dateStyle: 'short',
-                                timeStyle: 'short',
-                              })}
-                            </span>
-                          </div>
+                      {/* Clean Unboxed Metadata Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono min-w-0">
+                          <span className="font-semibold text-[#003b4f]">
+                            {kindLabel}
+                          </span>
+                          <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
+                          <span className="text-[#00749c] font-semibold">
+                            {proposal.category || 'SEO'}
+                          </span>
+                          <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
+                          <span className={`font-semibold uppercase ${priorityTone(proposal.priority)}`}>
+                            {proposal.priority}
+                          </span>
+                          {proposal.potentialImpact && (
+                            <>
+                              <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
+                              <span className="text-[#57626c]">
+                                Impact: {proposal.potentialImpact}
+                              </span>
+                            </>
+                          )}
+                          <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
+                          <span className={`font-semibold ${statusColorMap[normStatus]}`}>
+                            {statusLabelMap[normStatus]}
+                          </span>
+                          <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
+                          <span className="text-[#57626c] tabular-nums">
+                            {new Date(proposal.updatedAtIso).toLocaleString('en-GB', {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })}
+                          </span>
                         </div>
 
                         {proposal.publishedUrl && (
@@ -1042,7 +1434,7 @@ export function AdminAiAdvisorPanel({
                             href={proposal.publishedUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#e7f7ef] px-3 py-1.5 text-xs font-semibold text-[#0d653b] hover:underline whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0d653b] hover:underline whitespace-nowrap shrink-0"
                           >
                             <span>View Live: {proposal.publishedUrl}</span>
                             <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -1050,31 +1442,167 @@ export function AdminAiAdvisorPanel({
                         )}
                       </div>
 
-                      {/* Provenance Box: WHO ADVISED + WHY */}
-                      <div className="rounded-xl border border-[#e3edf2] bg-[#f4f8fa] p-3.5 space-y-1.5 text-xs">
+                      {/* Duplicate / Overwrite / Execution Error Alerts */}
+                      {proposal.duplicateWarning && (
+                        <div className="rounded-xl bg-[#fdf6ea] border border-[#efd9b2] px-3.5 py-2 text-xs text-[#8a5300] flex items-center gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Duplicate warning: {proposal.duplicateWarning}</span>
+                        </div>
+                      )}
+                      {isOverwriteProtected && (
+                        <div className="rounded-xl bg-[#fdf6ea] border border-[#efd9b2] px-3.5 py-2 text-xs text-[#8a5300] flex items-start gap-2">
+                          <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>
+                            Built-in Markdown guide protection: <span className="font-mono">/blog/{proposal.blogDraft?.slug}/</span> matches one of the 12 core guides in <span className="font-mono">/content/blog/</span>. Overwriting is blocked unless you explicitly confirm below.
+                          </span>
+                        </div>
+                      )}
+                      {normStatus === 'failed' && proposal.executionError && (
+                        <div className="rounded-xl bg-red-50 border border-[#e3d2d2] px-3.5 py-2 text-xs text-[#b91c1c] flex items-start gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>
+                            Execution failed (retries: {proposal.executionRetries ?? 0}):{' '}
+                            {proposal.executionError}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Flat Tonal Provenance Strip: Who Advised + Why + Evidence + Actors */}
+                      <div className="rounded-xl bg-[#f4f8fa] px-4 py-3 space-y-1.5 text-xs">
                         <p className="text-[#003b4f]">
-                          <span className="font-semibold">Advised &amp; Requested By: </span>
+                          <span className="font-semibold">Advised by </span>
                           <span className="font-mono text-[#00749c]">{proposal.advisedBy}</span>
                           {proposal.competitorReference && (
                             <span className="text-[#57626c]">
                               {' '}
-                              · Beating: <span className="font-mono">{proposal.competitorReference}</span>
+                              · Target competitor:{' '}
+                              <span className="font-mono">{proposal.competitorReference}</span>
                             </span>
                           )}
                         </p>
                         <p className="text-[#2e2e2e] leading-relaxed">
-                          <span className="font-semibold text-[#003b4f]">Why Advised: </span>
+                          <span className="font-semibold text-[#003b4f]">Why: </span>
                           {proposal.whyRecommended}
                         </p>
+                        {proposal.supportingEvidence && proposal.supportingEvidence.length > 0 && (
+                          <ul className="text-[#57626c] space-y-0.5 pl-3 list-disc">
+                            {proposal.supportingEvidence.slice(0, 4).map((ev, i) => (
+                              <li key={i}>{ev}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {(proposal.verifiedFacts?.length || proposal.aiSuggestions?.length) ? (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 text-[11px]">
+                            {proposal.verifiedFacts && proposal.verifiedFacts.length > 0 && (
+                              <div className="rounded-lg bg-white border border-[#e9eff2] p-2.5 space-y-1">
+                                <p className="font-semibold text-[#0d653b]">Verified Facts</p>
+                                <ul className="space-y-0.5 text-[#57626c] list-disc pl-3">
+                                  {proposal.verifiedFacts.slice(0, 3).map((fact, idx) => (
+                                    <li key={idx}>{fact}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {proposal.aiSuggestions && proposal.aiSuggestions.length > 0 && (
+                              <div className="rounded-lg bg-white border border-[#e9eff2] p-2.5 space-y-1">
+                                <p className="font-semibold text-[#00749c]">AI Suggestions</p>
+                                <ul className="space-y-0.5 text-[#2e2e2e] list-disc pl-3">
+                                  {proposal.aiSuggestions.slice(0, 3).map((sug, idx) => (
+                                    <li key={idx}>{sug}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+                        {(proposal.expectedBenefits || proposal.limitations || proposal.previouslyCompletedContext) && (
+                          <div className="space-y-1 text-[11px] text-[#57626c]">
+                            {proposal.expectedBenefits && (
+                              <p>
+                                <span className="font-semibold text-[#003b4f]">Expected Benefit: </span>
+                                {proposal.expectedBenefits}
+                              </p>
+                            )}
+                            {proposal.limitations && (
+                              <p>
+                                <span className="font-semibold text-[#8a5300]">Limitations: </span>
+                                {proposal.limitations}
+                              </p>
+                            )}
+                            {proposal.previouslyCompletedContext && (
+                              <p className="font-medium text-[#8a5300]">
+                                {proposal.previouslyCompletedContext}
+                              </p>
+                            )}
+                          </div>
+                        )}
                         {proposal.targetKeywords.length > 0 && (
                           <p className="text-[#57626c] font-mono">
                             Keywords: {proposal.targetKeywords.join(' · ')}
                           </p>
                         )}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#57626c]">
+                          {proposal.approvedBy && (
+                            <span>
+                              Approved by {proposal.approvedBy} ({proposal.approvedAtIso ? new Date(proposal.approvedAtIso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—'})
+                            </span>
+                          )}
+                          {proposal.rejectedBy && (
+                            <span>
+                              Rejected by {proposal.rejectedBy}
+                            </span>
+                          )}
+                          {proposal.executedBy && (
+                            <span className="text-[#0d653b]">
+                              Executed by {proposal.executedBy} ({proposal.executedAtIso ? new Date(proposal.executedAtIso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—'})
+                            </span>
+                          )}
+                        </div>
                         {proposal.decisionNote && (
-                          <p className="text-[#0d653b] font-semibold">
-                            Status Note: {proposal.decisionNote}
+                          <p className={normStatus === 'rejected' ? 'text-[#b91c1c] font-semibold' : 'text-[#0d653b] font-semibold'}>
+                            {proposal.decisionNote}
                           </p>
+                        )}
+
+                        {proposal.approvalHistory && proposal.approvalHistory.length > 0 && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedHistoryIds((prev) => ({
+                                  ...prev,
+                                  [proposal.id]: !historyExpanded,
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer"
+                            >
+                              <History className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                {historyExpanded
+                                  ? 'Hide Approval History'
+                                  : `Approval History (${proposal.approvalHistory.length})`}
+                              </span>
+                            </button>
+                            {historyExpanded && (
+                              <ul className="mt-1.5 space-y-1 border-t border-[#dde6eb] pt-1.5 font-mono text-[11px] text-[#57626c]">
+                                {proposal.approvalHistory.map((h) => (
+                                  <li key={h.id}>
+                                    <span className="text-[#003b4f] font-semibold">{h.action}</span>
+                                    {' · '}
+                                    <span>{h.actor}</span>
+                                    {' · '}
+                                    <span>
+                                      {new Date(h.timestampIso).toLocaleString('en-GB', {
+                                        dateStyle: 'short',
+                                        timeStyle: 'short',
+                                      })}
+                                    </span>
+                                    {h.note ? ` — ${h.note}` : ''}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
                         )}
                       </div>
 
@@ -1233,7 +1761,7 @@ export function AdminAiAdvisorPanel({
                             </div>
 
                             {blogExpanded && (
-                              <div className="rounded-xl border border-[#dde6eb] bg-white p-4 max-h-96 overflow-y-auto text-xs text-[#2e2e2e] whitespace-pre-wrap font-mono leading-relaxed">
+                              <div className="rounded-xl bg-[#f7f9fa] p-4 max-h-96 overflow-y-auto text-sm text-[#2e2e2e] whitespace-pre-wrap leading-relaxed max-w-4xl">
                                 {proposal.blogDraft.bodyMarkdown}
                               </div>
                             )}
@@ -1286,57 +1814,208 @@ export function AdminAiAdvisorPanel({
                                 }}
                                 className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
                               >
-                                <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                                <span>Open Full Editor</span>
-                              </button>
+                                  <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                  <span>Open Full Editor</span>
+                                </button>
 
-                              {proposal.status !== 'approved' && (
-                                <>
+                                {proposal.blogDraft.focusKeywords && proposal.blogDraft.focusKeywords.length > 0 && (
+                                  <span className="text-[11px] font-mono text-[#57626c]">
+                                    Focus: {proposal.blogDraft.focusKeywords.join(', ')}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Separated Human Approval & Execution Bar */}
+                              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#e9eff2]">
+                                {!isLocked && (normStatus === 'new' || normStatus === 'rejected') && onTransitionProposalStatus && (
                                   <button
                                     type="button"
                                     disabled={isBusy}
-                                    onClick={() =>
-                                      void onApproveProposal(proposal.id, {
-                                        blogStatus: 'published',
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                                    onClick={() => void onTransitionProposalStatus(proposal.id, 'pending')}
+                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] px-3.5 text-xs font-semibold text-[#003b4f] cursor-pointer disabled:opacity-60"
+                                  >
+                                    <span>Submit for Review</span>
+                                  </button>
+                                )}
+
+                                {!isLocked && (normStatus === 'new' || normStatus === 'pending' || normStatus === 'rejected') && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void onApproveProposal(proposal.id)}
+                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                                   >
                                     {isBusy ? (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                                     ) : (
                                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                     )}
-                                    <span>Approve &amp; Publish Live</span>
+                                    <span>Approve Proposal</span>
                                   </button>
+                                )}
 
+                                {normStatus === 'approved' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        setConfirmExecuteId(proposal.id);
+                                        setConfirmExecuteBlogMode('published');
+                                      }}
+                                      className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                                    >
+                                      <span>Execute: Publish Live…</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        setConfirmExecuteId(proposal.id);
+                                        setConfirmExecuteBlogMode('draft');
+                                      }}
+                                      className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] hover:bg-[#dff1f9] disabled:opacity-60 text-[#003b4f] px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                                    >
+                                      <span>Execute: Save as Draft…</span>
+                                    </button>
+                                  </>
+                                )}
+
+                                {normStatus === 'failed' && onRetryProposal && (
                                   <button
                                     type="button"
                                     disabled={isBusy}
                                     onClick={() =>
-                                      void onApproveProposal(proposal.id, { blogStatus: 'draft' })
+                                      void onRetryProposal(proposal.id, {
+                                        blogStatus: 'draft',
+                                        allowOverwriteBuiltIn: Boolean(allowOverwriteBuiltInMap[proposal.id]),
+                                      })
                                     }
-                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] hover:bg-[#dff1f9] disabled:opacity-60 text-[#003b4f] px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#8a5300] hover:bg-[#694200] text-white px-3.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
                                   >
-                                    <span>Save as Draft</span>
+                                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Retry Execution</span>
                                   </button>
-                                </>
+                                )}
+
+                                {!isLocked && normStatus !== 'rejected' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      setRejectingId(proposal.id);
+                                      setRejectReasonInput('');
+                                    }}
+                                    className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] whitespace-nowrap shrink-0 cursor-pointer"
+                                  >
+                                    <span>Reject</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* Inline Execution Confirmation (no window.confirm) */}
+                              {confirmExecuteId === proposal.id && (
+                                <div className="rounded-xl border border-[#0d653b]/40 bg-[#eef8f3] p-3.5 space-y-2.5 text-xs">
+                                  <p className="font-semibold text-[#003b4f]">
+                                    Confirm Execution:{' '}
+                                    {confirmExecuteBlogMode === 'published'
+                                      ? `Publish live to /blog/${proposal.blogDraft.slug}/`
+                                      : `Save "${proposal.blogDraft.title}" as draft`}
+                                  </p>
+                                  {isOverwriteProtected && (
+                                    <label className="flex items-center gap-2 text-[#8a5300] cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(allowOverwriteBuiltInMap[proposal.id])}
+                                        onChange={(e) =>
+                                          setAllowOverwriteBuiltInMap((prev) => ({
+                                            ...prev,
+                                            [proposal.id]: e.target.checked,
+                                          }))
+                                        }
+                                        className="accent-[#8a5300]"
+                                      />
+                                      <span>
+                                        I confirm overwriting built-in Markdown guide <span className="font-mono">{proposal.blogDraft.slug}</span>.
+                                      </span>
+                                    </label>
+                                  )}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        isBusy ||
+                                        (isOverwriteProtected && !allowOverwriteBuiltInMap[proposal.id])
+                                      }
+                                      onClick={() => {
+                                        const run = onExecuteProposal
+                                          ? onExecuteProposal(proposal.id, {
+                                              confirmExecution: true,
+                                              blogStatus: confirmExecuteBlogMode,
+                                              allowOverwriteBuiltIn: Boolean(allowOverwriteBuiltInMap[proposal.id]),
+                                            })
+                                          : onApproveProposal(proposal.id, {
+                                              blogStatus: confirmExecuteBlogMode,
+                                              executeImmediately: true,
+                                              confirmExecution: true,
+                                              allowOverwriteBuiltIn: Boolean(allowOverwriteBuiltInMap[proposal.id]),
+                                            });
+                                        void run.finally(() => setConfirmExecuteId(null));
+                                      }}
+                                      className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-50 text-white px-3.5 font-semibold cursor-pointer"
+                                    >
+                                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>Confirm &amp; Execute</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmExecuteId(null)}
+                                      className="h-8 rounded-lg border border-[#ccd9e0] bg-white px-3 font-semibold text-[#57626c] cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
                               )}
 
-                              {proposal.status === 'pending' && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void onDismissProposal(proposal.id)}
-                                  className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] whitespace-nowrap shrink-0 cursor-pointer"
-                                >
-                                  <span>Dismiss</span>
-                                </button>
+                              {/* Inline Rejection Input */}
+                              {rejectingId === proposal.id && (
+                                <div className="rounded-xl border border-[#e3d2d2] bg-red-50/50 p-3 flex flex-col sm:flex-row gap-2 text-xs">
+                                  <input
+                                    type="text"
+                                    value={rejectReasonInput}
+                                    onChange={(e) => setRejectReasonInput(e.target.value)}
+                                    placeholder="Optional rejection reason (recorded in approval history)"
+                                    className="flex-1 rounded-lg border border-[#ccd9e0] bg-white px-3 py-1.5 text-[#003b4f]"
+                                  />
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        const fn = onRejectProposal || onDismissProposal;
+                                        void fn(proposal.id, rejectReasonInput.trim() || undefined).finally(() => {
+                                          setRejectingId(null);
+                                          setRejectReasonInput('');
+                                        });
+                                      }}
+                                      className="h-8 rounded-lg bg-[#b91c1c] text-white px-3 font-semibold cursor-pointer"
+                                    >
+                                      Confirm Reject
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setRejectingId(null)}
+                                      className="h-8 rounded-lg border border-[#ccd9e0] bg-white px-3 font-semibold text-[#57626c] cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
                               )}
                             </div>
-                          </div>
-                        )
-                      )}
+                          )
+                        )}
 
                       {/* SEO PROPOSAL BODY */}
                       {proposal.kind === 'seo' && proposal.seoDraft && (
@@ -1401,6 +2080,59 @@ export function AdminAiAdvisorPanel({
                                 />
                               </div>
                             </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">
+                                  Canonical URL (optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={seoEditDraft.canonicalUrl || ''}
+                                  onChange={(e) =>
+                                    setSeoEditDraft({
+                                      ...seoEditDraft,
+                                      canonicalUrl: e.target.value,
+                                    })
+                                  }
+                                  placeholder={`https://wpcarepoint.co.uk${seoEditDraft.routePath}`}
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-xs font-mono text-[#003b4f]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="font-semibold text-[#003b4f]">
+                                  Structured Data Type (optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={seoEditDraft.structuredDataType || ''}
+                                  onChange={(e) =>
+                                    setSeoEditDraft({
+                                      ...seoEditDraft,
+                                      structuredDataType: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Service, FAQPage, LocalBusiness, Article…"
+                                  className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-xs font-mono text-[#003b4f]"
+                                />
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#003b4f]">
+                                Content Optimisation Note (optional)
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={seoEditDraft.contentOptimizationNote || ''}
+                                onChange={(e) =>
+                                  setSeoEditDraft({
+                                    ...seoEditDraft,
+                                    contentOptimizationNote: e.target.value,
+                                  })
+                                }
+                                placeholder="Notes applied alongside metadata update…"
+                                className="w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-xs text-[#003b4f]"
+                              />
+                            </div>
                             <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
@@ -1424,63 +2156,172 @@ export function AdminAiAdvisorPanel({
                           <div className="space-y-3">
                             <p className="text-xs font-mono font-semibold text-[#00749c]">
                               Target Route: {proposal.seoDraft.routePath}
+                              {proposal.seoDraft.canonicalUrl
+                                ? ` · Canonical: ${proposal.seoDraft.canonicalUrl}`
+                                : ''}
                             </p>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                              <div className="rounded-xl border border-[#e9eff2] bg-white p-3 space-y-1">
+                              <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1">
                                 <p className="font-semibold text-[#57626c]">Current Live Title &amp; Meta</p>
                                 <p className="font-semibold text-[#003b4f]">
                                   {proposal.seoDraft.currentTitle || '—'}
                                 </p>
-                                <p className="text-[#57626c]">
+                                <p className="text-[#57626c] leading-relaxed">
                                   {proposal.seoDraft.currentDescription || 'Default route description'}
                                 </p>
                               </div>
-                              <div className="rounded-xl border border-[#b4dfee] bg-[#eef8fc] p-3 space-y-1">
-                                <p className="font-semibold text-[#00749c]">
+                              <div className="rounded-xl bg-[#eef8fc] p-3.5 space-y-1">
+                                <p className="font-semibold text-[#00749c] tabular-nums">
                                   Proposed Upgrade ({proposal.seoDraft.metaTitle.length} chars ·{' '}
                                   {proposal.seoDraft.metaDescription.length} chars)
                                 </p>
                                 <p className="font-semibold text-[#003b4f]">
                                   {proposal.seoDraft.metaTitle}
                                 </p>
-                                <p className="text-[#2e2e2e]">{proposal.seoDraft.metaDescription}</p>
+                                <p className="text-[#2e2e2e] leading-relaxed">{proposal.seoDraft.metaDescription}</p>
                               </div>
                             </div>
                             <p className="text-xs text-[#57626c]">
                               <span className="font-semibold text-[#003b4f]">H1 &amp; Schema Plan: </span>
-                              {proposal.seoDraft.h1Recommendation} · Schema: {proposal.seoDraft.schemaRecommendation}
+                              {proposal.seoDraft.h1Recommendation} · Schema: {proposal.seoDraft.structuredDataType || proposal.seoDraft.schemaRecommendation}
                             </p>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => beginEditProposal(proposal)}
-                                className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
-                              >
-                                <Edit3 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                                <span>Modify SEO</span>
-                              </button>
-                              {proposal.status !== 'approved' && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {!isLocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => beginEditProposal(proposal)}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                  <span>Modify SEO</span>
+                                </button>
+                              )}
+                              {!isLocked && (normStatus === 'new' || normStatus === 'rejected') && onTransitionProposalStatus && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onTransitionProposalStatus(proposal.id, 'pending')}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] px-3.5 text-xs font-semibold text-[#003b4f] cursor-pointer"
+                                >
+                                  <span>Submit for Review</span>
+                                </button>
+                              )}
+                              {!isLocked && (normStatus === 'new' || normStatus === 'pending' || normStatus === 'rejected') && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void onApproveProposal(proposal.id)}
-                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-60 text-white px-4 text-xs font-semibold cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-4 text-xs font-semibold cursor-pointer"
                                 >
                                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Approve &amp; Apply SEO Live</span>
+                                  <span>Approve Proposal</span>
                                 </button>
                               )}
-                              {proposal.status === 'pending' && (
+                              {normStatus === 'approved' && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => void onDismissProposal(proposal.id)}
+                                  onClick={() => setConfirmExecuteId(proposal.id)}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] disabled:opacity-60 text-white px-4 text-xs font-semibold cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Execute SEO Update…</span>
+                                </button>
+                              )}
+                              {normStatus === 'failed' && onRetryProposal && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void onRetryProposal(proposal.id)}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#8a5300] hover:bg-[#694200] text-white px-3.5 text-xs font-semibold cursor-pointer"
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Retry Execution</span>
+                                </button>
+                              )}
+                              {!isLocked && normStatus !== 'rejected' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    setRejectingId(proposal.id);
+                                    setRejectReasonInput('');
+                                  }}
                                   className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] cursor-pointer"
                                 >
-                                  <span>Dismiss</span>
+                                  <span>Reject</span>
                                 </button>
                               )}
                             </div>
+
+                            {confirmExecuteId === proposal.id && (
+                              <div className="rounded-xl border border-[#0d653b]/40 bg-[#eef8f3] p-3.5 space-y-2 text-xs">
+                                <p className="font-semibold text-[#003b4f]">
+                                  Confirm Live SEO Update for <span className="font-mono">{proposal.seoDraft.routePath}</span>
+                                </p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      const run = onExecuteProposal
+                                        ? onExecuteProposal(proposal.id, { confirmExecution: true })
+                                        : onApproveProposal(proposal.id, {
+                                            executeImmediately: true,
+                                            confirmExecution: true,
+                                          });
+                                      void run.finally(() => setConfirmExecuteId(null));
+                                    }}
+                                    className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[#0d653b] hover:bg-[#094e2d] text-white px-3.5 font-semibold cursor-pointer"
+                                  >
+                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Confirm &amp; Execute</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmExecuteId(null)}
+                                    className="h-8 rounded-lg border border-[#ccd9e0] bg-white px-3 font-semibold text-[#57626c] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {rejectingId === proposal.id && (
+                              <div className="rounded-xl border border-[#e3d2d2] bg-red-50/50 p-3 flex flex-col sm:flex-row gap-2 text-xs">
+                                <input
+                                  type="text"
+                                  value={rejectReasonInput}
+                                  onChange={(e) => setRejectReasonInput(e.target.value)}
+                                  placeholder="Optional rejection reason (recorded in approval history)"
+                                  className="flex-1 rounded-lg border border-[#ccd9e0] bg-white px-3 py-1.5 text-[#003b4f]"
+                                />
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      const fn = onRejectProposal || onDismissProposal;
+                                      void fn(proposal.id, rejectReasonInput.trim() || undefined).finally(() => {
+                                        setRejectingId(null);
+                                        setRejectReasonInput('');
+                                      });
+                                    }}
+                                    className="h-8 rounded-lg bg-[#b91c1c] text-white px-3 font-semibold cursor-pointer"
+                                  >
+                                    Confirm Reject
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setRejectingId(null)}
+                                    className="h-8 rounded-lg border border-[#ccd9e0] bg-white px-3 font-semibold text-[#57626c] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )
                       )}
@@ -1566,25 +2407,47 @@ export function AdminAiAdvisorPanel({
                                 <span>Open Workspace Tool</span>
                                 <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
                               </button>
-                              {proposal.status !== 'approved' && (
+                              {!isLocked && (normStatus === 'new' || normStatus === 'pending' || normStatus === 'rejected') && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void onApproveProposal(proposal.id)}
-                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] text-white px-4 text-xs font-semibold cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-xs font-semibold cursor-pointer"
                                 >
                                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Mark Approved</span>
+                                  <span>Approve Task</span>
                                 </button>
                               )}
-                              {proposal.status === 'pending' && (
+                              {normStatus === 'approved' && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => void onDismissProposal(proposal.id)}
+                                  onClick={() => {
+                                    const run = onExecuteProposal
+                                      ? onExecuteProposal(proposal.id, { confirmExecution: true })
+                                      : onApproveProposal(proposal.id, {
+                                          executeImmediately: true,
+                                          confirmExecution: true,
+                                        });
+                                    void run;
+                                  }}
+                                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#0d653b] hover:bg-[#094e2d] text-white px-4 text-xs font-semibold cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Mark Completed</span>
+                                </button>
+                              )}
+                              {!isLocked && normStatus !== 'rejected' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    const fn = onRejectProposal || onDismissProposal;
+                                    void fn(proposal.id);
+                                  }}
                                   className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#e3d2d2] bg-white hover:bg-red-50 px-3 text-xs font-semibold text-[#b91c1c] cursor-pointer"
                                 >
-                                  <span>Dismiss</span>
+                                  <span>Reject</span>
                                 </button>
                               )}
                             </div>
@@ -1597,6 +2460,13 @@ export function AdminAiAdvisorPanel({
               </div>
             )}
           </section>
+
+          <AdvisorExecutionHistorySection
+            records={executionHistory}
+            busyExecutionId={busyExecutionId}
+            onVerifyExecution={onVerifyExecution}
+            onRollbackExecution={onRollbackExecution}
+          />
 
           {/* Visible AI Advisor Activity Timeline & Historical Reports */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -2095,6 +2965,17 @@ export function AdminAiAdvisorPanel({
                         : 'Scan UK Competitors Live'}
                   </span>
                 </button>
+                {onForceScanCompetitors && (
+                  <button
+                    type="button"
+                    onClick={onForceScanCompetitors}
+                    disabled={scanningCompetitors || savingWatchlist}
+                    className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] disabled:opacity-60 text-[#003b4f] px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                    <span>Force Rescan</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2176,6 +3057,30 @@ export function AdminAiAdvisorPanel({
               ))}
             </ul>
           </section>
+
+          {/* Empty / Loading State for Live Competitor Tracking */}
+          {!liveCompScan && (
+            <section className="rounded-2xl border border-[#dde6eb] bg-white p-6 text-center space-y-3">
+              <p className="text-sm text-[#57626c] max-w-xl mx-auto leading-relaxed">
+                {scanningCompetitors
+                  ? 'Scanning UK WordPress agencies live to extract keyword gaps, content strategies, and Schema.org implementations…'
+                  : 'No live competitor scan stored yet. Scans run automatically on startup, or launch one now to inspect your watchlist.'}
+              </p>
+              <button
+                type="button"
+                disabled={scanningCompetitors || savingWatchlist}
+                onClick={() => void handleScanCompetitorsClick()}
+                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {scanningCompetitors ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{scanningCompetitors ? 'Scanning Competitors…' : 'Run Competitor Scan Now'}</span>
+              </button>
+            </section>
+          )}
 
           {/* Schema & Content Strategy Takeaways */}
           {liveCompScan && (
@@ -2470,6 +3375,11 @@ export function AdminAiAdvisorPanel({
               )}
             </section>
           )}
+
+          <AdvisorCompetitorHistorySection
+            diff={snapshot?.competitorScanDiff || null}
+            history={snapshot?.competitorScanHistory || []}
+          />
         </div>
       )}
 
@@ -2619,6 +3529,29 @@ export function AdminAiAdvisorPanel({
             )}
           </section>
 
+          {!ukResearch && (
+            <section className="rounded-2xl border border-[#dde6eb] bg-white p-6 text-center space-y-3">
+              <p className="text-sm text-[#57626c] max-w-xl mx-auto leading-relaxed">
+                {runningUkResearch
+                  ? 'Researching live England & Surrey regional search queries, seasonal demand triggers, and route SEO blueprints…'
+                  : 'No UK & Surrey keyword research report stored yet. Research runs automatically on startup, or launch it now for your chosen region.'}
+              </p>
+              <button
+                type="button"
+                disabled={runningUkResearch}
+                onClick={() => onRunUkResearch(regionFocus, seedTopic)}
+                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {runningUkResearch ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{runningUkResearch ? 'Researching UK…' : 'Run UK & Surrey Research Now'}</span>
+              </button>
+            </section>
+          )}
+
           {ukResearch && (
             <>
               <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-3">
@@ -2639,7 +3572,7 @@ export function AdminAiAdvisorPanel({
                     {ukResearch.seasonalDemandEnglandSurrey.map((sd, idx) => (
                       <div
                         key={idx}
-                        className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 space-y-1.5 text-xs"
+                        className="rounded-xl bg-[#f7f9fa] p-4 space-y-1.5 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2 font-mono text-[#00749c]">
                           <span className="font-semibold">{sd.windowLabel}</span>
@@ -2826,6 +3759,13 @@ export function AdminAiAdvisorPanel({
               </section>
             </>
           )}
+
+          {snapshot?.keywordIntelligence && (
+            <AdvisorKeywordIntelligenceSection
+              intelligence={snapshot.keywordIntelligence}
+              history={snapshot.ukResearchHistory || []}
+            />
+          )}
         </div>
       )}
 
@@ -2841,6 +3781,9 @@ export function AdminAiAdvisorPanel({
                 Grounded in today’s UK date, competitor topics, and commercial service links. Click any brief to open a pre-filled draft in Blog &amp; Guides.
               </p>
             </div>
+            <span className="text-xs font-mono text-[#0d653b] whitespace-nowrap">
+              {builtInBlogSlugs.length || 12} built-in Markdown guides protected
+            </span>
           </div>
 
           {!report || report.blogContentPlan.length === 0 ? (
@@ -3174,6 +4117,179 @@ export function AdminAiAdvisorPanel({
             </div>
           )}
         </div>
+      )}
+
+      {/* SUB-TAB: Content Strategy Intelligence (WPCP-P2.52-V01) */}
+      {subTab === 'strategy' && snapshot?.contentStrategy && (
+        <AdminContentStrategyTab
+          strategy={snapshot.contentStrategy}
+          refreshing={refreshingStrategy}
+          busyBriefId={busyBriefId}
+          busyRoute={busyStrategyRoute}
+          onRefreshStrategy={async () => {
+            if (onRefreshStrategy) await onRefreshStrategy();
+          }}
+          onQueueImprovement={async (input) => {
+            if (onQueueContentImprovement) await onQueueContentImprovement(input);
+          }}
+          onCreateBrief={async (input) => {
+            if (onCreateContentBrief) await onCreateContentBrief(input);
+          }}
+          onUpdateBrief={async (briefId, patch) => {
+            if (onUpdateContentBrief) await onUpdateContentBrief(briefId, patch);
+          }}
+          onQueueBrief={async (briefId) => {
+            if (onQueueContentBrief) await onQueueContentBrief(briefId);
+          }}
+          onDeleteBrief={async (briefId) => {
+            if (onDeleteContentBrief) await onDeleteContentBrief(briefId);
+          }}
+          onOpenQueueTab={() => setSubTab('queue')}
+        />
+      )}
+
+      {/* SUB-TAB: Conversion Intelligence & Lead Growth (WPCP-P2.53-V01) */}
+      {subTab === 'conversion' && snapshot?.conversionIntelligence && (
+        <AdminConversionIntelligenceTab
+          data={snapshot.conversionIntelligence}
+          busy={Boolean(busyProposalId || loading)}
+          onQueueRecommendation={async (rec) => {
+            if (onQueueConversionRecommendation) {
+              await onQueueConversionRecommendation(rec);
+            }
+          }}
+          onOpenLeadsTab={() => onSelectAdminTab('leads')}
+          onUpdateFollowUpStatus={async (leadId, followUpId, status) => {
+            if (onUpdateLeadFollowUpStatus) {
+              await onUpdateLeadFollowUpStatus(leadId, followUpId, status);
+            }
+          }}
+        />
+      )}
+
+      {/* SUB-TAB: Unified Business Intelligence & Executive Reporting (WPCP-P2.54-V01) */}
+      {subTab === 'bi' && snapshot?.businessIntelligence && (
+        <AdminBusinessIntelligenceTab
+          data={snapshot.businessIntelligence}
+          busy={Boolean(busyProposalId || loading)}
+          onRefresh={onRefresh}
+          onFetchReport={async (params) => {
+            if (!onFetchBiReport) {
+              throw new Error('BI report handler is unavailable in this mode.');
+            }
+            return onFetchBiReport(params);
+          }}
+          onExportReportCsv={async (params) => {
+            if (!onExportBiReportCsv) {
+              throw new Error('BI CSV export handler is unavailable in this mode.');
+            }
+            return onExportBiReportCsv(params);
+          }}
+          onQueueRecommendation={async (rec) => {
+            if (onQueueBiRecommendation) {
+              await onQueueBiRecommendation(rec);
+            }
+          }}
+          onOpenQueueTab={() => setSubTab('queue')}
+          onOpenLeadsTab={() => onSelectAdminTab('leads')}
+        />
+      )}
+
+      {/* SUB-TAB: Advanced AI Intelligence Hub (WPCP-P2.57-V01) */}
+      {subTab === 'platform' && (
+        <AdminAdvisorPlatformTab
+          snapshot={platformSnapshot}
+          loading={platformLoading}
+          error={platformError}
+          onRefreshContext={async () => {
+            if (onPlatformRefresh) await onPlatformRefresh();
+          }}
+          onGenerateStrategy={async (input) => {
+            if (onPlatformGenerateStrategy) await onPlatformGenerateStrategy(input);
+          }}
+          onUpdateStrategy={async (id, patch) => {
+            if (onPlatformUpdateStrategy) await onPlatformUpdateStrategy(id, patch);
+          }}
+          onConvertStrategyToPlan={async (id) => {
+            if (onPlatformConvertStrategyToPlan) await onPlatformConvertStrategyToPlan(id);
+          }}
+          onCreatePlan={async (input) => {
+            if (onPlatformCreatePlan) await onPlatformCreatePlan(input);
+          }}
+          onUpdatePlan={async (id, patch) => {
+            if (onPlatformUpdatePlan) await onPlatformUpdatePlan(id, patch);
+          }}
+          onCreateResearch={async (input) => {
+            if (onPlatformCreateResearch) await onPlatformCreateResearch(input);
+          }}
+          onSendChat={async (input) => {
+            if (!onPlatformSendChat) throw new Error('Chat handler unavailable.');
+            return onPlatformSendChat(input);
+          }}
+          onCreateMemory={async (input) => {
+            if (onPlatformCreateMemory) await onPlatformCreateMemory(input);
+          }}
+          onUpdateMemory={async (id, patch) => {
+            if (onPlatformUpdateMemory) await onPlatformUpdateMemory(id, patch);
+          }}
+          onValidateQuality={async (input) => {
+            if (!onPlatformValidateQuality) throw new Error('Validator unavailable.');
+            return onPlatformValidateQuality(input);
+          }}
+          onQueueRecommendation={async (input) => {
+            if (onPlatformQueueRecommendation) await onPlatformQueueRecommendation(input);
+          }}
+          onOpenQueueTab={() => setSubTab('queue')}
+          onOpenUkResearchTab={() => setSubTab('ukLocal')}
+          onOpenTarget={(target) => {
+            if (target.kind === 'advisorSubTab') {
+              setSubTab(target.value as AdvisorSubTab);
+              return;
+            }
+            if (target.kind === 'adminTab') {
+              onSelectAdminTab(target.value);
+            }
+          }}
+          onToggleFeature={onPlatformToggleFeature}
+          onRunFeature={onPlatformRunFeature}
+          onExportReport={onPlatformExportReport}
+        />
+      )}
+
+      {/* SUB-TAB: Performance & GSC */}
+      {subTab === 'performance' && snapshot?.performanceIntelligence && snapshot?.searchConsole && (
+        <AdminAdvisorIntelligenceTab
+          intelligence={snapshot.performanceIntelligence}
+          searchConsole={snapshot.searchConsole}
+          syncingGsc={syncingGsc}
+          onSyncSearchConsole={async (days) => {
+            if (onSyncSearchConsole) {
+              await onSyncSearchConsole(days);
+            }
+          }}
+        />
+      )}
+
+      {/* SUB-TAB: Automation & Logs */}
+      {subTab === 'automation' && snapshot?.automationConfig && (
+        <AdvisorAutomationAndLogsTab
+          config={snapshot.automationConfig}
+          jobs={snapshot.automationJobs || []}
+          activityLog={activityLog}
+          monitoring={snapshot.executionMonitoring}
+          saving={savingAutomation}
+          runningCycle={runningAutomationCycle}
+          onSaveConfig={async (patch) => {
+            if (onUpdateAutomationConfig) {
+              await onUpdateAutomationConfig(patch);
+            }
+          }}
+          onRunCycle={async (options) => {
+            if (onRunAutomationCycle) {
+              await onRunAutomationCycle(options);
+            }
+          }}
+        />
       )}
     </div>
   );

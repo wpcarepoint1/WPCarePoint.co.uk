@@ -66,6 +66,98 @@ export const LEAD_STATUS_META: Record<
   },
 };
 
+export type LeadPriority = 'high' | 'medium' | 'low';
+
+export const LEAD_PRIORITIES: readonly LeadPriority[] = ['high', 'medium', 'low'] as const;
+
+export const LEAD_PRIORITY_META: Record<
+  LeadPriority,
+  { label: string; badgeClass: string }
+> = {
+  high: {
+    label: 'High',
+    badgeClass: 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]',
+  },
+  medium: {
+    label: 'Medium',
+    badgeClass: 'bg-[#fef6e4] text-[#8a5300] border-[#f6dc9c]',
+  },
+  low: {
+    label: 'Low',
+    badgeClass: 'bg-[#f1f4f6] text-[#57626c] border-[#d5dfe5]',
+  },
+};
+
+export type LeadSourceCategory =
+  | 'organic_search'
+  | 'direct'
+  | 'referral'
+  | 'campaign'
+  | 'contact_form'
+  | 'consultation'
+  | 'unknown';
+
+export const LEAD_SOURCE_CATEGORIES: readonly LeadSourceCategory[] = [
+  'organic_search',
+  'direct',
+  'referral',
+  'campaign',
+  'contact_form',
+  'consultation',
+  'unknown',
+] as const;
+
+export const LEAD_SOURCE_LABELS: Record<LeadSourceCategory, string> = {
+  organic_search: 'Organic Search',
+  direct: 'Direct Visit',
+  referral: 'Referral Traffic',
+  campaign: 'Campaign Traffic',
+  contact_form: 'Contact Form',
+  consultation: 'Consultation Request',
+  unknown: 'Unknown (Not Recorded)',
+};
+
+export type FollowUpStatus = 'scheduled' | 'completed' | 'missed' | 'cancelled';
+
+export interface LeadAttribution {
+  sourceCategory: LeadSourceCategory;
+  landingPage?: string;
+  referrer?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmTerm?: string;
+  utmContent?: string;
+}
+
+export interface LeadFollowUpRecord {
+  id: string;
+  scheduledAtIso: string;
+  status: FollowUpStatus;
+  channel: 'email' | 'call' | 'meeting' | 'note';
+  summary: string;
+  createdAtIso: string;
+  completedAtIso?: string;
+  createdBy: string;
+}
+
+export interface LeadActivityEvent {
+  id: string;
+  timestampIso: string;
+  actor: string;
+  type:
+    | 'created'
+    | 'updated'
+    | 'status_changed'
+    | 'priority_changed'
+    | 'note_added'
+    | 'followup_scheduled'
+    | 'followup_updated'
+    | 'attribution_updated'
+    | 'appointment_converted';
+  summary: string;
+}
+
 export interface SiteSettingsDoc {
   name: string;
   positioning: string;
@@ -149,9 +241,14 @@ export interface ClientLeadDoc {
   serviceInterest: string;
   budgetGbp: string;
   status: LeadStatus;
+  priority?: LeadPriority;
   followUpDate?: string;
+  followUpStatus?: FollowUpStatus;
   nextAction?: string;
   source?: string;
+  attribution?: LeadAttribution;
+  followUps?: LeadFollowUpRecord[];
+  activityLog?: LeadActivityEvent[];
   notes: string;
   createdAt: string;
   updatedAt: string;
@@ -170,6 +267,10 @@ export interface PageSeoDoc {
   ogDescription: string;
   robotsIndex: boolean;
   schemaType: string;
+  canonicalUrl?: string;
+  internalLinks?: Array<{ anchorText: string; targetPath: string }>;
+  contentOptimizationNote?: string;
+  appliedProposalId?: string;
   updatedAt: string;
   updatedBy: string;
 }
@@ -250,6 +351,7 @@ export interface AppointmentDoc {
   status: AppointmentStatus;
   adminNotes?: string;
   convertedLeadId?: string;
+  attribution?: LeadAttribution;
   createdAt: string;
   updatedAt: string;
 }
@@ -329,6 +431,9 @@ export const BLUEPRINT_LIMITS = {
     followUpDate: 20,
     nextAction: 200,
     source: 80,
+    landingPage: 200,
+    referrer: 240,
+    utm: 100,
     notes: 2000,
   },
   pageSeo: {

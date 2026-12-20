@@ -394,26 +394,35 @@ export function AdminOverviewTab({
           const pendingSeos = pendingProposals.filter((p) => p.kind === 'seo');
           const pendingImps = pendingProposals.filter((p) => p.kind === 'improvement');
           const recentActivity = (advisorSnapshot?.activityLog || []).slice(0, 4);
+          const isBootstrapping =
+            !advisorSnapshot ||
+            !advisorSnapshot.latestReport ||
+            !advisorSnapshot.liveCompetitorScan ||
+            !advisorSnapshot.ukLocalResearch;
 
           return (
             <div className="space-y-4 pt-3 border-t border-[#e9eff2]">
-              <div className="rounded-xl border border-[#b4dfee] bg-[#eef8fc] p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-mono font-semibold text-[#00749c]">
-                    AI Advisor Work Pattern · Waiting for Admin Approval
-                  </p>
+              <div className="rounded-xl bg-[#eef8fc] p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-[#00749c]">
+                    <span className="font-semibold">Approval Queue</span>
+                    <span aria-hidden="true" className="text-[#8cbccf]">·</span>
+                    <span>
+                      {isBootstrapping
+                        ? 'Preparing live insights in background'
+                        : 'Waiting for your review'}
+                    </span>
+                  </div>
                   <p className="text-sm font-semibold text-[#003b4f]">
                     {pendingProposals.length > 0
-                      ? `${pendingBlogs.length} 100%-ready blog ${pendingBlogs.length === 1 ? 'post' : 'posts'} · ${pendingSeos.length} SEO metadata ${pendingSeos.length === 1 ? 'fix' : 'fixes'} · ${pendingImps.length} UX & code tasks ready`
-                      : 'AI Advisor automatically prepares competitor-beating blog posts & SEO upgrades for your approval'}
+                      ? `${pendingBlogs.length} ready blog ${pendingBlogs.length === 1 ? 'post' : 'posts'} · ${pendingSeos.length} SEO metadata ${pendingSeos.length === 1 ? 'fix' : 'fixes'} · ${pendingImps.length} UX & code tasks`
+                      : 'AI Advisor prepares competitor-beating blog posts and SEO upgrades automatically'}
                   </p>
                   {pendingBlogs[0]?.blogDraft && (
-                    <p className="text-xs text-[#2e2e2e]">
-                      <span className="font-semibold text-[#003b4f]">Ready to publish: </span>
-                      “{pendingBlogs[0].blogDraft.title}” ·{' '}
-                      <span className="text-[#57626c]">
-                        Advised by {pendingBlogs[0].advisedBy}
-                      </span>
+                    <p className="text-xs text-[#2e2e2e] truncate">
+                      <span className="font-semibold text-[#003b4f]">Next ready post: </span>
+                      “{pendingBlogs[0].blogDraft.title}”
+                      <span className="text-[#57626c]"> · {pendingBlogs[0].advisedBy}</span>
                     </p>
                   )}
                 </div>
@@ -424,7 +433,7 @@ export function AdminOverviewTab({
                 >
                   <span>
                     {pendingProposals.length > 0
-                      ? `Review & Approve Work (${pendingProposals.length})`
+                      ? `Review & Approve (${pendingProposals.length})`
                       : 'Open Approvals & Activity'}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -432,34 +441,34 @@ export function AdminOverviewTab({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5 space-y-1.5">
+                <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1.5">
                   <p className="font-semibold text-[#003b4f]">SEO Work Needed</p>
                   <p className="text-[#57626c] leading-relaxed">
                     {pendingSeos.length > 0
-                      ? `${pendingSeos.length} ready SEO metadata updates drafted (weakest route: ${pendingSeos[0]?.seoDraft?.routePath || '/'}). ${seoWarningCount > 0 ? `${seoWarningCount} route metadata warnings in catalog.` : ''}`
+                      ? `${pendingSeos.length} ready SEO metadata updates drafted (priority route: ${pendingSeos[0]?.seoDraft?.routePath || '/'}).${seoWarningCount > 0 ? ` ${seoWarningCount} catalogue warnings.` : ''}`
                       : seoWarningCount > 0
                         ? `${seoWarningCount} routes have metadata warnings in SEO & Metadata.`
-                        : 'Route metadata looks healthy; run a fresh audit to spot new keyword CTR uplifts.'}
+                        : 'Route metadata looks healthy; run a fresh audit for new CTR gains.'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5 space-y-1.5">
+                <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1.5">
                   <p className="font-semibold text-[#003b4f]">Blog Plan &amp; Live Posts</p>
                   <p className="text-[#57626c] leading-relaxed">
-                    {publishedGuidesTotal} live blog {publishedGuidesTotal === 1 ? 'post' : 'posts'} ({BLOG_POSTS.length} built-in, {customPublishedGuides} custom).{' '}
+                    {publishedGuidesTotal} live {publishedGuidesTotal === 1 ? 'post' : 'posts'} ({BLOG_POSTS.length} built-in, {customPublishedGuides} custom).{' '}
                     {pendingBlogs.length > 0
-                      ? `${pendingBlogs.length} full competitor-beating draft${pendingBlogs.length === 1 ? '' : 's'} ready for 1-click publish.`
-                      : 'AI Advisor will auto-draft new competitor-beating guides after competitor scans.'}
+                      ? `${pendingBlogs.length} full draft${pendingBlogs.length === 1 ? '' : 's'} ready for 1-click publish.`
+                      : 'New competitor-beating drafts appear automatically after scans.'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3.5 space-y-1.5">
+                <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1.5">
                   <p className="font-semibold text-[#003b4f]">Latest AI Advisor Activity</p>
                   {recentActivity.length > 0 ? (
                     <ul className="space-y-1 text-[#2e2e2e]">
                       {recentActivity.map((act) => (
                         <li key={act.id} className="truncate" title={act.summary}>
-                          <span className="font-mono text-[#00749c]">
+                          <span className="font-mono tabular-nums text-[#00749c]">
                             {new Date(act.timestampIso).toLocaleTimeString('en-GB', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -471,7 +480,7 @@ export function AdminOverviewTab({
                     </ul>
                   ) : (
                     <p className="text-[#57626c] leading-relaxed">
-                      Background audit &amp; proposal engine is active—open AI Advisor to watch live audits, competitor scans, and ready drafts.
+                      Running initial audit, competitor scan, and UK keyword research in the background.
                     </p>
                   )}
                 </div>
@@ -484,7 +493,7 @@ export function AdminOverviewTab({
         {!advisorBackendUnavailable && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[#e9eff2]">
             {/* Live Competitor Tracking Strip */}
-            <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
+            <div className="rounded-xl bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#003b4f]">
@@ -499,7 +508,7 @@ export function AdminOverviewTab({
                           hour: '2-digit',
                           minute: '2-digit',
                         })}`
-                      : `${advisorSnapshot?.competitorWatchlist.length || 4} UK agencies queued`}
+                      : `${advisorSnapshot?.competitorWatchlist.length || 4} queued · scanning`}
                   </span>
                 </div>
 
@@ -522,7 +531,7 @@ export function AdminOverviewTab({
                   </div>
                 ) : (
                   <p className="text-xs text-[#57626c] leading-relaxed">
-                    Scan top UK WordPress agencies live to extract JSON-LD schema types, pricing/CTA strategies, and C++17 TF-IDF keyword gaps.
+                    Scanning top UK WordPress agencies live to extract JSON-LD schema types, pricing/CTA strategies, and keyword gaps.
                   </p>
                 )}
               </div>
@@ -543,7 +552,7 @@ export function AdminOverviewTab({
                     <span>
                       {advisorScanningCompetitors
                         ? 'Scanning UK Agencies…'
-                        : 'Scan UK Competitors Live'}
+                        : 'Scan Competitors'}
                     </span>
                   </button>
                 )}
@@ -552,23 +561,23 @@ export function AdminOverviewTab({
                   onClick={() => onSelectTab('advisor:competitors')}
                   className="inline-flex items-center gap-1 h-8 rounded-lg border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Inspect Competitor Matrix</span>
+                  <span>Inspect Matrix</span>
                   <ArrowRight className="h-3 w-3 text-[#00749c]" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {/* UK & Surrey Local Intent Keyword Research Strip */}
-            <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
+            <div className="rounded-xl bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#003b4f]">
                     <MapPin className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                    UK &amp; Surrey Local Search Module
+                    UK &amp; Surrey Local Search
                   </span>
                   <span className="text-[#57626c] tabular-nums">
                     {advisorSnapshot?.ukLocalResearch
-                      ? `Local Readiness ${advisorSnapshot.ukLocalResearch.ukLocalReadinessScore}/100 · ${advisorSnapshot.ukLocalResearch.regionFocus}`
+                      ? `Readiness ${advisorSnapshot.ukLocalResearch.ukLocalReadinessScore}/100 · ${advisorSnapshot.ukLocalResearch.regionFocus}`
                       : 'Surrey RH1 & England'}
                   </span>
                 </div>
@@ -584,13 +593,13 @@ export function AdminOverviewTab({
                       <span className="font-mono tabular-nums text-[#00749c]">
                         {advisorSnapshot.ukLocalResearch.surreyMentionCount} Surrey ·{' '}
                         {advisorSnapshot.ukLocalResearch.ukEntityMentionCount} UK terms ·{' '}
-                        {advisorSnapshot.ukLocalResearch.regionalSearchQueries.length} live queries
+                        {advisorSnapshot.ukLocalResearch.regionalSearchQueries.length} queries
                       </span>
                     </p>
                   </div>
                 ) : (
                   <p className="text-xs text-[#57626c] leading-relaxed">
-                    Analyse real-time regional search queries across Surrey, London &amp; England, seasonal demand triggers, and target SEO structures.
+                    Analysing real-time regional search queries across Surrey, London &amp; England, seasonal demand triggers, and target SEO structures.
                   </p>
                 )}
               </div>
@@ -610,8 +619,8 @@ export function AdminOverviewTab({
                     )}
                     <span>
                       {advisorRunningUkResearch
-                        ? 'Researching Surrey & UK…'
-                        : 'Research UK & Surrey Queries'}
+                        ? 'Researching…'
+                        : 'Research UK & Surrey'}
                     </span>
                   </button>
                 )}
@@ -620,7 +629,7 @@ export function AdminOverviewTab({
                   onClick={() => onSelectTab('advisor:ukLocal')}
                   className="inline-flex items-center gap-1 h-8 rounded-lg border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Open UK Keyword Module</span>
+                  <span>Open Keyword Module</span>
                   <ArrowRight className="h-3 w-3 text-[#00749c]" aria-hidden="true" />
                 </button>
               </div>
@@ -843,10 +852,10 @@ export function AdminOverviewTab({
                 CareBot AI (UK)
               </span>
               <span
-                className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                className={`text-xs font-mono font-semibold ${
                   snapshot.carebotConfig?.enabled === false
-                    ? 'bg-[#f1f4f6] text-[#57626c]'
-                    : 'bg-[#e7f7ef] text-[#0d653b]'
+                    ? 'text-[#57626c]'
+                    : 'text-[#0d653b]'
                 }`}
               >
                 {snapshot.carebotConfig?.enabled === false ? 'Hidden' : 'Active'}
@@ -859,10 +868,10 @@ export function AdminOverviewTab({
                 Announcement Bar
               </span>
               <span
-                className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                className={`text-xs font-mono font-semibold ${
                   snapshot.siteSettings?.announcementEnabled
-                    ? 'bg-[#e7f7ef] text-[#0d653b]'
-                    : 'bg-[#f1f4f6] text-[#57626c]'
+                    ? 'text-[#0d653b]'
+                    : 'text-[#57626c]'
                 }`}
               >
                 {snapshot.siteSettings?.announcementEnabled ? 'Live' : 'Off'}
@@ -1009,10 +1018,11 @@ export function AdminOverviewTab({
                   key={log.id}
                   className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
                 >
-                  <div className="min-w-0 flex flex-wrap items-center gap-2">
-                    <span className="inline-block rounded bg-[#f2f7f9] px-1.5 py-0.5 text-[11px] font-mono font-semibold uppercase text-[#00749c]">
+                  <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="text-[11px] font-mono font-semibold uppercase text-[#00749c]">
                       {log.action}
                     </span>
+                    <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
                     <span className="text-xs font-mono text-[#57626c]">{log.entity}</span>
                     <span className="text-[#2e2e2e]">{log.summary}</span>
                   </div>
