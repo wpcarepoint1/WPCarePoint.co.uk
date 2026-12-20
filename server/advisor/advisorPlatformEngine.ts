@@ -18,6 +18,8 @@ import {
   type ActionPriorityFactor,
   type AdvisorChatMessage,
   type AdvisorChatSession,
+  type AdvisorBackendHealthResponse,
+  type AdvisorHealthStatusCode,
   type AdvisorPlatformSnapshot,
   type AdvisorSpecialistRole,
   type AiCallLogEntry,
@@ -1311,6 +1313,181 @@ export function setFeatureProcessing(featureId: string, active: boolean): void {
   else processingFeatureIds.delete(featureId);
 }
 
+export function getAdvisorBackendHealthSnapshot(
+  deps: PlatformDependencies,
+  session: { mode: 'env' | 'claimed'; expiresAt: number }
+): AdvisorBackendHealthResponse {
+  const checkedAtIso = new Date().toISOString();
+  const providerConfigured = Boolean(
+    (process.env.GEMINI_API_KEY || '').trim() &&
+      process.env.GEMINI_API_KEY?.trim() !== 'MY_GEMINI_API_KEY'
+  );
+
+  let advisor: AiAdvisorStoreSnapshot | null = null;
+  let advisorStoreReady = false;
+  try {
+    advisor = deps.getAdvisorSnapshot();
+    advisorStoreReady = Boolean(advisor);
+  } catch {
+    advisorStoreReady = false;
+  }
+
+  let platformStore: PersistedPlatformStore | null = null;
+  let platformStoreReady = false;
+  try {
+    platformStore = readStore();
+    platformStoreReady = Boolean(platformStore);
+  } catch {
+    platformStoreReady = false;
+  }
+
+  let workspaceStoreReady = false;
+  try {
+    workspaceStoreReady = Boolean(getAdminWorkspaceSnapshot());
+  } catch {
+    workspaceStoreReady = false;
+  }
+
+  let careStoreReady = false;
+  try {
+    careStoreReady = Boolean(getCareOperationsSnapshot());
+  } catch {
+    careStoreReady = false;
+  }
+
+  let supportStoreReady = false;
+  try {
+    supportStoreReady = Boolean(getSupportDeskSnapshot());
+  } catch {
+    supportStoreReady = false;
+  }
+
+  const latestReport = advisor?.latestReport ?? null;
+  const recentPlatformCalls = platformStore?.callLogs ?? [];
+  const latestGeminiCall = recentPlatformCalls.find((c) => c.mode === 'gemini') ?? null;
+  const latestFailedCall =
+    recentPlatformCalls.find((c) => c.status === 'failed' || (c.status === 'fallback' && c.errorMessage)) ??
+    null;
+
+  let providerStatus: AdvisorHealthStatusCode = 'connected';
+  let providerIssue: string | null = null;
+  let providerAction: string | null = null;
+
+  if (!providerConfigured) {
+    providerStatus = 'provider_config_required';
+    providerIssue = 'GEMINI_API_KEY is not configured on the Express server.';
+    providerAction =
+      'Add GEMINI_API_KEY in server environment secrets to enable live AI synthesis and Google Search grounding. Local quantitative checks continue working.';
+  } else if (
+    latestReport?.geminiStatus === 'quota-or-error' ||
+    (latestFailedCall && (!latestGeminiCall || latestFailedCall.atIso >= latestGeminiCall.atIso))
+  ) {
+    const rawIssue = latestFailedCall?.errorMessage || latestReport?.geminiError || 'AI provider returned an error.';
+    const safeIssue = redactSensitiveSecrets(String(rawIssue)).slice(0, 220);
+    const isTimeout = /timed?\s*out|timeout|deadline_exceeded|aborterror/i.test(safeIssue);
+    providerStatus = isTimeout ? 'timeout' : 'provider_error';
+    providerIssue = safeIssue;
+    providerAction = isTimeout
+      ? 'The AI provider request timed out. Retry after a moment; local evidence analysis remains available.'
+      : 'Check AI provider quota or temporary availability and retry. Local evidence analysis remains available.';
+  }
+
+  const lastSuccessfulCallIso =
+    [
+      latestGeminiCall?.atIso ?? null,
+      latestReport?.geminiStatus === 'connected' ? latestReport.generatedAtIso : null,
+      advisor?.liveCompetitorScan?.geminiStatus === 'connected'
+        ? advisor.liveCompetitorScan.scannedAtIso
+        : null,
+      advisor?.ukLocalResearch?.geminiStatus === 'connected'
+        ? advisor.ukLocalResearch.generatedAtIso
+        : null,
+    ]
+      .filter((x): x is string => Boolean(x))
+      .sort()
+      .reverse()[0] ?? null;
+
+  const lastFailedCallIso =
+    [
+      latestFailedCall?.atIso ?? null,
+      latestReport?.geminiStatus === 'quota-or-error' ? latestReport.generatedAtIso : null,
+    ]
+      .filter((x): x is string => Boolean(x))
+      .sort()
+      .reverse()[0] ?? null;
+
+  let activeFeatures = 0;
+  let configRequiredFeatures = 0;
+  let totalFeatures = 0;
+  try {
+    const cc = buildAiControlCentreSnapshot({
+      advisor,
+      strategies: platformStore?.strategies ?? [],
+      researchEntries: platformStore?.researchEntries ?? [],
+      crossModuleInsights: [],
+      predictiveWarnings: [],
+      callLogs: recentPlatformCalls,
+      featureToggles: platformStore?.featureToggles ?? {},
+      processingFeatureIds,
+    });
+    activeFeatures = cc.summary.activeCount;
+    configRequiredFeatures = cc.summary.configRequiredCount;
+    totalFeatures = cc.summary.totalDiscovered;
+  } catch {
+    totalFeatures = KNOWN_AI_FEATURE_IDS.length;
+  }
+
+  const storageConnected = advisorStoreReady && platformStoreReady && workspaceStoreReady;
+  const overallStatus: AdvisorHealthStatusCode = !storageConnected
+    ? 'unavailable'
+    : providerStatus !== 'connected'
+      ? providerStatus
+      : 'connected';
+
+  return {
+    ok: storageConnected,
+    checkedAtIso,
+    backend: {
+      status: 'connected',
+      service: 'Express Node.js Admin Backend',
+      message: 'Express backend is responding normally over bearer-authenticated HTTP.',
+    },
+    auth: {
+      status: 'connected',
+      mode: session.mode,
+      expiresAtIso: new Date(session.expiresAt).toISOString(),
+    },
+    storage: {
+      status: storageConnected ? 'connected' : 'unavailable',
+      advisorStoreReady,
+      platformStoreReady,
+      workspaceStoreReady,
+      careStoreReady,
+      supportStoreReady,
+    },
+    provider: {
+      status: providerStatus,
+      providerName: 'Google Gemini (@google/genai)',
+      configured: providerConfigured,
+      primaryModel: deps.primaryModelName,
+      fallbackModel: deps.fallbackModelName,
+      lastSuccessfulCallIso,
+      lastFailedCallIso,
+      issue: providerIssue,
+      recommendedAction: providerAction,
+    },
+    summary: {
+      overallStatus,
+      activeFeatures,
+      configRequiredFeatures,
+      totalFeatures,
+      recommendedAction: !storageConnected
+        ? 'Check local server storage permissions and retry Refresh Health.'
+        : providerAction,
+    },
+  };
+}
+
 export function getAdvisorControlCentreSnapshot(deps: PlatformDependencies) {
   const store = readStore();
   const bundle = buildContextBundle(deps);
@@ -1573,7 +1750,10 @@ export async function generateBusinessStrategy(
       modelUsed = res.modelUsed;
       tokensUsed = typeof res.tokensUsed === 'number' ? res.tokensUsed : null;
     } catch (err) {
-      errorMessage = cleanStr(err instanceof Error ? err.message : 'Gemini synthesis failed', 240);
+      errorMessage = cleanStr(
+        redactSensitiveSecrets(err instanceof Error ? err.message : 'Gemini synthesis failed'),
+        240
+      );
       callStatus = 'fallback';
     }
   } else if (!providerConfigured) {
@@ -2117,7 +2297,10 @@ export async function askAdvisorPlatformChat(
       callStatus = 'success';
       tokensUsed = typeof res.tokensUsed === 'number' ? res.tokensUsed : null;
     } catch (err) {
-      errorMessage = cleanStr(err instanceof Error ? err.message : 'Gemini chat fallback used', 240);
+      errorMessage = cleanStr(
+        redactSensitiveSecrets(err instanceof Error ? err.message : 'Gemini chat fallback used'),
+        240
+      );
     }
   } else if (!providerConfigured) {
     errorMessage = 'GEMINI_API_KEY not configured — responded from local verified project records.';

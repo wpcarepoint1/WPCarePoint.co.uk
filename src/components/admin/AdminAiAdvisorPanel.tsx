@@ -59,7 +59,9 @@ import { AdminContentStrategyTab } from './AdminContentStrategyTab';
 import { AdminConversionIntelligenceTab } from './AdminConversionIntelligenceTab';
 import { AdminBusinessIntelligenceTab } from './AdminBusinessIntelligenceTab';
 import { AdminAdvisorPlatformTab } from './AdminAdvisorPlatformTab';
+import { AdminAdvisorHealthPanel } from './AdminAdvisorHealthPanel';
 import type {
+  AdvisorClientHealthState,
   AdvisorPlatformSnapshot,
   RecommendationQualityAssessment,
 } from '../../types/advisorPlatform';
@@ -259,6 +261,12 @@ interface AdminAiAdvisorPanelProps {
   onPlatformToggleFeature?: (featureId: string, enabled: boolean) => Promise<void>;
   onPlatformRunFeature?: (featureId: string) => Promise<void>;
   onPlatformExportReport?: (reportId: string, format: 'csv' | 'md') => Promise<void>;
+  onPlatformRetryLoad?: () => void;
+  healthState?: AdvisorClientHealthState;
+  healthChecking?: boolean;
+  retryingConnection?: boolean;
+  onRefreshHealth?: () => void;
+  onSignInAgain?: () => void;
   onAskQuestion: (question: string, targetKeywords: string[]) => Promise<void>;
   onSelectAdminTab: (tab: string) => void;
   onCreateBlogDraft: (opportunity: BlogOpportunityBrief) => void;
@@ -398,6 +406,12 @@ export function AdminAiAdvisorPanel({
   onPlatformToggleFeature,
   onPlatformRunFeature,
   onPlatformExportReport,
+  onPlatformRetryLoad,
+  healthState,
+  healthChecking = false,
+  retryingConnection = false,
+  onRefreshHealth,
+  onSignInAgain,
   onAskQuestion,
   onSelectAdminTab,
   onCreateBlogDraft,
@@ -536,35 +550,37 @@ export function AdminAiAdvisorPanel({
   }, [quant, pageFilter]);
 
   if (backendUnavailable) {
+    const fallbackHealth: AdvisorClientHealthState = healthState ?? {
+      backendStatus: 'unavailable',
+      authStatus: 'connected',
+      providerStatus: 'unavailable',
+      storageStatus: 'unavailable',
+      isStaticBrowserMode: false,
+      lastCheckedIso: null,
+      lastSuccessIso: null,
+      lastFailureIso: null,
+      latencyMs: null,
+      retryAttempt: 0,
+      errorCode: 'backend_unreachable',
+      issueMessage:
+        error ||
+        'The AI Advisor could not communicate with the Node.js/Express server.',
+      diagnosticDetail: null,
+      recommendedAction:
+        'Check that the Express backend server is running and retry connecting.',
+      serverHealth: null,
+    };
+
     return (
-      <div className="rounded-2xl border border-[#dde6eb] bg-white p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <ShieldAlert
-            className="h-5 w-5 text-[#8a5300] shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <div className="space-y-2">
-            <h2 className="text-base font-semibold text-[#003b4f]">
-              AI Advisor Backend Unavailable
-            </h2>
-            <p className="text-sm text-[#57626c] leading-relaxed max-w-2xl">
-              The Daily AI Advisor runs site HTML analysis, competitor inspections, keyword research, and draft generation on the Node.js server. Check that the server is running and retry connecting.
-            </p>
-            {onRetryConnection && (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={onRetryConnection}
-                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Retry Connection</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <AdminAdvisorHealthPanel
+        variant="recovery"
+        health={fallbackHealth}
+        checking={healthChecking}
+        retrying={retryingConnection}
+        onRefreshHealth={() => onRefreshHealth?.()}
+        onRetryConnection={() => onRetryConnection?.()}
+        onSignInAgain={onSignInAgain}
+      />
     );
   }
 
@@ -664,8 +680,12 @@ export function AdminAiAdvisorPanel({
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 10);
-    await onAskQuestion(q, kwList);
-    setQuestionInput('');
+    try {
+      await onAskQuestion(q, kwList);
+      setQuestionInput('');
+    } catch {
+      // Keep user's typed question intact if the backend/AI request fails.
+    }
   };
 
   const personaMeta: Array<{
@@ -713,6 +733,18 @@ export function AdminAiAdvisorPanel({
 
   return (
     <div className="space-y-6">
+      {healthState && (
+        <AdminAdvisorHealthPanel
+          variant="inline"
+          health={healthState}
+          checking={healthChecking}
+          retrying={retryingConnection}
+          onRefreshHealth={() => onRefreshHealth?.()}
+          onRetryConnection={() => onRetryConnection?.()}
+          onSignInAgain={onSignInAgain}
+        />
+      )}
+
       {/* Executive Command Header */}
       <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
@@ -4253,6 +4285,7 @@ export function AdminAiAdvisorPanel({
           onToggleFeature={onPlatformToggleFeature}
           onRunFeature={onPlatformRunFeature}
           onExportReport={onPlatformExportReport}
+          onRetryLoad={onPlatformRetryLoad}
         />
       )}
 

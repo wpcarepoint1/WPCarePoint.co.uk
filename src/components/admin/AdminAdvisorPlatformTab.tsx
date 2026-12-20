@@ -180,6 +180,7 @@ interface AdminAdvisorPlatformTabProps {
   onToggleFeature?: (featureId: string, enabled: boolean) => Promise<void>;
   onRunFeature?: (featureId: string) => Promise<void>;
   onExportReport?: (reportId: string, format: 'csv' | 'md') => Promise<void>;
+  onRetryLoad?: () => void;
 }
 
 export function AdminAdvisorPlatformTab({
@@ -204,6 +205,7 @@ export function AdminAdvisorPlatformTab({
   onToggleFeature,
   onRunFeature,
   onExportReport,
+  onRetryLoad,
 }: AdminAdvisorPlatformTabProps) {
   const [section, setSection] = useState<PlatformSection>('control');
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -296,8 +298,18 @@ export function AdminAdvisorPlatformTab({
 
   if (!snapshot) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-[#57626c]">
-        {error || 'AI Intelligence Hub is unavailable. Ensure the Express backend is running.'}
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-[#57626c] space-y-3">
+        <p>{error || 'AI Intelligence Hub is unavailable. Ensure the Express backend is running.'}</p>
+        {onRetryLoad && (
+          <button
+            type="button"
+            onClick={onRetryLoad}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#003b4f] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#00749c] transition-colors cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Retry Loading</span>
+          </button>
+        )}
       </div>
     );
   }

@@ -1,4 +1,13 @@
-import { AdminUnauthorizedError } from './adminService';
+import {
+  ADMIN_AI_ACTION_TIMEOUT_MS,
+  ADMIN_DEFAULT_TIMEOUT_MS,
+  AdminBackendUnavailableError,
+  AdminRequestError,
+  AdminUnauthorizedError,
+  createStaticModeAdvisorError,
+  fetchWithAdminTimeout,
+  isStaticAdminSession,
+} from './adminService';
 import type {
   ActionPlanDoc,
   AdvisorChatMessage,
@@ -13,30 +22,86 @@ import type {
 async function platformFetch<T>(
   token: string,
   url: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs = ADMIN_DEFAULT_TIMEOUT_MS
 ): Promise<T> {
+  if (isStaticAdminSession(token)) {
+    throw createStaticModeAdvisorError('AI Intelligence Hub');
+  }
   const headers: Record<string, string> = {
+    Accept: 'application/json',
     Authorization: `Bearer ${token}`,
     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...((options.headers as Record<string, string> | undefined) ?? {}),
   };
-  const res = await fetch(url, { ...options, headers, cache: 'no-store' });
+  const method = options.method || 'GET';
+  const res = await fetchWithAdminTimeout(url, { ...options, headers }, timeoutMs);
   if (res.status === 401) {
     throw new AdminUnauthorizedError('Your admin session has expired. Please sign in again.');
   }
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
   const text = await res.text();
+  if (!contentType.includes('application/json')) {
+    const looksLikeHtml = /^\s*</.test(text);
+    throw new AdminBackendUnavailableError(
+      looksLikeHtml
+        ? 'This host returned a web page instead of the AI Intelligence Hub API (no Node.js/Express backend detected).'
+        : `Invalid AI Intelligence Hub response format (HTTP ${res.status}).`,
+      {
+        code: res.status === 404 && looksLikeHtml ? 'static_host_no_backend' : 'invalid_response',
+        statusCode: res.status,
+        detail: `${method} ${url} returned HTTP ${res.status} (${contentType || 'unknown content-type'}).`,
+        recommendedAction:
+          res.status === 404 && looksLikeHtml
+            ? 'Open /69admin on your full-stack Node.js/Express server.'
+            : 'Check Express server status and click Refresh Health.',
+      }
+    );
+  }
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
-    data = null;
+    throw new AdminBackendUnavailableError('Received malformed JSON from the AI Intelligence Hub.', {
+      code: 'invalid_response',
+      statusCode: res.status,
+      detail: `${method} ${url} returned invalid JSON.`,
+      recommendedAction: 'Refresh backend health and retry connecting.',
+    });
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw new AdminBackendUnavailableError('Received an unexpected empty or invalid response from AI Intelligence Hub.', {
+      code: 'invalid_response',
+      statusCode: res.status,
+      detail: `${method} ${url} returned non-object JSON payload.`,
+      recommendedAction: 'Refresh backend health and retry connecting.',
+    });
   }
   if (!res.ok) {
     const errMsg =
-      data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+      'error' in data && typeof (data as { error: unknown }).error === 'string'
         ? (data as { error: string }).error
         : `Request failed (HTTP ${res.status}).`;
-    throw new Error(errMsg);
+    throw new AdminRequestError(errMsg, {
+      code:
+        res.status === 403
+          ? 'permission_denied'
+          : res.status === 429
+            ? 'rate_limited'
+            : /GEMINI_API_KEY|not configured/i.test(errMsg)
+              ? 'provider_config_missing'
+              : res.status >= 500
+                ? 'server_error'
+                : 'unknown',
+      statusCode: res.status,
+      detail: `${method} ${url} returned HTTP ${res.status}.`,
+      recommendedAction:
+        res.status === 429
+          ? 'Wait briefly before retrying this analysis.'
+          : res.status === 403
+            ? 'Confirm administrator sign-in permissions.'
+            : 'Check backend health and retry once.',
+    });
   }
   return data as T;
 }
@@ -53,10 +118,15 @@ export function generateBusinessStrategyApi(
   token: string,
   input: { businessArea: string; focusPrompt?: string; useGemini?: boolean }
 ): Promise<{ strategy: BusinessStrategyDoc; snapshot: AdvisorPlatformSnapshot }> {
-  return platformFetch(token, '/api/admin/advisor/platform/strategies/generate', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+  return platformFetch(
+    token,
+    '/api/admin/advisor/platform/strategies/generate',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    ADMIN_AI_ACTION_TIMEOUT_MS
+  );
 }
 
 export function updateBusinessStrategyApi(
@@ -120,10 +190,15 @@ export function askAdvisorPlatformChatApi(
     useGemini?: boolean;
   }
 ): Promise<{ session: AdvisorChatSession; reply: AdvisorChatMessage; snapshot: AdvisorPlatformSnapshot }> {
-  return platformFetch(token, '/api/admin/advisor/platform/chat', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+  return platformFetch(
+    token,
+    '/api/admin/advisor/platform/chat',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    ADMIN_AI_ACTION_TIMEOUT_MS
+  );
 }
 
 export function createProjectMemoryApi(
@@ -196,10 +271,15 @@ export function runPlatformFeatureApi(
   featureId: string,
   options?: Record<string, unknown>
 ): Promise<{ featureId: string; summary: string; snapshot: AdvisorPlatformSnapshot }> {
-  return platformFetch(token, `/api/admin/advisor/platform/features/${encodeURIComponent(featureId)}/run`, {
-    method: 'POST',
-    body: JSON.stringify(options || {}),
-  });
+  return platformFetch(
+    token,
+    `/api/admin/advisor/platform/features/${encodeURIComponent(featureId)}/run`,
+    {
+      method: 'POST',
+      body: JSON.stringify(options || {}),
+    },
+    ADMIN_AI_ACTION_TIMEOUT_MS
+  );
 }
 
 export async function exportPlatformReportApi(
@@ -207,13 +287,16 @@ export async function exportPlatformReportApi(
   reportId: string,
   format: 'csv' | 'md'
 ): Promise<{ filename: string }> {
-  const res = await fetch(
+  if (isStaticAdminSession(token)) {
+    throw createStaticModeAdvisorError('AI Report Export');
+  }
+  const res = await fetchWithAdminTimeout(
     `/api/admin/advisor/platform/reports/${encodeURIComponent(reportId)}/export?format=${format}`,
     {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    }
+    },
+    ADMIN_DEFAULT_TIMEOUT_MS
   );
   if (res.status === 401) {
     throw new AdminUnauthorizedError('Your admin session expired. Please sign in again.');
@@ -226,7 +309,11 @@ export async function exportPlatformReportApi(
     } catch {
       // ignore non-JSON error
     }
-    throw new Error(msg);
+    throw new AdminRequestError(msg, {
+      code: res.status === 403 ? 'permission_denied' : res.status >= 500 ? 'server_error' : 'unknown',
+      statusCode: res.status,
+      recommendedAction: 'Confirm backend health and try exporting again.',
+    });
   }
   const cd = res.headers.get('Content-Disposition') || '';
   const match = cd.match(/filename="([^"]+)"/);

@@ -49,6 +49,7 @@ import {
   AdminUnauthorizedError,
   approveAdvisorProposal,
   askAiAdvisor,
+  classifyAdminFetchFailure,
   createContentBrief,
   deleteAppointmentRecord,
   deleteBlogArticle,
@@ -62,12 +63,14 @@ import {
   dismissAdvisorProposal,
   executeAdvisorProposal,
   fetchAdminAuthStatus,
+  fetchAdvisorBackendHealth,
   generateAdvisorProposals,
   isStaticAdminSession,
   loadAdminWorkspace,
   loadAiAdvisorSnapshot,
   loginAdminPassword,
   logoutAdminSession,
+  runWithBoundedRetry,
   markAppointmentConvertedToLead,
   queueContentImprovement,
   refreshContentStrategy,
@@ -204,7 +207,28 @@ import {
   updateProjectMemoryApi,
   validateRecommendationQualityApi,
 } from '../../lib/advisorPlatformService';
-import type { AdvisorPlatformSnapshot } from '../../types/advisorPlatform';
+import type {
+  AdvisorClientHealthState,
+  AdvisorPlatformSnapshot,
+} from '../../types/advisorPlatform';
+
+const INITIAL_ADVISOR_HEALTH: AdvisorClientHealthState = {
+  backendStatus: 'connecting',
+  authStatus: 'connecting',
+  providerStatus: 'connecting',
+  storageStatus: 'unknown',
+  isStaticBrowserMode: false,
+  lastCheckedIso: null,
+  lastSuccessIso: null,
+  lastFailureIso: null,
+  latencyMs: null,
+  retryAttempt: 0,
+  errorCode: null,
+  issueMessage: null,
+  diagnosticDetail: null,
+  recommendedAction: null,
+  serverHealth: null,
+};
 
 type TabId =
   | 'overview'
@@ -333,6 +357,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [platformSnapshot, setPlatformSnapshot] = useState<AdvisorPlatformSnapshot | null>(null);
   const [platformLoading, setPlatformLoading] = useState(false);
   const [platformError, setPlatformError] = useState<string | null>(null);
+  const [advisorHealth, setAdvisorHealth] =
+    useState<AdvisorClientHealthState>(INITIAL_ADVISOR_HEALTH);
+  const [advisorHealthChecking, setAdvisorHealthChecking] = useState(false);
+  const [advisorRetryingConnection, setAdvisorRetryingConnection] = useState(false);
   const [advisorSubTabRequest, setAdvisorSubTabRequest] = useState<{
     tab: AdvisorSubTab;
     key: number;
@@ -342,6 +370,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const advisorInFlightRef = useRef<Promise<boolean> | null>(null);
+  const platformInFlightRef = useRef<Promise<boolean> | null>(null);
+  const healthInFlightRef = useRef<Promise<boolean> | null>(null);
+  const pollErrorCountRef = useRef(0);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -409,8 +441,21 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       setSessionExpiresAt(null);
       setSnapshot(EMPTY_SNAPSHOT);
       setAdvisorSnapshot(null);
+      setPlatformSnapshot(null);
       setAdvisorBackendUnavailable(false);
       setAdvisorError(null);
+      setPlatformError(null);
+      setAdvisorHealth({
+        ...INITIAL_ADVISOR_HEALTH,
+        backendStatus: 'unavailable',
+        authStatus: 'auth_required',
+        providerStatus: 'unavailable',
+        storageStatus: 'unknown',
+        errorCode: 'auth_expired',
+        issueMessage: message,
+        recommendedAction: 'Sign in again with your administrator password.',
+        lastFailureIso: new Date().toISOString(),
+      });
       setLastRefreshedAt(null);
       setDataError(null);
       setAuthError(null);
@@ -479,45 +524,186 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     applyCareBotOverride,
   ]);
 
-  const refreshAdvisor = useCallback(
-    async (options?: { silent?: boolean }) => {
-      if (!authToken) return;
-      const silent = Boolean(options?.silent);
-      if (!silent) {
-        setAdvisorLoading(true);
-        setAdvisorError(null);
-      }
+  const recordAdvisorFailureHealth = useCallback(
+    (err: unknown, staticMode = false) => {
+      const info = classifyAdminFetchFailure(err);
+      const nowIso = new Date().toISOString();
+      setAdvisorHealth((prev) => ({
+        ...prev,
+        backendStatus:
+          info.code === 'timeout'
+            ? 'timeout'
+            : info.code === 'auth_expired'
+              ? prev.backendStatus
+              : 'unavailable',
+        authStatus:
+          staticMode || info.code === 'static_host_no_backend'
+            ? 'auth_required'
+            : info.code === 'auth_expired'
+              ? 'auth_required'
+              : prev.authStatus,
+        providerStatus:
+          info.code === 'provider_config_missing'
+            ? 'provider_config_required'
+            : info.code === 'provider_error'
+              ? 'provider_error'
+              : info.code === 'timeout'
+                ? 'timeout'
+                : 'unavailable',
+        storageStatus: staticMode ? 'unavailable' : prev.storageStatus,
+        isStaticBrowserMode: staticMode || info.code === 'static_host_no_backend',
+        lastCheckedIso: nowIso,
+        lastFailureIso: nowIso,
+        errorCode: info.code,
+        issueMessage: info.message,
+        diagnosticDetail: info.detail,
+        recommendedAction: info.recommendedAction,
+      }));
+    },
+    []
+  );
+
+  const refreshAdvisorHealth = useCallback(async (): Promise<boolean> => {
+    if (!authToken) return false;
+    if (healthInFlightRef.current) return healthInFlightRef.current;
+
+    if (isStaticAdminSession(authToken)) {
+      const nowIso = new Date().toISOString();
+      setAdvisorHealth({
+        ...INITIAL_ADVISOR_HEALTH,
+        backendStatus: 'unavailable',
+        authStatus: 'auth_required',
+        providerStatus: 'unavailable',
+        storageStatus: 'unavailable',
+        isStaticBrowserMode: true,
+        lastCheckedIso: nowIso,
+        lastFailureIso: nowIso,
+        errorCode: 'static_host_no_backend',
+        issueMessage:
+          'This session is running in browser-only static mode because no Node.js/Express backend is reachable on this host.',
+        diagnosticDetail: 'GET /api/admin/auth/status returned non-JSON or HTTP 404.',
+        recommendedAction:
+          'Open /69admin on your full-stack Node.js/Express server to use AI Advisor, Control Centre, Reports Centre, and Execution History.',
+      });
+      return false;
+    }
+
+    const promise = (async () => {
+      setAdvisorHealthChecking(true);
       try {
-        const adv = await loadAiAdvisorSnapshot(authToken);
-        setAdvisorSnapshot(adv);
-        setAdvisorBackendUnavailable(false);
+        const { health, latencyMs } = await fetchAdvisorBackendHealth(authToken);
+        setAdvisorHealth((prev) => ({
+          ...prev,
+          backendStatus: health.backend.status,
+          authStatus: health.auth.status,
+          providerStatus: health.provider.status,
+          storageStatus: health.storage.status,
+          isStaticBrowserMode: false,
+          lastCheckedIso: health.checkedAtIso,
+          lastSuccessIso: health.checkedAtIso,
+          latencyMs,
+          errorCode: null,
+          issueMessage: health.provider.issue,
+          diagnosticDetail: null,
+          recommendedAction: health.summary.recommendedAction,
+          serverHealth: health,
+        }));
+        return health.ok;
       } catch (err) {
         if (err instanceof AdminUnauthorizedError) {
           handleSessionExpired(err.message);
-          return;
+          return false;
         }
-        if (err instanceof AdminBackendUnavailableError) {
-          setAdvisorBackendUnavailable(true);
-        } else if (!silent) {
-          setAdvisorError(
-            err instanceof Error ? err.message : 'Unable to load AI Advisor status.'
-          );
-        }
+        recordAdvisorFailureHealth(err, false);
+        return false;
       } finally {
-        if (!silent) {
-          setAdvisorLoading(false);
-        }
+        setAdvisorHealthChecking(false);
+        healthInFlightRef.current = null;
       }
+    })();
+
+    healthInFlightRef.current = promise;
+    return promise;
+  }, [authToken, handleSessionExpired, recordAdvisorFailureHealth]);
+
+  const refreshAdvisor = useCallback(
+    async (options?: { silent?: boolean }): Promise<boolean> => {
+      if (!authToken) return false;
+      if (advisorInFlightRef.current) return advisorInFlightRef.current;
+
+      const silent = Boolean(options?.silent);
+      const staticSession = isStaticAdminSession(authToken);
+      const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+      const promise = (async () => {
+        if (!silent) {
+          setAdvisorLoading(true);
+          setAdvisorError(null);
+        }
+        try {
+          const adv = await loadAiAdvisorSnapshot(authToken);
+          const finishedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const latencyMs = Math.max(0, Math.round(finishedAt - startedAt));
+          const nowIso = new Date().toISOString();
+          pollErrorCountRef.current = 0;
+          setAdvisorSnapshot(adv);
+          setAdvisorBackendUnavailable(false);
+          setAdvisorHealth((prev) => ({
+            ...prev,
+            backendStatus: 'connected',
+            authStatus: 'connected',
+            providerStatus:
+              prev.serverHealth?.provider.status ??
+              (adv.geminiConfigured ? 'connected' : 'provider_config_required'),
+            storageStatus: 'connected',
+            isStaticBrowserMode: false,
+            lastCheckedIso: nowIso,
+            lastSuccessIso: nowIso,
+            latencyMs,
+            retryAttempt: 0,
+            errorCode: null,
+            issueMessage: prev.serverHealth?.provider.issue ?? null,
+            diagnosticDetail: null,
+            recommendedAction: prev.serverHealth?.summary.recommendedAction ?? null,
+          }));
+          return true;
+        } catch (err) {
+          if (err instanceof AdminUnauthorizedError) {
+            handleSessionExpired(err.message);
+            return false;
+          }
+          pollErrorCountRef.current += 1;
+          recordAdvisorFailureHealth(err, staticSession);
+          if (err instanceof AdminBackendUnavailableError) {
+            setAdvisorBackendUnavailable(true);
+          } else if (!silent) {
+            setAdvisorError(
+              err instanceof Error ? err.message : 'Unable to load AI Advisor status.'
+            );
+          }
+          return false;
+        } finally {
+          if (!silent) {
+            setAdvisorLoading(false);
+          }
+          advisorInFlightRef.current = null;
+        }
+      })();
+
+      advisorInFlightRef.current = promise;
+      return promise;
     },
-    [authToken, handleSessionExpired]
+    [authToken, handleSessionExpired, recordAdvisorFailureHealth]
   );
 
   useEffect(() => {
     if (authToken) {
+      pollErrorCountRef.current = 0;
       void refreshWorkspace();
+      void refreshAdvisorHealth();
       void refreshAdvisor();
     }
-  }, [authToken, refreshWorkspace, refreshAdvisor]);
+  }, [authToken, refreshWorkspace, refreshAdvisorHealth, refreshAdvisor]);
 
   const advisorNeedsBootstrapPoll = Boolean(
     authToken &&
@@ -535,7 +721,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     let attempts = 0;
     const timer = window.setInterval(() => {
       attempts += 1;
-      if (attempts > 24) {
+      if (attempts > 24 || pollErrorCountRef.current >= 2) {
         window.clearInterval(timer);
         return;
       }
@@ -549,6 +735,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       activeTab === 'advisor' &&
       authToken &&
       !isStaticAdminSession(authToken) &&
+      !advisorBackendUnavailable &&
       (!advisorSnapshot ||
         !advisorSnapshot.latestReport ||
         !advisorSnapshot.liveCompetitorScan ||
@@ -556,7 +743,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     ) {
       void refreshAdvisor({ silent: Boolean(advisorSnapshot) });
     }
-  }, [activeTab, authToken, advisorSnapshot, refreshAdvisor]);
+  }, [activeTab, authToken, advisorBackendUnavailable, advisorSnapshot, refreshAdvisor]);
 
   const refreshCare = useCallback(async () => {
     if (!authToken || isStaticAdminSession(authToken)) return;
@@ -605,29 +792,127 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     }
   }, [activeTab, authToken, careSnapshot, refreshCare]);
 
-  const refreshPlatform = useCallback(async () => {
-    if (!authToken || isStaticAdminSession(authToken)) return;
-    setPlatformLoading(true);
+  const refreshPlatform = useCallback(async (): Promise<boolean> => {
+    if (!authToken || isStaticAdminSession(authToken)) return false;
+    if (platformInFlightRef.current) return platformInFlightRef.current;
+
+    const promise = (async () => {
+      setPlatformLoading(true);
+      setPlatformError(null);
+      try {
+        const snap = await fetchAdvisorPlatform(authToken);
+        setPlatformSnapshot(snap);
+        setAdvisorHealth((prev) => ({
+          ...prev,
+          lastSuccessIso: new Date().toISOString(),
+        }));
+        return true;
+      } catch (err) {
+        if (err instanceof AdminUnauthorizedError) {
+          handleSessionExpired(err.message);
+          return false;
+        }
+        const info = classifyAdminFetchFailure(err);
+        setPlatformError(info.message);
+        recordAdvisorFailureHealth(err, false);
+        return false;
+      } finally {
+        setPlatformLoading(false);
+        platformInFlightRef.current = null;
+      }
+    })();
+
+    platformInFlightRef.current = promise;
+    return promise;
+  }, [authToken, handleSessionExpired, recordAdvisorFailureHealth]);
+
+  const retryAdvisorConnection = useCallback(async () => {
+    if (advisorRetryingConnection) return;
+    setAdvisorRetryingConnection(true);
+    setAdvisorError(null);
     setPlatformError(null);
+    pollErrorCountRef.current = 0;
+    setAdvisorHealth((prev) => ({
+      ...prev,
+      backendStatus: 'connecting',
+      retryAttempt: 0,
+    }));
     try {
-      const snap = await fetchAdvisorPlatform(authToken);
-      setPlatformSnapshot(snap);
-    } catch (err) {
-      if (err instanceof AdminUnauthorizedError) {
-        handleSessionExpired();
+      await checkBackendAuthStatus();
+      if (!authToken || isStaticAdminSession(authToken)) {
+        await refreshAdvisorHealth();
         return;
       }
-      setPlatformError(err instanceof Error ? err.message : 'Unable to load AI Intelligence Hub.');
+      await runWithBoundedRetry(
+        async () => {
+          const { health, latencyMs } = await fetchAdvisorBackendHealth(authToken);
+          setAdvisorHealth((prev) => ({
+            ...prev,
+            backendStatus: health.backend.status,
+            authStatus: health.auth.status,
+            providerStatus: health.provider.status,
+            storageStatus: health.storage.status,
+            isStaticBrowserMode: false,
+            lastCheckedIso: health.checkedAtIso,
+            lastSuccessIso: health.checkedAtIso,
+            latencyMs,
+            errorCode: null,
+            issueMessage: health.provider.issue,
+            diagnosticDetail: null,
+            recommendedAction: health.summary.recommendedAction,
+            serverHealth: health,
+          }));
+          if (!health.ok) {
+            throw new AdminBackendUnavailableError('Local workspace storage is unavailable.', {
+              code: 'server_error',
+              statusCode: 503,
+              recommendedAction: 'Check local server storage permissions and retry.',
+            });
+          }
+        },
+        {
+          maxRetries: 2,
+          baseDelayMs: 500,
+          onRetry: (attempt) => {
+            setAdvisorHealth((prev) => ({ ...prev, retryAttempt: attempt }));
+          },
+        }
+      );
+      setAdvisorBackendUnavailable(false);
+      await Promise.all([refreshAdvisor(), refreshPlatform()]);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSessionExpired(err.message);
+        return;
+      }
+      recordAdvisorFailureHealth(err, isStaticAdminSession(authToken));
+      setAdvisorBackendUnavailable(true);
     } finally {
-      setPlatformLoading(false);
+      setAdvisorRetryingConnection(false);
     }
-  }, [authToken, handleSessionExpired]);
+  }, [
+    advisorRetryingConnection,
+    authToken,
+    checkBackendAuthStatus,
+    handleSessionExpired,
+    recordAdvisorFailureHealth,
+    refreshAdvisor,
+    refreshAdvisorHealth,
+    refreshPlatform,
+  ]);
 
   useEffect(() => {
-    if (activeTab === 'advisor' && authToken && !isStaticAdminSession(authToken) && !platformSnapshot) {
+    if (
+      activeTab === 'advisor' &&
+      authToken &&
+      !isStaticAdminSession(authToken) &&
+      !advisorBackendUnavailable &&
+      !platformSnapshot &&
+      !platformError
+    ) {
       void refreshPlatform();
     }
-  }, [activeTab, authToken, platformSnapshot, refreshPlatform]);
+  }, [activeTab, authToken, advisorBackendUnavailable, platformSnapshot, platformError, refreshPlatform]);
 
   useEffect(() => {
     if (activeTab === 'support' && authToken && !isStaticAdminSession(authToken) && !supportSnapshot) {
@@ -1311,7 +1596,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 WPCarePoint Admin
               </p>
               <p className="text-[11px] text-white/75 truncate">
-                Owner · Password Session
+                {sessionMode === 'static' || isStaticAdminSession(authToken)
+                  ? 'Static Browser Mode (No Server)'
+                  : 'Owner · Password Session'}
               </p>
             </div>
           )}
@@ -1663,11 +1950,25 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               initialSubTabKey={advisorSubTabRequest.key}
               onDismissError={() => setAdvisorError(null)}
               onRetryConnection={() => {
-                setAdvisorBackendUnavailable(false);
-                void checkBackendAuthStatus();
-                void refreshAdvisor();
+                void retryAdvisorConnection();
               }}
-              onRefresh={() => void refreshAdvisor()}
+              healthState={advisorHealth}
+              healthChecking={advisorHealthChecking}
+              retryingConnection={advisorRetryingConnection}
+              onRefreshHealth={() => {
+                void refreshAdvisorHealth();
+              }}
+              onSignInAgain={() => {
+                handleSessionExpired('Please sign in again with your administrator password.');
+              }}
+              onPlatformRetryLoad={() => {
+                void refreshPlatform();
+              }}
+              onRefresh={() => {
+                void refreshAdvisorHealth();
+                void refreshAdvisor();
+                void refreshPlatform();
+              }}
               onRunDailyAudit={() => {
                 if (!authToken || advisorRunningAudit) return;
                 setAdvisorRunningAudit(true);

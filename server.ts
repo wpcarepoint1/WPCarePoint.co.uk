@@ -110,6 +110,7 @@ import {
   createProjectMemory,
   evaluateRecommendationQuality,
   generateBusinessStrategy,
+  getAdvisorBackendHealthSnapshot,
   getAdvisorControlCentreSnapshot,
   getAdvisorPlatformSnapshot,
   invalidateAdvisorContextCache,
@@ -148,6 +149,7 @@ import {
   getCareOperationsSnapshot,
   getCareWebsiteById,
   recordCareMonitoringCheck,
+  redactSensitiveSecrets,
   rescheduleCareMaintenanceTask,
   runCareInternalAutomationCheck,
   serializeCareReportToCsv,
@@ -1525,11 +1527,39 @@ async function startServer() {
     res.status(204).end();
   });
 
+  app.get('/api/admin/advisor/health', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      res.json(
+        getAdvisorBackendHealthSnapshot(platformDeps, {
+          mode: session.mode,
+          expiresAt: session.expiresAt,
+        })
+      );
+    } catch (err) {
+      res.status(503).json({
+        error: redactSensitiveSecrets(
+          err instanceof Error ? err.message : 'Unable to determine AI Advisor backend health.'
+        ).slice(0, 220),
+      });
+    }
+  });
+
   app.get('/api/admin/advisor/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
     ensureAdvisorBackgroundBootstrap();
-    res.json(getAiAdvisorStoreSnapshot());
+    try {
+      res.json(getAiAdvisorStoreSnapshot());
+    } catch (err) {
+      res.status(503).json({
+        error: redactSensitiveSecrets(
+          err instanceof Error ? err.message : 'Unable to read AI Advisor local store.'
+        ).slice(0, 220),
+      });
+    }
   });
 
   app.post('/api/admin/advisor/run', async (req, res) => {

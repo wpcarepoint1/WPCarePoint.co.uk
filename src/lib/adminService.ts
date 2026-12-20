@@ -79,7 +79,26 @@ export interface AdminWorkspaceSnapshot {
   auditLogs: AuditLogDoc[];
 }
 
+export type AdminDiagnosticErrorCode =
+  | 'static_host_no_backend'
+  | 'backend_unreachable'
+  | 'invalid_response'
+  | 'auth_expired'
+  | 'permission_denied'
+  | 'provider_config_missing'
+  | 'provider_error'
+  | 'timeout'
+  | 'rate_limited'
+  | 'server_error'
+  | 'unknown';
+
+export const ADMIN_DEFAULT_TIMEOUT_MS = 20_000;
+export const ADMIN_AI_ACTION_TIMEOUT_MS = 75_000;
+export const ADMIN_HEALTH_TIMEOUT_MS = 10_000;
+
 export class AdminUnauthorizedError extends Error {
+  public readonly code: AdminDiagnosticErrorCode = 'auth_expired';
+  public readonly statusCode = 401;
   constructor(message = 'Your admin session expired. Enter your password again.') {
     super(message);
     this.name = 'AdminUnauthorizedError';
@@ -87,11 +106,199 @@ export class AdminUnauthorizedError extends Error {
 }
 
 export class AdminBackendUnavailableError extends Error {
+  public readonly code: AdminDiagnosticErrorCode;
+  public readonly statusCode: number | null;
+  public readonly detail: string | null;
+  public readonly recommendedAction: string;
+
   constructor(
-    message = 'Admin workspace backend endpoints (/api/admin/*) are not reachable on this server.'
+    message = 'Admin workspace backend endpoints (/api/admin/*) are not reachable on this server.',
+    meta?: {
+      code?: AdminDiagnosticErrorCode;
+      statusCode?: number | null;
+      detail?: string | null;
+      recommendedAction?: string;
+    }
   ) {
     super(message);
     this.name = 'AdminBackendUnavailableError';
+    this.code = meta?.code ?? 'backend_unreachable';
+    this.statusCode = meta?.statusCode ?? null;
+    this.detail = meta?.detail ?? null;
+    this.recommendedAction =
+      meta?.recommendedAction ??
+      'Verify the Node.js/Express server is running and retry connecting.';
+  }
+}
+
+export class AdminRequestError extends Error {
+  public readonly code: AdminDiagnosticErrorCode;
+  public readonly statusCode: number;
+  public readonly detail: string | null;
+  public readonly recommendedAction: string;
+
+  constructor(
+    message: string,
+    meta: {
+      code: AdminDiagnosticErrorCode;
+      statusCode: number;
+      detail?: string | null;
+      recommendedAction?: string;
+    }
+  ) {
+    super(message);
+    this.name = 'AdminRequestError';
+    this.code = meta.code;
+    this.statusCode = meta.statusCode;
+    this.detail = meta.detail ?? null;
+    this.recommendedAction =
+      meta.recommendedAction ??
+      'Review the diagnostic details and try again.';
+  }
+}
+
+export function createStaticModeAdvisorError(featureLabel = 'AI Advisor'): AdminBackendUnavailableError {
+  return new AdminBackendUnavailableError(
+    `${featureLabel} requires the live Node.js/Express backend, but this session is running in browser-only static mode.`,
+    {
+      code: 'static_host_no_backend',
+      statusCode: 404,
+      detail: 'No /api/admin/* JSON API is available on this static host (e.g. GitHub Pages).',
+      recommendedAction:
+        'Open /69admin on your full-stack Node.js/Express server environment to use AI Advisor, Control Centre, Reports Centre, and Execution History.',
+    }
+  );
+}
+
+export function classifyAdminFetchFailure(err: unknown): {
+  code: AdminDiagnosticErrorCode;
+  statusCode: number | null;
+  message: string;
+  detail: string | null;
+  recommendedAction: string;
+} {
+  if (err instanceof AdminUnauthorizedError) {
+    return {
+      code: 'auth_expired',
+      statusCode: 401,
+      message: err.message,
+      detail: 'HTTP 401 — Bearer session missing, expired, or invalidated.',
+      recommendedAction: 'Sign in again with your administrator password.',
+    };
+  }
+  if (err instanceof AdminBackendUnavailableError) {
+    return {
+      code: err.code,
+      statusCode: err.statusCode,
+      message: err.message,
+      detail: err.detail,
+      recommendedAction: err.recommendedAction,
+    };
+  }
+  if (err instanceof AdminRequestError) {
+    return {
+      code: err.code,
+      statusCode: err.statusCode,
+      message: err.message,
+      detail: err.detail,
+      recommendedAction: err.recommendedAction,
+    };
+  }
+  const msg = err instanceof Error ? err.message : 'Unexpected backend error.';
+  const isAbort =
+    (err instanceof Error && err.name === 'AbortError') || /timed?\s*out|aborterror/i.test(msg);
+  const isNetwork =
+    err instanceof TypeError && /fetch|network|connection/i.test(msg);
+  return {
+    code: isAbort
+      ? 'timeout'
+      : isNetwork
+        ? 'backend_unreachable'
+        : /GEMINI_API_KEY|not configured/i.test(msg)
+          ? 'provider_config_missing'
+          : 'unknown',
+    statusCode: isAbort ? 504 : null,
+    message: msg,
+    detail: null,
+    recommendedAction: isAbort
+      ? 'Wait a moment and retry connecting.'
+      : isNetwork
+        ? 'Check your network connection and that the Express backend is running.'
+        : 'Refresh backend health or retry the request once.',
+  };
+}
+
+export async function runWithBoundedRetry<T>(
+  fn: () => Promise<T>,
+  options?: {
+    maxRetries?: number;
+    baseDelayMs?: number;
+    onRetry?: (attempt: number) => void;
+  }
+): Promise<T> {
+  const maxRetries = Math.min(Math.max(options?.maxRetries ?? 2, 0), 3);
+  const baseDelayMs = Math.max(options?.baseDelayMs ?? 600, 100);
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      const info = classifyAdminFetchFailure(err);
+      const nonRetryable =
+        info.code === 'auth_expired' ||
+        info.code === 'permission_denied' ||
+        info.code === 'static_host_no_backend' ||
+        info.code === 'provider_config_missing' ||
+        (info.statusCode !== null && info.statusCode >= 400 && info.statusCode < 500 && info.statusCode !== 429);
+      if (nonRetryable || attempt >= maxRetries) {
+        throw err;
+      }
+      options?.onRetry?.(attempt + 1);
+      await new Promise((resolve) => setTimeout(resolve, baseDelayMs * Math.pow(2, attempt)));
+    }
+  }
+  throw lastError;
+}
+
+export async function fetchWithAdminTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = ADMIN_DEFAULT_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AdminBackendUnavailableError(
+        `Request timed out after ${Math.round(timeoutMs / 1000)}s waiting for the Express backend.`,
+        {
+          code: 'timeout',
+          statusCode: 504,
+          detail: `${init.method || 'GET'} ${url} exceeded ${timeoutMs}ms timeout.`,
+          recommendedAction:
+            'Wait a moment and retry connecting. If AI synthesis is running, check Refresh Health first.',
+        }
+      );
+    }
+    throw new AdminBackendUnavailableError(
+      'Backend server is unreachable. Check your network connection and that the Node.js server is running.',
+      {
+        code: 'backend_unreachable',
+        statusCode: null,
+        detail: `${init.method || 'GET'} ${url} failed at the network layer.`,
+        recommendedAction:
+          'Confirm the Express server is running on this host and click Retry Connection.',
+      }
+    );
+  } finally {
+    globalThis.clearTimeout(timer);
   }
 }
 
@@ -101,6 +308,7 @@ async function requestAdminJson<T>(
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     token?: string | null;
     body?: unknown;
+    timeoutMs?: number;
   } = {}
 ): Promise<T> {
   const headers: Record<string, string> = {
@@ -113,30 +321,107 @@ async function requestAdminJson<T>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: options.method || 'GET',
+  const method = options.method || 'GET';
+  const defaultTimeout =
+    method === 'POST' && /\/advisor\/(run|competitors\/scan|uk-research|ask|proposals\/generate)/i.test(url)
+      ? ADMIN_AI_ACTION_TIMEOUT_MS
+      : ADMIN_DEFAULT_TIMEOUT_MS;
+
+  const res = await fetchWithAdminTimeout(
+    url,
+    {
+      method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    });
-  } catch {
-    throw new AdminBackendUnavailableError();
-  }
+    },
+    options.timeoutMs ?? defaultTimeout
+  );
 
-  const contentType = res.headers.get('content-type') || '';
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const rawText = await res.text();
   if (!contentType.includes('application/json')) {
-    throw new AdminBackendUnavailableError();
+    const looksLikeHtml = /^\s*</.test(rawText);
+    throw new AdminBackendUnavailableError(
+      looksLikeHtml
+        ? 'This host returned a web page instead of the AI Advisor API (no Node.js/Express backend detected).'
+        : `Invalid backend response format (HTTP ${res.status}).`,
+      {
+        code: res.status === 404 && looksLikeHtml ? 'static_host_no_backend' : 'invalid_response',
+        statusCode: res.status,
+        detail: `${method} ${url} returned HTTP ${res.status} (${contentType || 'unknown content-type'}).`,
+        recommendedAction:
+          res.status === 404 && looksLikeHtml
+            ? 'Open /69admin on the full-stack Node.js/Express server rather than a static website host.'
+            : 'Check server logs and click Refresh Health.',
+      }
+    );
   }
 
-  const payload = (await res.json()) as T & { error?: string };
+  let payload: (T & { error?: string }) | null = null;
+  try {
+    payload = rawText ? (JSON.parse(rawText) as T & { error?: string }) : null;
+  } catch {
+    throw new AdminBackendUnavailableError('Received invalid JSON from the backend server.', {
+      code: 'invalid_response',
+      statusCode: res.status,
+      detail: `${method} ${url} returned malformed JSON (HTTP ${res.status}).`,
+      recommendedAction: 'Check Express server status and retry.',
+    });
+  }
+
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new AdminBackendUnavailableError('Received an unexpected empty or invalid response from the backend server.', {
+      code: 'invalid_response',
+      statusCode: res.status,
+      detail: `${method} ${url} returned non-object JSON payload.`,
+      recommendedAction: 'Refresh backend health and retry connecting.',
+    });
+  }
+
   if (res.status === 401) {
     throw new AdminUnauthorizedError(
       payload.error || 'Your admin session has expired. Enter your password again.'
     );
   }
+  if (res.status === 403) {
+    throw new AdminRequestError(payload.error || 'Permission denied for this admin action.', {
+      code: 'permission_denied',
+      statusCode: 403,
+      detail: `${method} ${url} returned HTTP 403.`,
+      recommendedAction: 'Confirm you are signed in with the administrator password.',
+    });
+  }
+  if (res.status === 429) {
+    throw new AdminRequestError(
+      payload.error || 'Too many requests in a short window. Please pause briefly before retrying.',
+      {
+        code: 'rate_limited',
+        statusCode: 429,
+        detail: `${method} ${url} returned HTTP 429.`,
+        recommendedAction: 'Wait a few seconds before retrying the request.',
+      }
+    );
+  }
   if (!res.ok) {
-    throw new Error(payload.error || `Request failed with HTTP ${res.status}.`);
+    const serverMsg = payload.error || `Request failed with HTTP ${res.status}.`;
+    const isProviderConfig = /GEMINI_API_KEY|not configured/i.test(serverMsg);
+    const isProviderErr = /gemini|provider|quota|upstream/i.test(serverMsg);
+    throw new AdminRequestError(serverMsg, {
+      code: isProviderConfig
+        ? 'provider_config_missing'
+        : isProviderErr
+          ? 'provider_error'
+          : res.status >= 500
+            ? 'server_error'
+            : 'unknown',
+      statusCode: res.status,
+      detail: `${method} ${url} returned HTTP ${res.status}.`,
+      recommendedAction: isProviderConfig
+        ? 'Configure GEMINI_API_KEY on the Express server environment and retry.'
+        : isProviderErr
+          ? 'The external AI provider reported an error. Local analysis remains available.'
+          : 'Check server status and retry.',
+    });
   }
   return payload;
 }
@@ -616,13 +901,26 @@ export type {
   UkRegionFocus,
 } from '../types/aiAdvisor';
 
+export async function fetchAdvisorBackendHealth(
+  token: string
+): Promise<{ health: import('../types/advisorPlatform').AdvisorBackendHealthResponse; latencyMs: number }> {
+  if (isStaticAdminSession(token)) {
+    throw createStaticModeAdvisorError('AI Advisor Backend Health');
+  }
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const health = await requestAdminJson<import('../types/advisorPlatform').AdvisorBackendHealthResponse>(
+    '/api/admin/advisor/health',
+    { token, timeoutMs: ADMIN_HEALTH_TIMEOUT_MS }
+  );
+  const finishedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return { health, latencyMs: Math.max(0, Math.round(finishedAt - startedAt)) };
+}
+
 export async function loadAiAdvisorSnapshot(
   token: string
 ): Promise<import('../types/aiAdvisor').AiAdvisorStoreSnapshot> {
   if (isStaticAdminSession(token)) {
-    throw new AdminBackendUnavailableError(
-      'AI Advisor (Python 3.11 + C++17 + Gemini 4) requires the full-stack Node.js server.'
-    );
+    throw createStaticModeAdvisorError('AI Advisor');
   }
   return requestAdminJson<import('../types/aiAdvisor').AiAdvisorStoreSnapshot>(
     '/api/admin/advisor/status',

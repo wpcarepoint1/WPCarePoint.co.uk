@@ -497,3 +497,85 @@ export interface AdvisorPlatformSnapshot {
   controlCentre: AiControlCentreSnapshot;
   governanceNotice: string;
 }
+
+export type AdvisorHealthStatusCode =
+  | 'connected'
+  | 'connecting'
+  | 'unavailable'
+  | 'auth_required'
+  | 'provider_config_required'
+  | 'provider_error'
+  | 'timeout';
+
+export type AdvisorErrorCode =
+  | 'static_host_no_backend'
+  | 'backend_unreachable'
+  | 'invalid_response'
+  | 'auth_expired'
+  | 'permission_denied'
+  | 'provider_config_missing'
+  | 'provider_error'
+  | 'timeout'
+  | 'rate_limited'
+  | 'server_error'
+  | 'unknown';
+
+export interface AdvisorBackendHealthResponse {
+  ok: boolean;
+  checkedAtIso: string;
+  backend: {
+    status: AdvisorHealthStatusCode;
+    service: string;
+    message: string;
+  };
+  auth: {
+    status: AdvisorHealthStatusCode;
+    mode: 'env' | 'claimed';
+    expiresAtIso: string;
+  };
+  storage: {
+    status: 'connected' | 'unavailable';
+    advisorStoreReady: boolean;
+    platformStoreReady: boolean;
+    workspaceStoreReady: boolean;
+    careStoreReady: boolean;
+    supportStoreReady: boolean;
+  };
+  provider: {
+    status: AdvisorHealthStatusCode;
+    providerName: string;
+    configured: boolean;
+    primaryModel: string;
+    fallbackModel: string;
+    lastSuccessfulCallIso: string | null;
+    lastFailedCallIso: string | null;
+    issue: string | null;
+    recommendedAction: string | null;
+  };
+  summary: {
+    overallStatus: AdvisorHealthStatusCode;
+    activeFeatures: number;
+    configRequiredFeatures: number;
+    totalFeatures: number;
+    recommendedAction: string | null;
+  };
+}
+
+export interface AdvisorClientHealthState {
+  backendStatus: AdvisorHealthStatusCode;
+  authStatus: AdvisorHealthStatusCode;
+  providerStatus: AdvisorHealthStatusCode;
+  storageStatus: 'connected' | 'unavailable' | 'unknown';
+  isStaticBrowserMode: boolean;
+  lastCheckedIso: string | null;
+  lastSuccessIso: string | null;
+  lastFailureIso: string | null;
+  latencyMs: number | null;
+  retryAttempt: number;
+  errorCode: AdvisorErrorCode | null;
+  issueMessage: string | null;
+  diagnosticDetail: string | null;
+  recommendedAction: string | null;
+  serverHealth: AdvisorBackendHealthResponse | null;
+}
+
