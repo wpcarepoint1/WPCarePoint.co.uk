@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  Settings2,
   ShieldCheck,
   Sparkles,
   Target,
@@ -27,48 +28,73 @@ import {
 import {
   AiControlCentreView,
   AiExecutionHistoryView,
+  AiFeaturesDirectoryView,
+  AiHealthDiagnosticsView,
   AiReportsCentreView,
+  AiSettingsConfigView,
 } from './AdminAdvisorControlCentreSections';
 import type {
   ActionPlanStatus,
+  AdvisorAnalysisType,
+  AdvisorClientHealthState,
   AdvisorPlatformSnapshot,
   AdvisorSpecialistRole,
   AiFeatureOpenTarget,
+  AiPlatformSettingsSummary,
   ProjectMemoryCategory,
   RecommendationQualityAssessment,
   ResearchCategory,
   StrategyArea,
+  UnifiedExecutionHistoryEntry,
 } from '../../types/advisorPlatform';
 
-type PlatformSection =
+export type PlatformSection =
   | 'control'
+  | 'features'
+  | 'chat'
   | 'reports'
   | 'history'
+  | 'settings'
+  | 'diagnostics'
   | 'command'
   | 'strategist'
   | 'cross'
   | 'planner'
   | 'predictive'
   | 'research'
-  | 'chat'
   | 'memory'
   | 'quality'
   | 'monitoring';
 
-const SECTIONS: Array<{ id: PlatformSection; label: string; icon: typeof Brain }> = [
-  { id: 'control', label: 'AI Control Centre', icon: LayoutGrid },
-  { id: 'reports', label: 'AI Reports Centre', icon: FileText },
+const PRIMARY_SECTIONS: Array<{ id: PlatformSection; label: string; icon: typeof Brain }> = [
+  { id: 'control', label: 'Control Centre', icon: LayoutGrid },
+  { id: 'features', label: 'All AI Features', icon: Sparkles },
+  { id: 'chat', label: 'AI Workspace', icon: MessageSquare },
+  { id: 'reports', label: 'AI Reports', icon: FileText },
   { id: 'history', label: 'Execution History', icon: History },
+  { id: 'settings', label: 'Settings & Configuration', icon: Settings2 },
+  { id: 'diagnostics', label: 'Health & Diagnostics', icon: Activity },
+];
+
+const HUB_TOOL_SECTIONS: Array<{ id: PlatformSection; label: string; icon: typeof Brain }> = [
   { id: 'command', label: '16-Source Context', icon: Brain },
   { id: 'strategist', label: 'Business Strategist', icon: Target },
   { id: 'cross', label: 'Cross-Module', icon: GitCompare },
   { id: 'planner', label: 'Action Planner', icon: ClipboardCheck },
   { id: 'predictive', label: 'Predictive Insights', icon: AlertTriangle },
   { id: 'research', label: 'Research Centre', icon: Search },
-  { id: 'chat', label: 'AI Chat', icon: MessageSquare },
   { id: 'memory', label: 'Project Memory', icon: Database },
   { id: 'quality', label: 'Quality Control', icon: ShieldCheck },
   { id: 'monitoring', label: 'AI Monitoring', icon: Activity },
+];
+
+const ANALYSIS_TYPES: Array<{ id: AdvisorAnalysisType; label: string }> = [
+  { id: 'general', label: 'General Advice' },
+  { id: 'audit_review', label: 'Audit Review' },
+  { id: 'growth_plan', label: 'Growth Plan' },
+  { id: 'risk_check', label: 'Risk Check' },
+  { id: 'content_brief', label: 'Content Brief' },
+  { id: 'technical_triage', label: 'Technical Triage' },
 ];
 
 const STRATEGY_AREAS: StrategyArea[] = [
@@ -154,6 +180,7 @@ interface AdminAdvisorPlatformTabProps {
     sessionId?: string;
     specialistRole: string;
     reportingPeriod: string;
+    analysisType?: AdvisorAnalysisType;
     useGemini?: boolean;
   }) => Promise<string>;
   onCreateMemory: (input: Record<string, unknown>) => Promise<void>;
@@ -176,11 +203,31 @@ interface AdminAdvisorPlatformTabProps {
   }) => Promise<void>;
   onOpenQueueTab: () => void;
   onOpenUkResearchTab: () => void;
+  onOpenClassicAskTab?: () => void;
   onOpenTarget?: (target: AiFeatureOpenTarget) => void;
   onToggleFeature?: (featureId: string, enabled: boolean) => Promise<void>;
-  onRunFeature?: (featureId: string) => Promise<void>;
+  onRunFeature?: (featureId: string, options?: Record<string, unknown>) => Promise<void>;
   onExportReport?: (reportId: string, format: 'csv' | 'md') => Promise<void>;
   onRetryLoad?: () => void;
+  healthState?: AdvisorClientHealthState | null;
+  checkingHealth?: boolean;
+  retryingHealth?: boolean;
+  onRefreshHealth?: () => void;
+  onRetryConnection?: () => void;
+  onSignInAgain?: () => void;
+  platformSettings?: AiPlatformSettingsSummary | null;
+  loadingSettings?: boolean;
+  onRefreshSettings?: () => Promise<void>;
+  onSaveCareBotConfig?: (patch: {
+    enabled: boolean;
+    launcherLabel: string;
+    launcherSubLabel: string;
+    welcomeMessage: string;
+    quickPrompts: string[];
+    customNotes: string;
+  }) => Promise<void>;
+  requestedSection?: PlatformSection | null;
+  onClearRequestedSection?: () => void;
 }
 
 export function AdminAdvisorPlatformTab({
@@ -201,20 +248,39 @@ export function AdminAdvisorPlatformTab({
   onQueueRecommendation,
   onOpenQueueTab,
   onOpenUkResearchTab,
+  onOpenClassicAskTab,
   onOpenTarget,
   onToggleFeature,
   onRunFeature,
   onExportReport,
   onRetryLoad,
+  healthState,
+  checkingHealth = false,
+  retryingHealth = false,
+  onRefreshHealth,
+  onRetryConnection,
+  onSignInAgain,
+  platformSettings = null,
+  loadingSettings = false,
+  onRefreshSettings,
+  onSaveCareBotConfig,
+  requestedSection,
+  onClearRequestedSection,
 }: AdminAdvisorPlatformTabProps) {
   const [section, setSection] = useState<PlatformSection>('control');
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [historyFeatureFilter, setHistoryFeatureFilter] = useState<string>('all');
+  const [configFocusFeatureId, setConfigFocusFeatureId] = useState<string | null>(null);
   const [busyFeatureId, setBusyFeatureId] = useState<string | null>(null);
   const [specialist, setSpecialist] = useState<AdvisorSpecialistRole>('growth_strategist');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [localMsg, setLocalMsg] = useState<string | null>(null);
   const [localErr, setLocalErr] = useState<string | null>(null);
+
+  if (requestedSection && requestedSection !== section) {
+    setSection(requestedSection);
+    if (onClearRequestedSection) onClearRequestedSection();
+  }
 
   // Strategy form & compare
   const [stratArea, setStratArea] = useState<StrategyArea>('Business operations');
@@ -245,7 +311,9 @@ export function AdminAdvisorPlatformTab({
   // Chat state
   const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
   const [chatPeriod, setChatPeriod] = useState('Last 30 days');
+  const [chatAnalysisType, setChatAnalysisType] = useState<AdvisorAnalysisType>('general');
   const [chatInput, setChatInput] = useState('');
+  const [chatError, setChatError] = useState<string | null>(null);
 
   // Memory form
   const [memForm, setMemForm] = useState({
@@ -390,42 +458,80 @@ export function AdminAdvisorPlatformTab({
         </div>
       )}
 
-      {/* Sub-navigation */}
-      <div
-        role="tablist"
-        aria-label="AI Intelligence Hub sections"
-        className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-[#f7f9fa] p-2"
-      >
-        {SECTIONS.map((s) => {
-          const Icon = s.icon;
-          const active = section === s.id;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSection(s.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#00749c] text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-[#2e2e2e] hover:border-[#00749c] hover:text-[#00749c]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {s.label}
-            </button>
-          );
-        })}
+      {/* Primary 7-Section Unified Navigation */}
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-[#f7f9fa] p-2.5">
+        <div
+          role="tablist"
+          aria-label="AI Advisor primary sections"
+          className="flex flex-wrap gap-1.5"
+        >
+          {PRIMARY_SECTIONS.map((s) => {
+            const Icon = s.icon;
+            const active = section === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setSection(s.id);
+                  if (s.id === 'settings' && onRefreshSettings && !platformSettings) {
+                    void onRefreshSettings();
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#003b4f] text-white shadow-sm'
+                    : 'border border-slate-200 bg-white text-[#2e2e2e] hover:border-[#00749c] hover:text-[#00749c]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2">
+          <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-[#57626c]">
+            Intelligence tools:
+          </span>
+          {HUB_TOOL_SECTIONS.map((s) => {
+            const Icon = s.icon;
+            const active = section === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSection(s.id)}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#00749c] text-white'
+                    : 'text-[#57626c] hover:bg-white hover:text-[#003b4f]'
+                }`}
+              >
+                <Icon className="h-3 w-3" />
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* 0A. AI CONTROL CENTRE */}
+      {/* 1. CONTROL CENTRE (Opening Dashboard) */}
       {section === 'control' && snapshot.controlCentre && (
         <AiControlCentreView
           controlCentre={snapshot.controlCentre}
-          busyFeatureId={busyFeatureId}
+          healthState={healthState}
           refreshing={busyKey === 'refresh'}
           onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature statuses and 16-source context refreshed.')}
+          onNavigateSection={(targetSec) => {
+            setSection(targetSec);
+            if (targetSec === 'settings' && onRefreshSettings) {
+              void onRefreshSettings();
+            }
+          }}
           onOpenTarget={(target) => {
             if (target.kind === 'platformSection') {
               setSection(target.value as PlatformSection);
@@ -433,13 +539,43 @@ export function AdminAdvisorPlatformTab({
             }
             if (onOpenTarget) onOpenTarget(target);
           }}
-          onRunFeature={async (featureId) => {
+          onViewReport={(reportId) => {
+            setSelectedReportId(reportId);
+            setSection('reports');
+          }}
+          onViewHistory={(featureId) => {
+            setHistoryFeatureFilter(featureId);
+            setSection('history');
+          }}
+          onConfigureFeature={(featureId) => {
+            setConfigFocusFeatureId(featureId);
+            setSection('settings');
+            if (onRefreshSettings) void onRefreshSettings();
+          }}
+        />
+      )}
+
+      {/* 2. ALL AI FEATURES DIRECTORY */}
+      {section === 'features' && snapshot.controlCentre && (
+        <AiFeaturesDirectoryView
+          controlCentre={snapshot.controlCentre}
+          busyFeatureId={busyFeatureId}
+          refreshing={busyKey === 'refresh'}
+          onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature directory refreshed.')}
+          onOpenTarget={(target) => {
+            if (target.kind === 'platformSection') {
+              setSection(target.value as PlatformSection);
+              return;
+            }
+            if (onOpenTarget) onOpenTarget(target);
+          }}
+          onRunFeature={async (featureId, options) => {
             if (!onRunFeature) return;
             setBusyFeatureId(featureId);
             setLocalErr(null);
             setLocalMsg(null);
             try {
-              await onRunFeature(featureId);
+              await onRunFeature(featureId, options);
               setLocalMsg('Analysis executed and records refreshed.');
             } catch (err) {
               setLocalErr(err instanceof Error ? err.message : 'Unable to execute AI feature.');
@@ -454,7 +590,7 @@ export function AdminAdvisorPlatformTab({
             setLocalMsg(null);
             try {
               await onToggleFeature(featureId, enabled);
-              setLocalMsg(enabled ? 'Feature enabled.' : 'Feature disabled.');
+              setLocalMsg(enabled ? 'Feature enabled on backend.' : 'Feature disabled on backend.');
             } catch (err) {
               setLocalErr(err instanceof Error ? err.message : 'Unable to update feature status.');
             } finally {
@@ -469,10 +605,15 @@ export function AdminAdvisorPlatformTab({
             setHistoryFeatureFilter(featureId);
             setSection('history');
           }}
+          onConfigureFeature={(featureId) => {
+            setConfigFocusFeatureId(featureId);
+            setSection('settings');
+            if (onRefreshSettings) void onRefreshSettings();
+          }}
         />
       )}
 
-      {/* 0B. AI REPORTS CENTRE */}
+      {/* 4. AI REPORTS CENTRE */}
       {section === 'reports' && snapshot.controlCentre && (
         <AiReportsCentreView
           controlCentre={snapshot.controlCentre}
@@ -497,16 +638,62 @@ export function AdminAdvisorPlatformTab({
         />
       )}
 
-      {/* 0C. UNIFIED EXECUTION HISTORY */}
+      {/* 5. EXECUTION HISTORY (with Detail View + Retry) */}
       {section === 'history' && snapshot.controlCentre && (
         <AiExecutionHistoryView
           controlCentre={snapshot.controlCentre}
           featureFilter={historyFeatureFilter}
+          retryingFeatureId={busyFeatureId}
           onChangeFeatureFilter={setHistoryFeatureFilter}
           onViewReport={(reportId) => {
             setSelectedReportId(reportId);
             setSection('reports');
           }}
+          onRetryExecution={async (entry: UnifiedExecutionHistoryEntry) => {
+            if (!onRunFeature) return;
+            setBusyFeatureId(entry.featureId);
+            setLocalErr(null);
+            setLocalMsg(null);
+            try {
+              await onRunFeature(entry.featureId);
+              setLocalMsg(`Retried ${entry.featureName} successfully.`);
+            } catch (err) {
+              setLocalErr(err instanceof Error ? err.message : `Retry failed for ${entry.featureName}.`);
+            } finally {
+              setBusyFeatureId(null);
+            }
+          }}
+        />
+      )}
+
+      {/* 6. SETTINGS & CONFIGURATION */}
+      {section === 'settings' && (
+        <AiSettingsConfigView
+          settings={platformSettings}
+          loading={loadingSettings}
+          focusFeatureId={configFocusFeatureId}
+          onRefresh={async () => {
+            if (onRefreshSettings) await onRefreshSettings();
+          }}
+          onSaveCareBotConfig={onSaveCareBotConfig}
+        />
+      )}
+
+      {/* 7. HEALTH & DIAGNOSTICS */}
+      {section === 'diagnostics' && healthState && (
+        <AiHealthDiagnosticsView
+          healthState={healthState}
+          settings={platformSettings}
+          checking={checkingHealth}
+          retrying={retryingHealth}
+          onRefreshHealth={() => {
+            if (onRefreshHealth) onRefreshHealth();
+            if (onRefreshSettings) void onRefreshSettings();
+          }}
+          onRetryConnection={() => {
+            if (onRetryConnection) onRetryConnection();
+          }}
+          onSignInAgain={onSignInAgain}
         />
       )}
 
@@ -1102,18 +1289,30 @@ export function AdminAdvisorPlatformTab({
         </div>
       )}
 
-      {/* 7. CONTEXTUAL AI CHAT */}
+      {/* 3. AI WORKSPACE (Contextual Multi-Turn Advisor Chat) */}
       {section === 'chat' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-2">
             <button
               type="button"
-              onClick={() => setActiveSessionId(undefined)}
-              className="w-full rounded-lg bg-[#00749c] px-3 py-2 font-semibold text-white cursor-pointer"
+              onClick={() => {
+                setActiveSessionId(undefined);
+                setChatError(null);
+              }}
+              className="w-full rounded-lg bg-[#00749c] px-3 py-2 font-semibold text-white hover:bg-[#003b4f] cursor-pointer"
             >
-              + New Thread
+              + New Conversation
             </button>
-            <div className="space-y-1">
+            {onOpenClassicAskTab && (
+              <button
+                type="button"
+                onClick={onOpenClassicAskTab}
+                className="w-full rounded-lg border border-slate-200 bg-[#f7f9fa] px-3 py-1.5 text-[11px] font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
+              >
+                Open Classic SEO Q&amp;A →
+              </button>
+            )}
+            <div className="space-y-1 max-h-96 overflow-y-auto">
               {snapshot.chatSessions.map((cs) => (
                 <button
                   key={cs.id}
@@ -1133,26 +1332,49 @@ export function AdminAdvisorPlatformTab({
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-3 flex flex-col justify-between gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs">
-              <span className="font-bold text-[#003b4f]">
-                {activeSpecialistMeta?.label || 'AI Advisor'} — Contextual Project Workspace
-              </span>
-              <select
-                value={chatPeriod}
-                onChange={(e) => setChatPeriod(e.target.value)}
-                className="rounded border border-slate-300 px-2 py-1 text-[11px]"
-              >
-                <option>Last 7 days</option>
-                <option>Last 30 days</option>
-                <option>Last 90 days</option>
-                <option>All records</option>
-              </select>
+            <div className="space-y-2 border-b border-slate-200 pb-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold text-[#003b4f]">
+                    {activeSpecialistMeta?.label || 'AI Advisor'} — AI Workspace
+                  </span>
+                  {activeSpecialistMeta && (
+                    <p className="text-[11px] text-[#57626c]">{activeSpecialistMeta.responsibility}</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={chatAnalysisType}
+                    onChange={(e) => setChatAnalysisType(e.target.value as AdvisorAnalysisType)}
+                    aria-label="Analysis type"
+                    className="rounded border border-slate-300 bg-[#f7f9fa] px-2 py-1 text-[11px]"
+                  >
+                    {ANALYSIS_TYPES.map((t) => (
+                      <option key={t.id} value={t.id}>{t.label}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={chatPeriod}
+                    onChange={(e) => setChatPeriod(e.target.value)}
+                    aria-label="Reporting period"
+                    className="rounded border border-slate-300 bg-[#f7f9fa] px-2 py-1 text-[11px]"
+                  >
+                    <option>Last 7 days</option>
+                    <option>Last 30 days</option>
+                    <option>Last 90 days</option>
+                    <option>All records</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1 text-xs">
               {!activeChatSession || activeChatSession.messages.length === 0 ? (
-                <div className="rounded-lg bg-[#f7f9fa] p-4 text-[#57626c]">
-                  Ask about overdue maintenance tasks, unresolved support escalations, pending approvals, or a practical monthly improvement plan. Client emails, passwords, and raw internal notes are never sent to AI prompts.
+                <div className="rounded-lg bg-[#f7f9fa] p-4 text-[#57626c] space-y-1.5">
+                  <p className="font-semibold text-[#003b4f]">Start a grounded, multi-turn analysis</p>
+                  <p>
+                    Ask about overdue maintenance tasks, unresolved support escalations, pending approvals, or a practical monthly improvement plan. Client emails, passwords, and raw internal notes are never sent to AI prompts.
+                  </p>
                 </div>
               ) : (
                 activeChatSession.messages.map((m) => (
@@ -1165,12 +1387,15 @@ export function AdminAdvisorPlatformTab({
                     }`}
                   >
                     <div className="whitespace-pre-line">{m.content}</div>
-                    {m.role === 'assistant' && (
-                      <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-[#57626c]">
-                        <span>{m.mode === 'gemini' ? `Gemini (${m.modelUsed})` : 'Local verified records'}</span>
-                        {m.citations.length > 0 && <span>· Refs: {m.citations.join(', ')}</span>}
-                      </div>
-                    )}
+                    <div className={`mt-2 flex flex-wrap gap-2 text-[10px] ${m.role === 'user' ? 'text-slate-200' : 'text-[#57626c]'}`}>
+                      {m.analysisType && <span>Focus: {m.analysisType.replace(/_/g, ' ')}</span>}
+                      {m.role === 'assistant' && (
+                        <span>· {m.mode === 'gemini' ? `Gemini (${m.modelUsed})` : 'Local verified records'}</span>
+                      )}
+                      {m.role === 'assistant' && m.citations.length > 0 && (
+                        <span>· Refs: {m.citations.join(', ')}</span>
+                      )}
+                    </div>
                     {m.dataAvailabilityNote && (
                       <div className="mt-1 text-[10px] text-amber-800">{m.dataAvailabilityNote}</div>
                     )}
@@ -1179,21 +1404,36 @@ export function AdminAdvisorPlatformTab({
               )}
             </div>
 
+            {chatError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                {chatError} (Your prompt was preserved below so you can retry.)
+              </div>
+            )}
+
             <form
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
                 if (!chatInput.trim()) return;
-                void runAction('chat', async () => {
-                  const sid = await onSendChat({
-                    question: chatInput,
-                    sessionId: activeChatSession?.id,
-                    specialistRole: specialist,
-                    reportingPeriod: chatPeriod,
-                    useGemini: true,
+                setBusyKey('chat');
+                setChatError(null);
+                void onSendChat({
+                  question: chatInput,
+                  sessionId: activeChatSession?.id,
+                  specialistRole: specialist,
+                  reportingPeriod: chatPeriod,
+                  analysisType: chatAnalysisType,
+                  useGemini: true,
+                })
+                  .then((sid) => {
+                    setActiveSessionId(sid);
+                    setChatInput('');
+                  })
+                  .catch((err) => {
+                    setChatError(err instanceof Error ? err.message : 'Unable to send prompt.');
+                  })
+                  .finally(() => {
+                    setBusyKey(null);
                   });
-                  setActiveSessionId(sid);
-                  setChatInput('');
-                });
               }}
               className="flex gap-2"
             >

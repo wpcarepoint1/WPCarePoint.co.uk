@@ -10,9 +10,11 @@ import {
 } from './adminService';
 import type {
   ActionPlanDoc,
+  AdvisorAnalysisType,
   AdvisorChatMessage,
   AdvisorChatSession,
   AdvisorPlatformSnapshot,
+  AiPlatformSettingsSummary,
   BusinessStrategyDoc,
   CentralResearchEntryDoc,
   ProjectMemoryDoc,
@@ -110,6 +112,10 @@ export function fetchAdvisorPlatform(token: string): Promise<AdvisorPlatformSnap
   return platformFetch(token, '/api/admin/advisor/platform');
 }
 
+export function fetchAdvisorPlatformSettingsApi(token: string): Promise<AiPlatformSettingsSummary> {
+  return platformFetch(token, '/api/admin/advisor/platform/settings');
+}
+
 export function refreshAdvisorPlatformContext(token: string): Promise<AdvisorPlatformSnapshot> {
   return platformFetch(token, '/api/admin/advisor/platform/context/refresh', { method: 'POST' });
 }
@@ -187,6 +193,7 @@ export function askAdvisorPlatformChatApi(
     sessionId?: string;
     specialistRole: string;
     reportingPeriod: string;
+    analysisType?: AdvisorAnalysisType;
     useGemini?: boolean;
   }
 ): Promise<{ session: AdvisorChatSession; reply: AdvisorChatMessage; snapshot: AdvisorPlatformSnapshot }> {

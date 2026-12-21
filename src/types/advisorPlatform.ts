@@ -254,11 +254,20 @@ export interface CentralResearchEntryDoc {
   createdAtIso: string;
 }
 
+export type AdvisorAnalysisType =
+  | 'general'
+  | 'audit_review'
+  | 'growth_plan'
+  | 'risk_check'
+  | 'content_brief'
+  | 'technical_triage';
+
 export interface AdvisorChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   specialistRole: AdvisorSpecialistRole;
+  analysisType?: AdvisorAnalysisType;
   reportingPeriod: string;
   citations: string[];
   dataAvailabilityNote: string | null;
@@ -330,6 +339,9 @@ export interface SmartAutomationBlueprint {
 export interface AiCallLogEntry {
   id: string;
   atIso: string;
+  startedAtIso?: string;
+  completedAtIso?: string;
+  featureId?: string | null;
   operation: string;
   specialistRole: AdvisorSpecialistRole | null;
   provider: string;
@@ -339,6 +351,9 @@ export interface AiCallLogEntry {
   durationMs: number;
   tokensUsed: number | null;
   estimatedCostUsd: number | null;
+  dataSourcesUsed?: string[];
+  resultSummary?: string | null;
+  reportRef?: string | null;
   errorMessage: string | null;
 }
 
@@ -396,6 +411,15 @@ export interface AiFeatureOpenTarget {
   value: string;
 }
 
+export interface AiFeatureRunOptionField {
+  key: string;
+  label: string;
+  type: 'select' | 'text' | 'boolean';
+  options?: string[];
+  defaultValue?: string | boolean;
+  placeholder?: string;
+}
+
 export interface AiFeatureRegistryEntry {
   id: string;
   name: string;
@@ -416,6 +440,7 @@ export interface AiFeatureRegistryEntry {
   endpointRef: string;
   dataSources: string[];
   canRunFromHub: boolean;
+  runOptionsSchema?: AiFeatureRunOptionField[];
   openTarget: AiFeatureOpenTarget;
 }
 
@@ -443,6 +468,9 @@ export interface UnifiedExecutionHistoryEntry {
   featureName: string;
   module: string;
   executedAtIso: string;
+  startedAtIso?: string | null;
+  completedAtIso?: string | null;
+  durationMs?: number | null;
   requestedAnalysis: string;
   dataSourcesUsed: string[];
   resultSummary: string;
@@ -450,6 +478,7 @@ export interface UnifiedExecutionHistoryEntry {
   errorDetails: string | null;
   reportRef: string | null;
   approvalOutcome: string | null;
+  retryable?: boolean;
   origin: 'advisor' | 'platform' | 'care' | 'support';
 }
 
@@ -578,4 +607,54 @@ export interface AdvisorClientHealthState {
   recommendedAction: string | null;
   serverHealth: AdvisorBackendHealthResponse | null;
 }
+
+export interface AiPlatformSettingsSummary {
+  checkedAtIso: string;
+  provider: {
+    name: string;
+    configured: boolean;
+    connectionStatus: AdvisorHealthStatusCode;
+    primaryModel: string;
+    fallbackModel: string;
+    apiKeyEnvVar: string;
+    apiKeyPresent: boolean;
+    lastSuccessfulRequestIso: string | null;
+    lastFailedRequestIso: string | null;
+    lastErrorMessage: string | null;
+  };
+  gsc: {
+    status: 'connected' | 'not_configured' | 'error';
+    siteUrlConfigured: boolean;
+    siteUrl: string | null;
+    serviceAccountConfigured: boolean;
+    accessTokenConfigured: boolean;
+    requiredEnvVars: string[];
+    lastSyncedAtIso: string | null;
+    errorMessage: string | null;
+    setupHint: string;
+  };
+  carebot: {
+    initialised: boolean;
+    enabled: boolean;
+    launcherLabel: string;
+    launcherSubLabel: string;
+    welcomeMessage: string;
+    quickPrompts: string[];
+    customNotes: string;
+    updatedAt: string | null;
+    updatedBy: string | null;
+  };
+  deploymentReadiness: {
+    currentRuntime: 'express_fullstack';
+    publicDomainNote: string;
+    stage3Status: 'NOT READY / NOT AUTHORISED';
+    checklist: Array<{
+      id: string;
+      item: string;
+      status: 'ready_locally' | 'config_required' | 'stage3_external';
+      detail: string;
+    }>;
+  };
+}
+
 

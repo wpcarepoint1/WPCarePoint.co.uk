@@ -197,6 +197,7 @@ import {
   createProjectMemoryApi,
   exportPlatformReportApi,
   fetchAdvisorPlatform,
+  fetchAdvisorPlatformSettingsApi,
   generateBusinessStrategyApi,
   queuePlatformRecommendationApi,
   refreshAdvisorPlatformContext,
@@ -210,6 +211,7 @@ import {
 import type {
   AdvisorClientHealthState,
   AdvisorPlatformSnapshot,
+  AiPlatformSettingsSummary,
 } from '../../types/advisorPlatform';
 
 const INITIAL_ADVISOR_HEALTH: AdvisorClientHealthState = {
@@ -357,6 +359,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [platformSnapshot, setPlatformSnapshot] = useState<AdvisorPlatformSnapshot | null>(null);
   const [platformLoading, setPlatformLoading] = useState(false);
   const [platformError, setPlatformError] = useState<string | null>(null);
+  const [platformSettings, setPlatformSettings] = useState<AiPlatformSettingsSummary | null>(null);
+  const [platformSettingsLoading, setPlatformSettingsLoading] = useState(false);
   const [advisorHealth, setAdvisorHealth] =
     useState<AdvisorClientHealthState>(INITIAL_ADVISOR_HEALTH);
   const [advisorHealthChecking, setAdvisorHealthChecking] = useState(false);
@@ -442,6 +446,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       setSnapshot(EMPTY_SNAPSHOT);
       setAdvisorSnapshot(null);
       setPlatformSnapshot(null);
+      setPlatformSettings(null);
       setAdvisorBackendUnavailable(false);
       setAdvisorError(null);
       setPlatformError(null);
@@ -806,6 +811,11 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           ...prev,
           lastSuccessIso: new Date().toISOString(),
         }));
+        void fetchAdvisorPlatformSettingsApi(authToken)
+          .then((cfg) => setPlatformSettings(cfg))
+          .catch(() => {
+            // non-blocking secondary fetch
+          });
         return true;
       } catch (err) {
         if (err instanceof AdminUnauthorizedError) {
@@ -2768,9 +2778,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 setPlatformSnapshot(res.snapshot);
                 showToast(enabled ? 'AI feature enabled.' : 'AI feature disabled.');
               }}
-              onPlatformRunFeature={async (featureId) => {
+              onPlatformRunFeature={async (featureId, options) => {
                 const res = await runMutation((token) =>
-                  runPlatformFeatureApi(token, featureId)
+                  runPlatformFeatureApi(token, featureId, options)
                 );
                 setPlatformSnapshot(res.snapshot);
                 void refreshAdvisor({ silent: true });
@@ -2781,6 +2791,42 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   exportPlatformReportApi(token, reportId, format)
                 );
                 showToast(`Downloaded ${res.filename}`);
+              }}
+              platformSettings={platformSettings}
+              loadingPlatformSettings={platformSettingsLoading}
+              onRefreshPlatformSettings={async () => {
+                if (!authToken || isStaticAdminSession(authToken)) return;
+                setPlatformSettingsLoading(true);
+                try {
+                  const cfg = await fetchAdvisorPlatformSettingsApi(authToken);
+                  setPlatformSettings(cfg);
+                } catch (err) {
+                  if (err instanceof AdminUnauthorizedError) {
+                    handleSessionExpired(err.message);
+                  } else {
+                    setPlatformError(
+                      err instanceof Error ? err.message : 'Unable to refresh AI settings summary.'
+                    );
+                  }
+                } finally {
+                  setPlatformSettingsLoading(false);
+                }
+              }}
+              onSaveCareBotConfig={async (input) => {
+                const saved = await runMutation((token) =>
+                  saveCareBotConfig(token, input)
+                );
+                setSnapshot((prev) => ({ ...prev, carebotConfig: saved }));
+                applyCareBotOverride(saved);
+                if (authToken && !isStaticAdminSession(authToken)) {
+                  const [snap, cfg] = await Promise.all([
+                    fetchAdvisorPlatform(authToken),
+                    fetchAdvisorPlatformSettingsApi(authToken),
+                  ]);
+                  setPlatformSnapshot(snap);
+                  setPlatformSettings(cfg);
+                }
+                showToast('CareBot configuration saved.');
               }}
               onUpdateLeadFollowUpStatus={async (leadId, followUpId, status) => {
                 setAdvisorError(null);

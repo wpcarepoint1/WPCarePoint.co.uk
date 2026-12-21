@@ -104,6 +104,7 @@ import {
 } from './server/advisor/aiAdvisorEngine.ts';
 import {
   askAdvisorPlatformChat,
+  assertAdvisorFeatureEnabled,
   convertStrategyToActionPlan,
   createActionPlan,
   createCentralResearchEntry,
@@ -113,7 +114,9 @@ import {
   getAdvisorBackendHealthSnapshot,
   getAdvisorControlCentreSnapshot,
   getAdvisorPlatformSnapshot,
+  getAiPlatformSettingsSummary,
   invalidateAdvisorContextCache,
+  recordFeatureExecutionLog,
   setAdvisorFeatureEnabled,
   setFeatureProcessing,
   updateActionPlan,
@@ -1575,18 +1578,18 @@ async function startServer() {
       return;
     }
     try {
+      assertAdvisorFeatureEnabled('ai-daily-audit', 'Daily AI SEO & Demand Audit');
       const report = await runDailyAiAdvisorAudit('manual');
       res.json({
         report,
         snapshot: getAiAdvisorStoreSnapshot(),
       });
     } catch (err) {
-      res.status(500).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to run daily AI Advisor site audit.',
-      });
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to run daily AI Advisor site audit.';
+      res.status(/^FEATURE_DISABLED:/i.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -1623,6 +1626,7 @@ async function startServer() {
       return;
     }
     try {
+      assertAdvisorFeatureEnabled('ai-ask-advisor', 'Ask AI Advisor');
       const body = (req.body || {}) as Record<string, unknown>;
       const question = typeof body.question === 'string' ? body.question : '';
       const targetKeywords = Array.isArray(body.targetKeywords)
@@ -1638,11 +1642,13 @@ async function startServer() {
         err instanceof Error
           ? err.message
           : 'Unable to process AI Advisor question.';
-      const statusCode = /not configured|GEMINI_API_KEY/i.test(msg)
-        ? 503
-        : /min 4 characters/i.test(msg)
-          ? 400
-          : 502;
+      const statusCode = /^FEATURE_DISABLED:/i.test(msg)
+        ? 400
+        : /not configured|GEMINI_API_KEY/i.test(msg)
+          ? 503
+          : /min 4 characters/i.test(msg)
+            ? 400
+            : 502;
       res.status(statusCode).json({ error: msg });
     }
   });
@@ -1660,6 +1666,7 @@ async function startServer() {
       return;
     }
     try {
+      assertAdvisorFeatureEnabled('ai-competitor-scan', 'Live UK Competitor Tracking Scan');
       const body = (req.body || {}) as Record<string, unknown>;
       const force = Boolean(body.force);
       const scan = await runLiveCompetitorTrackingScan({ force });
@@ -1668,12 +1675,11 @@ async function startServer() {
         snapshot: getAiAdvisorStoreSnapshot(),
       });
     } catch (err) {
-      res.status(500).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to run live UK competitor tracking scan.',
-      });
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to run live UK competitor tracking scan.';
+      res.status(/^FEATURE_DISABLED:/i.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -1697,6 +1703,7 @@ async function startServer() {
       return;
     }
     try {
+      assertAdvisorFeatureEnabled('ai-uk-research', 'UK & Surrey Keyword Research');
       const body = (req.body || {}) as Record<string, unknown>;
       const rawRegion =
         typeof body.regionFocus === 'string' ? body.regionFocus.trim() : '';
@@ -1718,12 +1725,11 @@ async function startServer() {
         snapshot: getAiAdvisorStoreSnapshot(),
       });
     } catch (err) {
-      res.status(500).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to run UK & Surrey keyword research.',
-      });
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to run UK & Surrey keyword research.';
+      res.status(/^FEATURE_DISABLED:/i.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -1740,6 +1746,7 @@ async function startServer() {
       return;
     }
     try {
+      assertAdvisorFeatureEnabled('ai-proposal-generator', 'AI Proposal & Draft Generator');
       const body = (req.body || {}) as Record<string, unknown>;
       const customTopic =
         typeof body.customTopic === 'string'
@@ -1748,12 +1755,11 @@ async function startServer() {
       const result = await generateAdvisorWorkProposals(customTopic || undefined);
       res.json(result);
     } catch (err) {
-      res.status(500).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to generate competitor-beating blog & SEO proposals.',
-      });
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to generate competitor-beating blog & SEO proposals.';
+      res.status(/^FEATURE_DISABLED:/i.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -2060,6 +2066,7 @@ async function startServer() {
       return;
     }
     try {
+      assertAdvisorFeatureEnabled('ai-automation-engine', 'Scheduled Smart Automation Engine');
       const body = (req.body || {}) as Record<string, unknown>;
       const force = Boolean(body.force);
       const jobs = Array.isArray(body.jobs)
@@ -2075,12 +2082,11 @@ async function startServer() {
       });
       res.json(result);
     } catch (err) {
-      res.status(500).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to execute scheduled automation cycle.',
-      });
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to execute scheduled automation cycle.';
+      res.status(/^FEATURE_DISABLED:/i.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -2184,15 +2190,15 @@ async function startServer() {
     const session = requireAdminPasswordSession(req, res);
     if (!session) return;
     try {
+      assertAdvisorFeatureEnabled('ai-content-strategy', 'Content Strategy & Overlap Intelligence');
       const result = refreshContentStrategySnapshot(session.label);
       res.json(result);
     } catch (err) {
-      res.status(500).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to refresh content strategy intelligence.',
-      });
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to refresh content strategy intelligence.';
+      res.status(/^FEATURE_DISABLED:/i.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -2558,10 +2564,37 @@ async function startServer() {
   app.post('/api/admin/advisor/platform/context/refresh', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
+    const startedAt = Date.now();
+    const startedAtIso = new Date(startedAt).toISOString();
     try {
-      invalidateAdvisorContextCache();
+      invalidateAdvisorContextCache(true);
+      const snapshot = getAdvisorPlatformSnapshot(platformDeps);
+      recordFeatureExecutionLog({
+        featureId: 'ai-cross-module',
+        operation: 'context_refresh',
+        provider: 'Local Evidence Engine',
+        mode: 'deterministic_local',
+        status: 'success',
+        startedAtIso,
+        durationMs: Date.now() - startedAt,
+        dataSourcesUsed: [`${snapshot.context.freshSources}/${snapshot.context.totalSources} project sources`],
+        resultSummary: `Refreshed 16-source context (${snapshot.crossModuleInsights.length} insight(s), ${snapshot.predictiveWarnings.length} warning(s)).`,
+        reportRef: 'rep-cross-module',
+      });
       res.json(getAdvisorPlatformSnapshot(platformDeps));
     } catch (err) {
+      recordFeatureExecutionLog({
+        featureId: 'ai-cross-module',
+        operation: 'context_refresh',
+        provider: 'Local Evidence Engine',
+        mode: 'deterministic_local',
+        status: 'failed',
+        startedAtIso,
+        durationMs: Date.now() - startedAt,
+        dataSourcesUsed: ['16-source context bundle'],
+        resultSummary: 'Context refresh failed.',
+        errorMessage: err instanceof Error ? err.message : 'Unable to refresh intelligence context.',
+      });
       res.status(500).json({
         error: err instanceof Error ? err.message : 'Unable to refresh intelligence context.',
       });
@@ -2667,6 +2700,7 @@ async function startServer() {
           sessionId: body.sessionId,
           specialistRole: body.specialistRole,
           reportingPeriod: body.reportingPeriod,
+          analysisType: body.analysisType,
           useGemini: body.useGemini !== false,
         },
         platformDeps
@@ -2796,6 +2830,18 @@ async function startServer() {
     }
   });
 
+  app.get('/api/admin/advisor/platform/settings', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(getAiPlatformSettingsSummary(platformDeps));
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load AI platform settings summary.',
+      });
+    }
+  });
+
   app.patch('/api/admin/advisor/platform/features/:id', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
@@ -2848,72 +2894,122 @@ async function startServer() {
     }
 
     const body = (req.body || {}) as Record<string, unknown>;
+    const startedAt = Date.now();
+    const startedAtIso = new Date(startedAt).toISOString();
+    const logsOwnExecution = featureId === 'ai-business-strategist';
     setFeatureProcessing(featureId, true);
     try {
       let summary = `Executed ${entry.name}.`;
+      let reportRef: string | null = entry.latestReportRef;
+      let providerUsed = 'Local Evidence Engine';
+      let modeUsed: 'gemini' | 'deterministic_local' = 'deterministic_local';
+      let dataSourcesUsed: string[] = [...entry.dataSources];
+
       switch (featureId) {
         case 'ai-daily-audit':
         case 'ai-page-matrix': {
-          await runDailyAiAdvisorAudit('manual');
-          summary = 'Daily AI SEO & Demand Audit completed.';
+          const rpt = await runDailyAiAdvisorAudit('manual');
+          providerUsed = rpt.geminiStatus === 'connected' ? 'Google Gemini' : 'Local Evidence Engine';
+          modeUsed = rpt.geminiStatus === 'connected' ? 'gemini' : 'deterministic_local';
+          reportRef = `rep-audit-${rpt.id}`;
+          summary = `Daily AI SEO & Demand Audit completed (${rpt.quantitative?.pages?.length ?? 0} route(s) audited).`;
           break;
         }
         case 'ai-proposal-generator': {
-          await generateAdvisorWorkProposals(
-            typeof body.topic === 'string' ? body.topic : undefined
-          );
-          summary = 'New pending-only proposals generated for human review.';
+          const topic =
+            typeof body.topic === 'string' && body.topic.trim()
+              ? body.topic.trim().slice(0, 160)
+              : typeof body.customTopic === 'string' && body.customTopic.trim()
+                ? body.customTopic.trim().slice(0, 160)
+                : undefined;
+          const gen = await generateAdvisorWorkProposals(topic);
+          summary = topic
+            ? `Synced ${gen.proposals.length} pending-only proposal(s) for topic "${topic}".`
+            : `Synced ${gen.proposals.length} pending-only proposal(s) for human review.`;
+          providerUsed = 'Google Gemini';
+          modeUsed = 'gemini';
           break;
         }
         case 'ai-competitor-scan': {
-          await runLiveCompetitorTrackingScan({ force: body.force === true });
-          summary = 'Competitor gap scan completed.';
+          const scan = await runLiveCompetitorTrackingScan({ force: body.force === true });
+          providerUsed = scan.geminiStatus === 'connected' ? 'Google Gemini' : 'Local Evidence Engine';
+          modeUsed = scan.geminiStatus === 'connected' ? 'gemini' : 'deterministic_local';
+          reportRef = `rep-comp-${scan.id}`;
+          summary = `Competitor gap scan completed (${scan.agenciesScanned} agenc${scan.agenciesScanned === 1 ? 'y' : 'ies'} scanned, ${scan.agenciesReachable} reachable).`;
           break;
         }
         case 'ai-uk-research': {
-          await runUkKeywordLocalResearch(
-            typeof body.regionFocus === 'string'
-              ? (body.regionFocus as 'All England & Surrey' | 'Surrey & South East' | 'London & Home Counties' | 'UK National')
-              : 'All England & Surrey',
-            typeof body.seedTopic === 'string' ? body.seedTopic : ''
-          );
-          summary = 'UK & Surrey keyword research completed.';
+          const rawRegion =
+            typeof body.regionFocus === 'string' ? body.regionFocus.trim() : '';
+          const regionFocus: UkRegionFocus = VALID_UK_REGION_FOCUS.has(rawRegion as UkRegionFocus)
+            ? (rawRegion as UkRegionFocus)
+            : 'All England & Surrey';
+          const seedTopic =
+            typeof body.seedTopic === 'string' ? body.seedTopic.trim().slice(0, 160) : '';
+          const resUk = await runUkKeywordLocalResearch(regionFocus, seedTopic, {
+            force: body.force === true,
+          });
+          providerUsed = resUk.geminiStatus === 'connected' ? 'Google Gemini' : 'Local Evidence Engine';
+          modeUsed = resUk.geminiStatus === 'connected' ? 'gemini' : 'deterministic_local';
+          reportRef = `rep-uk-${resUk.id}`;
+          summary = `UK & Surrey keyword research completed (${regionFocus}${seedTopic ? ` — ${seedTopic}` : ''}).`;
           break;
         }
         case 'ai-content-strategy': {
           refreshContentStrategySnapshot(session.label);
-          summary = 'Content strategy & overlap analysis refreshed.';
+          reportRef = 'rep-content-strategy';
+          summary = 'Content strategy & overlap analysis refreshed from live routes and proposals.';
           break;
         }
-        case 'ai-conversion-intelligence':
+        case 'ai-conversion-intelligence': {
+          invalidateAdvisorContextCache();
+          const snap = getAiAdvisorStoreSnapshot();
+          reportRef = 'rep-conversion';
+          summary = `Conversion intelligence refreshed (${snap.conversionIntelligence?.pagesAudited ?? 0} page(s) audited).`;
+          break;
+        }
+        case 'ai-lead-intelligence': {
+          invalidateAdvisorContextCache();
+          const snap = getAiAdvisorStoreSnapshot();
+          const pipeline = snap.conversionIntelligence?.leadPipeline;
+          reportRef = 'rep-conversion';
+          summary = `Lead intelligence refreshed (${pipeline?.totalLeads ?? 0} total lead(s), ${pipeline?.overdueFollowUps ?? 0} overdue follow-up(s), zero PII exposed).`;
+          break;
+        }
         case 'ai-business-intelligence': {
           invalidateAdvisorContextCache();
-          getAiAdvisorStoreSnapshot();
-          summary = `${entry.name} snapshot refreshed from live records.`;
+          const snap = getAiAdvisorStoreSnapshot();
+          reportRef = 'rep-bi';
+          summary = `Business intelligence summary refreshed (${snap.businessIntelligence?.executiveKpis?.length ?? 0} KPI(s)).`;
           break;
         }
         case 'ai-automation-engine': {
-          await runScheduledAutomationCycle({ force: body.force === true });
-          summary = 'Smart automation safety cycle executed.';
+          await runScheduledAutomationCycle({ force: body.force === true, actorLabel: session.label });
+          summary = body.force === true
+            ? 'Forced smart automation safety cycle executed.'
+            : 'Smart automation safety cycle executed.';
           break;
         }
         case 'ai-care-intelligence': {
-          getCareSnap();
-          summary = 'WordPress Care intelligence refreshed from health checks, tasks, backups, and incidents.';
+          const care = getCareSnap();
+          reportRef = 'rep-care-intel';
+          summary = `WordPress Care intelligence refreshed (${care.websites.length} website(s), ${care.tasks.filter((t) => t.status === 'overdue').length} overdue task(s)).`;
           break;
         }
         case 'ai-support-intelligence': {
-          getSupportDeskSnapshot(getAiAdvisorStoreSnapshot().proposals);
-          summary = 'Support Desk intelligence refreshed (zero client PII exposed).';
+          const sup = getSupportDeskSnapshot(getAiAdvisorStoreSnapshot().proposals);
+          reportRef = 'rep-support-intel';
+          summary = `Support Desk intelligence refreshed (${sup.tickets.length} ticket(s), zero client PII exposed).`;
           break;
         }
         case 'ai-cross-module': {
-          invalidateAdvisorContextCache();
+          invalidateAdvisorContextCache(true);
+          reportRef = 'rep-cross-module';
           summary = '16-source cross-module intelligence context refreshed.';
           break;
         }
         case 'ai-business-strategist': {
-          await generateBusinessStrategy(
+          const created = await generateBusinessStrategy(
             {
               businessArea:
                 typeof body.businessArea === 'string' ? body.businessArea : 'Business operations',
@@ -2923,7 +3019,8 @@ async function startServer() {
             },
             platformDeps
           );
-          summary = 'New 15-field business strategy generated.';
+          reportRef = `rep-strat-${created.strategy.id}`;
+          summary = `Generated strategy: ${created.strategy.title} (${created.strategy.generationMode}).`;
           break;
         }
         default: {
@@ -2932,6 +3029,20 @@ async function startServer() {
         }
       }
       invalidateAdvisorContextCache();
+      if (!logsOwnExecution) {
+        recordFeatureExecutionLog({
+          featureId,
+          operation: `hub_run:${featureId}`,
+          provider: providerUsed,
+          mode: modeUsed,
+          status: 'success',
+          startedAtIso,
+          durationMs: Date.now() - startedAt,
+          dataSourcesUsed,
+          resultSummary: summary,
+          reportRef,
+        });
+      }
       res.json({
         featureId,
         summary,
@@ -2940,6 +3051,21 @@ async function startServer() {
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : `Unable to execute ${entry.name}.`;
+      if (!logsOwnExecution) {
+        recordFeatureExecutionLog({
+          featureId,
+          operation: `hub_run:${featureId}`,
+          provider: 'Express Backend Runner',
+          mode: 'deterministic_local',
+          status: 'failed',
+          startedAtIso,
+          durationMs: Date.now() - startedAt,
+          dataSourcesUsed: [...entry.dataSources],
+          resultSummary: `Execution failed for ${entry.name}.`,
+          reportRef: entry.latestReportRef,
+          errorMessage: msg,
+        });
+      }
       res.status(platformErrorStatus(msg)).json({ error: msg });
     } finally {
       setFeatureProcessing(featureId, false);

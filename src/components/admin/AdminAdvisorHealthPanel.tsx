@@ -240,6 +240,44 @@ export function AdminAdvisorHealthPanel({
           )}
         </div>
 
+        {isStaticHost && (
+          <div className="rounded-xl border border-[#e7cfa0] bg-[#fff9eb] p-4 space-y-2.5 text-xs text-[#694200]">
+            <div className="font-semibold text-[#5a3700]">
+              Why AI Advisor is unavailable on this static host (Stage 3 Production Dependency)
+            </div>
+            <p className="leading-relaxed">
+              This browser session is served from a static host (such as GitHub Pages) where no{' '}
+              <span className="font-mono">/api/admin/*</span> Node.js/Express backend is running.
+              The UI never fakes AI responses, live provider connections, or reports without a real server.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+              <div className="rounded-lg border border-[#e7cfa0] bg-white/80 p-3 space-y-1">
+                <div className="font-semibold text-[#003b4f]">Works in static browser mode</div>
+                <ul className="list-disc pl-4 space-y-0.5 text-[#57626c]">
+                  <li>Viewing public site content &amp; navigation</li>
+                  <li>Local browser-only content previews inside /69admin</li>
+                  <li>Checking live backend connectivity status</li>
+                </ul>
+              </div>
+              <div className="rounded-lg border border-[#e7cfa0] bg-white/80 p-3 space-y-1">
+                <div className="font-semibold text-[#003b4f]">Requires the Node.js/Express backend</div>
+                <ul className="list-disc pl-4 space-y-0.5 text-[#57626c]">
+                  <li>Password-verified admin sessions &amp; server-enforced toggles</li>
+                  <li>All 19 AI Advisor features, AI Workspace &amp; Gemini calls</li>
+                  <li>AI Reports, CSV/Markdown exports &amp; Execution History</li>
+                </ul>
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed">
+              <span className="font-semibold">Stage 3 deployment requirement:</span>{' '}
+              When Stage 3 is authorised, deploy the Express runtime (<span className="font-mono">server.ts</span>)
+              with persistent storage and server-side environment secrets (<span className="font-mono">GEMINI_API_KEY</span>,
+              optional GSC variables) behind HTTPS routing for <span className="font-mono">/api/*</span>.
+              No DNS, email, or hosting changes are performed from this screen.
+            </p>
+          </div>
+        )}
+
         {(health.diagnosticDetail || health.lastFailureIso || health.latencyMs !== null) && (
           <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2.5 text-[11px] font-mono text-[#57626c] space-y-1">
             {health.errorCode && (

@@ -58,11 +58,13 @@ import { AdminAdvisorIntelligenceTab } from './AdminAdvisorIntelligenceTab';
 import { AdminContentStrategyTab } from './AdminContentStrategyTab';
 import { AdminConversionIntelligenceTab } from './AdminConversionIntelligenceTab';
 import { AdminBusinessIntelligenceTab } from './AdminBusinessIntelligenceTab';
-import { AdminAdvisorPlatformTab } from './AdminAdvisorPlatformTab';
+import { AdminAdvisorPlatformTab, type PlatformSection } from './AdminAdvisorPlatformTab';
 import { AdminAdvisorHealthPanel } from './AdminAdvisorHealthPanel';
 import type {
+  AdvisorAnalysisType,
   AdvisorClientHealthState,
   AdvisorPlatformSnapshot,
+  AiPlatformSettingsSummary,
   RecommendationQualityAssessment,
 } from '../../types/advisorPlatform';
 import type { FollowUpStatus } from '../../lib/adminTypes';
@@ -238,6 +240,7 @@ interface AdminAiAdvisorPanelProps {
     sessionId?: string;
     specialistRole: string;
     reportingPeriod: string;
+    analysisType?: AdvisorAnalysisType;
     useGemini?: boolean;
   }) => Promise<string>;
   onPlatformCreateMemory?: (input: Record<string, unknown>) => Promise<void>;
@@ -259,9 +262,20 @@ interface AdminAiAdvisorPanelProps {
     category?: 'Technical SEO' | 'Content Strategy' | 'UX & Conversion';
   }) => Promise<void>;
   onPlatformToggleFeature?: (featureId: string, enabled: boolean) => Promise<void>;
-  onPlatformRunFeature?: (featureId: string) => Promise<void>;
+  onPlatformRunFeature?: (featureId: string, options?: Record<string, unknown>) => Promise<void>;
   onPlatformExportReport?: (reportId: string, format: 'csv' | 'md') => Promise<void>;
   onPlatformRetryLoad?: () => void;
+  platformSettings?: AiPlatformSettingsSummary | null;
+  loadingPlatformSettings?: boolean;
+  onRefreshPlatformSettings?: () => Promise<void>;
+  onSaveCareBotConfig?: (patch: {
+    enabled: boolean;
+    launcherLabel: string;
+    launcherSubLabel: string;
+    welcomeMessage: string;
+    quickPrompts: string[];
+    customNotes: string;
+  }) => Promise<void>;
   healthState?: AdvisorClientHealthState;
   healthChecking?: boolean;
   retryingConnection?: boolean;
@@ -407,6 +421,10 @@ export function AdminAiAdvisorPanel({
   onPlatformRunFeature,
   onPlatformExportReport,
   onPlatformRetryLoad,
+  platformSettings = null,
+  loadingPlatformSettings = false,
+  onRefreshPlatformSettings,
+  onSaveCareBotConfig,
   healthState,
   healthChecking = false,
   retryingConnection = false,
@@ -417,6 +435,7 @@ export function AdminAiAdvisorPanel({
   onCreateBlogDraft,
 }: AdminAiAdvisorPanelProps) {
   const [subTab, setSubTab] = useState<AdvisorSubTab>(initialSubTab);
+  const [requestedPlatformSection, setRequestedPlatformSection] = useState<PlatformSection | null>(null);
   const [activePersona, setActivePersona] =
     useState<PersonaKey>('experienceMarketer');
   const [newCompetitorUrl, setNewCompetitorUrl] = useState('');
@@ -1004,9 +1023,9 @@ export function AdminAiAdvisorPanel({
             [
               {
                 id: 'platform',
-                label: 'Intelligence Hub',
+                label: 'Control Centre',
                 icon: Brain,
-                count: platformSnapshot?.crossModuleInsights?.length || undefined,
+                count: platformSnapshot?.controlCentre?.summary?.totalDiscovered || undefined,
               },
               {
                 id: 'queue',
@@ -4273,6 +4292,7 @@ export function AdminAiAdvisorPanel({
           }}
           onOpenQueueTab={() => setSubTab('queue')}
           onOpenUkResearchTab={() => setSubTab('ukLocal')}
+          onOpenClassicAskTab={() => setSubTab('ask')}
           onOpenTarget={(target) => {
             if (target.kind === 'advisorSubTab') {
               setSubTab(target.value as AdvisorSubTab);
@@ -4286,6 +4306,18 @@ export function AdminAiAdvisorPanel({
           onRunFeature={onPlatformRunFeature}
           onExportReport={onPlatformExportReport}
           onRetryLoad={onPlatformRetryLoad}
+          healthState={healthState}
+          checkingHealth={healthChecking}
+          retryingHealth={retryingConnection}
+          onRefreshHealth={onRefreshHealth}
+          onRetryConnection={onRetryConnection}
+          onSignInAgain={onSignInAgain}
+          platformSettings={platformSettings}
+          loadingSettings={loadingPlatformSettings}
+          onRefreshSettings={onRefreshPlatformSettings}
+          onSaveCareBotConfig={onSaveCareBotConfig}
+          requestedSection={requestedPlatformSection}
+          onClearRequestedSection={() => setRequestedPlatformSection(null)}
         />
       )}
 

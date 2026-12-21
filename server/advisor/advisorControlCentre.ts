@@ -63,6 +63,7 @@ export interface ControlCentreBuildInput {
   callLogs: AiCallLogEntry[];
   featureToggles: Record<string, boolean>;
   processingFeatureIds?: Set<string>;
+  lastContextRefreshIso?: string | null;
 }
 
 function resolveEnabled(toggles: Record<string, boolean>, id: string, defaultValue = true): boolean {
@@ -103,6 +104,7 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
     callLogs,
     featureToggles,
     processingFeatureIds,
+    lastContextRefreshIso = null,
   } = input;
 
   const ws = (() => {
@@ -150,8 +152,14 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
   const carebotCfg = ws?.carebotConfig ?? null;
 
   const isProcessing = (id: string) => Boolean(processingFeatureIds?.has(id));
-  const latestChatLog = callLogs.find((c) => c.operation === 'advisor_chat');
-  const latestStratLog = callLogs.find((c) => c.operation === 'business_strategy');
+  const latestChatLog = callLogs.find((c) => c.featureId === 'ai-platform-chat' || c.operation === 'advisor_chat');
+  const latestStratLog = callLogs.find(
+    (c) =>
+      c.featureId === 'ai-business-strategist' ||
+      c.operation === 'business_strategy' ||
+      c.operation === 'generate_strategy'
+  );
+  const latestCrossLog = callLogs.find((c) => c.featureId === 'ai-cross-module');
   const lastAutomRun =
     automationJobs
       .map((j) => j.lastRunAtIso)
@@ -200,6 +208,14 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       endpointRef: 'POST /api/admin/advisor/run',
       dataSources: ['Public Website Routes', 'Visitor Telemetry', 'Competitor Watchlist'],
       canRunFromHub: true,
+      runOptionsSchema: [
+        {
+          key: 'targetRoute',
+          label: 'Scope (optional route focus)',
+          type: 'text',
+          placeholder: 'Leave blank for full 31-route audit or enter e.g. /services/',
+        },
+      ],
       openTarget: { kind: 'advisorSubTab', value: 'council' },
     },
     {
@@ -230,6 +246,14 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       endpointRef: 'POST /api/admin/advisor/proposals/generate',
       dataSources: ['Latest AI Audit', 'Content Strategy', 'SEO Overrides'],
       canRunFromHub: true,
+      runOptionsSchema: [
+        {
+          key: 'topic',
+          label: 'Optional focus topic',
+          type: 'text',
+          placeholder: 'e.g. WordPress maintenance retainers UK',
+        },
+      ],
       openTarget: { kind: 'advisorSubTab', value: 'queue' },
     },
     {
@@ -266,6 +290,14 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       endpointRef: 'POST /api/admin/advisor/competitors/scan',
       dataSources: ['Competitor Watchlist', 'Public Agency Pages (untrusted)'],
       canRunFromHub: true,
+      runOptionsSchema: [
+        {
+          key: 'force',
+          label: 'Bypass cooldown cache',
+          type: 'boolean',
+          defaultValue: false,
+        },
+      ],
       openTarget: { kind: 'advisorSubTab', value: 'competitors' },
     },
     {
@@ -300,6 +332,26 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       endpointRef: 'POST /api/admin/advisor/uk-research',
       dataSources: ['Canonical UK Routes', 'Historical Research Archive'],
       canRunFromHub: true,
+      runOptionsSchema: [
+        {
+          key: 'regionFocus',
+          label: 'UK region focus',
+          type: 'select',
+          options: [
+            'All England & Surrey',
+            'Surrey & South East',
+            'London & Home Counties',
+            'UK National',
+          ],
+          defaultValue: 'All England & Surrey',
+        },
+        {
+          key: 'seedTopic',
+          label: 'Optional seed topic',
+          type: 'text',
+          placeholder: 'e.g. WooCommerce speed optimisation',
+        },
+      ],
       openTarget: { kind: 'advisorSubTab', value: 'ukLocal' },
     },
     {
@@ -447,7 +499,7 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       errorOrReason: null,
       endpointRef: 'GET /api/admin/advisor/conversion',
       dataSources: ['Enquiries & Leads (aggregated counts only)', 'Appointments Summary'],
-      canRunFromHub: false,
+      canRunFromHub: true,
       openTarget: { kind: 'adminTab', value: 'leads' },
     },
     {
@@ -549,6 +601,14 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       endpointRef: 'POST /api/admin/advisor/automation/run-cycle',
       dataSources: ['Advisor Automation Jobs', 'Activity Logs'],
       canRunFromHub: true,
+      runOptionsSchema: [
+        {
+          key: 'force',
+          label: 'Force immediate cycle (bypass interval)',
+          type: 'boolean',
+          defaultValue: false,
+        },
+      ],
       openTarget: { kind: 'advisorSubTab', value: 'automation' },
     },
     {
@@ -656,14 +716,15 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       enabledByAdmin: resolveEnabled(featureToggles, 'ai-cross-module'),
       executionStatus: resolveExecStatus({
         processing: isProcessing('ai-cross-module'),
-        lastIso: new Date().toISOString(),
+        lastIso: lastContextRefreshIso ?? latestCrossLog?.completedAtIso ?? latestCrossLog?.atIso ?? null,
+        failed: latestCrossLog?.status === 'failed',
       }),
-      lastExecutionIso: new Date().toISOString(),
-      latestReportRef: 'rep-cross-module',
+      lastExecutionIso: lastContextRefreshIso ?? latestCrossLog?.completedAtIso ?? latestCrossLog?.atIso ?? null,
+      latestReportRef: crossModuleInsights.length > 0 || predictiveWarnings.length > 0 ? 'rep-cross-module' : null,
       latestResultSummary: `${crossModuleInsights.length} cross-module insight(s) and ${predictiveWarnings.length} warning(s) active.`,
       requiredPermissions: 'Admin password session (bearer token)',
       configRequirements: [],
-      errorOrReason: null,
+      errorOrReason: latestCrossLog?.status === 'failed' ? safeText(latestCrossLog.errorMessage) : null,
       endpointRef: 'POST /api/admin/advisor/platform/context/refresh',
       dataSources: ['All 16 Approved Internal Sources (zero PII)'],
       canRunFromHub: true,
@@ -698,6 +759,33 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       endpointRef: 'POST /api/admin/advisor/platform/strategies/generate',
       dataSources: ['16-Source Central Context', 'Cross-Module Insights', 'Project Memory'],
       canRunFromHub: true,
+      runOptionsSchema: [
+        {
+          key: 'businessArea',
+          label: 'Business area',
+          type: 'select',
+          options: [
+            'Business operations',
+            'WordPress service delivery',
+            'Maintenance services',
+            'Support operations',
+            'SEO performance',
+            'Website content strategy',
+            'Conversion optimisation',
+            'Lead management',
+            'Client experience',
+            'Workflow efficiency',
+            'Operational automation',
+          ],
+          defaultValue: 'Business operations',
+        },
+        {
+          key: 'focusPrompt',
+          label: 'Optional focus prompt',
+          type: 'text',
+          placeholder: 'e.g. Reduce overdue care tasks this quarter',
+        },
+      ],
       openTarget: { kind: 'platformSection', value: 'strategist' },
     },
     {
@@ -1056,7 +1144,7 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       featureId: 'ai-cross-module',
       featureName: 'Cross-Module Reasoning & Predictive Insights',
       module: 'Business Growth & Strategy',
-      generatedAtIso: new Date().toISOString(),
+      generatedAtIso: lastContextRefreshIso ?? latestCrossLog?.atIso ?? null,
       reportingPeriod: 'Live 16-Source Context',
       status: 'available',
       keyFindings: [
@@ -1140,32 +1228,45 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
   // Unified Execution History (real records only — zero invented history!)
   const executionHistory: UnifiedExecutionHistoryEntry[] = [];
 
+  const featureById = new Map(features.map((f) => [f.id, f]));
   for (const log of callLogs.slice(0, 60)) {
     const featId =
-      log.operation === 'business_strategy'
-        ? 'ai-business-strategist'
-        : log.operation === 'advisor_chat'
-          ? 'ai-platform-chat'
-          : 'ai-cross-module';
-    const featName =
-      featId === 'ai-business-strategist'
-        ? 'AI Business Strategist'
-        : featId === 'ai-platform-chat'
-          ? 'Multi-Turn AI Specialist Chat'
-          : 'Cross-Module Intelligence';
+      log.featureId && featureById.has(log.featureId)
+        ? log.featureId
+        : log.operation === 'business_strategy' || log.operation === 'generate_strategy'
+          ? 'ai-business-strategist'
+          : log.operation === 'advisor_chat'
+            ? 'ai-platform-chat'
+            : 'ai-cross-module';
+    const meta = featureById.get(featId);
+    const featName = meta?.name || featId;
     executionHistory.push({
       id: `eh-plat-${log.id}`,
       featureId: featId,
       featureName: featName,
-      module: 'Business Growth & Strategy',
-      executedAtIso: log.atIso,
+      module: meta?.module || 'Business Growth & Strategy',
+      executedAtIso: log.completedAtIso || log.atIso,
+      startedAtIso: log.startedAtIso || log.atIso,
+      completedAtIso: log.completedAtIso || log.atIso,
+      durationMs: log.durationMs,
       requestedAnalysis: log.operation.replace(/_/g, ' '),
-      dataSourcesUsed: ['16-Source Central Context', 'Project Memory'],
-      resultSummary: `${log.mode === 'gemini' ? `Gemini (${log.model || 'configured'})` : 'Deterministic local'} — ${log.durationMs}ms`,
+      dataSourcesUsed:
+        log.dataSourcesUsed && log.dataSourcesUsed.length > 0
+          ? log.dataSourcesUsed
+          : meta?.dataSources || ['16-Source Central Context', 'Project Memory'],
+      resultSummary:
+        log.resultSummary ||
+        `${log.mode === 'gemini' ? `Gemini (${log.model || 'configured'})` : 'Deterministic local'} — ${log.durationMs}ms`,
       status: log.status === 'failed' ? 'failed' : log.status === 'fallback' ? 'fallback' : 'completed',
-      errorDetails: log.errorMessage ? safeText(log.errorMessage, 220) : null,
-      reportRef: featId === 'ai-business-strategist' && strategies[0] ? `rep-strat-${strategies[0].id}` : null,
+      errorDetails: log.errorMessage ? safeText(log.errorMessage, 260) : null,
+      reportRef:
+        log.reportRef !== undefined
+          ? log.reportRef
+          : featId === 'ai-business-strategist' && strategies[0]
+            ? `rep-strat-${strategies[0].id}`
+            : meta?.latestReportRef ?? null,
       approvalOutcome: null,
+      retryable: Boolean(log.status === 'failed' && meta?.canRunFromHub && meta.activationStatus !== 'config_required'),
       origin: 'platform',
     });
   }
@@ -1177,13 +1278,20 @@ export function buildAiControlCentreSnapshot(input: ControlCentreBuildInput): Ai
       featureName: 'Work Proposal Generator & Approval Queue',
       module: 'Approvals & Execution',
       executedAtIso: ex.completedAtIso || ex.startedAtIso,
+      startedAtIso: ex.startedAtIso || null,
+      completedAtIso: ex.completedAtIso || null,
+      durationMs:
+        ex.startedAtIso && ex.completedAtIso
+          ? Math.max(0, Date.parse(ex.completedAtIso) - Date.parse(ex.startedAtIso))
+          : null,
       requestedAnalysis: `${ex.operation} (${ex.target})`,
       dataSourcesUsed: ['Approved Proposal', 'Local Workspace Store'],
       resultSummary: safeText(ex.summary, 220),
       status: ex.status === 'failed' ? 'failed' : 'completed',
-      errorDetails: ex.errorMessage ? safeText(ex.errorMessage, 220) : null,
+      errorDetails: ex.errorMessage ? safeText(ex.errorMessage, 260) : null,
       reportRef: null,
       approvalOutcome: ex.rolledBackAtIso ? 'Rolled back' : ex.approvedAtIso ? 'Approved & executed' : 'Executed',
+      retryable: false,
       origin: 'advisor',
     });
   }
