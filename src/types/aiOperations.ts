@@ -317,6 +317,8 @@ export interface AiOperationsSnapshot {
     provider: string;
     configured: boolean;
     availability: 'connected' | 'config_required' | 'rate_limited' | 'degraded' | 'unavailable' | 'timeout';
+    primaryModel?: string;
+    fallbackModel?: string;
     lastSuccessIso: string | null;
     lastFailureIso: string | null;
     lastFailureCategory: string | null;
@@ -327,6 +329,19 @@ export interface AiOperationsSnapshot {
     recentCancelled: number;
     totalRetries: number;
     failureCategoryCounts: Record<string, number>;
+    recentCalls?: Array<{
+      id: string;
+      atIso: string;
+      provider: string;
+      model: string;
+      operation: string;
+      durationMs: number;
+      retryCount: number;
+      status: 'succeeded' | 'failed' | 'cancelled';
+      category: string | null;
+      statusCode: number | null;
+      safeError: string | null;
+    }>;
   };
   jobs: OperationsJobRecord[];
   schedules: RecurringScheduleRecord[];

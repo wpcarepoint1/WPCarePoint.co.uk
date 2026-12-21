@@ -7,9 +7,10 @@ import {
   fetchWithAdminTimeout,
   isStaticAdminSession,
 } from './adminService';
+import type { AdvisorPlatformSnapshot } from '../types/advisorPlatform';
+import type { AiAdvisorStoreSnapshot } from '../types/aiAdvisor';
 import type {
   AiOperationsSnapshot,
-  CompetitorProfileMeta,
   OperationsJobRecord,
   OperationsWorkflowType,
   RecurringScheduleId,
@@ -103,7 +104,9 @@ export function fetchAiOperations(token: string): Promise<AiOperationsSnapshot> 
 export function activateAllReadyFeaturesApi(token: string): Promise<{
   activated: string[];
   skippedConfigRequired: string[];
-  snapshot: AiOperationsSnapshot;
+  skippedUnavailable: string[];
+  operations: AiOperationsSnapshot;
+  platformSnapshot?: AdvisorPlatformSnapshot;
 }> {
   return operationsFetch(token, '/api/admin/advisor/operations/features/activate-ready', {
     method: 'POST',
@@ -111,9 +114,9 @@ export function activateAllReadyFeaturesApi(token: string): Promise<{
 }
 
 export function runAllAvailableFeaturesApi(token: string): Promise<{
-  queued: OperationsJobRecord[];
+  queuedCount: number;
   skipped: Array<{ id: string; reason: string }>;
-  snapshot: AiOperationsSnapshot;
+  operations: AiOperationsSnapshot;
 }> {
   return operationsFetch(token, '/api/admin/advisor/operations/features/run-all', {
     method: 'POST',
@@ -126,8 +129,8 @@ export function enqueueOperationsWorkflowApi(
   options?: Record<string, unknown>
 ): Promise<{
   job: OperationsJobRecord;
-  deduped: boolean;
-  snapshot: AiOperationsSnapshot;
+  deduplicated: boolean;
+  operations: AiOperationsSnapshot;
 }> {
   return operationsFetch(token, '/api/admin/advisor/operations/workflows/run', {
     method: 'POST',
@@ -138,7 +141,7 @@ export function enqueueOperationsWorkflowApi(
 export function cancelOperationsJobApi(
   token: string,
   jobId: string
-): Promise<{ job: OperationsJobRecord; snapshot: AiOperationsSnapshot }> {
+): Promise<{ job: OperationsJobRecord; operations: AiOperationsSnapshot }> {
   return operationsFetch(token, `/api/admin/advisor/operations/jobs/${encodeURIComponent(jobId)}/cancel`, {
     method: 'POST',
   });
@@ -147,7 +150,7 @@ export function cancelOperationsJobApi(
 export function retryOperationsJobApi(
   token: string,
   jobId: string
-): Promise<{ job: OperationsJobRecord; deduped: boolean; snapshot: AiOperationsSnapshot }> {
+): Promise<{ job: OperationsJobRecord; operations: AiOperationsSnapshot }> {
   return operationsFetch(token, `/api/admin/advisor/operations/jobs/${encodeURIComponent(jobId)}/retry`, {
     method: 'POST',
   });
@@ -157,7 +160,7 @@ export function updateOperationsScheduleApi(
   token: string,
   scheduleId: RecurringScheduleId,
   patch: { enabled?: boolean; paused?: boolean; intervalHours?: number }
-): Promise<{ schedule: RecurringScheduleRecord; snapshot: AiOperationsSnapshot }> {
+): Promise<{ schedule: RecurringScheduleRecord; operations: AiOperationsSnapshot }> {
   return operationsFetch(token, `/api/admin/advisor/operations/schedules/${encodeURIComponent(scheduleId)}`, {
     method: 'PATCH',
     body: JSON.stringify(patch),
@@ -167,7 +170,7 @@ export function updateOperationsScheduleApi(
 export function runOperationsScheduleNowApi(
   token: string,
   scheduleId: RecurringScheduleId
-): Promise<{ job: OperationsJobRecord; deduped: boolean; snapshot: AiOperationsSnapshot }> {
+): Promise<{ job: OperationsJobRecord; operations: AiOperationsSnapshot }> {
   return operationsFetch(token, `/api/admin/advisor/operations/schedules/${encodeURIComponent(scheduleId)}/run`, {
     method: 'POST',
   });
@@ -176,7 +179,10 @@ export function runOperationsScheduleNowApi(
 export function upsertOperationsCompetitorApi(
   token: string,
   input: { url: string; label?: string; focusServices?: string; notes?: string }
-): Promise<{ competitor: CompetitorProfileMeta; snapshot: AiOperationsSnapshot }> {
+): Promise<{
+  operations: AiOperationsSnapshot;
+  advisorSnapshot?: AiAdvisorStoreSnapshot;
+}> {
   return operationsFetch(token, '/api/admin/advisor/operations/competitors', {
     method: 'POST',
     body: JSON.stringify(input),
@@ -186,7 +192,10 @@ export function upsertOperationsCompetitorApi(
 export function removeOperationsCompetitorApi(
   token: string,
   url: string
-): Promise<{ removed: boolean; snapshot: AiOperationsSnapshot }> {
+): Promise<{
+  operations: AiOperationsSnapshot;
+  advisorSnapshot?: AiAdvisorStoreSnapshot;
+}> {
   return operationsFetch(token, '/api/admin/advisor/operations/competitors', {
     method: 'DELETE',
     body: JSON.stringify({ url }),
@@ -206,7 +215,8 @@ export function queueOperationsRecommendationApi(
   }
 ): Promise<{
   proposal: { id: string; status: string };
-  snapshot: AiOperationsSnapshot;
+  advisorSnapshot?: AiAdvisorStoreSnapshot;
+  operations: AiOperationsSnapshot;
 }> {
   return operationsFetch(token, '/api/admin/advisor/operations/recommendations/queue', {
     method: 'POST',

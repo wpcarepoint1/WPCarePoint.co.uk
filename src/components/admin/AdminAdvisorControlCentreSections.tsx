@@ -5,9 +5,12 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  ChevronDown,
+  ChevronUp,
   Download,
   FileText,
   History,
+  Info,
   Loader2,
   MessageSquare,
   Play,
@@ -35,6 +38,11 @@ import type {
   UnifiedAiReportEntry,
   UnifiedExecutionHistoryEntry,
 } from '../../types/advisorPlatform';
+import type {
+  AiOperationsSnapshot,
+  AuthoritativeFeatureStatus,
+  AuthoritativeFeatureStatusEntry,
+} from '../../types/aiOperations';
 
 function formatIso(iso: string | null | undefined): string {
   if (!iso) return 'Not yet recorded';
@@ -87,6 +95,28 @@ function activationMeta(status: AiFeatureActivationStatus): { label: string; cla
   }
 }
 
+function authoritativeStatusMeta(status: AuthoritativeFeatureStatus): { label: string; className: string } {
+  switch (status) {
+    case 'ACTIVE':
+      return { label: 'Active', className: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+    case 'READY':
+      return { label: 'Ready', className: 'bg-sky-50 text-[#003b4f] border-[#00749c]/30' };
+    case 'CONFIG_REQUIRED':
+      return { label: 'Config required', className: 'bg-amber-50 text-amber-900 border-amber-200' };
+    case 'DEGRADED':
+      return { label: 'Degraded', className: 'bg-orange-50 text-orange-800 border-orange-200' };
+    case 'DISABLED':
+      return { label: 'Disabled', className: 'bg-slate-100 text-slate-700 border-slate-300' };
+    case 'RUNNING':
+      return { label: 'Running', className: 'bg-cyan-50 text-[#003b4f] border-[#00b2d4]' };
+    case 'FAILED':
+      return { label: 'Failed', className: 'bg-rose-50 text-rose-800 border-rose-200' };
+    case 'NOT_IMPLEMENTED':
+    default:
+      return { label: 'Not implemented', className: 'bg-slate-100 text-slate-600 border-slate-200' };
+  }
+}
+
 function priorityClass(priority: string): string {
   if (priority === 'critical') return 'bg-rose-50 text-rose-800 border-rose-200';
   if (priority === 'high') return 'bg-amber-50 text-amber-900 border-amber-200';
@@ -99,6 +129,10 @@ function priorityClass(priority: string): string {
  * ========================================================================= */
 interface ControlCentreOverviewProps {
   controlCentre: AiControlCentreSnapshot;
+  operations?: AiOperationsSnapshot | null;
+  operationsLoading?: boolean;
+  operationsError?: string | null;
+  onRetryOperations?: () => Promise<void>;
   healthState?: AdvisorClientHealthState | null;
   refreshing: boolean;
   onRefresh: () => Promise<void>;
@@ -113,6 +147,10 @@ interface ControlCentreOverviewProps {
 
 export function AiControlCentreView({
   controlCentre,
+  operations = null,
+  operationsLoading = false,
+  operationsError = null,
+  onRetryOperations,
   healthState,
   refreshing,
   onRefresh,
@@ -123,16 +161,63 @@ export function AiControlCentreView({
   onConfigureFeature,
 }: ControlCentreOverviewProps) {
   const s = controlCentre.summary;
+  const opsMetrics = operations?.metrics;
+  const currentRunningJob = operations?.jobs.find((j) => j.status === 'running' || j.status === 'retrying') ?? null;
+  const enabledSchedulesCount = operations
+    ? operations.schedules.filter((sch) => sch.enabled && !sch.paused).length
+    : null;
+  const pausedSchedulesCount = operations
+    ? operations.schedules.filter((sch) => sch.enabled && sch.paused).length
+    : null;
+
   const kpis = [
-    { label: 'Total AI features', value: s.totalDiscovered, tone: 'text-[#003b4f]' },
-    { label: 'Operational', value: s.activeCount, tone: 'text-emerald-700' },
-    { label: 'Config required', value: s.configRequiredCount, tone: 'text-amber-700' },
-    { label: 'Disabled', value: s.disabledCount, tone: 'text-slate-600' },
-    { label: 'Failed / unhealthy', value: s.unhealthyCount + s.unavailableCount, tone: 'text-rose-700' },
-    { label: 'Active runs', value: s.processingCount, tone: 'text-[#00749c]' },
-    { label: 'Completed analyses', value: s.completedAnalyses, tone: 'text-emerald-700' },
-    { label: 'Available reports', value: s.reportsAvailable, tone: 'text-[#003b4f]' },
-    { label: 'Pending approvals', value: s.pendingRecommendations, tone: 'text-[#00749c]' },
+    {
+      label: 'Total registered',
+      value: opsMetrics ? opsMetrics.totalRegistered : s.totalDiscovered,
+      tone: 'text-[#003b4f]',
+    },
+    {
+      label: 'Active',
+      value: opsMetrics ? opsMetrics.activeCount : s.activeCount,
+      tone: 'text-emerald-700',
+    },
+    {
+      label: 'Ready',
+      value: opsMetrics ? opsMetrics.readyCount : '—',
+      tone: 'text-[#00749c]',
+    },
+    {
+      label: 'Disabled',
+      value: opsMetrics ? opsMetrics.disabledCount : s.disabledCount,
+      tone: 'text-slate-600',
+    },
+    {
+      label: 'Config required',
+      value: opsMetrics ? opsMetrics.configRequiredCount : s.configRequiredCount,
+      tone: 'text-amber-700',
+    },
+    {
+      label: 'Degraded / failed',
+      value: opsMetrics
+        ? opsMetrics.degradedCount + (operations?.statusCounts.FAILED ?? 0) + (operations?.statusCounts.NOT_IMPLEMENTED ?? 0)
+        : s.unhealthyCount + s.unavailableCount,
+      tone: 'text-rose-700',
+    },
+    {
+      label: 'Queue depth',
+      value: opsMetrics ? opsMetrics.queuedJobs + opsMetrics.retryingJobs : s.processingCount,
+      tone: 'text-[#00749c]',
+    },
+    {
+      label: 'Pending approvals',
+      value: s.pendingRecommendations,
+      tone: 'text-[#003b4f]',
+    },
+    {
+      label: 'Reports available',
+      value: s.reportsAvailable,
+      tone: 'text-[#003b4f]',
+    },
   ];
 
   const configNeeded = controlCentre.features.filter(
@@ -202,6 +287,28 @@ export function AiControlCentreView({
         </button>
       </div>
 
+      {/* Operations loading / error recovery */}
+      {operationsError && !operations && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          <span>Operations telemetry unavailable: {operationsError}</span>
+          {onRetryOperations && (
+            <button
+              type="button"
+              onClick={() => void onRetryOperations()}
+              className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer"
+            >
+              Retry Operations
+            </button>
+          )}
+        </div>
+      )}
+      {operationsLoading && !operations && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-2.5 text-xs text-[#57626c]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00749c]" />
+          Loading live queue, recurring schedules, and authoritative 8-state statuses…
+        </div>
+      )}
+
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2.5">
         {kpis.map((k) => (
@@ -210,6 +317,68 @@ export function AiControlCentreView({
             <div className={`mt-1 text-lg font-bold tabular-nums ${k.tone}`}>{k.value}</div>
           </div>
         ))}
+      </div>
+
+      {/* Live Execution, Schedule, Provider & Full Analysis Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+        <div className="rounded-xl border border-[#dde6eb] bg-white p-3.5 space-y-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#57626c]">Current Queue Execution</div>
+          <div className="font-semibold text-[#003b4f] truncate">
+            {currentRunningJob
+              ? `${currentRunningJob.label} (${currentRunningJob.status})`
+              : operations
+                ? 'Idle — no job executing'
+                : 'Unavailable'}
+          </div>
+          <div className="text-[11px] text-[#57626c]">
+            {opsMetrics
+              ? `Done: ${opsMetrics.completedJobs} · Failed: ${opsMetrics.failedJobs} · Cancelled: ${opsMetrics.cancelledJobs} · Retrying: ${opsMetrics.retryingJobs}`
+              : 'Live queue metrics unavailable'}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[#dde6eb] bg-white p-3.5 space-y-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#57626c]">Recurring Schedules</div>
+          <div className="font-semibold text-[#003b4f]">
+            {operations
+              ? `${enabledSchedulesCount} active · ${pausedSchedulesCount} paused (${operations.schedules.length} total)`
+              : 'Unavailable'}
+          </div>
+          <div className="text-[11px] text-[#57626c]">
+            {opsMetrics?.nextScheduledJob
+              ? `Next: ${opsMetrics.nextScheduledJob.label} (${formatIso(opsMetrics.nextScheduledJob.nextDueAtIso)})`
+              : operations
+                ? 'No schedule due'
+                : 'Load Operations to inspect schedules'}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[#dde6eb] bg-white p-3.5 space-y-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#57626c]">AI Provider &amp; Models</div>
+          <div className="font-semibold text-[#003b4f]">
+            {operations?.providerResilience
+              ? `${operations.providerResilience.configured ? 'Configured' : 'Not configured'} · ${operations.providerResilience.availability.replace('_', ' ')}`
+              : healthState
+                ? getAdvisorHealthBadgeMeta(healthState.providerStatus).label
+                : 'Unavailable'}
+          </div>
+          <div className="text-[11px] font-mono text-[#57626c] truncate">
+            {operations?.providerResilience?.primaryModel
+              ? `${operations.providerResilience.primaryModel} (fb: ${operations.providerResilience.fallbackModel || 'default'})`
+              : 'Model info unavailable'}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[#dde6eb] bg-white p-3.5 space-y-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#57626c]">Last Full Website Analysis</div>
+          <div className="font-semibold text-[#003b4f]">
+            {opsMetrics?.lastFullWebsiteAnalysisIso
+              ? formatIso(opsMetrics.lastFullWebsiteAnalysisIso)
+              : 'Not yet recorded'}
+          </div>
+          <div className="text-[11px] text-[#57626c]">
+            {operations?.latestDeepAnalysis
+              ? `Overall ${operations.latestDeepAnalysis.scores.overall}/100 · ${operations.latestDeepAnalysis.pagesAudited} public pages`
+              : 'Run Full Website Analysis in AI Workspace'}
+          </div>
+        </div>
       </div>
 
       {/* Quick Navigation Tiles */}
@@ -396,6 +565,7 @@ export function AiControlCentreView({
  * ========================================================================= */
 interface FeaturesDirectoryViewProps {
   controlCentre: AiControlCentreSnapshot;
+  authoritativeStatuses?: AuthoritativeFeatureStatusEntry[];
   busyFeatureId: string | null;
   refreshing: boolean;
   onRefresh: () => Promise<void>;
@@ -409,6 +579,7 @@ interface FeaturesDirectoryViewProps {
 
 export function AiFeaturesDirectoryView({
   controlCentre,
+  authoritativeStatuses = [],
   busyFeatureId,
   refreshing,
   onRefresh,
@@ -424,7 +595,21 @@ export function AiFeaturesDirectoryView({
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [expandedOptionsId, setExpandedOptionsId] = useState<string | null>(null);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    featureId: string;
+    kind: 'run' | 'disable' | 'enable';
+    label: string;
+  } | null>(null);
   const [runOptionValues, setRunOptionValues] = useState<Record<string, Record<string, unknown>>>({});
+
+  const authStatusMap = useMemo(() => {
+    const map = new Map<string, AuthoritativeFeatureStatusEntry>();
+    for (const entry of authoritativeStatuses) {
+      map.set(entry.id, entry);
+    }
+    return map;
+  }, [authoritativeStatuses]);
 
   const modules = useMemo(
     () => Array.from(new Set(controlCentre.features.map((f) => f.module))).sort(),
@@ -434,18 +619,26 @@ export function AiFeaturesDirectoryView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return controlCentre.features.filter((f) => {
+      const authEntry = authStatusMap.get(f.id);
       if (moduleFilter !== 'all' && f.module !== moduleFilter) return false;
-      if (statusFilter !== 'all' && f.activationStatus !== statusFilter) return false;
+      if (statusFilter !== 'all') {
+        if (['ACTIVE', 'READY', 'CONFIG_REQUIRED', 'DEGRADED', 'DISABLED', 'RUNNING', 'FAILED', 'NOT_IMPLEMENTED'].includes(statusFilter)) {
+          if (authEntry?.status !== statusFilter) return false;
+        } else if (f.activationStatus !== statusFilter) {
+          return false;
+        }
+      }
       if (categoryFilter !== 'all' && f.category !== categoryFilter) return false;
       if (!q) return true;
       return (
+        f.id.toLowerCase().includes(q) ||
         f.name.toLowerCase().includes(q) ||
         f.description.toLowerCase().includes(q) ||
         f.module.toLowerCase().includes(q) ||
         f.availableFunctionality.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [controlCentre.features, search, moduleFilter, statusFilter, categoryFilter]);
+  }, [controlCentre.features, authStatusMap, search, moduleFilter, statusFilter, categoryFilter]);
 
   const getOptionDefaults = (feat: AiFeatureRegistryEntry): Record<string, unknown> => {
     const existing = runOptionValues[feat.id] || {};
@@ -517,11 +710,25 @@ export function AiFeaturesDirectoryView({
           className="rounded-lg border border-[#dde6eb] bg-[#f7f9fa] px-2.5 py-2 text-xs text-[#2e2e2e] focus:border-[#00749c] focus:outline-none"
         >
           <option value="all">All statuses</option>
-          <option value="active">Active &amp; operational</option>
-          <option value="available_disabled">Available (disabled)</option>
-          <option value="config_required">Config required</option>
-          <option value="unhealthy">Failed / unhealthy</option>
-          <option value="unavailable">Unavailable</option>
+          {authoritativeStatuses.length > 0 && (
+            <optgroup label="Authoritative 8-state">
+              <option value="ACTIVE">Active</option>
+              <option value="READY">Ready</option>
+              <option value="CONFIG_REQUIRED">Config required</option>
+              <option value="DEGRADED">Degraded</option>
+              <option value="DISABLED">Disabled</option>
+              <option value="RUNNING">Running</option>
+              <option value="FAILED">Failed</option>
+              <option value="NOT_IMPLEMENTED">Not implemented</option>
+            </optgroup>
+          )}
+          <optgroup label="Registry state">
+            <option value="active">Active &amp; operational</option>
+            <option value="available_disabled">Available (disabled)</option>
+            <option value="config_required">Config required</option>
+            <option value="unhealthy">Failed / unhealthy</option>
+            <option value="unavailable">Unavailable</option>
+          </optgroup>
         </select>
         <select
           value={categoryFilter}
@@ -546,11 +753,17 @@ export function AiFeaturesDirectoryView({
       {/* Feature Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {filtered.map((feat: AiFeatureRegistryEntry) => {
-          const st = activationMeta(feat.activationStatus);
+          const authEntry = authStatusMap.get(feat.id);
+          const st = authEntry
+            ? authoritativeStatusMeta(authEntry.status)
+            : activationMeta(feat.activationStatus);
           const busy = busyFeatureId === feat.id;
           const hasOptions = Boolean(feat.runOptionsSchema && feat.runOptionsSchema.length > 0);
           const optionsOpen = expandedOptionsId === feat.id;
+          const inspectOpen = inspectedId === feat.id;
           const optionValues = getOptionDefaults(feat);
+          const confirmHere = confirmAction?.featureId === feat.id ? confirmAction : null;
+          const statusNote = authEntry?.reason || feat.errorOrReason;
 
           return (
             <article
@@ -559,9 +772,12 @@ export function AiFeaturesDirectoryView({
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[#00749c]">
-                      {feat.module}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#00749c]">
+                      <span>{feat.module}</span>
+                      <code className="rounded bg-[#f7f9fa] border border-[#dde6eb] px-1.5 py-0.5 text-[10px] font-mono normal-case text-[#57626c]">
+                        {feat.id}
+                      </code>
                     </div>
                     <h4 className="text-sm font-bold text-[#003b4f] mt-0.5">{feat.name}</h4>
                   </div>
@@ -600,16 +816,66 @@ export function AiFeaturesDirectoryView({
                   </p>
                 )}
 
-                {(feat.configRequirements.length > 0 || feat.errorOrReason) && (
+                {(feat.configRequirements.length > 0 || statusNote) && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900 space-y-0.5">
                     <div className="flex items-center gap-1.5 font-semibold">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       <span>Configuration / status note</span>
                     </div>
-                    {feat.errorOrReason && <p>{feat.errorOrReason}</p>}
+                    {statusNote && <p>{statusNote}</p>}
                     {feat.configRequirements.map((req) => (
                       <p key={req}>• {req}</p>
                     ))}
+                  </div>
+                )}
+
+                {inspectOpen && (
+                  <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] p-3 text-[11px] space-y-1.5">
+                    <div className="font-bold text-[#003b4f]">Feature Inspection</div>
+                    <div><strong>ID:</strong> <code className="font-mono">{feat.id}</code></div>
+                    <div><strong>Backend endpoint:</strong> <code className="font-mono">{feat.endpointRef}</code></div>
+                    <div><strong>Authoritative state:</strong> {authEntry ? authEntry.status : feat.activationStatus}</div>
+                    <div><strong>Input requirements:</strong> {hasOptions ? feat.runOptionsSchema!.map((f) => f.label).join(', ') : 'Uses current workspace records (no required manual inputs)'}</div>
+                    <div><strong>Toggleable:</strong> {feat.toggleable ? 'Yes' : 'No (core or config-gated)'} · <strong>Can run from hub:</strong> {feat.canRunFromHub ? 'Yes' : 'No (open module to use)'}</div>
+                    <div><strong>Last result:</strong> {feat.latestResultSummary || 'No run recorded yet'}</div>
+                    <div><strong>Permissions:</strong> {feat.requiredPermissions}</div>
+                  </div>
+                )}
+
+                {confirmHere && (
+                  <div
+                    role="alertdialog"
+                    aria-label={`Confirm ${confirmHere.kind} for ${feat.name}`}
+                    className="rounded-xl border border-[#00749c]/40 bg-sky-50 px-3 py-2.5 text-[11px] text-[#003b4f] flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span>
+                      Confirm <strong>{confirmHere.label}</strong> for <strong>{feat.name}</strong>?
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          const action = confirmHere;
+                          setConfirmAction(null);
+                          if (action.kind === 'run') {
+                            void onRunFeature(feat.id, getOptionDefaults(feat));
+                          } else {
+                            void onToggleFeature(feat.id, action.kind === 'enable');
+                          }
+                        }}
+                        className="rounded-lg bg-[#003b4f] px-2.5 py-1 font-semibold text-white hover:bg-[#00749c] cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -719,7 +985,13 @@ export function AiFeaturesDirectoryView({
                       feat.activationStatus === 'available_disabled' ||
                       feat.activationStatus === 'unavailable'
                     }
-                    onClick={() => void onRunFeature(feat.id, getOptionDefaults(feat))}
+                    onClick={() =>
+                      setConfirmAction({
+                        featureId: feat.id,
+                        kind: 'run',
+                        label: 'execute analysis',
+                      })
+                    }
                     className="inline-flex items-center gap-1 rounded-lg border border-[#00749c] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#00749c] hover:bg-[#00b2d4]/10 disabled:opacity-45 cursor-pointer"
                   >
                     {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
@@ -731,12 +1003,24 @@ export function AiFeaturesDirectoryView({
                   <button
                     type="button"
                     onClick={() => setExpandedOptionsId(optionsOpen ? null : feat.id)}
+                    aria-expanded={optionsOpen}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#dde6eb] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#003b4f] hover:bg-[#f7f9fa] cursor-pointer"
                   >
                     <SlidersHorizontal className="h-3 w-3" />
                     Options
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  aria-expanded={inspectOpen}
+                  onClick={() => setInspectedId(inspectOpen ? null : feat.id)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#dde6eb] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#003b4f] hover:bg-[#f7f9fa] cursor-pointer"
+                >
+                  <Info className="h-3 w-3" />
+                  Inspect
+                  {inspectOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                </button>
 
                 {(feat.id === 'ai-gsc-performance' ||
                   feat.id === 'ai-carebot' ||
@@ -775,7 +1059,13 @@ export function AiFeaturesDirectoryView({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void onToggleFeature(feat.id, !feat.enabledByAdmin)}
+                    onClick={() =>
+                      setConfirmAction({
+                        featureId: feat.id,
+                        kind: feat.enabledByAdmin ? 'disable' : 'enable',
+                        label: feat.enabledByAdmin ? 'disable feature' : 'enable feature',
+                      })
+                    }
                     className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45 ${
                       feat.enabledByAdmin
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
@@ -1147,6 +1437,7 @@ export function AiReportsCentreView({
  * ========================================================================= */
 interface ExecutionHistoryViewProps {
   controlCentre: AiControlCentreSnapshot;
+  operationsJobs?: AiOperationsSnapshot['jobs'];
   featureFilter: string;
   retryingFeatureId?: string | null;
   onChangeFeatureFilter: (id: string) => void;
@@ -1156,33 +1447,74 @@ interface ExecutionHistoryViewProps {
 
 export function AiExecutionHistoryView({
   controlCentre,
+  operationsJobs = [],
   featureFilter,
   retryingFeatureId,
   onChangeFeatureFilter,
   onViewReport,
   onRetryExecution,
 }: ExecutionHistoryViewProps) {
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [selectedEntry, setSelectedEntry] = useState<UnifiedExecutionHistoryEntry | null>(null);
 
+  const retryCountByTarget = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const j of operationsJobs) {
+      if (j.attempts > 1) {
+        const prev = map.get(j.targetId) ?? 0;
+        map.set(j.targetId, Math.max(prev, j.attempts - 1));
+      }
+    }
+    return map;
+  }, [operationsJobs]);
+
   const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const fromMs = dateFrom ? Date.parse(`${dateFrom}T00:00:00.000Z`) : null;
+    const toMs = dateTo ? Date.parse(`${dateTo}T23:59:59.999Z`) : null;
     return controlCentre.executionHistory.filter((item) => {
       if (featureFilter !== 'all' && item.featureId !== featureFilter) return false;
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      return true;
+      if (fromMs !== null || toMs !== null) {
+        const ms = item.executedAtIso ? Date.parse(item.executedAtIso) : NaN;
+        if (Number.isNaN(ms)) return false;
+        if (fromMs !== null && ms < fromMs) return false;
+        if (toMs !== null && ms > toMs) return false;
+      }
+      if (!q) return true;
+      return (
+        item.id.toLowerCase().includes(q) ||
+        item.featureName.toLowerCase().includes(q) ||
+        item.requestedAnalysis.toLowerCase().includes(q) ||
+        item.resultSummary.toLowerCase().includes(q) ||
+        (item.errorDetails || '').toLowerCase().includes(q)
+      );
     });
-  }, [controlCentre.executionHistory, featureFilter, statusFilter]);
+  }, [controlCentre.executionHistory, featureFilter, statusFilter, search, dateFrom, dateTo]);
 
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-base font-bold text-[#003b4f]">Unified AI Execution History</h3>
+        <h3 className="text-base font-bold text-[#003b4f]">Unified AI Execution History ({rows.length})</h3>
         <p className="text-xs text-[#57626c]">
-          Real recorded executions with IDs, start/completion timestamps, duration, data sources, error info, detail view, and retry controls for eligible failed runs.
+          Real recorded executions with search, date filters, duration, retry counts, data sources, safe error summaries, detail view, and retry controls.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2.5 rounded-xl border border-[#dde6eb] bg-white p-3">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#dde6eb] bg-white p-3">
+        <label className="relative flex-1 min-w-[180px]">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#57626c]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search execution ID, feature, summary, or error…"
+            className="w-full rounded-lg border border-[#dde6eb] bg-[#f7f9fa] pl-8 pr-3 py-2 text-xs text-[#2e2e2e] focus:border-[#00749c] focus:outline-none"
+          />
+        </label>
         <select
           value={featureFilter}
           onChange={(e) => onChangeFeatureFilter(e.target.value)}
@@ -1205,6 +1537,24 @@ export function AiExecutionHistoryView({
           <option value="fallback">Local fallback</option>
           <option value="failed">Failed</option>
         </select>
+        <label className="inline-flex items-center gap-1 text-[11px] text-[#57626c]">
+          <span>From</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="rounded-lg border border-[#dde6eb] bg-[#f7f9fa] px-2 py-1.5 text-xs text-[#2e2e2e]"
+          />
+        </label>
+        <label className="inline-flex items-center gap-1 text-[11px] text-[#57626c]">
+          <span>To</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="rounded-lg border border-[#dde6eb] bg-[#f7f9fa] px-2 py-1.5 text-xs text-[#2e2e2e]"
+          />
+        </label>
       </div>
 
       {/* Selected Execution Detail Panel */}
@@ -1328,7 +1678,12 @@ export function AiExecutionHistoryView({
                 >
                   <td className="px-3.5 py-2.5 whitespace-nowrap text-[#57626c]">
                     <div>{formatIso(ev.executedAtIso)}</div>
-                    <div className="text-[10px] font-mono">{formatDuration(ev.durationMs)}</div>
+                    <div className="text-[10px] font-mono">
+                      {formatDuration(ev.durationMs)}
+                      {(retryCountByTarget.get(ev.featureId) ?? 0) > 0
+                        ? ` · ${retryCountByTarget.get(ev.featureId)} retr${retryCountByTarget.get(ev.featureId) === 1 ? 'y' : 'ies'}`
+                        : ''}
+                    </div>
                   </td>
                   <td className="px-3.5 py-2.5">
                     <div className="font-semibold text-[#003b4f]">{ev.featureName}</div>

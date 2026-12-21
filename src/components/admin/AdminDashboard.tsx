@@ -376,6 +376,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [platformSettings, setPlatformSettings] = useState<AiPlatformSettingsSummary | null>(null);
   const [platformSettingsLoading, setPlatformSettingsLoading] = useState(false);
   const [operationsSnapshot, setOperationsSnapshot] = useState<AiOperationsSnapshot | null>(null);
+  const [operationsLoading, setOperationsLoading] = useState(false);
+  const [operationsError, setOperationsError] = useState<string | null>(null);
   const [advisorHealth, setAdvisorHealth] =
     useState<AdvisorClientHealthState>(INITIAL_ADVISOR_HEALTH);
   const [advisorHealthChecking, setAdvisorHealthChecking] = useState(false);
@@ -468,6 +470,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       setAdvisorBackendUnavailable(false);
       setAdvisorError(null);
       setPlatformError(null);
+      setOperationsSnapshot(null);
+      setOperationsLoading(false);
+      setOperationsError(null);
       setAdvisorHealth({
         ...INITIAL_ADVISOR_HEALTH,
         backendStatus: 'unavailable',
@@ -815,6 +820,28 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     }
   }, [activeTab, authToken, careSnapshot, refreshCare]);
 
+  const refreshOperations = useCallback(async (): Promise<boolean> => {
+    if (!authToken || isStaticAdminSession(authToken)) return false;
+    setOperationsLoading(true);
+    setOperationsError(null);
+    try {
+      const ops = await fetchAiOperations(authToken);
+      operationsPollErrorsRef.current = 0;
+      setOperationsSnapshot(ops);
+      return true;
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSessionExpired(err.message);
+        return false;
+      }
+      const info = classifyAdminFetchFailure(err);
+      setOperationsError(info.message);
+      return false;
+    } finally {
+      setOperationsLoading(false);
+    }
+  }, [authToken, handleSessionExpired]);
+
   const refreshPlatform = useCallback(async (): Promise<boolean> => {
     if (!authToken || isStaticAdminSession(authToken)) return false;
     if (platformInFlightRef.current) return platformInFlightRef.current;
@@ -831,14 +858,12 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
         }));
         void fetchAdvisorPlatformSettingsApi(authToken)
           .then((cfg) => setPlatformSettings(cfg))
-          .catch(() => {
-            // non-blocking secondary fetch
+          .catch((err) => {
+            if (err instanceof AdminUnauthorizedError) {
+              handleSessionExpired(err.message);
+            }
           });
-        void fetchAiOperations(authToken)
-          .then((ops) => setOperationsSnapshot(ops))
-          .catch(() => {
-            // non-blocking secondary fetch
-          });
+        void refreshOperations();
         return true;
       } catch (err) {
         if (err instanceof AdminUnauthorizedError) {
@@ -857,7 +882,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
     platformInFlightRef.current = promise;
     return promise;
-  }, [authToken, handleSessionExpired, recordAdvisorFailureHealth]);
+  }, [authToken, handleSessionExpired, recordAdvisorFailureHealth, refreshOperations]);
 
   const retryAdvisorConnection = useCallback(async () => {
     if (advisorRetryingConnection) return;
@@ -974,8 +999,16 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           operationsPollErrorsRef.current = 0;
           setOperationsSnapshot(ops);
         })
-        .catch(() => {
+        .catch((err) => {
+          if (err instanceof AdminUnauthorizedError) {
+            handleSessionExpired(err.message);
+            return;
+          }
           operationsPollErrorsRef.current += 1;
+          if (operationsPollErrorsRef.current >= 2) {
+            const info = classifyAdminFetchFailure(err);
+            setOperationsError(info.message);
+          }
         })
         .finally(() => {
           operationsInFlightRef.current = false;
@@ -2836,6 +2869,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   togglePlatformFeatureApi(token, featureId, enabled)
                 );
                 setPlatformSnapshot(res.snapshot);
+                void refreshOperations();
                 showToast(enabled ? 'AI feature enabled.' : 'AI feature disabled.');
               }}
               onPlatformRunFeature={async (featureId, options) => {
@@ -2844,6 +2878,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 );
                 setPlatformSnapshot(res.snapshot);
                 void refreshAdvisor({ silent: true });
+                void refreshOperations();
                 showToast(res.summary);
               }}
               onPlatformExportReport={async (reportId, format) => {
@@ -2855,67 +2890,84 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               platformSettings={platformSettings}
               loadingPlatformSettings={platformSettingsLoading}
               operationsSnapshot={operationsSnapshot}
+              operationsLoading={operationsLoading}
+              operationsError={operationsError}
               onRefreshOperations={async () => {
-                if (!authToken || isStaticAdminSession(authToken)) return;
-                const ops = await fetchAiOperations(authToken);
-                setOperationsSnapshot(ops);
+                await refreshOperations();
               }}
               onActivateAllReadyFeatures={async () => {
                 const res = await runMutation((token) => activateAllReadyFeaturesApi(token));
-                setOperationsSnapshot(res.snapshot);
-                void refreshPlatform();
+                setOperationsSnapshot(res.operations);
+                if (res.platformSnapshot) {
+                  setPlatformSnapshot(res.platformSnapshot);
+                } else {
+                  void refreshPlatform();
+                }
+                setOperationsError(null);
                 showToast(
                   `Activated ${res.activated.length} feature(s). Skipped ${res.skippedConfigRequired.length} requiring config.`
                 );
               }}
               onRunAllAvailableFeatures={async () => {
                 const res = await runMutation((token) => runAllAvailableFeaturesApi(token));
-                setOperationsSnapshot(res.snapshot);
-                showToast(`Queued ${res.queued.length} available feature(s) sequentially.`);
+                setOperationsSnapshot(res.operations);
+                setOperationsError(null);
+                showToast(`Queued ${res.queuedCount} available feature(s) sequentially.`);
               }}
               onRunOperationsWorkflow={async (workflowType) => {
                 const res = await runMutation((token) => enqueueOperationsWorkflowApi(token, workflowType));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                setOperationsError(null);
                 showToast(
-                  res.deduped
+                  res.deduplicated
                     ? 'Workflow is already queued or running.'
                     : `Queued ${workflowType.replace(/_/g, ' ')} workflow.`
                 );
               }}
               onCancelOperationsJob={async (jobId) => {
                 const res = await runMutation((token) => cancelOperationsJobApi(token, jobId));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                setOperationsError(null);
                 showToast('Cancelled queued job.');
               }}
               onRetryOperationsJob={async (jobId) => {
                 const res = await runMutation((token) => retryOperationsJobApi(token, jobId));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                setOperationsError(null);
                 showToast('Re-queued job.');
               }}
               onUpdateOperationsSchedule={async (scheduleId, patch) => {
                 const res = await runMutation((token) => updateOperationsScheduleApi(token, scheduleId, patch));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                setOperationsError(null);
                 showToast('Updated recurring schedule.');
               }}
               onRunOperationsScheduleNow={async (scheduleId) => {
                 const res = await runMutation((token) => runOperationsScheduleNowApi(token, scheduleId));
-                setOperationsSnapshot(res.snapshot);
-                showToast(res.deduped ? 'Schedule job is already running.' : 'Queued schedule run.');
+                setOperationsSnapshot(res.operations);
+                setOperationsError(null);
+                showToast('Queued schedule run.');
               }}
               onUpsertOperationsCompetitor={async (input) => {
                 const res = await runMutation((token) => upsertOperationsCompetitorApi(token, input));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                if (res.advisorSnapshot) setAdvisorSnapshot(res.advisorSnapshot);
+                setOperationsError(null);
                 showToast('Saved competitor watchlist entry.');
               }}
               onRemoveOperationsCompetitor={async (url) => {
                 const res = await runMutation((token) => removeOperationsCompetitorApi(token, url));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                if (res.advisorSnapshot) setAdvisorSnapshot(res.advisorSnapshot);
+                setOperationsError(null);
                 showToast('Removed competitor entry.');
               }}
               onQueueOperationsRecommendation={async (input) => {
                 const res = await runMutation((token) => queueOperationsRecommendationApi(token, input));
-                setOperationsSnapshot(res.snapshot);
+                setOperationsSnapshot(res.operations);
+                if (res.advisorSnapshot) setAdvisorSnapshot(res.advisorSnapshot);
                 void refreshAdvisor({ silent: true });
+                setOperationsError(null);
                 showToast('Queued recommendation for human approval (Pending).');
               }}
               onRefreshPlatformSettings={async () => {

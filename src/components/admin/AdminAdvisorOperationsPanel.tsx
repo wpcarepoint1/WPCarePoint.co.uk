@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Cpu,
   Globe,
+  Info,
   Layers,
   Loader2,
   Pause,
@@ -13,10 +16,12 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   Send,
   ShieldAlert,
   Sparkles,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -112,6 +117,21 @@ export function OperationsControlStrip({
   onOpenSchedules,
 }: OperationsControlStripProps) {
   const m = operations.metrics;
+  const [activityTypeFilter, setActivityTypeFilter] = useState<string>('all');
+  const [activitySeverityFilter, setActivitySeverityFilter] = useState<string>('all');
+  const [showProviderCalls, setShowProviderCalls] = useState(false);
+
+  const filteredActivity = useMemo(() => {
+    return operations.activityFeed.filter((ev) => {
+      if (activityTypeFilter !== 'all' && ev.type !== activityTypeFilter) return false;
+      if (activitySeverityFilter !== 'all' && ev.severity !== activitySeverityFilter) return false;
+      return true;
+    });
+  }, [operations.activityFeed, activityTypeFilter, activitySeverityFilter]);
+
+  const failureCounts = operations.providerResilience?.failureCategoryCounts
+    ? Object.entries(operations.providerResilience.failureCategoryCounts).filter(([, v]) => v > 0)
+    : [];
   return (
     <div className="space-y-4">
       <section className="rounded-xl border border-[#003b4f]/15 bg-white p-4 shadow-sm space-y-4">
@@ -210,16 +230,49 @@ export function OperationsControlStrip({
               )}
             </div>
             {operations.providerResilience ? (
-              <div className="text-[11px] text-[#2e2e2e]">
-                Key: <strong>{operations.providerResilience.configured ? 'Configured' : 'Missing'}</strong> · Calls:{' '}
-                <span className="font-mono">{operations.providerResilience.recentSucceeded}</span> ok /{' '}
-                <span className="font-mono">{operations.providerResilience.recentFailed}</span> failed /{' '}
-                <span className="font-mono">{operations.providerResilience.totalRetries}</span> retries
+              <div className="space-y-1 text-[11px] text-[#2e2e2e]">
+                <div>
+                  Key: <strong>{operations.providerResilience.configured ? 'Configured' : 'Missing'}</strong> · Calls:{' '}
+                  <span className="font-mono">{operations.providerResilience.recentSucceeded}</span> ok /{' '}
+                  <span className="font-mono">{operations.providerResilience.recentFailed}</span> failed /{' '}
+                  <span className="font-mono">{operations.providerResilience.totalRetries}</span> retries
+                </div>
+                {operations.providerResilience.primaryModel && (
+                  <div className="font-mono text-[10px] text-[#57626c]">
+                    Models: {operations.providerResilience.primaryModel}
+                    {operations.providerResilience.fallbackModel
+                      ? ` → ${operations.providerResilience.fallbackModel}`
+                      : ''}
+                  </div>
+                )}
+                {failureCounts.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {failureCounts.map(([cat, count]) => (
+                      <span
+                        key={cat}
+                        className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-mono text-rose-800"
+                      >
+                        {cat}: {count}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {operations.providerResilience.lastFailureCategory && (
                   <div className="mt-0.5 truncate text-[10px] text-rose-700">
                     Last failure ({operations.providerResilience.lastFailureCategory}):{' '}
                     {operations.providerResilience.lastFailureMessage}
                   </div>
+                )}
+                {operations.providerResilience.recentCalls && operations.providerResilience.recentCalls.length > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={showProviderCalls}
+                    onClick={() => setShowProviderCalls((prev) => !prev)}
+                    className="inline-flex items-center gap-1 pt-0.5 text-[10px] font-semibold text-[#00749c] hover:underline cursor-pointer"
+                  >
+                    {showProviderCalls ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                    {showProviderCalls ? 'Hide' : 'Show'} recent call telemetry ({operations.providerResilience.recentCalls.length})
+                  </button>
                 )}
               </div>
             ) : (
@@ -268,6 +321,61 @@ export function OperationsControlStrip({
           </div>
         </div>
 
+        {showProviderCalls &&
+          operations.providerResilience?.recentCalls &&
+          operations.providerResilience.recentCalls.length > 0 && (
+            <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-2">
+              <div className="text-[11px] font-bold text-[#003b4f]">
+                Recent Redacted Provider Calls (No Secrets / No Prompts)
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="border-b border-slate-200 text-[10px] uppercase tracking-wide text-[#57626c]">
+                    <tr>
+                      <th className="py-1 pr-2.5">Time</th>
+                      <th className="py-1 pr-2.5">Operation</th>
+                      <th className="py-1 pr-2.5">Model</th>
+                      <th className="py-1 pr-2.5">Status</th>
+                      <th className="py-1 pr-2.5">Duration</th>
+                      <th className="py-1 pr-2.5">Retries</th>
+                      <th className="py-1">Category / Safe Error</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70">
+                    {operations.providerResilience.recentCalls.map((c) => (
+                      <tr key={c.id}>
+                        <td className="py-1.5 pr-2.5 whitespace-nowrap font-mono text-[10px] text-[#57626c]">
+                          {formatDateShort(c.atIso)}
+                        </td>
+                        <td className="py-1.5 pr-2.5 font-medium text-[#003b4f]">{c.operation}</td>
+                        <td className="py-1.5 pr-2.5 font-mono text-[10px]">{c.model}</td>
+                        <td className="py-1.5 pr-2.5">
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              c.status === 'succeeded'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : c.status === 'cancelled'
+                                  ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                  : 'bg-rose-50 text-rose-800 border-rose-200'
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                        </td>
+                        <td className="py-1.5 pr-2.5 font-mono text-[10px]">{formatDurationMs(c.durationMs)}</td>
+                        <td className="py-1.5 pr-2.5 font-mono text-[10px]">{c.retryCount}</td>
+                        <td className="py-1.5 text-[10px] text-[#57626c]">
+                          {c.category ? <strong className="font-mono text-rose-700">{c.category}</strong> : '—'}
+                          {c.safeError ? ` · ${c.safeError}` : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-[#57626c]">
           <span>{operations.limitationsNotice}</span>
           <div className="flex items-center gap-3 shrink-0">
@@ -283,18 +391,52 @@ export function OperationsControlStrip({
 
       {/* Chronological Activity Feed */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold text-[#003b4f]">
             <Activity className="h-4 w-4 text-[#00749c]" />
-            Real Operations Activity Feed ({operations.activityFeed.length})
+            Real Operations Activity Feed ({filteredActivity.length} of {operations.activityFeed.length})
           </div>
-          <span className="text-[10px] text-[#57626c]">Persisted locally · newest first</span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <select
+              value={activityTypeFilter}
+              aria-label="Filter activity by type"
+              onChange={(e) => setActivityTypeFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-2 py-1 text-[11px] text-[#2e2e2e]"
+            >
+              <option value="all">All event types</option>
+              <option value="activation">Activation</option>
+              <option value="execution">Execution</option>
+              <option value="failure">Failure</option>
+              <option value="recovery">Recovery</option>
+              <option value="schedule">Schedule</option>
+              <option value="report">Report</option>
+              <option value="recommendation">Recommendation</option>
+              <option value="competitor">Competitor</option>
+              <option value="queue">Queue</option>
+            </select>
+            <select
+              value={activitySeverityFilter}
+              aria-label="Filter activity by severity"
+              onChange={(e) => setActivitySeverityFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-2 py-1 text-[11px] text-[#2e2e2e]"
+            >
+              <option value="all">All severities</option>
+              <option value="success">Success</option>
+              <option value="info">Info</option>
+              <option value="warning">Warning</option>
+              <option value="error">Error</option>
+            </select>
+          </div>
         </div>
-        {operations.activityFeed.length === 0 ? (
-          <p className="text-xs text-[#57626c]">No operations events recorded yet. Activate features or queue a workflow to begin.</p>
+        {filteredActivity.length === 0 ? (
+          <p className="text-xs text-[#57626c]">
+            {operations.activityFeed.length === 0
+              ? 'No operations events recorded yet. Activate features or queue a workflow to begin.'
+              : 'No events match the selected filters.'}
+          </p>
         ) : (
-          <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto pr-1 text-xs">
-            {operations.activityFeed.slice(0, 20).map((ev) => (
+          <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto pr-1 text-xs">
+            {filteredActivity.map((ev) => (
               <div key={ev.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -449,8 +591,79 @@ export function OperationsWorkflowsAndQueuePanel({
   const [compFocus, setCompFocus] = useState('');
   const [compNotes, setCompNotes] = useState('');
   const [editingUrl, setEditingUrl] = useState<string | null>(null);
+  const [confirmRemoveUrl, setConfirmRemoveUrl] = useState<string | null>(null);
+
+  const [jobSearch, setJobSearch] = useState('');
+  const [jobStatusFilter, setJobStatusFilter] = useState<string>('all');
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+
+  const [deepTab, setDeepTab] = useState<'overview' | 'technical' | 'links' | 'blogs' | 'competitors' | 'plans'>('overview');
+  const [issueSeverityFilter, setIssueSeverityFilter] = useState<string>('all');
+  const [pageSearch, setPageSearch] = useState('');
+
+  const [recSearch, setRecSearch] = useState('');
+  const [recStatusFilter, setRecStatusFilter] = useState<string>('all');
+  const [recPriorityFilter, setRecPriorityFilter] = useState<string>('all');
+  const [recSourceFilter, setRecSourceFilter] = useState<string>('all');
 
   const deep = operations.latestDeepAnalysis;
+
+  const filteredJobs = useMemo(() => {
+    const q = jobSearch.trim().toLowerCase();
+    return operations.jobs.filter((j) => {
+      if (jobStatusFilter !== 'all' && j.status !== jobStatusFilter) return false;
+      if (!q) return true;
+      return (
+        j.id.toLowerCase().includes(q) ||
+        j.label.toLowerCase().includes(q) ||
+        j.targetId.toLowerCase().includes(q) ||
+        (j.summary || '').toLowerCase().includes(q) ||
+        (j.errorMessage || '').toLowerCase().includes(q)
+      );
+    });
+  }, [operations.jobs, jobSearch, jobStatusFilter]);
+
+  const selectedJob = useMemo(
+    () => operations.jobs.find((j) => j.id === selectedJobId) ?? null,
+    [operations.jobs, selectedJobId]
+  );
+
+  const filteredTechnicalIssues = useMemo(() => {
+    if (!deep) return [];
+    return deep.technicalIssues.filter((ti) =>
+      issueSeverityFilter === 'all' ? true : ti.severity === issueSeverityFilter
+    );
+  }, [deep, issueSeverityFilter]);
+
+  const filteredDeepPages = useMemo(() => {
+    if (!deep) return [];
+    const q = pageSearch.trim().toLowerCase();
+    if (!q) return deep.pages;
+    return deep.pages.filter(
+      (p) =>
+        p.routePath.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q) ||
+        p.pageType.toLowerCase().includes(q) ||
+        p.issues.some((i) => i.toLowerCase().includes(q))
+    );
+  }, [deep, pageSearch]);
+
+  const filteredRecs = useMemo(() => {
+    const q = recSearch.trim().toLowerCase();
+    return operations.unifiedRecommendations.filter((rec) => {
+      if (recStatusFilter !== 'all' && rec.status !== recStatusFilter) return false;
+      if (recPriorityFilter !== 'all' && rec.priority !== recPriorityFilter) return false;
+      if (recSourceFilter !== 'all' && rec.sourceKind !== recSourceFilter) return false;
+      if (!q) return true;
+      return (
+        rec.problem.toLowerCase().includes(q) ||
+        rec.proposedAction.toLowerCase().includes(q) ||
+        rec.affectedUrl.toLowerCase().includes(q) ||
+        rec.evidence.toLowerCase().includes(q) ||
+        rec.sourceFeature.toLowerCase().includes(q)
+      );
+    });
+  }, [operations.unifiedRecommendations, recSearch, recStatusFilter, recPriorityFilter, recSourceFilter]);
 
   const handleSaveCompetitor = async (e: FormEvent) => {
     e.preventDefault();
@@ -480,7 +693,7 @@ export function OperationsWorkflowsAndQueuePanel({
             </p>
           </div>
           <span className="text-[11px] font-mono text-[#57626c]">
-            Active: {operations.metrics.runningJobs} running · {operations.metrics.queuedJobs} queued
+            Active: {operations.metrics.runningJobs} running · {operations.metrics.queuedJobs} queued · {operations.metrics.retryingJobs} retrying
           </span>
         </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
@@ -504,18 +717,110 @@ export function OperationsWorkflowsAndQueuePanel({
         </div>
       </section>
 
-      {/* Queue History Table */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-bold text-[#003b4f]">Background Job Queue ({operations.jobs.length})</h4>
-          <span className="text-[10px] text-[#57626c]">MAX_CONCURRENT = 1 · Auto crash recovery on boot</span>
+      {/* Queue History Table + Job Detail Inspector */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-[#003b4f]">
+              Background Job Queue ({filteredJobs.length} of {operations.jobs.length})
+            </h4>
+            <p className="text-[10px] text-[#57626c]">MAX_CONCURRENT = 1 · Auto crash recovery on boot · Click any job to inspect details</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="relative">
+              <Search className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-[#57626c]" />
+              <input
+                type="search"
+                value={jobSearch}
+                onChange={(e) => setJobSearch(e.target.value)}
+                placeholder="Filter jobs…"
+                className="w-44 rounded-lg border border-slate-200 bg-[#f7f9fa] pl-7 pr-2.5 py-1.5 text-[11px]"
+              />
+            </label>
+            <select
+              value={jobStatusFilter}
+              aria-label="Filter jobs by status"
+              onChange={(e) => setJobStatusFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-2 py-1.5 text-[11px]"
+            >
+              <option value="all">All statuses</option>
+              <option value="queued">Queued</option>
+              <option value="pending">Pending</option>
+              <option value="running">Running</option>
+              <option value="retrying">Retrying</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
         </div>
-        {operations.jobs.length === 0 ? (
-          <p className="text-xs text-[#57626c]">No background jobs queued yet.</p>
+
+        {selectedJob && (
+          <div className="rounded-xl border border-[#00749c]/40 bg-[#f7f9fa] p-3.5 text-xs space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-mono text-[10px] text-[#00749c]">Job ID: {selectedJob.id} · Key: {selectedJob.jobKey}</div>
+                <div className="text-sm font-bold text-[#003b4f]">{selectedJob.label}</div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close job details"
+                onClick={() => setSelectedJobId(null)}
+                className="rounded border border-slate-200 bg-white p-1 text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-[#57626c]">Created</div>
+                <div className="font-mono text-[#003b4f]">{formatDateShort(selectedJob.createdAtIso)}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-[#57626c]">Started</div>
+                <div className="font-mono text-[#003b4f]">{formatDateShort(selectedJob.startedAtIso)}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-[#57626c]">Completed</div>
+                <div className="font-mono text-[#003b4f]">{formatDateShort(selectedJob.completedAtIso)}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-[#57626c]">Duration / Attempts</div>
+                <div className="font-mono text-[#003b4f]">
+                  {formatDurationMs(selectedJob.durationMs)} · {selectedJob.attempts} (max retries {selectedJob.maxRetries})
+                </div>
+              </div>
+            </div>
+            <div className="rounded border border-slate-200 bg-white p-2.5 text-[11px] space-y-1">
+              <div><strong>Requested by:</strong> {selectedJob.requestedBy} · <strong>Target:</strong> <code className="font-mono">{selectedJob.targetId}</code> · <strong>Kind:</strong> {selectedJob.kind}</div>
+              <div><strong>Report ref:</strong> <code className="font-mono">{selectedJob.reportRef || 'None'}</code></div>
+              {selectedJob.retryAfterIso && (
+                <div><strong>Next retry after:</strong> <span className="font-mono">{formatDateShort(selectedJob.retryAfterIso)}</span></div>
+              )}
+              {selectedJob.lastFailureCategory && (
+                <div><strong>Failure category:</strong> <code className="font-mono text-rose-700">{selectedJob.lastFailureCategory}</code></div>
+              )}
+              {selectedJob.summary && <div><strong>Summary:</strong> {selectedJob.summary}</div>}
+              {selectedJob.errorMessage && (
+                <div className="text-rose-700"><strong>Safe error:</strong> {selectedJob.errorMessage}</div>
+              )}
+              {selectedJob.options && Object.keys(selectedJob.options).length > 0 && (
+                <div className="font-mono text-[10px] text-[#57626c] break-all">
+                  <strong>Options:</strong> {JSON.stringify(selectedJob.options)}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {filteredJobs.length === 0 ? (
+          <p className="text-xs text-[#57626c]">
+            {operations.jobs.length === 0 ? 'No background jobs queued yet.' : 'No jobs match your filters.'}
+          </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-96 overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 text-[10px] uppercase tracking-wide text-[#57626c]">
+              <thead className="sticky top-0 bg-white border-b border-slate-200 text-[10px] uppercase tracking-wide text-[#57626c]">
                 <tr>
                   <th className="py-1.5 pr-3">Job</th>
                   <th className="py-1.5 pr-3">Kind</th>
@@ -527,59 +832,73 @@ export function OperationsWorkflowsAndQueuePanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {operations.jobs.slice(0, 20).map((job) => (
-                  <tr key={job.id}>
-                    <td className="py-2 pr-3 font-semibold text-[#003b4f]">{job.label}</td>
-                    <td className="py-2 pr-3 text-[11px] uppercase text-[#57626c]">{job.kind}</td>
-                    <td className="py-2 pr-3">
-                      <span className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${jobStatusCls(job.status)}`}>
-                        {job.status}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-3 font-mono text-[11px] tabular-nums">{job.attempts}</td>
-                    <td className="py-2 pr-3 font-mono text-[11px] tabular-nums text-[#57626c]">
-                      {formatDateShort(job.completedAtIso || job.startedAtIso || job.createdAtIso)}
-                    </td>
-                    <td className="py-2 pr-3 max-w-xs truncate text-[11px] text-[#57626c]">
-                      {job.errorMessage || job.summary || '—'}
-                    </td>
-                    <td className="py-2 text-right whitespace-nowrap">
-                      {(job.status === 'pending' || job.status === 'queued' || job.status === 'retrying') && (
+                {filteredJobs.map((job) => {
+                  const selected = selectedJobId === job.id;
+                  return (
+                    <tr
+                      key={job.id}
+                      onClick={() => setSelectedJobId(selected ? null : job.id)}
+                      className={`cursor-pointer ${selected ? 'bg-[#00b2d4]/10' : 'hover:bg-[#f7f9fa]'}`}
+                    >
+                      <td className="py-2 pr-3 font-semibold text-[#003b4f]">{job.label}</td>
+                      <td className="py-2 pr-3 text-[11px] uppercase text-[#57626c]">{job.kind}</td>
+                      <td className="py-2 pr-3">
+                        <span className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${jobStatusCls(job.status)}`}>
+                          {job.status}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 font-mono text-[11px] tabular-nums">{job.attempts}</td>
+                      <td className="py-2 pr-3 font-mono text-[11px] tabular-nums text-[#57626c] whitespace-nowrap">
+                        {formatDateShort(job.completedAtIso || job.startedAtIso || job.createdAtIso)}
+                      </td>
+                      <td className="py-2 pr-3 max-w-xs truncate text-[11px] text-[#57626c]">
+                        {job.errorMessage || job.summary || '—'}
+                      </td>
+                      <td className="py-2 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
-                          disabled={busyKey === `cancel-${job.id}`}
-                          onClick={() => void onCancelJob(job.id)}
-                          className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                          onClick={() => setSelectedJobId(selected ? null : job.id)}
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
                         >
-                          <XCircle className="h-3 w-3" /> Cancel
+                          <Info className="h-3 w-3" /> Details
                         </button>
-                      )}
-                      {(job.status === 'failed' || job.status === 'cancelled') && (
-                        <button
-                          type="button"
-                          disabled={busyKey === `retry-${job.id}`}
-                          onClick={() => void onRetryJob(job.id)}
-                          className="inline-flex items-center gap-1 rounded border border-[#00749c]/40 px-2 py-0.5 text-[10px] font-semibold text-[#003b4f] hover:bg-sky-50 cursor-pointer"
-                        >
-                          <RotateCcw className="h-3 w-3" /> Retry
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                        {(job.status === 'pending' || job.status === 'queued' || job.status === 'retrying') && (
+                          <button
+                            type="button"
+                            disabled={busyKey === `cancel-${job.id}`}
+                            onClick={() => void onCancelJob(job.id)}
+                            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <XCircle className="h-3 w-3" /> Cancel
+                          </button>
+                        )}
+                        {(job.status === 'failed' || job.status === 'cancelled') && (
+                          <button
+                            type="button"
+                            disabled={busyKey === `retry-${job.id}`}
+                            onClick={() => void onRetryJob(job.id)}
+                            className="inline-flex items-center gap-1 rounded border border-[#00749c]/40 px-2 py-0.5 text-[10px] font-semibold text-[#003b4f] hover:bg-sky-50 cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Retry
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
 
-      {/* Deep SEO / GEO / AEO / LLM Intelligence Snapshot */}
-      {deep && (
+      {/* Deep SEO / GEO / AEO / LLM Intelligence Workspace */}
+      {deep ? (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h4 className="text-sm font-bold text-[#003b4f]">
-                Latest Deep SEO / GEO / AEO / LLM Snapshot
+                SEO, GEO, AEO &amp; LLM Intelligence Workspace
               </h4>
               <p className="text-[11px] text-[#57626c]">
                 Workflow: {deep.workflowType} · {formatDateShort(deep.generatedAtIso)} · {deep.pagesAudited} public pages ({deep.blogCount} blogs, {deep.serviceCount} services) · Engine: {deep.pythonEngineVersion}
@@ -591,6 +910,9 @@ export function OperationsWorkflowsAndQueuePanel({
               </span>
               <span className={`rounded border px-1.5 py-0.5 ${deep.aiInfra.hasSitemapXml ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
                 sitemap.xml: {deep.aiInfra.hasSitemapXml ? 'Yes' : 'Missing'}
+              </span>
+              <span className={`rounded border px-1.5 py-0.5 ${deep.aiInfra.hasRssXml ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                rss.xml: {deep.aiInfra.hasRssXml ? 'Yes' : 'Missing'}
               </span>
               <span className={`rounded border px-1.5 py-0.5 ${deep.aiInfra.hasRobotsAiBots ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
                 AI bots in robots.txt: {deep.aiInfra.hasRobotsAiBots ? 'Yes' : 'Missing'}
@@ -617,93 +939,372 @@ export function OperationsWorkflowsAndQueuePanel({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
-            <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1">
-              <div className="font-bold text-[#003b4f]">GEO Signals</div>
-              <div>Brand entity consistent: <strong>{deep.geoSignals.brandEntityConsistent ? 'Yes' : 'Needs review'}</strong></div>
-              <div>Area/Geo schema pages: <strong>{deep.geoSignals.pagesWithAreaOrGeoSchema}</strong></div>
-              <div>sameAs schema pages: <strong>{deep.geoSignals.pagesWithSameAsSchema}</strong></div>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1">
-              <div className="font-bold text-[#003b4f]">AEO Signals</div>
-              <div>Direct-answer leads: <strong>{deep.aeoSignals.pagesWithDirectAnswerLead}</strong></div>
-              <div>Question headings: <strong>{deep.aeoSignals.pagesWithQuestionHeadings}</strong></div>
-              <div>FAQ schema pages: <strong>{deep.aeoSignals.pagesWithFaqSchema}</strong></div>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1">
-              <div className="font-bold text-[#003b4f]">LLM &amp; Indexability</div>
-              <div>Accessible public pages: <strong>{deep.llmSignals.accessiblePublicPages}</strong></div>
-              <div>Noindex pages: <strong>{deep.llmSignals.noIndexPages}</strong></div>
-              <div>Malformed JSON-LD pages: <strong>{deep.llmSignals.malformedSchemaPages}</strong></div>
-            </div>
+          <p className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-3 py-2 text-[11px] text-[#57626c]">
+            Readiness scores reflect local technical and structural checks only. No search ranking, AI citation, traffic, or revenue guarantees are made.
+          </p>
+
+          <div role="tablist" aria-label="Deep intelligence views" className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+            {(
+              [
+                { id: 'overview', label: 'GEO / AEO / LLM Signals' },
+                { id: 'technical', label: `Technical & Pages (${deep.technicalIssues.length} / ${deep.pages.length})` },
+                { id: 'links', label: `Links & Orphans (${deep.orphanRoutes.length} / ${deep.internalLinkOpportunities.length})` },
+                { id: 'blogs', label: `Blogs & Cannibalisation (${deep.blogIntelligence.discoveredBlogs.length})` },
+                { id: 'competitors', label: `Competitor Evidence (${deep.competitorObservations.length})` },
+                { id: 'plans', label: `7/30/60/90 Plans (${deep.actionPlans.reduce((n, p) => n + p.actions.length, 0)})` },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={deepTab === t.id}
+                onClick={() => setDeepTab(t.id)}
+                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer ${
+                  deepTab === t.id
+                    ? 'bg-[#003b4f] text-white'
+                    : 'border border-slate-200 bg-[#f7f9fa] text-[#2e2e2e] hover:border-[#00749c]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
-            <div className="rounded-lg border border-slate-200 p-3 space-y-1.5">
-              <div className="font-bold text-[#003b4f]">Blog Intelligence ({deep.blogIntelligence.discoveredBlogs.length})</div>
-              <div className="text-[11px] text-[#57626c]">
-                Stale (&gt;180d): <strong>{deep.blogIntelligence.staleBlogs.length}</strong> · Missing commercial links:{' '}
-                <strong>{deep.blogIntelligence.blogsMissingCommercialLinks.length}</strong> · Cannibalisation pairs:{' '}
-                <strong>{deep.blogIntelligence.cannibalisationPairs.length}</strong>
-              </div>
-              {deep.blogIntelligence.cannibalisationPairs.slice(0, 3).map((pair) => (
-                <div key={pair.routes.join('|')} className="rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
-                  <strong>{pair.routes[0]}</strong> ↔ <strong>{pair.routes[1]}</strong> ({Math.round(pair.overlapScore > 1 ? pair.overlapScore : pair.overlapScore * 100)}% overlap)
-                </div>
-              ))}
-            </div>
-            <div className="rounded-lg border border-slate-200 p-3 space-y-1.5">
-              <div className="font-bold text-[#003b4f]">Technical Issues &amp; Orphan Routes</div>
-              <div className="text-[11px] text-[#57626c]">
-                Technical flags: <strong>{deep.technicalIssues.length}</strong> · Orphan routes:{' '}
-                <strong>{deep.orphanRoutes.length}</strong> · Internal link opps:{' '}
-                <strong>{deep.internalLinkOpportunities.length}</strong>
-              </div>
-              {deep.technicalIssues.slice(0, 3).map((ti, idx) => (
-                <div key={`${ti.routePath}-${idx}`} className="rounded bg-slate-50 px-2 py-1 text-[11px] text-[#2e2e2e]">
-                  <span className="font-mono font-semibold text-[#003b4f]">{ti.routePath}</span> — {ti.detail}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {deep.actionPlans.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-[#003b4f]">7 / 30 / 60 / 90-Day Phased Action Plans</div>
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-4 text-xs">
-                {deep.actionPlans.map((hp) => (
-                  <div key={hp.horizon} className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold uppercase text-[#003b4f]">{hp.horizon}</span>
-                      <span className="text-[10px] font-mono text-[#57626c]">{hp.actions.length} items</span>
-                    </div>
-                    <p className="text-[11px] text-[#57626c]">{hp.focus}</p>
-                    <ul className="space-y-1 text-[11px] text-[#2e2e2e]">
-                      {hp.actions.slice(0, 3).map((act) => (
-                        <li key={`${hp.horizon}-${act.title}`} className="border-l-2 border-[#00749c]/40 pl-2">
-                          <div className="font-semibold">{act.title}</div>
-                          <div className="text-[10px] font-mono text-[#57626c]">{act.targetUrl}</div>
-                        </li>
-                      ))}
+          {deepTab === 'overview' && (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                  <div className="font-bold text-[#003b4f]">GEO Signals</div>
+                  <div>Brand entity consistent: <strong>{deep.geoSignals.brandEntityConsistent ? 'Yes' : 'Needs review'}</strong></div>
+                  <div>Area/Geo schema pages: <strong>{deep.geoSignals.pagesWithAreaOrGeoSchema}</strong></div>
+                  <div>sameAs schema pages: <strong>{deep.geoSignals.pagesWithSameAsSchema}</strong></div>
+                  {deep.geoSignals.findings.length > 0 && (
+                    <ul className="list-disc pl-4 pt-1 space-y-0.5 text-[11px] text-[#57626c]">
+                      {deep.geoSignals.findings.map((f, i) => <li key={i}>{f}</li>)}
                     </ul>
+                  )}
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                  <div className="font-bold text-[#003b4f]">AEO Signals</div>
+                  <div>Direct-answer leads: <strong>{deep.aeoSignals.pagesWithDirectAnswerLead}</strong></div>
+                  <div>Question headings: <strong>{deep.aeoSignals.pagesWithQuestionHeadings}</strong></div>
+                  <div>FAQ schema pages: <strong>{deep.aeoSignals.pagesWithFaqSchema}</strong></div>
+                  {deep.aeoSignals.findings.length > 0 && (
+                    <ul className="list-disc pl-4 pt-1 space-y-0.5 text-[11px] text-[#57626c]">
+                      {deep.aeoSignals.findings.map((f, i) => <li key={i}>{f}</li>)}
+                    </ul>
+                  )}
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                  <div className="font-bold text-[#003b4f]">LLM Discoverability &amp; Schema</div>
+                  <div>Accessible public pages: <strong>{deep.llmSignals.accessiblePublicPages}</strong></div>
+                  <div>Noindex pages: <strong>{deep.llmSignals.noIndexPages}</strong></div>
+                  <div>Malformed JSON-LD pages: <strong>{deep.llmSignals.malformedSchemaPages}</strong></div>
+                  {deep.llmSignals.findings.length > 0 && (
+                    <ul className="list-disc pl-4 pt-1 space-y-0.5 text-[11px] text-[#57626c]">
+                      {deep.llmSignals.findings.map((f, i) => <li key={i}>{f}</li>)}
+                    </ul>
+                  )}
+                </div>
+              </div>
+              {deep.limitations.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900 space-y-1">
+                  <div className="font-bold">Engine Limitations &amp; Coverage Notes</div>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {deep.limitations.map((lim, i) => <li key={i}>{lim}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {deepTab === 'technical' && (
+            <div className="space-y-4 text-xs">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-[#003b4f]">Technical Issues &amp; Schema Flags ({filteredTechnicalIssues.length})</div>
+                  <select
+                    value={issueSeverityFilter}
+                    aria-label="Filter technical issues by severity"
+                    onChange={(e) => setIssueSeverityFilter(e.target.value)}
+                    className="rounded border border-slate-200 bg-[#f7f9fa] px-2 py-1 text-[11px]"
+                  >
+                    <option value="all">All severities</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                </div>
+                {filteredTechnicalIssues.length === 0 ? (
+                  <p className="text-[11px] text-[#57626c]">No technical issues match the selected severity.</p>
+                ) : (
+                  <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                    {filteredTechnicalIssues.map((ti, idx) => (
+                      <div key={`${ti.routePath}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#f7f9fa] px-3 py-2 text-[11px]">
+                        <div>
+                          <span className="font-mono font-semibold text-[#003b4f]">{ti.routePath}</span>
+                          <span className="mx-1.5 text-slate-400">·</span>
+                          <span className="uppercase text-[10px] text-[#57626c]">{ti.category}</span>
+                          <div className="text-[#2e2e2e]">{ti.detail}</div>
+                        </div>
+                        <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${ti.severity === 'high' ? 'bg-rose-50 text-rose-800 border-rose-200' : ti.severity === 'medium' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                          {ti.severity}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-[#003b4f]">Audited Public Pages ({filteredDeepPages.length})</div>
+                  <input
+                    type="search"
+                    value={pageSearch}
+                    onChange={(e) => setPageSearch(e.target.value)}
+                    placeholder="Search route, title, or issue…"
+                    className="w-56 rounded-lg border border-slate-200 bg-[#f7f9fa] px-2.5 py-1 text-[11px]"
+                  />
+                </div>
+                <div className="max-h-80 overflow-auto rounded-lg border border-slate-200">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="sticky top-0 bg-[#f7f9fa] border-b border-slate-200 text-[10px] uppercase text-[#57626c]">
+                      <tr>
+                        <th className="py-2 px-2.5">Route</th>
+                        <th className="py-2 px-2.5">Type</th>
+                        <th className="py-2 px-2.5">Words</th>
+                        <th className="py-2 px-2.5">In / Out Links</th>
+                        <th className="py-2 px-2.5">Index / Schema</th>
+                        <th className="py-2 px-2.5">Scores (SEO/GEO/AEO/LLM)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredDeepPages.map((p) => (
+                        <tr key={p.routePath}>
+                          <td className="py-1.5 px-2.5 font-mono text-[#003b4f]">
+                            <div>{p.routePath}</div>
+                            {p.issues.length > 0 && (
+                              <div className="font-sans text-[10px] text-amber-800">{p.issues.join('; ')}</div>
+                            )}
+                          </td>
+                          <td className="py-1.5 px-2.5 capitalize">{p.pageType}</td>
+                          <td className="py-1.5 px-2.5 font-mono">{p.wordCount}</td>
+                          <td className="py-1.5 px-2.5 font-mono">{p.inboundLinks} / {p.internalLinks}</td>
+                          <td className="py-1.5 px-2.5">
+                            <span className={p.indexable ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
+                              {p.indexable ? 'index' : 'noindex'}
+                            </span>
+                            {p.invalidJsonLdCount > 0 && (
+                              <span className="ml-1 text-rose-700 font-semibold">({p.invalidJsonLdCount} bad JSON-LD)</span>
+                            )}
+                            <div className="text-[10px] text-[#57626c]">{p.schemaTypes.join(', ') || 'No schema'}</div>
+                          </td>
+                          <td className="py-1.5 px-2.5 font-mono">
+                            {p.seoScore} / {p.geoScore} / {p.aeoScore} / {p.llmReadinessScore}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
+
+          {deepTab === 'links' && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+              <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-2">
+                <div className="font-bold text-[#003b4f]">Orphan Routes ({deep.orphanRoutes.length})</div>
+                {deep.orphanRoutes.length === 0 ? (
+                  <p className="text-[11px] text-[#57626c]">No orphan routes detected across public HTML.</p>
+                ) : (
+                  <ul className="space-y-1 font-mono text-[11px] text-amber-900">
+                    {deep.orphanRoutes.map((r) => (
+                      <li key={r} className="rounded border border-amber-200 bg-amber-50 px-2 py-1">{r}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-2">
+                <div className="font-bold text-[#003b4f]">Internal Link Opportunities ({deep.internalLinkOpportunities.length})</div>
+                {deep.internalLinkOpportunities.length === 0 ? (
+                  <p className="text-[11px] text-[#57626c]">No internal link gaps recorded.</p>
+                ) : (
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1 text-[11px]">
+                    {deep.internalLinkOpportunities.map((op, i) => (
+                      <div key={`${op.fromRoute}-${op.toRoute}-${i}`} className="rounded border border-slate-200 bg-white p-2">
+                        <div className="font-mono text-[#003b4f]">{op.fromRoute} → {op.toRoute}</div>
+                        <div className="text-[#57626c]">{op.reason}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {deepTab === 'blogs' && (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                  <div className="font-bold text-[#003b4f]">Discovered Blogs ({deep.blogIntelligence.discoveredBlogs.length})</div>
+                  <div className="max-h-40 overflow-y-auto space-y-0.5 font-mono text-[10px] text-[#2e2e2e]">
+                    {deep.blogIntelligence.discoveredBlogs.map((b) => <div key={b}>{b}</div>)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                  <div className="font-bold text-[#003b4f]">Stale (&gt;180d) ({deep.blogIntelligence.staleBlogs.length})</div>
+                  {deep.blogIntelligence.staleBlogs.length === 0 ? (
+                    <p className="text-[11px] text-[#57626c]">No stale blog posts flagged.</p>
+                  ) : (
+                    <ul className="space-y-0.5 font-mono text-[10px] text-amber-900">
+                      {deep.blogIntelligence.staleBlogs.map((b) => <li key={b}>{b}</li>)}
+                    </ul>
+                  )}
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                  <div className="font-bold text-[#003b4f]">Missing Commercial Links ({deep.blogIntelligence.blogsMissingCommercialLinks.length})</div>
+                  {deep.blogIntelligence.blogsMissingCommercialLinks.length === 0 ? (
+                    <p className="text-[11px] text-[#57626c]">All discovered blogs link to a commercial page.</p>
+                  ) : (
+                    <ul className="space-y-0.5 font-mono text-[10px] text-amber-900">
+                      {deep.blogIntelligence.blogsMissingCommercialLinks.map((b) => <li key={b}>{b}</li>)}
+                    </ul>
+                  )}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                <div className="font-bold text-[#003b4f]">Keyword Cannibalisation Pairs ({deep.blogIntelligence.cannibalisationPairs.length})</div>
+                {deep.blogIntelligence.cannibalisationPairs.length === 0 ? (
+                  <p className="text-[11px] text-[#57626c]">No title-overlap cannibalisation pairs detected.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {deep.blogIntelligence.cannibalisationPairs.map((pair) => (
+                      <div key={pair.routes.join('|')} className="rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-950">
+                        <div className="font-mono font-semibold">
+                          {pair.routes[0]} ↔ {pair.routes[1]} · {Math.round(pair.overlapScore > 1 ? pair.overlapScore : pair.overlapScore * 100)}% overlap ({pair.riskLevel})
+                        </div>
+                        <div>Shared terms: {pair.sharedTerms.join(', ')} · {pair.recommendedAction}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {deep.blogIntelligence.contentOpportunities.length > 0 && (
+                <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1">
+                  <div className="font-bold text-[#003b4f]">Content Opportunities</div>
+                  <ul className="list-disc pl-4 text-[11px] text-[#2e2e2e] space-y-0.5">
+                    {deep.blogIntelligence.contentOpportunities.map((co, i) => <li key={i}>{co}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {deepTab === 'competitors' && (
+            <div className="space-y-2.5 text-xs">
+              {deep.competitorObservations.length === 0 ? (
+                <p className="text-[11px] text-[#57626c]">
+                  No competitor observations stored in the latest workflow run. Use &quot;Run Competitor Check&quot; in the watchlist below.
+                </p>
+              ) : (
+                deep.competitorObservations.map((obs) => (
+                  <div key={obs.url} className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-mono font-semibold text-[#003b4f] break-all">{obs.url}</div>
+                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${obs.reachable ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'}`}>
+                        {obs.reachable ? `HTTP ${obs.statusCode} · ${obs.confidence} conf` : `Unreachable (${obs.statusCode || 'err'})`}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#2e2e2e]">
+                      <strong>Title:</strong> {obs.title || 'Not available'} · <strong>Words:</strong> {obs.wordCount} · <strong>Schema:</strong> {obs.schemaTypes.join(', ') || 'None detected'}
+                    </div>
+                    <p className="text-[11px] text-[#57626c]">{obs.evidenceSummary}</p>
+                    <p className="text-[10px] text-amber-900">{obs.unavailableMetricsNote}</p>
+                    {obs.differentiationOpportunities.length > 0 && (
+                      <ul className="list-disc pl-4 text-[11px] text-[#003b4f]">
+                        {obs.differentiationOpportunities.map((d, i) => <li key={i}>{d}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {deepTab === 'plans' && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+              {deep.actionPlans.map((hp) => (
+                <div key={hp.horizon} className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold uppercase text-[#003b4f]">{hp.horizon} Plan</span>
+                    <span className="text-[10px] font-mono text-[#57626c]">{hp.actions.length} action(s)</span>
+                  </div>
+                  <p className="text-[11px] text-[#57626c]">{hp.focus}</p>
+                  <ul className="space-y-2 text-[11px]">
+                    {hp.actions.map((act) => (
+                      <li key={`${hp.horizon}-${act.title}`} className="rounded border border-slate-200 bg-white p-2 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-semibold text-[#003b4f]">{act.title}</span>
+                          <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] uppercase">{act.priority}</span>
+                        </div>
+                        <div className="font-mono text-[10px] text-[#57626c]">Target: {act.targetUrl} · Source: {act.source}</div>
+                        <div className="text-[#57626c]">{act.evidence}</div>
+                        <button
+                          type="button"
+                          disabled={busyKey === `qrec-plan-${hp.horizon}-${act.title}`}
+                          onClick={() =>
+                            void onQueueRecommendation({
+                              sourceRef: `plan-${hp.horizon}-${act.targetUrl}`,
+                              title: `[${hp.horizon}] ${act.title}`.slice(0, 140),
+                              summary: act.evidence,
+                              recommendedAction: `${act.title} (${act.targetUrl})`,
+                              priority: act.priority === 'high' ? 'high' : 'medium',
+                              evidence: [act.evidence],
+                              category: 'Technical SEO',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-[#00749c]/40 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-[#003b4f] hover:bg-sky-100 cursor-pointer"
+                        >
+                          <Send className="h-3 w-3" /> Send to Approval Queue
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center text-xs text-[#57626c]">
+          No Deep SEO / GEO / AEO / LLM analysis snapshot recorded yet. Click <strong>Queue Workflow</strong> on <strong>Full Website Analysis</strong> above to run the engine.
         </section>
       )}
 
       {/* Competitor Watchlist CRUD (Honest Public Observations Only) */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#003b4f]">
-            <Globe className="h-4 w-4 text-[#00749c]" />
-            Competitor Watchlist ({operations.competitors.length})
+          <div>
+            <div className="flex items-center gap-2 text-sm font-bold text-[#003b4f]">
+              <Globe className="h-4 w-4 text-[#00749c]" />
+              Competitor Watchlist ({operations.competitors.length})
+            </div>
+            <p className="text-[10px] text-[#57626c]">
+              Public URL checks only · Traffic, revenue &amp; rankings shown as &quot;Not available&quot;
+            </p>
           </div>
-          <span className="text-[10px] text-[#57626c]">
-            Public URL checks only · Traffic, revenue &amp; rankings shown as &quot;Not available&quot;
-          </span>
+          <button
+            type="button"
+            disabled={busyKey === 'wf-competitor_intelligence'}
+            onClick={() => void onRunWorkflow('competitor_intelligence')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#003b4f] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#00749c] disabled:opacity-60 cursor-pointer"
+          >
+            {busyKey === 'wf-competitor_intelligence' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+            Run Competitor Check
+          </button>
         </div>
 
         <form onSubmit={(e) => void handleSaveCompetitor(e)} className="grid grid-cols-1 gap-2 md:grid-cols-5 text-xs">
@@ -752,7 +1353,7 @@ export function OperationsWorkflowsAndQueuePanel({
                   <div className="font-semibold text-[#003b4f]">{comp.label || comp.url}</div>
                   <div className="font-mono text-[11px] text-[#00749c] break-all">{comp.url}</div>
                   <div className="text-[11px] text-[#57626c]">
-                    {comp.focusServices || 'WordPress services'} · Traffic/Revenue/Rankings: Not available · Last scan: {formatDateShort(comp.lastScannedAtIso)}
+                    {comp.focusServices || 'WordPress services'} · Traffic/Revenue/Rankings: Not available · Confidence: {comp.lastConfidence} · Last scan: {formatDateShort(comp.lastScannedAtIso)}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -769,14 +1370,36 @@ export function OperationsWorkflowsAndQueuePanel({
                   >
                     Edit
                   </button>
-                  <button
-                    type="button"
-                    disabled={busyKey === `comp-del-${comp.url}`}
-                    onClick={() => void onRemoveCompetitor(comp.url)}
-                    className="inline-flex items-center gap-1 rounded border border-rose-200 px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <Trash2 className="h-3 w-3" /> Remove
-                  </button>
+                  {confirmRemoveUrl === comp.url ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyKey === `comp-del-${comp.url}`}
+                        onClick={() => {
+                          setConfirmRemoveUrl(null);
+                          void onRemoveCompetitor(comp.url);
+                        }}
+                        className="rounded bg-rose-700 px-2 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveUrl(null)}
+                        className="rounded border border-slate-300 px-2 py-1 text-[10px] font-semibold text-[#57626c] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemoveUrl(comp.url)}
+                      className="inline-flex items-center gap-1 rounded border border-rose-200 px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" /> Remove
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -789,21 +1412,77 @@ export function OperationsWorkflowsAndQueuePanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-bold text-[#003b4f]">
-              Unified Recommendations ({operations.unifiedRecommendations.length})
+              Unified Recommendations ({filteredRecs.length} of {operations.unifiedRecommendations.length})
             </h4>
             <p className="text-[11px] text-[#57626c]">
-              Consolidated across proposals, deep SEO/GEO/AEO/LLM, conversion, and BI. Sending to queue creates a Pending item only.
+              Consolidated across proposals, deep SEO/GEO/AEO/LLM, conversion, and BI. Unapproved recommendations never execute automatically.
             </p>
           </div>
           <button type="button" onClick={onOpenQueueTab} className="text-xs font-semibold text-[#00749c] hover:underline cursor-pointer">
             Open Approval Queue →
           </button>
         </div>
-        {operations.unifiedRecommendations.length === 0 ? (
-          <p className="text-xs text-[#57626c]">No unified recommendations yet.</p>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <input
+            type="search"
+            value={recSearch}
+            onChange={(e) => setRecSearch(e.target.value)}
+            placeholder="Search recommendations, URL, or evidence…"
+            className="flex-1 min-w-[180px] rounded-lg border border-slate-200 bg-[#f7f9fa] px-2.5 py-1.5 text-[11px]"
+          />
+          <select
+            value={recStatusFilter}
+            aria-label="Filter recommendations by status"
+            onChange={(e) => setRecStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-2 py-1.5 text-[11px]"
+          >
+            <option value="all">All states</option>
+            <option value="Pending Review">Pending Review</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Failed">Failed</option>
+            <option value="Reverted">Reverted</option>
+          </select>
+          <select
+            value={recPriorityFilter}
+            aria-label="Filter recommendations by priority"
+            onChange={(e) => setRecPriorityFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-2 py-1.5 text-[11px]"
+          >
+            <option value="all">All priorities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <select
+            value={recSourceFilter}
+            aria-label="Filter recommendations by source"
+            onChange={(e) => setRecSourceFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-[#f7f9fa] px-2 py-1.5 text-[11px]"
+          >
+            <option value="all">All sources</option>
+            <option value="proposal">Proposal</option>
+            <option value="deep_seo">Deep SEO</option>
+            <option value="conversion">Conversion</option>
+            <option value="bi">BI</option>
+            <option value="care">Care</option>
+            <option value="support">Support</option>
+          </select>
+        </div>
+
+        {filteredRecs.length === 0 ? (
+          <p className="text-xs text-[#57626c]">
+            {operations.unifiedRecommendations.length === 0
+              ? 'No unified recommendations yet.'
+              : 'No recommendations match the selected filters.'}
+          </p>
         ) : (
-          <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto pr-1 text-xs">
-            {operations.unifiedRecommendations.slice(0, 30).map((rec) => (
+          <div className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto pr-1 text-xs">
+            {filteredRecs.map((rec) => (
               <div key={rec.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">

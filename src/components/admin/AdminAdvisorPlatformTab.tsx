@@ -241,6 +241,8 @@ interface AdminAdvisorPlatformTabProps {
   requestedSection?: PlatformSection | null;
   onClearRequestedSection?: () => void;
   operationsSnapshot?: AiOperationsSnapshot | null;
+  operationsLoading?: boolean;
+  operationsError?: string | null;
   onRefreshOperations?: () => Promise<void>;
   onActivateAllReadyFeatures?: () => Promise<void>;
   onRunAllAvailableFeatures?: () => Promise<void>;
@@ -307,6 +309,8 @@ export function AdminAdvisorPlatformTab({
   requestedSection,
   onClearRequestedSection,
   operationsSnapshot = null,
+  operationsLoading = false,
+  operationsError = null,
   onRefreshOperations,
   onActivateAllReadyFeatures,
   onRunAllAvailableFeatures,
@@ -602,9 +606,18 @@ export function AdminAdvisorPlatformTab({
           )}
           <AiControlCentreView
             controlCentre={snapshot.controlCentre}
+            operations={operationsSnapshot}
+            operationsLoading={operationsLoading}
+            operationsError={operationsError}
+            onRetryOperations={onRefreshOperations}
             healthState={healthState}
             refreshing={busyKey === 'refresh'}
-            onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature statuses and 16-source context refreshed.')}
+            onRefresh={() =>
+              runAction('refresh', async () => {
+                await onRefreshContext();
+                if (onRefreshOperations) await onRefreshOperations();
+              }, 'AI feature statuses, operations telemetry, and 16-source context refreshed.')
+            }
             onNavigateSection={(targetSec) => {
               setSection(targetSec);
               if (targetSec === 'settings' && onRefreshSettings) {
@@ -656,9 +669,15 @@ export function AdminAdvisorPlatformTab({
           )}
           <AiFeaturesDirectoryView
             controlCentre={snapshot.controlCentre}
+            authoritativeStatuses={operationsSnapshot?.featureStatuses}
             busyFeatureId={busyFeatureId}
             refreshing={busyKey === 'refresh'}
-            onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature directory refreshed.')}
+            onRefresh={() =>
+              runAction('refresh', async () => {
+                await onRefreshContext();
+                if (onRefreshOperations) await onRefreshOperations();
+              }, 'AI feature directory refreshed.')
+            }
             onOpenTarget={(target) => {
               if (target.kind === 'platformSection') {
                 setSection(target.value as PlatformSection);
@@ -740,6 +759,7 @@ export function AdminAdvisorPlatformTab({
       {section === 'history' && snapshot.controlCentre && (
         <AiExecutionHistoryView
           controlCentre={snapshot.controlCentre}
+          operationsJobs={operationsSnapshot?.jobs}
           featureFilter={historyFeatureFilter}
           retryingFeatureId={busyFeatureId}
           onChangeFeatureFilter={setHistoryFeatureFilter}
@@ -767,7 +787,7 @@ export function AdminAdvisorPlatformTab({
       {/* 6. SETTINGS & CONFIGURATION */}
       {section === 'settings' && (
         <div className="space-y-5">
-          {operationsSnapshot && (
+          {operationsSnapshot ? (
             <OperationsSchedulesPanel
               operations={operationsSnapshot}
               busyKey={busyKey}
@@ -790,13 +810,32 @@ export function AdminAdvisorPlatformTab({
                 }
               }}
             />
-          )}
+          ) : operationsError ? (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2">
+              <span>Recurring schedules unavailable: {operationsError}</span>
+              {onRefreshOperations && (
+                <button
+                  type="button"
+                  onClick={() => void runAction('ops-retry-sched', onRefreshOperations)}
+                  className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-800 cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : operationsLoading ? (
+            <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-3 text-xs text-[#57626c] flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00749c]" />
+              Loading recurring schedules…
+            </div>
+          ) : null}
           <AiSettingsConfigView
             settings={platformSettings}
             loading={loadingSettings}
             focusFeatureId={configFocusFeatureId}
             onRefresh={async () => {
               if (onRefreshSettings) await onRefreshSettings();
+              if (onRefreshOperations) await onRefreshOperations();
             }}
             onSaveCareBotConfig={onSaveCareBotConfig}
           />
@@ -806,7 +845,22 @@ export function AdminAdvisorPlatformTab({
       {/* 7. HEALTH & DIAGNOSTICS */}
       {section === 'diagnostics' && healthState && (
         <div className="space-y-5">
-          {operationsSnapshot && <OperationsRuntimeDiagnosticsCard operations={operationsSnapshot} />}
+          {operationsSnapshot ? (
+            <OperationsRuntimeDiagnosticsCard operations={operationsSnapshot} />
+          ) : operationsError ? (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2">
+              <span>Operations engine diagnostics unavailable: {operationsError}</span>
+              {onRefreshOperations && (
+                <button
+                  type="button"
+                  onClick={() => void runAction('ops-retry-diag', onRefreshOperations)}
+                  className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-800 cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : null}
           <AiHealthDiagnosticsView
             healthState={healthState}
             settings={platformSettings}
@@ -1417,8 +1471,9 @@ export function AdminAdvisorPlatformTab({
         </div>
       )}
 
-      {/* 3. AI WORKSPACE (Contextual Multi-Turn Advisor Chat) */}
+      {/* 3. AI WORKSPACE (Contextual Multi-Turn Advisor Chat + Full-Width Operations & SEO/GEO/AEO/LLM Workspace) */}
       {section === 'chat' && (
+        <div className="space-y-5">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-2">
             <button
@@ -1581,53 +1636,72 @@ export function AdminAdvisorPlatformTab({
               </button>
             </form>
           </div>
-          {operationsSnapshot && (
-            <div className="lg:col-span-4">
-              <OperationsWorkflowsAndQueuePanel
-                operations={operationsSnapshot}
-                busyKey={busyKey}
-                onRunWorkflow={async (workflowType) => {
-                  if (onRunOperationsWorkflow) {
-                    await runAction(
-                      `wf-${workflowType}`,
-                      () => onRunOperationsWorkflow(workflowType),
-                      `Queued ${workflowType.replace(/_/g, ' ')} workflow.`
-                    );
-                  }
-                }}
-                onCancelJob={async (jobId) => {
-                  if (onCancelOperationsJob) {
-                    await runAction(`cancel-${jobId}`, () => onCancelOperationsJob(jobId), 'Cancelled queued job.');
-                  }
-                }}
-                onRetryJob={async (jobId) => {
-                  if (onRetryOperationsJob) {
-                    await runAction(`retry-${jobId}`, () => onRetryOperationsJob(jobId), 'Re-queued job.');
-                  }
-                }}
-                onUpsertCompetitor={async (input) => {
-                  if (onUpsertOperationsCompetitor) {
-                    await runAction('comp-save', () => onUpsertOperationsCompetitor(input), 'Saved competitor watchlist entry.');
-                  }
-                }}
-                onRemoveCompetitor={async (url) => {
-                  if (onRemoveOperationsCompetitor) {
-                    await runAction(`comp-del-${url}`, () => onRemoveOperationsCompetitor(url), 'Removed competitor.');
-                  }
-                }}
-                onQueueRecommendation={async (input) => {
-                  if (onQueueOperationsRecommendation) {
-                    await runAction(
-                      `qrec-${input.sourceRef}`,
-                      () => onQueueOperationsRecommendation(input),
-                      'Sent recommendation to Approval Queue (Pending).'
-                    );
-                  }
-                }}
-                onOpenQueueTab={onOpenQueueTab}
-              />
-            </div>
-          )}
+        </div>
+
+        {/* Full-Width Operations Control Centre & Deep SEO/GEO/AEO/LLM Intelligence Workspace */}
+        {operationsSnapshot ? (
+          <OperationsWorkflowsAndQueuePanel
+            operations={operationsSnapshot}
+            busyKey={busyKey}
+            onRunWorkflow={async (workflowType) => {
+              if (onRunOperationsWorkflow) {
+                await runAction(
+                  `wf-${workflowType}`,
+                  () => onRunOperationsWorkflow(workflowType),
+                  `Queued ${workflowType.replace(/_/g, ' ')} workflow.`
+                );
+              }
+            }}
+            onCancelJob={async (jobId) => {
+              if (onCancelOperationsJob) {
+                await runAction(`cancel-${jobId}`, () => onCancelOperationsJob(jobId), 'Cancelled queued job.');
+              }
+            }}
+            onRetryJob={async (jobId) => {
+              if (onRetryOperationsJob) {
+                await runAction(`retry-${jobId}`, () => onRetryOperationsJob(jobId), 'Re-queued job.');
+              }
+            }}
+            onUpsertCompetitor={async (input) => {
+              if (onUpsertOperationsCompetitor) {
+                await runAction('comp-save', () => onUpsertOperationsCompetitor(input), 'Saved competitor watchlist entry.');
+              }
+            }}
+            onRemoveCompetitor={async (url) => {
+              if (onRemoveOperationsCompetitor) {
+                await runAction(`comp-del-${url}`, () => onRemoveOperationsCompetitor(url), 'Removed competitor.');
+              }
+            }}
+            onQueueRecommendation={async (input) => {
+              if (onQueueOperationsRecommendation) {
+                await runAction(
+                  `qrec-${input.sourceRef}`,
+                  () => onQueueOperationsRecommendation(input),
+                  'Sent recommendation to Approval Queue (Pending).'
+                );
+              }
+            }}
+            onOpenQueueTab={onOpenQueueTab}
+          />
+        ) : operationsError ? (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2">
+            <span>AI Operations &amp; SEO/GEO/AEO/LLM Workspace unavailable: {operationsError}</span>
+            {onRefreshOperations && (
+              <button
+                type="button"
+                onClick={() => void runAction('ops-retry-ws', onRefreshOperations)}
+                className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-800 cursor-pointer"
+              >
+                Retry Loading Operations
+              </button>
+            )}
+          </div>
+        ) : operationsLoading ? (
+          <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-4 text-xs text-[#57626c] flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin text-[#00749c]" />
+            Loading Operations queue, SEO/GEO/AEO/LLM Intelligence Workspace, and Competitor Watchlist…
+          </div>
+        ) : null}
         </div>
       )}
 

@@ -290,6 +290,8 @@ interface AdminAiAdvisorPanelProps {
   onSelectAdminTab: (tab: string) => void;
   onCreateBlogDraft: (opportunity: BlogOpportunityBrief) => void;
   operationsSnapshot?: AiOperationsSnapshot | null;
+  operationsLoading?: boolean;
+  operationsError?: string | null;
   onRefreshOperations?: () => Promise<void>;
   onActivateAllReadyFeatures?: () => Promise<void>;
   onRunAllAvailableFeatures?: () => Promise<void>;
@@ -467,6 +469,8 @@ export function AdminAiAdvisorPanel({
   onSelectAdminTab,
   onCreateBlogDraft,
   operationsSnapshot = null,
+  operationsLoading = false,
+  operationsError = null,
   onRefreshOperations,
   onActivateAllReadyFeatures,
   onRunAllAvailableFeatures,
@@ -4364,6 +4368,8 @@ export function AdminAiAdvisorPanel({
           requestedSection={requestedPlatformSection}
           onClearRequestedSection={() => setRequestedPlatformSection(null)}
           operationsSnapshot={operationsSnapshot}
+          operationsLoading={operationsLoading}
+          operationsError={operationsError}
           onRefreshOperations={onRefreshOperations}
           onActivateAllReadyFeatures={onActivateAllReadyFeatures}
           onRunAllAvailableFeatures={onRunAllAvailableFeatures}
