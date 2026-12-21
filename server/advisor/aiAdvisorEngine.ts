@@ -7,6 +7,11 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CORE_PROTECTED_ROUTES } from '../../src/lib/coreProtectedRoutes.ts';
+import {
+  ResilientProviderError,
+  classifyProviderError,
+  executeWithProviderResilience,
+} from './providerResilience.ts';
 import type {
   AdvisorActivityLogEntry,
   AdvisorApprovalProposal,
@@ -810,7 +815,8 @@ const SEARCH_GROUNDING_PAUSED_NOTICE =
 
 async function tryOptionalGoogleSearchGrounding(
   ai: GoogleGenAI,
-  searchPrompt: string
+  searchPrompt: string,
+  signal?: AbortSignal
 ): Promise<{
   groundedText: string;
   citations: GroundedSourceLink[];
@@ -825,32 +831,43 @@ async function tryOptionalGoogleSearchGrounding(
   }
 
   try {
-    const rawPromise = ai.interactions.create(
-      {
-        model: FAST_ADVISOR_MODEL,
-        input: searchPrompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      },
-      { timeout: SEARCH_GROUNDING_TIMEOUT_MS, maxRetries: 0 } as never
-    );
-    const interaction = await withTimeout(
-      rawPromise,
-      SEARCH_GROUNDING_TIMEOUT_MS,
-      'Google Search grounding'
-    );
-    const groundedText = extractInteractionText(interaction as never);
-    const citations = extractCitationsFromInteraction(interaction as never);
+    const res = await executeWithProviderResilience({
+      provider: 'gemini',
+      model: FAST_ADVISOR_MODEL,
+      operation: 'google_search_grounding',
+      maxRetries: 0,
+      timeoutMs: SEARCH_GROUNDING_TIMEOUT_MS,
+      signal,
+      fn: ({ signal: callSignal }) =>
+        ai.interactions.create(
+          {
+            model: FAST_ADVISOR_MODEL,
+            input: searchPrompt,
+            tools: [{ type: 'google_search' }],
+            store: false,
+          },
+          { timeout: SEARCH_GROUNDING_TIMEOUT_MS, maxRetries: 0, signal: callSignal } as never
+        ),
+    });
+    const groundedText = extractInteractionText(res.value as never);
+    const citations = extractCitationsFromInteraction(res.value as never);
     searchGroundingCooldownUntil = 0;
     return {
       groundedText,
       citations,
     };
   } catch (err) {
-    if (isKeyConfigError(err)) {
+    const classified =
+      err instanceof ResilientProviderError ? err.classified : classifyProviderError(err);
+    if (
+      classified.category === 'config_missing' ||
+      classified.category === 'auth_error' ||
+      classified.category === 'permission_denied' ||
+      classified.category === 'cancelled'
+    ) {
       throw err;
     }
-    if (isQuotaOrRateError(err) || isTimeoutError(err)) {
+    if (classified.category === 'rate_limited' || classified.category === 'timeout') {
       searchGroundingCooldownUntil = Date.now() + SEARCH_COOLDOWN_MS;
     }
     return {
@@ -868,12 +885,15 @@ async function runResilientAdvisorInteraction(
     input: string;
     responseSchema?: Record<string, unknown>;
     tools?: Array<{ type: 'google_search' }>;
+    signal?: AbortSignal;
+    operation?: string;
   }
 ): Promise<{
   text: string;
   modelUsed: string;
   citations: GroundedSourceLink[];
 }> {
+  const opName = params.operation || 'advisor_synthesis';
   const buildRequest = (model: string, thinking: 'minimal' | 'low') => ({
     model,
     system_instruction: params.systemInstruction,
@@ -892,88 +912,115 @@ async function runResilientAdvisorInteraction(
     store: false,
   });
 
-  // 1. Primary interactive synthesis: fast Gemini 3.5 Flash Lite (sub-second to 5s)
-  let fastErr: unknown = null;
-  const isTransient = (err: unknown) => {
-    const m = err instanceof Error ? err.message : String(err);
-    return /500|502|503|504|service_unavailable|UNAVAILABLE|high demand/i.test(m);
-  };
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const interaction = await withTimeout(
-        ai.interactions.create(buildRequest(FAST_ADVISOR_MODEL, 'minimal'), {
-          timeout: FAST_MODEL_TIMEOUT_MS,
-          maxRetries: 0,
-        } as never),
-        FAST_MODEL_TIMEOUT_MS,
-        `${FAST_ADVISOR_MODEL} synthesis`
-      );
-      const text = extractInteractionText(interaction as never).trim();
-      if (!text) {
-        throw new Error(`${FAST_ADVISOR_MODEL} returned empty output.`);
-      }
-      if (params.responseSchema) {
-        JSON.parse(extractJsonPayload(text));
-      }
-      return {
-        text,
-        modelUsed: FAST_ADVISOR_MODEL,
-        citations: extractCitationsFromInteraction(interaction as never),
-      };
-    } catch (err) {
-      fastErr = err;
-      if (isKeyConfigError(err)) {
-        throw err;
-      }
-      if (attempt < 2 && isTransient(err)) {
-        const delay = attempt === 0 ? 800 : 1800;
-        await new Promise((r) => setTimeout(r, delay));
-        continue;
-      }
-      if (attempt < 1) {
-        await new Promise((r) => setTimeout(r, 450));
-        continue;
-      }
-      break;
-    }
+  // 1. Primary approved model with bounded exponential backoff, jitter, Retry-After, and timeout
+  let primaryErr: ResilientProviderError | null = null;
+  try {
+    const res = await executeWithProviderResilience({
+      provider: 'gemini',
+      model: FAST_ADVISOR_MODEL,
+      operation: opName,
+      maxRetries: 2,
+      timeoutMs: FAST_MODEL_TIMEOUT_MS,
+      baseBackoffMs: 650,
+      signal: params.signal,
+      fn: async ({ signal: callSignal }) => {
+        const interaction = await ai.interactions.create(
+          buildRequest(FAST_ADVISOR_MODEL, 'minimal'),
+          {
+            timeout: FAST_MODEL_TIMEOUT_MS,
+            maxRetries: 0,
+            signal: callSignal,
+          } as never
+        );
+        const text = extractInteractionText(interaction as never).trim();
+        if (!text) {
+          throw new Error(`${FAST_ADVISOR_MODEL} returned empty output.`);
+        }
+        if (params.responseSchema) {
+          JSON.parse(extractJsonPayload(text));
+        }
+        return {
+          text,
+          citations: extractCitationsFromInteraction(interaction as never),
+        };
+      },
+    });
+    return {
+      text: res.value.text,
+      modelUsed: FAST_ADVISOR_MODEL,
+      citations: res.value.citations,
+    };
+  } catch (err) {
+    primaryErr =
+      err instanceof ResilientProviderError
+        ? err
+        : new ResilientProviderError(classifyProviderError(err), {
+            retryCount: 0,
+            provider: 'gemini',
+            model: FAST_ADVISOR_MODEL,
+          });
   }
 
-  // 2. Fallback model if Flash Lite experienced temporary unavailability
-  if (Date.now() >= hydrogenCooldownUntil) {
+  // Never retry or fall back on permanent configuration, auth, permission, validation, or cancellation errors
+  const cat = primaryErr.classified.category;
+  const allowFallback =
+    cat === 'temporarily_unavailable' || cat === 'timeout' || cat === 'upstream_error';
+
+  if (allowFallback && Date.now() >= hydrogenCooldownUntil && !params.signal?.aborted) {
     try {
-      const interaction = await withTimeout(
-        ai.interactions.create(buildRequest(ADVISOR_MODEL, 'low'), {
-          timeout: HYDROGEN_TIMEOUT_MS,
-          maxRetries: 0,
-        } as never),
-        HYDROGEN_TIMEOUT_MS,
-        `${ADVISOR_MODEL} synthesis`
-      );
-      const text = extractInteractionText(interaction as never).trim();
-      if (!text) {
-        throw new Error(`${ADVISOR_MODEL} returned empty output.`);
-      }
-      if (params.responseSchema) {
-        JSON.parse(extractJsonPayload(text));
-      }
+      const res = await executeWithProviderResilience({
+        provider: 'gemini',
+        model: ADVISOR_MODEL,
+        operation: `${opName}_fallback`,
+        maxRetries: 1,
+        timeoutMs: HYDROGEN_TIMEOUT_MS,
+        baseBackoffMs: 800,
+        signal: params.signal,
+        fn: async ({ signal: callSignal }) => {
+          const interaction = await ai.interactions.create(
+            buildRequest(ADVISOR_MODEL, 'low'),
+            {
+              timeout: HYDROGEN_TIMEOUT_MS,
+              maxRetries: 0,
+              signal: callSignal,
+            } as never
+          );
+          const text = extractInteractionText(interaction as never).trim();
+          if (!text) {
+            throw new Error(`${ADVISOR_MODEL} returned empty output.`);
+          }
+          if (params.responseSchema) {
+            JSON.parse(extractJsonPayload(text));
+          }
+          return {
+            text,
+            citations: extractCitationsFromInteraction(interaction as never),
+          };
+        },
+      });
       return {
-        text,
+        text: res.value.text,
         modelUsed: ADVISOR_MODEL,
-        citations: extractCitationsFromInteraction(interaction as never),
+        citations: res.value.citations,
       };
     } catch (err) {
-      if (isKeyConfigError(err)) {
+      const fbClassified =
+        err instanceof ResilientProviderError ? err.classified : classifyProviderError(err);
+      if (
+        fbClassified.category === 'config_missing' ||
+        fbClassified.category === 'auth_error' ||
+        fbClassified.category === 'permission_denied' ||
+        fbClassified.category === 'cancelled'
+      ) {
         throw err;
       }
-      if (isTimeoutError(err) || isQuotaOrRateError(err)) {
+      if (fbClassified.category === 'timeout' || fbClassified.category === 'rate_limited') {
         hydrogenCooldownUntil = Date.now() + HYDROGEN_COOLDOWN_MS;
       }
     }
   }
 
-  throw fastErr instanceof Error
-    ? fastErr
-    : new Error('Gemini AI Advisor synthesis failed.');
+  throw primaryErr;
 }
 
 function buildCanonicalRouteLookup(pages: SitePageInput[]): {

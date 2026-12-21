@@ -392,6 +392,8 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const advisorInFlightRef = useRef<Promise<boolean> | null>(null);
   const platformInFlightRef = useRef<Promise<boolean> | null>(null);
   const healthInFlightRef = useRef<Promise<boolean> | null>(null);
+  const operationsInFlightRef = useRef(false);
+  const operationsPollErrorsRef = useRef(0);
   const pollErrorCountRef = useRef(0);
 
   const showToast = useCallback((message: string) => {
@@ -945,27 +947,42 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     }
   }, [activeTab, authToken, advisorBackendUnavailable, platformSnapshot, platformError, refreshPlatform]);
 
+  const hasActiveOperationsJob = Boolean(
+    operationsSnapshot &&
+      (operationsSnapshot.metrics.runningJobs > 0 ||
+        operationsSnapshot.metrics.queuedJobs > 0 ||
+        operationsSnapshot.metrics.retryingJobs > 0)
+  );
+
   useEffect(() => {
     if (
       activeTab !== 'advisor' ||
       !authToken ||
       isStaticAdminSession(authToken) ||
-      !operationsSnapshot
+      !hasActiveOperationsJob
     ) {
       return;
     }
-    const hasActiveJob =
-      operationsSnapshot.metrics.runningJobs > 0 || operationsSnapshot.metrics.queuedJobs > 0;
-    if (!hasActiveJob) return;
+    operationsPollErrorsRef.current = 0;
     const timer = window.setInterval(() => {
+      if (operationsInFlightRef.current || operationsPollErrorsRef.current >= 2) {
+        return;
+      }
+      operationsInFlightRef.current = true;
       void fetchAiOperations(authToken)
-        .then((ops) => setOperationsSnapshot(ops))
+        .then((ops) => {
+          operationsPollErrorsRef.current = 0;
+          setOperationsSnapshot(ops);
+        })
         .catch(() => {
-          // stop noisy errors during background poll
+          operationsPollErrorsRef.current += 1;
+        })
+        .finally(() => {
+          operationsInFlightRef.current = false;
         });
     }, 3500);
     return () => window.clearInterval(timer);
-  }, [activeTab, authToken, operationsSnapshot]);
+  }, [activeTab, authToken, hasActiveOperationsJob]);
 
   useEffect(() => {
     if (activeTab === 'support' && authToken && !isStaticAdminSession(authToken) && !supportSnapshot) {

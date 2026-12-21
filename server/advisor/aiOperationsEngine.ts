@@ -10,6 +10,12 @@ import {
   updateAdvisorSettings,
   validateCompetitorPublicUrl,
 } from './aiAdvisorEngine.ts';
+import {
+  classifyProviderError,
+  computeBackoffDelayMs,
+  getProviderResilienceSnapshot,
+  redactProviderText,
+} from './providerResilience.ts';
 import type {
   AiOperationsSnapshot,
   AuthoritativeFeatureStatus,
@@ -19,6 +25,7 @@ import type {
   OperationsActivityEvent,
   OperationsActivityType,
   OperationsJobRecord,
+  OperationsJobStatus,
   OperationsWorkflowType,
   RecurringScheduleId,
   RecurringScheduleRecord,
@@ -31,9 +38,132 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const CACHE_DIR = path.join(ROOT_DIR, 'server', '.cache');
 const OPS_STORE_PATH = path.join(CACHE_DIR, 'ai-operations-store.json');
+const OPS_LOCK_PATH = path.join(CACHE_DIR, 'ai-operations.lock');
+const OPS_LOCK_STALE_MS = 120_000;
+const MAX_DUE_PER_TICK = 3;
 
 const MAX_JOBS = 120;
 const MAX_ACTIVITY = 150;
+
+export const ALLOWED_JOB_TRANSITIONS: Record<OperationsJobStatus, readonly OperationsJobStatus[]> = {
+  pending: ['queued', 'running', 'cancelled', 'failed'],
+  queued: ['running', 'cancelled', 'failed'],
+  running: ['retrying', 'completed', 'failed', 'cancelled'],
+  retrying: ['running', 'cancelled', 'failed'],
+  completed: [],
+  failed: [],
+  cancelled: [],
+};
+
+function transitionJobState(
+  job: OperationsJobRecord,
+  nextStatus: OperationsJobStatus,
+  patch?: Partial<OperationsJobRecord>
+): void {
+  const allowed = ALLOWED_JOB_TRANSITIONS[job.status] || [];
+  if (job.status !== nextStatus && !allowed.includes(nextStatus)) {
+    throw new Error(`Invalid job state transition: ${job.status} -> ${nextStatus}`);
+  }
+  job.status = nextStatus;
+  if (patch) Object.assign(job, patch);
+}
+
+interface LockPayload {
+  owner: string;
+  pid: number;
+  acquiredAtMs: number;
+  token: string;
+}
+
+function isPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readLockFile(): LockPayload | null {
+  try {
+    if (!fs.existsSync(OPS_LOCK_PATH)) return null;
+    const raw = JSON.parse(fs.readFileSync(OPS_LOCK_PATH, 'utf-8')) as Partial<LockPayload>;
+    if (typeof raw.pid !== 'number' || typeof raw.acquiredAtMs !== 'number' || typeof raw.token !== 'string') {
+      return null;
+    }
+    return {
+      owner: String(raw.owner || 'unknown'),
+      pid: raw.pid,
+      acquiredAtMs: raw.acquiredAtMs,
+      token: raw.token,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function isOperationsLocked(): boolean {
+  const lock = readLockFile();
+  if (!lock) return false;
+  const ageMs = Date.now() - lock.acquiredAtMs;
+  if (ageMs > OPS_LOCK_STALE_MS) return false;
+  if (!isPidAlive(lock.pid)) return false;
+  return true;
+}
+
+export function acquireOpsLock(owner: string): string | null {
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  const token = crypto.randomBytes(8).toString('hex');
+  const payload: LockPayload = {
+    owner,
+    pid: process.pid,
+    acquiredAtMs: Date.now(),
+    token,
+  };
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const fd = fs.openSync(OPS_LOCK_PATH, 'wx');
+      try {
+        fs.writeFileSync(fd, JSON.stringify(payload), 'utf-8');
+      } finally {
+        fs.closeSync(fd);
+      }
+      return token;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code !== 'EEXIST') return null;
+      const existing = readLockFile();
+      const stale =
+        !existing ||
+        Date.now() - existing.acquiredAtMs > OPS_LOCK_STALE_MS ||
+        !isPidAlive(existing.pid);
+      if (stale && attempt === 0) {
+        try {
+          fs.unlinkSync(OPS_LOCK_PATH);
+        } catch {
+          return null;
+        }
+        continue;
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+export function releaseOpsLock(token: string | null): void {
+  if (!token) return;
+  try {
+    const existing = readLockFile();
+    if (existing && existing.token === token) {
+      fs.unlinkSync(OPS_LOCK_PATH);
+    }
+  } catch {
+    // lock already released
+  }
+}
 
 interface PersistedOpsStore {
   version: number;
@@ -229,12 +359,20 @@ function readOpsStore(): PersistedOpsStore {
 
 function writeOpsStore(store: PersistedOpsStore): void {
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  const tmp = `${OPS_STORE_PATH}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify({
-    ...store,
-    jobs: store.jobs.slice(0, MAX_JOBS),
-    activityFeed: store.activityFeed.slice(0, MAX_ACTIVITY),
-  }, null, 2), 'utf-8');
+  const tmp = `${OPS_STORE_PATH}.tmp.${process.pid}.${crypto.randomBytes(2).toString('hex')}`;
+  fs.writeFileSync(
+    tmp,
+    JSON.stringify(
+      {
+        ...store,
+        jobs: store.jobs.slice(0, MAX_JOBS),
+        activityFeed: store.activityFeed.slice(0, MAX_ACTIVITY),
+      },
+      null,
+      2
+    ),
+    'utf-8'
+  );
   fs.renameSync(tmp, OPS_STORE_PATH);
 }
 
@@ -316,10 +454,14 @@ export function recoverOperationsStateOnBoot(): void {
   const nowIso = new Date(nowMs).toISOString();
 
   for (const job of store.jobs) {
-    if (job.status === 'running') {
-      job.status = 'failed';
-      job.completedAtIso = nowIso;
-      job.errorMessage = 'Interrupted by server restart before completion.';
+    if (job.status === 'running' || job.status === 'retrying') {
+      const prevState = job.status;
+      transitionJobState(job, 'failed', {
+        completedAtIso: nowIso,
+        retryAfterIso: null,
+        lastFailureCategory: job.lastFailureCategory || 'interrupted_restart',
+        errorMessage: `Interrupted by server restart while ${prevState}. Safe to retry manually.`,
+      });
       dirty = true;
       store.activityFeed.unshift({
         id: `act-rec-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
@@ -328,8 +470,8 @@ export function recoverOperationsStateOnBoot(): void {
         severity: 'warning',
         actor: 'Startup Recovery',
         targetId: job.id,
-        summary: `Marked interrupted job "${job.label}" as failed after restart.`,
-        detail: 'Server restarted while job was running; safe to retry manually.',
+        summary: `Marked interrupted ${prevState} job "${job.label}" as failed after restart.`,
+        detail: 'Server restarted before job completed; safe to retry manually.',
       });
     }
   }
@@ -510,22 +652,55 @@ function buildUnifiedRecommendations(
   return out;
 }
 
-// Persistent sequential job queue worker (bounded concurrency = 1)
+// Persistent sequential job queue worker (bounded concurrency = 1, cross-instance lockfile)
 let workerActive = false;
 const cancelledJobIds = new Set<string>();
-let featureRunnerCallback: ((featureId: string, options: Record<string, unknown>, actor: string) => Promise<{ summary: string; reportRef: string | null }>) | null = null;
+const activeRetryAborters = new Map<string, AbortController>();
+let featureRunnerCallback:
+  | ((
+      featureId: string,
+      options: Record<string, unknown>,
+      actor: string
+    ) => Promise<{ summary: string; reportRef: string | null }>)
+  | null = null;
 
 export function registerOperationsFeatureRunner(
-  cb: (featureId: string, options: Record<string, unknown>, actor: string) => Promise<{ summary: string; reportRef: string | null }>
+  cb: (
+    featureId: string,
+    options: Record<string, unknown>,
+    actor: string
+  ) => Promise<{ summary: string; reportRef: string | null }>
 ): void {
   featureRunnerCallback = cb;
+}
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (ms <= 0) return Promise.resolve(!signal.aborted);
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 async function runWorkflowCore(
   workflowType: OperationsWorkflowType,
   actor: string
 ): Promise<{ summary: string; reportRef: string | null }> {
-  const includeComp = workflowType === 'full_website_analysis' || workflowType === 'competitor_intelligence' || workflowType === 'business_growth';
+  const includeComp =
+    workflowType === 'full_website_analysis' ||
+    workflowType === 'competitor_intelligence' ||
+    workflowType === 'business_growth';
   const raw = await runDeepPythonSiteIntelligence({ includeCompetitors: includeComp });
   const deep: DeepIntelligenceSnapshot = {
     ...(raw as unknown as DeepIntelligenceSnapshot),
@@ -557,112 +732,223 @@ async function runWorkflowCore(
   return { summary, reportRef: `deep-${workflowType}` };
 }
 
-async function pumpQueue(): Promise<void> {
+export async function pumpQueue(): Promise<void> {
   if (workerActive) return;
+  const lockToken = acquireOpsLock('queue-worker');
+  if (!lockToken) return;
   workerActive = true;
   try {
     while (true) {
       const store = readOpsStore();
-      const next = [...store.jobs].reverse().find((j) => j.status === 'queued' || j.status === 'pending');
+      const next = [...store.jobs]
+        .reverse()
+        .find((j) => j.status === 'queued' || j.status === 'pending');
       if (!next) break;
       if (cancelledJobIds.has(next.id)) {
-        next.status = 'cancelled';
-        next.completedAtIso = new Date().toISOString();
-        next.summary = 'Cancelled before execution started.';
+        transitionJobState(next, 'cancelled', {
+          completedAtIso: new Date().toISOString(),
+          retryAfterIso: null,
+          summary: 'Cancelled before execution started.',
+        });
         cancelledJobIds.delete(next.id);
         writeOpsStore(store);
         continue;
       }
 
       const startedMs = Date.now();
-      next.status = 'running';
-      next.startedAtIso = new Date(startedMs).toISOString();
-      next.attempts += 1;
+      transitionJobState(next, 'running', {
+        startedAtIso: new Date(startedMs).toISOString(),
+        retryAfterIso: null,
+        attempts: next.attempts + 1,
+      });
       writeOpsStore(store);
 
-      try {
-        let out: { summary: string; reportRef: string | null };
-        if (next.kind === 'workflow' || next.kind === 'schedule') {
-          out = await runWorkflowCore(next.targetId as OperationsWorkflowType, next.requestedBy);
-        } else if (next.kind === 'feature' || next.kind === 'bulk_run') {
-          if (!featureRunnerCallback) {
-            throw new Error('Feature runner callback not registered.');
-          }
-          out = await featureRunnerCallback(next.targetId, next.options, next.requestedBy);
-        } else {
-          throw new Error(`Unsupported job kind: ${next.kind}`);
-        }
-
-        const doneStore = readOpsStore();
-        const target = doneStore.jobs.find((j) => j.id === next.id);
-        if (target) {
-          if (cancelledJobIds.has(next.id)) {
-            target.status = 'cancelled';
-            target.summary = 'Cancelled while finishing execution.';
-            cancelledJobIds.delete(next.id);
+      let completed = false;
+      while (!completed) {
+        try {
+          let out: { summary: string; reportRef: string | null };
+          if (next.kind === 'workflow' || next.kind === 'schedule') {
+            out = await runWorkflowCore(next.targetId as OperationsWorkflowType, next.requestedBy);
+          } else if (next.kind === 'feature' || next.kind === 'bulk_run') {
+            if (!featureRunnerCallback) {
+              throw new Error('Feature runner callback not registered.');
+            }
+            out = await featureRunnerCallback(next.targetId, next.options, next.requestedBy);
           } else {
-            target.status = 'completed';
-            target.summary = out.summary;
-            target.reportRef = out.reportRef;
+            throw new Error(`Unsupported job kind: ${next.kind}`);
           }
-          target.completedAtIso = new Date().toISOString();
-          target.durationMs = Date.now() - startedMs;
-          target.errorMessage = null;
-        }
-        if (next.kind === 'schedule' && typeof next.options.scheduleId === 'string') {
-          const sched = doneStore.schedules.find((s) => s.id === next.options.scheduleId);
-          if (sched) {
-            sched.lastRunAtIso = target?.startedAtIso ?? new Date(startedMs).toISOString();
-            sched.lastSuccessAtIso = new Date().toISOString();
-            sched.nextDueAtIso = new Date(Date.now() + sched.intervalHours * 3600_000).toISOString();
-            sched.lastStatus = 'completed';
-            sched.lastSummary = out.summary;
-            sched.lastError = null;
-          }
-        }
-        writeOpsStore(doneStore);
 
-        appendOperationsActivity({
-          type: 'execution',
-          severity: 'success',
-          actor: next.requestedBy,
-          targetId: next.targetId,
-          summary: `Completed: ${next.label}`,
-          detail: out.summary,
-        });
-      } catch (err) {
-        const msg = redactSensitiveSecrets(err instanceof Error ? err.message : String(err));
-        const failStore = readOpsStore();
-        const target = failStore.jobs.find((j) => j.id === next.id);
-        if (target) {
-          target.status = 'failed';
-          target.completedAtIso = new Date().toISOString();
-          target.durationMs = Date.now() - startedMs;
-          target.errorMessage = msg;
-        }
-        if (next.kind === 'schedule' && typeof next.options.scheduleId === 'string') {
-          const sched = failStore.schedules.find((s) => s.id === next.options.scheduleId);
-          if (sched) {
-            sched.lastRunAtIso = target?.startedAtIso ?? new Date(startedMs).toISOString();
-            sched.lastFailedAtIso = new Date().toISOString();
-            sched.lastStatus = 'failed';
-            sched.lastError = msg;
+          const doneStore = readOpsStore();
+          const target = doneStore.jobs.find((j) => j.id === next.id);
+          if (target) {
+            if (cancelledJobIds.has(next.id)) {
+              transitionJobState(target, 'cancelled', {
+                summary: 'Cancelled while finishing execution.',
+                retryAfterIso: null,
+              });
+              cancelledJobIds.delete(next.id);
+            } else {
+              transitionJobState(target, 'completed', {
+                summary: out.summary,
+                reportRef: out.reportRef,
+                retryAfterIso: null,
+                errorMessage: null,
+                lastFailureCategory: null,
+              });
+            }
+            target.completedAtIso = new Date().toISOString();
+            target.durationMs = Date.now() - startedMs;
           }
-        }
-        writeOpsStore(failStore);
+          if (next.kind === 'schedule' && typeof next.options.scheduleId === 'string') {
+            const sched = doneStore.schedules.find((s) => s.id === next.options.scheduleId);
+            if (sched) {
+              sched.lastRunAtIso = target?.startedAtIso ?? new Date(startedMs).toISOString();
+              sched.lastSuccessAtIso = new Date().toISOString();
+              sched.nextDueAtIso = new Date(Date.now() + sched.intervalHours * 3600_000).toISOString();
+              sched.lastStatus = 'completed';
+              sched.lastSummary = out.summary;
+              sched.lastError = null;
+            }
+          }
+          writeOpsStore(doneStore);
 
-        appendOperationsActivity({
-          type: 'failure',
-          severity: 'error',
-          actor: next.requestedBy,
-          targetId: next.targetId,
-          summary: `Failed: ${next.label}`,
-          detail: msg,
-        });
+          appendOperationsActivity({
+            type: 'execution',
+            severity: 'success',
+            actor: next.requestedBy,
+            targetId: next.targetId,
+            summary: `Completed: ${next.label}`,
+            detail: out.summary,
+          });
+          completed = true;
+        } catch (err) {
+          const classified = classifyProviderError(err);
+          const safeMsg = redactProviderText(classified.safeMessage || String(err));
+          const currentStore = readOpsStore();
+          const target = currentStore.jobs.find((j) => j.id === next.id);
+          if (!target) {
+            completed = true;
+            break;
+          }
+
+          if (cancelledJobIds.has(next.id) || classified.category === 'cancelled') {
+            cancelledJobIds.delete(next.id);
+            transitionJobState(target, 'cancelled', {
+              completedAtIso: new Date().toISOString(),
+              durationMs: Date.now() - startedMs,
+              retryAfterIso: null,
+              summary: 'Cancelled during execution.',
+              errorMessage: null,
+            });
+            writeOpsStore(currentStore);
+            completed = true;
+            break;
+          }
+
+          const canRetry =
+            classified.retryable &&
+            target.attempts <= Math.max(0, target.maxRetries) &&
+            !cancelledJobIds.has(next.id);
+
+          if (canRetry) {
+            const delayMs = computeBackoffDelayMs({
+              attempt: Math.max(0, target.attempts - 1),
+              baseMs: 650,
+              maxMs: 8_000,
+              retryAfterMs: classified.retryAfterMs,
+            });
+            const retryAtIso = new Date(Date.now() + delayMs).toISOString();
+            transitionJobState(target, 'retrying', {
+              retryAfterIso: retryAtIso,
+              lastFailureCategory: classified.category,
+              errorMessage: safeMsg,
+              summary: `Transient failure (${classified.category}); retrying attempt ${target.attempts + 1}.`,
+            });
+            writeOpsStore(currentStore);
+
+            appendOperationsActivity({
+              type: 'queue',
+              severity: 'warning',
+              actor: next.requestedBy,
+              targetId: next.targetId,
+              summary: `Retrying job: ${next.label} (${classified.category})`,
+              detail: `${safeMsg} · Retry in ${Math.round(delayMs)}ms`,
+            });
+
+            const aborter = new AbortController();
+            activeRetryAborters.set(next.id, aborter);
+            let proceed = false;
+            try {
+              proceed = await sleepAbortable(delayMs, aborter.signal);
+            } finally {
+              activeRetryAborters.delete(next.id);
+            }
+
+            if (!proceed || cancelledJobIds.has(next.id)) {
+              const cancelStore = readOpsStore();
+              const cancelTarget = cancelStore.jobs.find((j) => j.id === next.id);
+              if (cancelTarget && cancelTarget.status === 'retrying') {
+                transitionJobState(cancelTarget, 'cancelled', {
+                  completedAtIso: new Date().toISOString(),
+                  durationMs: Date.now() - startedMs,
+                  retryAfterIso: null,
+                  summary: 'Cancelled while waiting to retry.',
+                });
+                writeOpsStore(cancelStore);
+              }
+              cancelledJobIds.delete(next.id);
+              completed = true;
+              break;
+            }
+
+            const retryStore = readOpsStore();
+            const retryTarget = retryStore.jobs.find((j) => j.id === next.id);
+            if (!retryTarget || retryTarget.status !== 'retrying') {
+              completed = true;
+              break;
+            }
+            transitionJobState(retryTarget, 'running', {
+              retryAfterIso: null,
+              attempts: retryTarget.attempts + 1,
+            });
+            next.attempts = retryTarget.attempts;
+            writeOpsStore(retryStore);
+            continue;
+          }
+
+          transitionJobState(target, 'failed', {
+            completedAtIso: new Date().toISOString(),
+            durationMs: Date.now() - startedMs,
+            retryAfterIso: null,
+            lastFailureCategory: classified.category,
+            errorMessage: safeMsg,
+          });
+          if (next.kind === 'schedule' && typeof next.options.scheduleId === 'string') {
+            const sched = currentStore.schedules.find((s) => s.id === next.options.scheduleId);
+            if (sched) {
+              sched.lastRunAtIso = target.startedAtIso ?? new Date(startedMs).toISOString();
+              sched.lastFailedAtIso = new Date().toISOString();
+              sched.lastStatus = 'failed';
+              sched.lastError = safeMsg;
+            }
+          }
+          writeOpsStore(currentStore);
+
+          appendOperationsActivity({
+            type: 'failure',
+            severity: 'error',
+            actor: next.requestedBy,
+            targetId: next.targetId,
+            summary: `Failed: ${next.label} (${classified.category})`,
+            detail: safeMsg,
+          });
+          completed = true;
+        }
       }
     }
   } finally {
     workerActive = false;
+    releaseOpsLock(lockToken);
   }
 }
 
@@ -673,12 +959,15 @@ export function enqueueOperationsJob(params: {
   options?: Record<string, unknown>;
   requestedBy: string;
   dedupe?: boolean;
+  maxRetries?: number;
 }): { job: OperationsJobRecord; deduplicated: boolean } {
   const store = readOpsStore();
   const jobKey = `${params.kind}:${params.targetId}`;
   if (params.dedupe !== false) {
     const existing = store.jobs.find(
-      (j) => j.jobKey === jobKey && (j.status === 'pending' || j.status === 'queued' || j.status === 'running')
+      (j) =>
+        j.jobKey === jobKey &&
+        (j.status === 'pending' || j.status === 'queued' || j.status === 'running' || j.status === 'retrying')
     );
     if (existing) {
       return { job: existing, deduplicated: true };
@@ -697,7 +986,9 @@ export function enqueueOperationsJob(params: {
     completedAtIso: null,
     durationMs: null,
     attempts: 0,
-    maxRetries: 1,
+    maxRetries: Math.max(0, Math.min(params.maxRetries ?? 1, 3)),
+    retryAfterIso: null,
+    lastFailureCategory: null,
     summary: null,
     errorMessage: null,
     reportRef: null,
@@ -728,10 +1019,16 @@ export function cancelOperationsJob(jobId: string, actor: string): OperationsJob
     return job;
   }
   cancelledJobIds.add(jobId);
-  if (job.status === 'queued' || job.status === 'pending') {
-    job.status = 'cancelled';
-    job.completedAtIso = new Date().toISOString();
-    job.summary = `Cancelled by ${actor}.`;
+  const retryAborter = activeRetryAborters.get(jobId);
+  if (retryAborter) {
+    retryAborter.abort();
+  }
+  if (job.status === 'queued' || job.status === 'pending' || job.status === 'retrying') {
+    transitionJobState(job, 'cancelled', {
+      completedAtIso: new Date().toISOString(),
+      retryAfterIso: null,
+      summary: `Cancelled by ${actor}.`,
+    });
     cancelledJobIds.delete(jobId);
   }
   writeOpsStore(store);
@@ -876,21 +1173,44 @@ export function removeCompetitorProfile(rawUrl: string, actor: string): Competit
   return store.competitors;
 }
 
+export function runOperationsSchedulerTick(nowMs = Date.now()): {
+  triggered: RecurringScheduleId[];
+  deferred: RecurringScheduleId[];
+  skippedLocked: boolean;
+} {
+  if (isOperationsLocked()) {
+    return { triggered: [], deferred: [], skippedLocked: true };
+  }
+  const store = readOpsStore();
+  const due = store.schedules
+    .filter(
+      (sched) =>
+        sched.enabled &&
+        !sched.paused &&
+        Boolean(sched.nextDueAtIso) &&
+        Date.parse(sched.nextDueAtIso as string) <= nowMs
+    )
+    .sort((a, b) => Date.parse(a.nextDueAtIso as string) - Date.parse(b.nextDueAtIso as string));
+
+  const batch = due.slice(0, MAX_DUE_PER_TICK);
+  const deferred = due.slice(MAX_DUE_PER_TICK).map((s) => s.id);
+  const triggered: RecurringScheduleId[] = [];
+
+  for (const sched of batch) {
+    try {
+      runScheduleNow(sched.id, 'Proactive Operations Scheduler');
+      triggered.push(sched.id);
+    } catch {
+      // overlap or already queued
+    }
+  }
+  return { triggered, deferred, skippedLocked: false };
+}
+
 export function startOperationsScheduler(): void {
   recoverOperationsStateOnBoot();
   const timer = setInterval(() => {
-    const store = readOpsStore();
-    const nowMs = Date.now();
-    for (const sched of store.schedules) {
-      if (!sched.enabled || sched.paused || !sched.nextDueAtIso) continue;
-      if (Date.parse(sched.nextDueAtIso) <= nowMs) {
-        try {
-          runScheduleNow(sched.id, 'Proactive Operations Scheduler');
-        } catch {
-          // overlap or already queued
-        }
-      }
-    }
+    runOperationsSchedulerTick();
   }, 60 * 60 * 1000);
   timer.unref?.();
 }
@@ -900,6 +1220,7 @@ export function getAiOperationsSnapshot(cc: AiControlCentreSnapshot): AiOperatio
   const store = readOpsStore();
   const runtime = probePythonEngineStatus();
   const featureStatuses = mapAuthoritativeFeatureStatuses(cc);
+  const providerResilience = getProviderResilienceSnapshot();
 
   const statusCounts: Record<AuthoritativeFeatureStatus, number> = {
     ACTIVE: 0,
@@ -917,9 +1238,28 @@ export function getAiOperationsSnapshot(cc: AiControlCentreSnapshot): AiOperatio
 
   const runningJobs = store.jobs.filter((j) => j.status === 'running').length;
   const queuedJobs = store.jobs.filter((j) => j.status === 'queued' || j.status === 'pending').length;
+  const retryingJobs = store.jobs.filter((j) => j.status === 'retrying').length;
   const completedJobs = store.jobs.filter((j) => j.status === 'completed').length;
   const failedJobs = store.jobs.filter((j) => j.status === 'failed').length;
   const cancelledJobs = store.jobs.filter((j) => j.status === 'cancelled').length;
+
+  const durations = store.jobs
+    .filter((j) => j.status === 'completed' && typeof j.durationMs === 'number' && j.durationMs >= 0)
+    .map((j) => j.durationMs as number);
+  const averageDurationMs =
+    durations.length > 0
+      ? Math.round(durations.reduce((acc, v) => acc + v, 0) / durations.length)
+      : null;
+
+  const lastFullWebsiteAnalysisIso =
+    store.jobs.find(
+      (j) =>
+        j.status === 'completed' &&
+        (j.targetId === 'full_website_analysis' || j.reportRef === 'deep-full_website_analysis')
+    )?.completedAtIso ??
+    (store.latestDeepAnalysis?.workflowType === 'full_website_analysis'
+      ? store.latestDeepAnalysis.generatedAtIso
+      : null);
 
   const lastOk =
     store.jobs.find((j) => j.status === 'completed')?.completedAtIso ??
@@ -930,14 +1270,47 @@ export function getAiOperationsSnapshot(cc: AiControlCentreSnapshot): AiOperatio
     cc.executionHistory.find((e) => e.status === 'failed')?.executedAtIso ??
     null;
 
-  const nextSched = store.schedules
-    .filter((s) => s.enabled && !s.paused && s.nextDueAtIso)
-    .sort((a, b) => Date.parse(a.nextDueAtIso || '') - Date.parse(b.nextDueAtIso || ''))[0] ?? null;
+  const patternMap = new Map<string, { count: number; latestMessage: string }>();
+  for (const job of store.jobs) {
+    if (job.status !== 'failed') continue;
+    const cat = job.lastFailureCategory || 'unknown';
+    const prev = patternMap.get(cat);
+    const msg = redactProviderText(job.errorMessage || 'Execution failed.', 180);
+    if (!prev) {
+      patternMap.set(cat, { count: 1, latestMessage: msg });
+    } else {
+      prev.count += 1;
+    }
+  }
+  const recentFailurePatterns = Array.from(patternMap.entries())
+    .map(([category, info]) => ({ category, count: info.count, latestMessage: info.latestMessage }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  const nextSched =
+    store.schedules
+      .filter((s) => s.enabled && !s.paused && s.nextDueAtIso)
+      .sort((a, b) => Date.parse(a.nextDueAtIso || '') - Date.parse(b.nextDueAtIso || ''))[0] ??
+    null;
+
+  const engineHealth: AiOperationsSnapshot['metrics']['engineHealth'] = !runtime.pythonAvailable
+    ? 'unavailable'
+    : !runtime.cppScorerCompiled
+      ? 'degraded'
+      : 'healthy';
 
   const overallHealth: AiOperationsSnapshot['metrics']['overallHealth'] =
-    !runtime.pythonAvailable || statusCounts.FAILED > 0 || statusCounts.NOT_IMPLEMENTED > 0
+    !runtime.pythonAvailable ||
+    statusCounts.FAILED > 0 ||
+    statusCounts.NOT_IMPLEMENTED > 0 ||
+    providerResilience.availability === 'unavailable'
       ? 'attention_required'
-      : statusCounts.DEGRADED > 0 || statusCounts.CONFIG_REQUIRED > 0
+      : statusCounts.DEGRADED > 0 ||
+          statusCounts.CONFIG_REQUIRED > 0 ||
+          retryingJobs > 0 ||
+          providerResilience.availability === 'degraded' ||
+          providerResilience.availability === 'rate_limited' ||
+          providerResilience.availability === 'timeout'
         ? 'degraded'
         : 'healthy';
 
@@ -955,9 +1328,12 @@ export function getAiOperationsSnapshot(cc: AiControlCentreSnapshot): AiOperatio
       degradedCount: statusCounts.DEGRADED,
       runningJobs,
       queuedJobs,
+      retryingJobs,
       completedJobs,
       failedJobs,
       cancelledJobs,
+      averageDurationMs,
+      lastFullWebsiteAnalysisIso,
       latestSuccessfulAnalysisIso: lastOk,
       latestFailureIso: lastFail,
       nextScheduledJob: nextSched
@@ -969,6 +1345,24 @@ export function getAiOperationsSnapshot(cc: AiControlCentreSnapshot): AiOperatio
           }
         : null,
       overallHealth,
+      engineHealth,
+      schedulerLocked: isOperationsLocked(),
+      recentFailurePatterns,
+    },
+    providerResilience: {
+      provider: providerResilience.provider,
+      configured: providerResilience.configured,
+      availability: providerResilience.availability,
+      lastSuccessIso: providerResilience.lastSuccessIso,
+      lastFailureIso: providerResilience.lastFailureIso,
+      lastFailureCategory: providerResilience.lastFailureCategory,
+      lastFailureMessage: providerResilience.lastFailureMessage,
+      totalRecordedCalls: providerResilience.totalRecordedCalls,
+      recentSucceeded: providerResilience.recentSucceeded,
+      recentFailed: providerResilience.recentFailed,
+      recentCancelled: providerResilience.recentCancelled,
+      totalRetries: providerResilience.totalRetries,
+      failureCategoryCounts: providerResilience.failureCategoryCounts as Record<string, number>,
     },
     jobs: store.jobs.slice(0, 60),
     schedules: store.schedules,

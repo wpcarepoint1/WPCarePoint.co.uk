@@ -19,6 +19,7 @@ export type OperationsJobStatus =
   | 'pending'
   | 'queued'
   | 'running'
+  | 'retrying'
   | 'completed'
   | 'failed'
   | 'cancelled';
@@ -37,6 +38,8 @@ export interface OperationsJobRecord {
   durationMs: number | null;
   attempts: number;
   maxRetries: number;
+  retryAfterIso?: string | null;
+  lastFailureCategory?: string | null;
   summary: string | null;
   errorMessage: string | null;
   reportRef: string | null;
@@ -296,13 +299,34 @@ export interface AiOperationsSnapshot {
     degradedCount: number;
     runningJobs: number;
     queuedJobs: number;
+    retryingJobs: number;
     completedJobs: number;
     failedJobs: number;
     cancelledJobs: number;
+    averageDurationMs: number | null;
+    lastFullWebsiteAnalysisIso: string | null;
     latestSuccessfulAnalysisIso: string | null;
     latestFailureIso: string | null;
     nextScheduledJob: { id: string; label: string; nextDueAtIso: string | null; paused: boolean } | null;
     overallHealth: 'healthy' | 'degraded' | 'attention_required';
+    engineHealth: 'healthy' | 'degraded' | 'unavailable';
+    schedulerLocked: boolean;
+    recentFailurePatterns: Array<{ category: string; count: number; latestMessage: string }>;
+  };
+  providerResilience?: {
+    provider: string;
+    configured: boolean;
+    availability: 'connected' | 'config_required' | 'rate_limited' | 'degraded' | 'unavailable' | 'timeout';
+    lastSuccessIso: string | null;
+    lastFailureIso: string | null;
+    lastFailureCategory: string | null;
+    lastFailureMessage: string | null;
+    totalRecordedCalls: number;
+    recentSucceeded: number;
+    recentFailed: number;
+    recentCancelled: number;
+    totalRetries: number;
+    failureCategoryCounts: Record<string, number>;
   };
   jobs: OperationsJobRecord[];
   schedules: RecurringScheduleRecord[];

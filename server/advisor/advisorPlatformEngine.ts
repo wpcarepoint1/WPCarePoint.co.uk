@@ -13,6 +13,11 @@ import {
 } from './advisorControlCentre.ts';
 import { getSearchConsoleState } from './searchConsoleService.ts';
 import {
+  classifyProviderError,
+  getProviderResilienceSnapshot,
+  redactProviderText,
+} from './providerResilience.ts';
+import {
   ADVISOR_SPECIALIST_ROLES,
   type ActionPlanDoc,
   type ActionPlanStatus,
@@ -1629,6 +1634,7 @@ export function getAdvisorBackendHealthSnapshot(
     recentPlatformCalls.find((c) => c.status === 'failed' || (c.status === 'fallback' && c.errorMessage)) ??
     null;
 
+  const resilience = getProviderResilienceSnapshot({ configured: providerConfigured });
   let providerStatus: AdvisorHealthStatusCode = 'connected';
   let providerIssue: string | null = null;
   let providerAction: string | null = null;
@@ -1638,22 +1644,51 @@ export function getAdvisorBackendHealthSnapshot(
     providerIssue = 'GEMINI_API_KEY is not configured on the Express server.';
     providerAction =
       'Add GEMINI_API_KEY in server environment secrets to enable live AI synthesis and Google Search grounding. Local quantitative checks continue working.';
+  } else if (resilience.availability === 'timeout') {
+    providerStatus = 'timeout';
+    providerIssue = resilience.lastFailureMessage || 'Recent AI provider call timed out.';
+    providerAction =
+      'The AI provider timed out. Retry after a moment; local quantitative analysis remains operational.';
+  } else if (
+    resilience.availability === 'rate_limited' ||
+    resilience.availability === 'degraded' ||
+    resilience.availability === 'unavailable'
+  ) {
+    providerStatus = resilience.availability === 'unavailable' ? 'unavailable' : 'provider_error';
+    providerIssue =
+      resilience.lastFailureMessage ||
+      `Provider currently ${resilience.availability.replace('_', ' ')}.`;
+    providerAction =
+      resilience.availability === 'rate_limited'
+        ? 'AI provider rate limit or quota reached. Wait for cooldown before retrying; local analysis remains available.'
+        : resilience.availability === 'unavailable'
+          ? 'Verify GEMINI_API_KEY validity and permissions on the server.'
+          : 'Temporary provider interruption recorded. Retries apply bounded backoff; local analysis remains available.';
   } else if (
     latestReport?.geminiStatus === 'quota-or-error' ||
     (latestFailedCall && (!latestGeminiCall || latestFailedCall.atIso >= latestGeminiCall.atIso))
   ) {
     const rawIssue = latestFailedCall?.errorMessage || latestReport?.geminiError || 'AI provider returned an error.';
-    const safeIssue = redactSensitiveSecrets(String(rawIssue)).slice(0, 220);
-    const isTimeout = /timed?\s*out|timeout|deadline_exceeded|aborterror/i.test(safeIssue);
-    providerStatus = isTimeout ? 'timeout' : 'provider_error';
+    const classified = classifyProviderError(rawIssue);
+    const safeIssue = redactProviderText(rawIssue, 220);
+    providerStatus =
+      classified.category === 'timeout'
+        ? 'timeout'
+        : classified.category === 'config_missing'
+          ? 'provider_config_required'
+          : 'provider_error';
     providerIssue = safeIssue;
-    providerAction = isTimeout
-      ? 'The AI provider request timed out. Retry after a moment; local evidence analysis remains available.'
-      : 'Check AI provider quota or temporary availability and retry. Local evidence analysis remains available.';
+    providerAction =
+      classified.category === 'timeout'
+        ? 'The AI provider request timed out. Retry after a moment; local evidence analysis remains available.'
+        : classified.category === 'rate_limited'
+          ? 'AI provider rate limit reached. Wait briefly and retry; local evidence analysis remains available.'
+          : 'Check AI provider quota or temporary availability and retry. Local evidence analysis remains available.';
   }
 
   const lastSuccessfulCallIso =
     [
+      resilience.lastSuccessIso,
       latestGeminiCall?.atIso ?? null,
       latestReport?.geminiStatus === 'connected' ? latestReport.generatedAtIso : null,
       advisor?.liveCompetitorScan?.geminiStatus === 'connected'

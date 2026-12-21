@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { executeWithProviderResilience } from '../advisor/providerResilience.ts';
 
 const CHAT_MODEL = 'gemini-4-hydrogen';
 const EMBEDDING_MODEL = 'gemini-embedding-2';
@@ -32,30 +33,23 @@ function getGeminiClient(): GoogleGenAI {
   return cachedClient;
 }
 
-function isRetryableError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /500|502|503|504|UNAVAILABLE|DEADLINE_EXCEEDED|ECONNRESET|ETIMEDOUT/i.test(
-    msg
-  );
-}
-
-async function withBackoff<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
-  let attempt = 0;
-  let lastError: unknown;
-  while (attempt <= maxRetries) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      if (attempt === maxRetries || !isRetryableError(err)) {
-        throw err;
-      }
-      const delayMs = 350 * Math.pow(2, attempt);
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-      attempt += 1;
-    }
-  }
-  throw lastError;
+async function withResilience<T>(
+  model: string,
+  operation: string,
+  fn: (signal: AbortSignal) => Promise<T>,
+  opts?: { maxRetries?: number; timeoutMs?: number; signal?: AbortSignal }
+): Promise<T> {
+  const result = await executeWithProviderResilience({
+    provider: 'gemini',
+    model,
+    operation,
+    maxRetries: opts?.maxRetries ?? 2,
+    timeoutMs: opts?.timeoutMs ?? 20_000,
+    baseBackoffMs: 400,
+    signal: opts?.signal,
+    fn: ({ signal }) => fn(signal),
+  });
+  return result.value;
 }
 
 export async function generateEmbeddings(
@@ -72,11 +66,16 @@ export async function generateEmbeddings(
 
   for (let i = 0; i < texts.length; i += batchSize) {
     const batch = texts.slice(i, i + batchSize);
-    const response = await withBackoff(() =>
-      ai.models.embedContent({
-        model: EMBEDDING_MODEL,
-        contents: batch,
-      })
+    const response = await withResilience(
+      EMBEDDING_MODEL,
+      'embed_content',
+      (signal) =>
+        ai.models.embedContent({
+          model: EMBEDDING_MODEL,
+          contents: batch,
+          config: { abortSignal: signal },
+        }),
+      { maxRetries: 2, timeoutMs: 15_000 }
     );
     const embeddings = response.embeddings || [];
     for (let j = 0; j < batch.length; j += 1) {
@@ -103,60 +102,65 @@ export async function generateStructuredCareBotReply(params: {
 }): Promise<StructuredCareBotModelOutput> {
   const ai = getGeminiClient();
 
-  const response = await withBackoff(() =>
-    ai.models.generateContent({
-      model: CHAT_MODEL,
-      contents: params.promptContents,
-      config: {
-        systemInstruction: params.systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            answer: {
-              type: Type.STRING,
-              description:
-                'Clear, helpful UK English visitor response grounded strictly in the provided wpcarepoint.co.uk public knowledge context. Keep response concise (2 to 5 sentences or short clear bullets).',
+  const response = await withResilience(
+    CHAT_MODEL,
+    'carebot_reply',
+    (signal) =>
+      ai.models.generateContent({
+        model: CHAT_MODEL,
+        contents: params.promptContents,
+        config: {
+          abortSignal: signal,
+          systemInstruction: params.systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              answer: {
+                type: Type.STRING,
+                description:
+                  'Clear, helpful UK English visitor response grounded strictly in the provided wpcarepoint.co.uk public knowledge context. Keep response concise (2 to 5 sentences or short clear bullets).',
+              },
+              detectedLanguage: {
+                type: Type.STRING,
+                description: 'Always "en" for UK English (en-GB).',
+              },
+              recommendedPaths: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description:
+                  'Zero to three verified routePath values from the provided context (e.g. "/services/ecommerce-development/", "/contact/").',
+              },
+              followUpQuestions: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description:
+                  'Two short helpful UK English follow-up questions.',
+              },
+              offerLeadCapture: {
+                type: Type.BOOLEAN,
+                description:
+                  'True when the visitor shows interest in a project, redesign, speed fix, Care Plan, quotation, or consultation.',
+              },
+              offerHumanHandover: {
+                type: Type.BOOLEAN,
+                description:
+                  'True when the question needs human engineering scoping, custom pricing, or cannot be confirmed from public pages.',
+              },
             },
-            detectedLanguage: {
-              type: Type.STRING,
-              description: 'Always "en" for UK English (en-GB).',
-            },
-            recommendedPaths: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description:
-                'Zero to three verified routePath values from the provided context (e.g. "/services/ecommerce-development/", "/contact/").',
-            },
-            followUpQuestions: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description:
-                'Two short helpful UK English follow-up questions.',
-            },
-            offerLeadCapture: {
-              type: Type.BOOLEAN,
-              description:
-                'True when the visitor shows interest in a project, redesign, speed fix, Care Plan, quotation, or consultation.',
-            },
-            offerHumanHandover: {
-              type: Type.BOOLEAN,
-              description:
-                'True when the question needs human engineering scoping, custom pricing, or cannot be confirmed from public pages.',
-            },
+            required: [
+              'answer',
+              'detectedLanguage',
+              'recommendedPaths',
+              'followUpQuestions',
+              'offerLeadCapture',
+              'offerHumanHandover',
+            ],
           },
-          required: [
-            'answer',
-            'detectedLanguage',
-            'recommendedPaths',
-            'followUpQuestions',
-            'offerLeadCapture',
-            'offerHumanHandover',
-          ],
         },
-      },
-    })
+      }),
+    { maxRetries: 2, timeoutMs: 25_000 }
   );
 
   const rawText = (response.text || '').trim();

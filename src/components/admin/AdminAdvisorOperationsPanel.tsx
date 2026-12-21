@@ -57,9 +57,27 @@ function formatDateShort(iso: string | null | undefined): string {
 function jobStatusCls(status: OperationsJobRecord['status']): string {
   if (status === 'completed') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
   if (status === 'running') return 'bg-cyan-50 text-[#003b4f] border-[#00b2d4]';
+  if (status === 'retrying') return 'bg-amber-50 text-amber-800 border-amber-300';
   if (status === 'queued' || status === 'pending') return 'bg-sky-50 text-[#003b4f] border-[#00749c]/30';
   if (status === 'failed') return 'bg-rose-50 text-rose-800 border-rose-200';
   return 'bg-slate-100 text-slate-700 border-slate-300';
+}
+
+function formatDurationMs(ms: number | null | undefined): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return 'Not recorded';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function providerAvailCls(
+  avail: NonNullable<AiOperationsSnapshot['providerResilience']>['availability']
+): string {
+  if (avail === 'connected') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  if (avail === 'config_required') return 'bg-amber-50 text-amber-800 border-amber-200';
+  if (avail === 'rate_limited' || avail === 'degraded' || avail === 'timeout') {
+    return 'bg-orange-50 text-orange-800 border-orange-200';
+  }
+  return 'bg-rose-50 text-rose-800 border-rose-200';
 }
 
 function healthCls(health: AiOperationsSnapshot['metrics']['overallHealth']): string {
@@ -159,7 +177,7 @@ export function OperationsControlStrip({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 lg:grid-cols-10">
           {[
             { label: 'Total', value: m.totalRegistered, cls: 'text-[#003b4f]' },
             { label: 'Active', value: m.activeCount, cls: 'text-emerald-700' },
@@ -168,6 +186,7 @@ export function OperationsControlStrip({
             { label: 'Config Req', value: m.configRequiredCount, cls: 'text-amber-700' },
             { label: 'Running', value: m.runningJobs, cls: 'text-[#00749c]' },
             { label: 'Queued', value: m.queuedJobs, cls: 'text-[#003b4f]' },
+            { label: 'Retrying', value: m.retryingJobs, cls: 'text-amber-700' },
             { label: 'Completed', value: m.completedJobs, cls: 'text-emerald-700' },
             { label: 'Failed', value: m.failedJobs, cls: 'text-rose-700' },
           ].map((tile) => (
@@ -176,6 +195,77 @@ export function OperationsControlStrip({
               <div className={`mt-0.5 text-lg font-bold font-mono tabular-nums ${tile.cls}`}>{tile.value}</div>
             </div>
           ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 text-xs">
+          <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-2.5 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#57626c]">AI Provider Resilience</span>
+              {operations.providerResilience && (
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${providerAvailCls(operations.providerResilience.availability)}`}
+                >
+                  {operations.providerResilience.availability.replace('_', ' ')}
+                </span>
+              )}
+            </div>
+            {operations.providerResilience ? (
+              <div className="text-[11px] text-[#2e2e2e]">
+                Key: <strong>{operations.providerResilience.configured ? 'Configured' : 'Missing'}</strong> · Calls:{' '}
+                <span className="font-mono">{operations.providerResilience.recentSucceeded}</span> ok /{' '}
+                <span className="font-mono">{operations.providerResilience.recentFailed}</span> failed /{' '}
+                <span className="font-mono">{operations.providerResilience.totalRetries}</span> retries
+                {operations.providerResilience.lastFailureCategory && (
+                  <div className="mt-0.5 truncate text-[10px] text-rose-700">
+                    Last failure ({operations.providerResilience.lastFailureCategory}):{' '}
+                    {operations.providerResilience.lastFailureMessage}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-[11px] text-[#57626c]">No provider call telemetry recorded yet.</div>
+            )}
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-2.5 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#57626c]">Queue &amp; Scheduler Lock</span>
+              <span
+                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                  m.schedulerLocked
+                    ? 'bg-cyan-50 text-[#003b4f] border-[#00b2d4]'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                {m.schedulerLocked ? 'Locked (active)' : 'Idle'}
+              </span>
+            </div>
+            <div className="text-[11px] text-[#2e2e2e]">
+              Avg duration: <strong className="font-mono">{formatDurationMs(m.averageDurationMs)}</strong> · Cancelled:{' '}
+              <strong className="font-mono">{m.cancelledJobs}</strong>
+            </div>
+            <div className="text-[10px] text-[#57626c]">
+              Last full site analysis: {formatDateShort(m.lastFullWebsiteAnalysisIso)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-[#f7f9fa] p-2.5 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#57626c]">Failure Patterns</span>
+              <span className="text-[10px] font-mono text-[#57626c]">
+                Engine: {m.engineHealth}
+              </span>
+            </div>
+            {m.recentFailurePatterns.length === 0 ? (
+              <div className="text-[11px] text-[#57626c]">No failed background jobs recorded.</div>
+            ) : (
+              <div className="space-y-0.5 text-[10px] text-rose-800">
+                {m.recentFailurePatterns.slice(0, 2).map((fp) => (
+                  <div key={fp.category} className="truncate">
+                    <strong className="font-mono">{fp.category}</strong> ({fp.count}): {fp.latestMessage}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-[#57626c]">
@@ -454,7 +544,7 @@ export function OperationsWorkflowsAndQueuePanel({
                       {job.errorMessage || job.summary || '—'}
                     </td>
                     <td className="py-2 text-right whitespace-nowrap">
-                      {(job.status === 'pending' || job.status === 'queued') && (
+                      {(job.status === 'pending' || job.status === 'queued' || job.status === 'retrying') && (
                         <button
                           type="button"
                           disabled={busyKey === `cancel-${job.id}`}
