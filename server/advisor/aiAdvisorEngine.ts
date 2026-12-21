@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns';
 import fs from 'node:fs';
@@ -541,6 +541,8 @@ interface SitePageInput {
   h2s: string[];
   schemaType: string;
   internalLinks: number;
+  publishedDate?: string;
+  modifiedDate?: string;
 }
 
 function collectOwnSitePages(): {
@@ -576,12 +578,16 @@ function collectOwnSitePages(): {
         const h2Matches = [...md.matchAll(/^##\s+(.+)$/gm)].map((m) =>
           m[1].trim()
         );
+        const dateMatch = md.match(/^(?:date|publishedDate):\s*(.+)$/m);
+        const modMatch = md.match(/^(?:updated|modifiedDate|lastModified):\s*(.+)$/m);
         blogFallbackByRoute.set(routePath, {
           title: (titleMatch?.[1] || slug).replace(/^["']|["']$/g, '').trim(),
           description: (descMatch?.[1] || '').replace(/^["']|["']$/g, '').trim(),
           h2s: h2Matches,
           text: md.slice(0, 12000),
-        });
+          ...(dateMatch?.[1] ? { publishedDate: dateMatch[1].replace(/^["']|["']$/g, '').trim().slice(0, 10) } : {}),
+          ...(modMatch?.[1] ? { modifiedDate: modMatch[1].replace(/^["']|["']$/g, '').trim().slice(0, 10) } : {}),
+        } as { title: string; description: string; h2s: string[]; text: string; publishedDate?: string; modifiedDate?: string });
       } catch {
         // Ignore unreadable markdown file
       }
@@ -608,7 +614,9 @@ function collectOwnSitePages(): {
       ? fs.readFileSync(distFile, 'utf-8').slice(0, 350_000)
       : '';
 
-    const blogMeta = blogFallbackByRoute.get(routePath);
+    const blogMeta = blogFallbackByRoute.get(routePath) as
+      | { title: string; description: string; h2s: string[]; text: string; publishedDate?: string; modifiedDate?: string }
+      | undefined;
     const seoOv = seoOverrideMap.get(routePath);
 
     return {
@@ -622,6 +630,8 @@ function collectOwnSitePages(): {
       fallbackText:
         blogMeta?.text ||
         `WPCarePoint UK WordPress, WooCommerce, Core Web Vitals, Care Plans, AI Search & White-Label services (${routePath}). ${llmsFullText.slice(0, 1800)}`,
+      ...(blogMeta?.publishedDate ? { publishedDate: blogMeta.publishedDate } : {}),
+      ...(blogMeta?.modifiedDate ? { modifiedDate: blogMeta.modifiedDate } : {}),
       h1: blogMeta?.title || routePath,
       h2s: blogMeta?.h2s || ['Core Deliverables', 'Technical Standards', 'FAQs'],
       schemaType: blogMeta
@@ -664,7 +674,8 @@ async function runPythonQuantitativeAnalyzer(input: {
     hasRssXml: boolean;
     hasSitemapXml: boolean;
   };
-}): Promise<QuantitativeEngineAudit> {
+  mode?: 'audit' | 'deep_operations';
+}): Promise<QuantitativeEngineAudit & { deepOperations?: Record<string, unknown> }> {
   const payload = {
     rootDir: ROOT_DIR,
     ukDate: input.ukDate,
@@ -672,13 +683,14 @@ async function runPythonQuantitativeAnalyzer(input: {
     competitors: input.competitors,
     telemetry: input.telemetrySummary,
     aiInfra: input.aiInfra,
+    mode: input.mode || 'audit',
   };
 
   const child = await new Promise<string>((resolve, reject) => {
     const proc = execFile(
       'python3',
       [PYTHON_AGENT_PATH],
-      { maxBuffer: 8 * 1024 * 1024, timeout: 25_000 },
+      { maxBuffer: 8 * 1024 * 1024, timeout: 30_000 },
       (err, stdout, stderr) => {
         if (err) {
           reject(new Error(stderr || err.message));
@@ -691,7 +703,7 @@ async function runPythonQuantitativeAnalyzer(input: {
     proc.stdin?.end();
   });
 
-  return JSON.parse(child) as QuantitativeEngineAudit;
+  return JSON.parse(child) as QuantitativeEngineAudit & { deepOperations?: Record<string, unknown> };
 }
 
 function extractCitationsFromInteraction(interaction: {
@@ -5958,3 +5970,88 @@ export function queuePlatformRecommendationProposal(
   return { proposal, snapshot: getAiAdvisorStoreSnapshot() };
 }
 
+export function validateCompetitorPublicUrl(rawUrl: string): string {
+  return validateAndNormalizeAuditUrl(rawUrl).toString();
+}
+
+export function probePythonEngineStatus(): {
+  pythonAvailable: boolean;
+  pythonVersion: string | null;
+  pythonEnginePath: string;
+  pythonError: string | null;
+  cppScorerSourcePresent: boolean;
+  cppScorerCompiled: boolean;
+  lastCheckedIso: string;
+} {
+  const cppSrc = path.join(__dirname, 'cpp_scorer.cpp');
+  const cppBin = path.join(ROOT_DIR, 'server', '.cache', 'wpc_scorer');
+  const checkedAt = new Date().toISOString();
+  try {
+    if (!fs.existsSync(PYTHON_AGENT_PATH)) {
+      return {
+        pythonAvailable: false,
+        pythonVersion: null,
+        pythonEnginePath: 'server/advisor/seo_agent.py',
+        pythonError: 'Python SEO engine script is missing.',
+        cppScorerSourcePresent: fs.existsSync(cppSrc),
+        cppScorerCompiled: fs.existsSync(cppBin),
+        lastCheckedIso: checkedAt,
+      };
+    }
+    const out = execFileSync('python3', ['--version'], {
+      timeout: 3000,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+    return {
+      pythonAvailable: true,
+      pythonVersion: out || 'Python 3',
+      pythonEnginePath: 'server/advisor/seo_agent.py',
+      pythonError: null,
+      cppScorerSourcePresent: fs.existsSync(cppSrc),
+      cppScorerCompiled: fs.existsSync(cppBin),
+      lastCheckedIso: checkedAt,
+    };
+  } catch (err) {
+    return {
+      pythonAvailable: false,
+      pythonVersion: null,
+      pythonEnginePath: 'server/advisor/seo_agent.py',
+      pythonError: err instanceof Error ? err.message : 'python3 runtime unavailable',
+      cppScorerSourcePresent: fs.existsSync(cppSrc),
+      cppScorerCompiled: fs.existsSync(cppBin),
+      lastCheckedIso: checkedAt,
+    };
+  }
+}
+
+export async function runDeepPythonSiteIntelligence(options?: {
+  includeCompetitors?: boolean;
+}): Promise<Record<string, unknown>> {
+  const { ukDateKey } = getUkDateAndTime();
+  const { pages, aiInfra } = collectOwnSitePages();
+  const telemetrySummary = getTelemetrySnapshot();
+  const store = readAdvisorStore();
+  let competitors: CompetitorFetchResult[] = [];
+
+  if (options?.includeCompetitors !== false) {
+    const urls = (store.competitorWatchlist || []).slice(0, MAX_WATCHLIST_COMPETITORS);
+    competitors = await Promise.all(
+      urls.map((u) => fetchSafePublicCompetitorHtml(u))
+    );
+  }
+
+  const analyzed = await runPythonQuantitativeAnalyzer({
+    ukDate: ukDateKey,
+    pages,
+    competitors,
+    telemetrySummary,
+    aiInfra,
+    mode: 'deep_operations',
+  });
+
+  if (!analyzed.deepOperations) {
+    throw new Error('Python SEO intelligence engine did not return deepOperations output.');
+  }
+  return analyzed.deepOperations;
+}

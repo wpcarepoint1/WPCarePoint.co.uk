@@ -47,6 +47,18 @@ import type {
   StrategyArea,
   UnifiedExecutionHistoryEntry,
 } from '../../types/advisorPlatform';
+import {
+  OperationsAuthoritativeStatusBoard,
+  OperationsControlStrip,
+  OperationsRuntimeDiagnosticsCard,
+  OperationsSchedulesPanel,
+  OperationsWorkflowsAndQueuePanel,
+} from './AdminAdvisorOperationsPanel';
+import type {
+  AiOperationsSnapshot,
+  OperationsWorkflowType,
+  RecurringScheduleId,
+} from '../../types/aiOperations';
 
 export type PlatformSection =
   | 'control'
@@ -228,6 +240,34 @@ interface AdminAdvisorPlatformTabProps {
   }) => Promise<void>;
   requestedSection?: PlatformSection | null;
   onClearRequestedSection?: () => void;
+  operationsSnapshot?: AiOperationsSnapshot | null;
+  onRefreshOperations?: () => Promise<void>;
+  onActivateAllReadyFeatures?: () => Promise<void>;
+  onRunAllAvailableFeatures?: () => Promise<void>;
+  onRunOperationsWorkflow?: (workflowType: OperationsWorkflowType) => Promise<void>;
+  onCancelOperationsJob?: (jobId: string) => Promise<void>;
+  onRetryOperationsJob?: (jobId: string) => Promise<void>;
+  onUpdateOperationsSchedule?: (
+    scheduleId: RecurringScheduleId,
+    patch: { enabled?: boolean; paused?: boolean; intervalHours?: number }
+  ) => Promise<void>;
+  onRunOperationsScheduleNow?: (scheduleId: RecurringScheduleId) => Promise<void>;
+  onUpsertOperationsCompetitor?: (input: {
+    url: string;
+    label?: string;
+    focusServices?: string;
+    notes?: string;
+  }) => Promise<void>;
+  onRemoveOperationsCompetitor?: (url: string) => Promise<void>;
+  onQueueOperationsRecommendation?: (input: {
+    sourceRef: string;
+    title: string;
+    summary: string;
+    recommendedAction: string;
+    priority: 'critical' | 'high' | 'medium';
+    evidence: string[];
+    category?: 'Technical SEO' | 'Content Strategy' | 'UX & Conversion';
+  }) => Promise<void>;
 }
 
 export function AdminAdvisorPlatformTab({
@@ -266,6 +306,18 @@ export function AdminAdvisorPlatformTab({
   onSaveCareBotConfig,
   requestedSection,
   onClearRequestedSection,
+  operationsSnapshot = null,
+  onRefreshOperations,
+  onActivateAllReadyFeatures,
+  onRunAllAvailableFeatures,
+  onRunOperationsWorkflow,
+  onCancelOperationsJob,
+  onRetryOperationsJob,
+  onUpdateOperationsSchedule,
+  onRunOperationsScheduleNow,
+  onUpsertOperationsCompetitor,
+  onRemoveOperationsCompetitor,
+  onQueueOperationsRecommendation,
 }: AdminAdvisorPlatformTabProps) {
   const [section, setSection] = useState<PlatformSection>('control');
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -521,96 +573,142 @@ export function AdminAdvisorPlatformTab({
 
       {/* 1. CONTROL CENTRE (Opening Dashboard) */}
       {section === 'control' && snapshot.controlCentre && (
-        <AiControlCentreView
-          controlCentre={snapshot.controlCentre}
-          healthState={healthState}
-          refreshing={busyKey === 'refresh'}
-          onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature statuses and 16-source context refreshed.')}
-          onNavigateSection={(targetSec) => {
-            setSection(targetSec);
-            if (targetSec === 'settings' && onRefreshSettings) {
-              void onRefreshSettings();
-            }
-          }}
-          onOpenTarget={(target) => {
-            if (target.kind === 'platformSection') {
-              setSection(target.value as PlatformSection);
-              return;
-            }
-            if (onOpenTarget) onOpenTarget(target);
-          }}
-          onViewReport={(reportId) => {
-            setSelectedReportId(reportId);
-            setSection('reports');
-          }}
-          onViewHistory={(featureId) => {
-            setHistoryFeatureFilter(featureId);
-            setSection('history');
-          }}
-          onConfigureFeature={(featureId) => {
-            setConfigFocusFeatureId(featureId);
-            setSection('settings');
-            if (onRefreshSettings) void onRefreshSettings();
-          }}
-        />
+        <div className="space-y-5">
+          {operationsSnapshot && (
+            <OperationsControlStrip
+              operations={operationsSnapshot}
+              busyKey={busyKey}
+              onRefreshOperations={async () => {
+                if (onRefreshOperations) {
+                  await runAction('ops-refresh', onRefreshOperations, 'Operations status refreshed.');
+                }
+              }}
+              onActivateAllReady={async () => {
+                if (onActivateAllReadyFeatures) {
+                  await runAction('ops-activate', onActivateAllReadyFeatures, 'Activated all ready features.');
+                }
+              }}
+              onRunAllAvailable={async () => {
+                if (onRunAllAvailableFeatures) {
+                  await runAction('ops-run-all', onRunAllAvailableFeatures, 'Queued all available features sequentially.');
+                }
+              }}
+              onOpenWorkspace={() => setSection('chat')}
+              onOpenSchedules={() => {
+                setSection('settings');
+                if (onRefreshSettings && !platformSettings) void onRefreshSettings();
+              }}
+            />
+          )}
+          <AiControlCentreView
+            controlCentre={snapshot.controlCentre}
+            healthState={healthState}
+            refreshing={busyKey === 'refresh'}
+            onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature statuses and 16-source context refreshed.')}
+            onNavigateSection={(targetSec) => {
+              setSection(targetSec);
+              if (targetSec === 'settings' && onRefreshSettings) {
+                void onRefreshSettings();
+              }
+            }}
+            onOpenTarget={(target) => {
+              if (target.kind === 'platformSection') {
+                setSection(target.value as PlatformSection);
+                return;
+              }
+              if (onOpenTarget) onOpenTarget(target);
+            }}
+            onViewReport={(reportId) => {
+              setSelectedReportId(reportId);
+              setSection('reports');
+            }}
+            onViewHistory={(featureId) => {
+              setHistoryFeatureFilter(featureId);
+              setSection('history');
+            }}
+            onConfigureFeature={(featureId) => {
+              setConfigFocusFeatureId(featureId);
+              setSection('settings');
+              if (onRefreshSettings) void onRefreshSettings();
+            }}
+          />
+        </div>
       )}
 
       {/* 2. ALL AI FEATURES DIRECTORY */}
       {section === 'features' && snapshot.controlCentre && (
-        <AiFeaturesDirectoryView
-          controlCentre={snapshot.controlCentre}
-          busyFeatureId={busyFeatureId}
-          refreshing={busyKey === 'refresh'}
-          onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature directory refreshed.')}
-          onOpenTarget={(target) => {
-            if (target.kind === 'platformSection') {
-              setSection(target.value as PlatformSection);
-              return;
-            }
-            if (onOpenTarget) onOpenTarget(target);
-          }}
-          onRunFeature={async (featureId, options) => {
-            if (!onRunFeature) return;
-            setBusyFeatureId(featureId);
-            setLocalErr(null);
-            setLocalMsg(null);
-            try {
-              await onRunFeature(featureId, options);
-              setLocalMsg('Analysis executed and records refreshed.');
-            } catch (err) {
-              setLocalErr(err instanceof Error ? err.message : 'Unable to execute AI feature.');
-            } finally {
-              setBusyFeatureId(null);
-            }
-          }}
-          onToggleFeature={async (featureId, enabled) => {
-            if (!onToggleFeature) return;
-            setBusyFeatureId(featureId);
-            setLocalErr(null);
-            setLocalMsg(null);
-            try {
-              await onToggleFeature(featureId, enabled);
-              setLocalMsg(enabled ? 'Feature enabled on backend.' : 'Feature disabled on backend.');
-            } catch (err) {
-              setLocalErr(err instanceof Error ? err.message : 'Unable to update feature status.');
-            } finally {
-              setBusyFeatureId(null);
-            }
-          }}
-          onViewReport={(reportId) => {
-            setSelectedReportId(reportId);
-            setSection('reports');
-          }}
-          onViewHistory={(featureId) => {
-            setHistoryFeatureFilter(featureId);
-            setSection('history');
-          }}
-          onConfigureFeature={(featureId) => {
-            setConfigFocusFeatureId(featureId);
-            setSection('settings');
-            if (onRefreshSettings) void onRefreshSettings();
-          }}
-        />
+        <div className="space-y-5">
+          {operationsSnapshot && (
+            <OperationsAuthoritativeStatusBoard
+              operations={operationsSnapshot}
+              busyKey={busyKey}
+              onActivateAllReady={async () => {
+                if (onActivateAllReadyFeatures) {
+                  await runAction('ops-activate', onActivateAllReadyFeatures, 'Activated all ready features.');
+                }
+              }}
+              onRunAllAvailable={async () => {
+                if (onRunAllAvailableFeatures) {
+                  await runAction('ops-run-all', onRunAllAvailableFeatures, 'Queued all available features sequentially.');
+                }
+              }}
+            />
+          )}
+          <AiFeaturesDirectoryView
+            controlCentre={snapshot.controlCentre}
+            busyFeatureId={busyFeatureId}
+            refreshing={busyKey === 'refresh'}
+            onRefresh={() => runAction('refresh', onRefreshContext, 'AI feature directory refreshed.')}
+            onOpenTarget={(target) => {
+              if (target.kind === 'platformSection') {
+                setSection(target.value as PlatformSection);
+                return;
+              }
+              if (onOpenTarget) onOpenTarget(target);
+            }}
+            onRunFeature={async (featureId, options) => {
+              if (!onRunFeature) return;
+              setBusyFeatureId(featureId);
+              setLocalErr(null);
+              setLocalMsg(null);
+              try {
+                await onRunFeature(featureId, options);
+                setLocalMsg('Analysis executed and records refreshed.');
+              } catch (err) {
+                setLocalErr(err instanceof Error ? err.message : 'Unable to execute AI feature.');
+              } finally {
+                setBusyFeatureId(null);
+              }
+            }}
+            onToggleFeature={async (featureId, enabled) => {
+              if (!onToggleFeature) return;
+              setBusyFeatureId(featureId);
+              setLocalErr(null);
+              setLocalMsg(null);
+              try {
+                await onToggleFeature(featureId, enabled);
+                setLocalMsg(enabled ? 'Feature enabled on backend.' : 'Feature disabled on backend.');
+              } catch (err) {
+                setLocalErr(err instanceof Error ? err.message : 'Unable to update feature status.');
+              } finally {
+                setBusyFeatureId(null);
+              }
+            }}
+            onViewReport={(reportId) => {
+              setSelectedReportId(reportId);
+              setSection('reports');
+            }}
+            onViewHistory={(featureId) => {
+              setHistoryFeatureFilter(featureId);
+              setSection('history');
+            }}
+            onConfigureFeature={(featureId) => {
+              setConfigFocusFeatureId(featureId);
+              setSection('settings');
+              if (onRefreshSettings) void onRefreshSettings();
+            }}
+          />
+        </div>
       )}
 
       {/* 4. AI REPORTS CENTRE */}
@@ -668,33 +766,63 @@ export function AdminAdvisorPlatformTab({
 
       {/* 6. SETTINGS & CONFIGURATION */}
       {section === 'settings' && (
-        <AiSettingsConfigView
-          settings={platformSettings}
-          loading={loadingSettings}
-          focusFeatureId={configFocusFeatureId}
-          onRefresh={async () => {
-            if (onRefreshSettings) await onRefreshSettings();
-          }}
-          onSaveCareBotConfig={onSaveCareBotConfig}
-        />
+        <div className="space-y-5">
+          {operationsSnapshot && (
+            <OperationsSchedulesPanel
+              operations={operationsSnapshot}
+              busyKey={busyKey}
+              onUpdateSchedule={async (scheduleId, patch) => {
+                if (onUpdateOperationsSchedule) {
+                  await runAction(
+                    `sch-${scheduleId}`,
+                    () => onUpdateOperationsSchedule(scheduleId, patch),
+                    'Updated recurring schedule.'
+                  );
+                }
+              }}
+              onRunScheduleNow={async (scheduleId) => {
+                if (onRunOperationsScheduleNow) {
+                  await runAction(
+                    `sch-run-${scheduleId}`,
+                    () => onRunOperationsScheduleNow(scheduleId),
+                    'Queued scheduled workflow run.'
+                  );
+                }
+              }}
+            />
+          )}
+          <AiSettingsConfigView
+            settings={platformSettings}
+            loading={loadingSettings}
+            focusFeatureId={configFocusFeatureId}
+            onRefresh={async () => {
+              if (onRefreshSettings) await onRefreshSettings();
+            }}
+            onSaveCareBotConfig={onSaveCareBotConfig}
+          />
+        </div>
       )}
 
       {/* 7. HEALTH & DIAGNOSTICS */}
       {section === 'diagnostics' && healthState && (
-        <AiHealthDiagnosticsView
-          healthState={healthState}
-          settings={platformSettings}
-          checking={checkingHealth}
-          retrying={retryingHealth}
-          onRefreshHealth={() => {
-            if (onRefreshHealth) onRefreshHealth();
-            if (onRefreshSettings) void onRefreshSettings();
-          }}
-          onRetryConnection={() => {
-            if (onRetryConnection) onRetryConnection();
-          }}
-          onSignInAgain={onSignInAgain}
-        />
+        <div className="space-y-5">
+          {operationsSnapshot && <OperationsRuntimeDiagnosticsCard operations={operationsSnapshot} />}
+          <AiHealthDiagnosticsView
+            healthState={healthState}
+            settings={platformSettings}
+            checking={checkingHealth}
+            retrying={retryingHealth}
+            onRefreshHealth={() => {
+              if (onRefreshHealth) onRefreshHealth();
+              if (onRefreshSettings) void onRefreshSettings();
+              if (onRefreshOperations) void onRefreshOperations();
+            }}
+            onRetryConnection={() => {
+              if (onRetryConnection) onRetryConnection();
+            }}
+            onSignInAgain={onSignInAgain}
+          />
+        </div>
       )}
 
       {/* 1. COMMAND CENTRE (16-Source Context) */}
@@ -1453,6 +1581,53 @@ export function AdminAdvisorPlatformTab({
               </button>
             </form>
           </div>
+          {operationsSnapshot && (
+            <div className="lg:col-span-4">
+              <OperationsWorkflowsAndQueuePanel
+                operations={operationsSnapshot}
+                busyKey={busyKey}
+                onRunWorkflow={async (workflowType) => {
+                  if (onRunOperationsWorkflow) {
+                    await runAction(
+                      `wf-${workflowType}`,
+                      () => onRunOperationsWorkflow(workflowType),
+                      `Queued ${workflowType.replace(/_/g, ' ')} workflow.`
+                    );
+                  }
+                }}
+                onCancelJob={async (jobId) => {
+                  if (onCancelOperationsJob) {
+                    await runAction(`cancel-${jobId}`, () => onCancelOperationsJob(jobId), 'Cancelled queued job.');
+                  }
+                }}
+                onRetryJob={async (jobId) => {
+                  if (onRetryOperationsJob) {
+                    await runAction(`retry-${jobId}`, () => onRetryOperationsJob(jobId), 'Re-queued job.');
+                  }
+                }}
+                onUpsertCompetitor={async (input) => {
+                  if (onUpsertOperationsCompetitor) {
+                    await runAction('comp-save', () => onUpsertOperationsCompetitor(input), 'Saved competitor watchlist entry.');
+                  }
+                }}
+                onRemoveCompetitor={async (url) => {
+                  if (onRemoveOperationsCompetitor) {
+                    await runAction(`comp-del-${url}`, () => onRemoveOperationsCompetitor(url), 'Removed competitor.');
+                  }
+                }}
+                onQueueRecommendation={async (input) => {
+                  if (onQueueOperationsRecommendation) {
+                    await runAction(
+                      `qrec-${input.sourceRef}`,
+                      () => onQueueOperationsRecommendation(input),
+                      'Sent recommendation to Approval Queue (Pending).'
+                    );
+                  }
+                }}
+                onOpenQueueTab={onOpenQueueTab}
+              />
+            </div>
+          )}
         </div>
       )}
 

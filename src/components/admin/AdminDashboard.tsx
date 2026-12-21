@@ -213,6 +213,20 @@ import type {
   AdvisorPlatformSnapshot,
   AiPlatformSettingsSummary,
 } from '../../types/advisorPlatform';
+import {
+  activateAllReadyFeaturesApi,
+  cancelOperationsJobApi,
+  enqueueOperationsWorkflowApi,
+  fetchAiOperations,
+  queueOperationsRecommendationApi,
+  removeOperationsCompetitorApi,
+  retryOperationsJobApi,
+  runAllAvailableFeaturesApi,
+  runOperationsScheduleNowApi,
+  updateOperationsScheduleApi,
+  upsertOperationsCompetitorApi,
+} from '../../lib/aiOperationsService';
+import type { AiOperationsSnapshot } from '../../types/aiOperations';
 
 const INITIAL_ADVISOR_HEALTH: AdvisorClientHealthState = {
   backendStatus: 'connecting',
@@ -361,6 +375,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   const [platformError, setPlatformError] = useState<string | null>(null);
   const [platformSettings, setPlatformSettings] = useState<AiPlatformSettingsSummary | null>(null);
   const [platformSettingsLoading, setPlatformSettingsLoading] = useState(false);
+  const [operationsSnapshot, setOperationsSnapshot] = useState<AiOperationsSnapshot | null>(null);
   const [advisorHealth, setAdvisorHealth] =
     useState<AdvisorClientHealthState>(INITIAL_ADVISOR_HEALTH);
   const [advisorHealthChecking, setAdvisorHealthChecking] = useState(false);
@@ -446,6 +461,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       setSnapshot(EMPTY_SNAPSHOT);
       setAdvisorSnapshot(null);
       setPlatformSnapshot(null);
+      setOperationsSnapshot(null);
       setPlatformSettings(null);
       setAdvisorBackendUnavailable(false);
       setAdvisorError(null);
@@ -816,6 +832,11 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           .catch(() => {
             // non-blocking secondary fetch
           });
+        void fetchAiOperations(authToken)
+          .then((ops) => setOperationsSnapshot(ops))
+          .catch(() => {
+            // non-blocking secondary fetch
+          });
         return true;
       } catch (err) {
         if (err instanceof AdminUnauthorizedError) {
@@ -923,6 +944,28 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       void refreshPlatform();
     }
   }, [activeTab, authToken, advisorBackendUnavailable, platformSnapshot, platformError, refreshPlatform]);
+
+  useEffect(() => {
+    if (
+      activeTab !== 'advisor' ||
+      !authToken ||
+      isStaticAdminSession(authToken) ||
+      !operationsSnapshot
+    ) {
+      return;
+    }
+    const hasActiveJob =
+      operationsSnapshot.metrics.runningJobs > 0 || operationsSnapshot.metrics.queuedJobs > 0;
+    if (!hasActiveJob) return;
+    const timer = window.setInterval(() => {
+      void fetchAiOperations(authToken)
+        .then((ops) => setOperationsSnapshot(ops))
+        .catch(() => {
+          // stop noisy errors during background poll
+        });
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [activeTab, authToken, operationsSnapshot]);
 
   useEffect(() => {
     if (activeTab === 'support' && authToken && !isStaticAdminSession(authToken) && !supportSnapshot) {
@@ -2794,6 +2837,70 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
               }}
               platformSettings={platformSettings}
               loadingPlatformSettings={platformSettingsLoading}
+              operationsSnapshot={operationsSnapshot}
+              onRefreshOperations={async () => {
+                if (!authToken || isStaticAdminSession(authToken)) return;
+                const ops = await fetchAiOperations(authToken);
+                setOperationsSnapshot(ops);
+              }}
+              onActivateAllReadyFeatures={async () => {
+                const res = await runMutation((token) => activateAllReadyFeaturesApi(token));
+                setOperationsSnapshot(res.snapshot);
+                void refreshPlatform();
+                showToast(
+                  `Activated ${res.activated.length} feature(s). Skipped ${res.skippedConfigRequired.length} requiring config.`
+                );
+              }}
+              onRunAllAvailableFeatures={async () => {
+                const res = await runMutation((token) => runAllAvailableFeaturesApi(token));
+                setOperationsSnapshot(res.snapshot);
+                showToast(`Queued ${res.queued.length} available feature(s) sequentially.`);
+              }}
+              onRunOperationsWorkflow={async (workflowType) => {
+                const res = await runMutation((token) => enqueueOperationsWorkflowApi(token, workflowType));
+                setOperationsSnapshot(res.snapshot);
+                showToast(
+                  res.deduped
+                    ? 'Workflow is already queued or running.'
+                    : `Queued ${workflowType.replace(/_/g, ' ')} workflow.`
+                );
+              }}
+              onCancelOperationsJob={async (jobId) => {
+                const res = await runMutation((token) => cancelOperationsJobApi(token, jobId));
+                setOperationsSnapshot(res.snapshot);
+                showToast('Cancelled queued job.');
+              }}
+              onRetryOperationsJob={async (jobId) => {
+                const res = await runMutation((token) => retryOperationsJobApi(token, jobId));
+                setOperationsSnapshot(res.snapshot);
+                showToast('Re-queued job.');
+              }}
+              onUpdateOperationsSchedule={async (scheduleId, patch) => {
+                const res = await runMutation((token) => updateOperationsScheduleApi(token, scheduleId, patch));
+                setOperationsSnapshot(res.snapshot);
+                showToast('Updated recurring schedule.');
+              }}
+              onRunOperationsScheduleNow={async (scheduleId) => {
+                const res = await runMutation((token) => runOperationsScheduleNowApi(token, scheduleId));
+                setOperationsSnapshot(res.snapshot);
+                showToast(res.deduped ? 'Schedule job is already running.' : 'Queued schedule run.');
+              }}
+              onUpsertOperationsCompetitor={async (input) => {
+                const res = await runMutation((token) => upsertOperationsCompetitorApi(token, input));
+                setOperationsSnapshot(res.snapshot);
+                showToast('Saved competitor watchlist entry.');
+              }}
+              onRemoveOperationsCompetitor={async (url) => {
+                const res = await runMutation((token) => removeOperationsCompetitorApi(token, url));
+                setOperationsSnapshot(res.snapshot);
+                showToast('Removed competitor entry.');
+              }}
+              onQueueOperationsRecommendation={async (input) => {
+                const res = await runMutation((token) => queueOperationsRecommendationApi(token, input));
+                setOperationsSnapshot(res.snapshot);
+                void refreshAdvisor({ silent: true });
+                showToast('Queued recommendation for human approval (Pending).');
+              }}
               onRefreshPlatformSettings={async () => {
                 if (!authToken || isStaticAdminSession(authToken)) return;
                 setPlatformSettingsLoading(true);

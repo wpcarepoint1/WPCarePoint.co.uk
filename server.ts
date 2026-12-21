@@ -128,6 +128,20 @@ import {
   serializeUnifiedReportToCsv,
   serializeUnifiedReportToMarkdown,
 } from './server/advisor/advisorControlCentre.ts';
+import {
+  appendOperationsActivity,
+  cancelOperationsJob,
+  enqueueOperationsJob,
+  getAiOperationsSnapshot,
+  registerOperationsFeatureRunner,
+  removeCompetitorProfile,
+  retryOperationsJob,
+  runScheduleNow,
+  startOperationsScheduler,
+  updateRecurringSchedule,
+  upsertCompetitorProfile,
+} from './server/advisor/aiOperationsEngine.ts';
+import type { OperationsWorkflowType } from './src/types/aiOperations.ts';
 import type {
   AdvisorAutomationJobId,
   BiPeriodPreset,
@@ -2859,41 +2873,33 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/advisor/platform/features/:id/run', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const session = requireAdminPasswordSession(req, res);
-    if (!session) return;
-    if (!platformWriteLimiter.check(`plat-run:${session.uid}:${getClientIp(req)}`).allowed) {
-      res.status(429).json({ error: 'Rate limit exceeded. Please wait before running another AI feature.' });
-      return;
-    }
-    const featureId = req.params.id;
+  // Shared authoritative feature execution helper (used by direct endpoint & background queue)
+  const executeAdvisorHubFeature = async (
+    featureId: string,
+    body: Record<string, unknown>,
+    actorLabel: string
+  ): Promise<{ summary: string; reportRef: string | null }> => {
     const current = getAdvisorControlCentreSnapshot(platformDeps);
     const entry = current.features.find((f) => f.id === featureId);
     if (!entry) {
-      res.status(404).json({ error: 'Feature not found in AI Feature Registry.' });
-      return;
+      throw new Error('FEATURE_NOT_FOUND: Feature not found in AI Feature Registry.');
     }
     if (entry.activationStatus === 'config_required') {
-      res.status(400).json({
-        error: entry.configRequirements[0] || `Configuration required before running "${entry.name}".`,
-      });
-      return;
+      throw new Error(
+        entry.configRequirements[0] || `Configuration required before running "${entry.name}".`
+      );
     }
     if (entry.activationStatus === 'available_disabled') {
-      res.status(400).json({
-        error: `"${entry.name}" is currently disabled. Enable it before running an analysis.`,
-      });
-      return;
+      throw new Error(
+        `"${entry.name}" is currently disabled. Enable it before running an analysis.`
+      );
     }
     if (!entry.canRunFromHub) {
-      res.status(400).json({
-        error: `"${entry.name}" requires interactive input. Click "Open Feature" to use it directly.`,
-      });
-      return;
+      throw new Error(
+        `"${entry.name}" requires interactive input. Click "Open Feature" to use it directly.`
+      );
     }
 
-    const body = (req.body || {}) as Record<string, unknown>;
     const startedAt = Date.now();
     const startedAtIso = new Date(startedAt).toISOString();
     const logsOwnExecution = featureId === 'ai-business-strategist';
@@ -2903,7 +2909,7 @@ async function startServer() {
       let reportRef: string | null = entry.latestReportRef;
       let providerUsed = 'Local Evidence Engine';
       let modeUsed: 'gemini' | 'deterministic_local' = 'deterministic_local';
-      let dataSourcesUsed: string[] = [...entry.dataSources];
+      const dataSourcesUsed: string[] = [...entry.dataSources];
 
       switch (featureId) {
         case 'ai-daily-audit':
@@ -2956,7 +2962,7 @@ async function startServer() {
           break;
         }
         case 'ai-content-strategy': {
-          refreshContentStrategySnapshot(session.label);
+          refreshContentStrategySnapshot(actorLabel);
           reportRef = 'rep-content-strategy';
           summary = 'Content strategy & overlap analysis refreshed from live routes and proposals.';
           break;
@@ -2984,7 +2990,7 @@ async function startServer() {
           break;
         }
         case 'ai-automation-engine': {
-          await runScheduledAutomationCycle({ force: body.force === true, actorLabel: session.label });
+          await runScheduledAutomationCycle({ force: body.force === true, actorLabel });
           summary = body.force === true
             ? 'Forced smart automation safety cycle executed.'
             : 'Smart automation safety cycle executed.';
@@ -3023,11 +3029,10 @@ async function startServer() {
           summary = `Generated strategy: ${created.strategy.title} (${created.strategy.generationMode}).`;
           break;
         }
-        default: {
-          res.status(400).json({ error: `Feature "${featureId}" cannot be executed from the hub.` });
-          return;
-        }
+        default:
+          throw new Error(`Feature "${featureId}" cannot be executed from the hub.`);
       }
+
       invalidateAdvisorContextCache();
       if (!logsOwnExecution) {
         recordFeatureExecutionLog({
@@ -3043,12 +3048,15 @@ async function startServer() {
           reportRef,
         });
       }
-      res.json({
-        featureId,
-        summary,
-        snapshot: getAdvisorPlatformSnapshot(platformDeps),
-        advisorSnapshot: getAiAdvisorStoreSnapshot(),
+      appendOperationsActivity({
+        type: 'execution',
+        severity: 'success',
+        actor: actorLabel,
+        targetId: featureId,
+        summary: `Ran ${entry.name}`,
+        detail: summary,
       });
+      return { summary, reportRef };
     } catch (err) {
       const msg = err instanceof Error ? err.message : `Unable to execute ${entry.name}.`;
       if (!logsOwnExecution) {
@@ -3066,9 +3074,43 @@ async function startServer() {
           errorMessage: msg,
         });
       }
-      res.status(platformErrorStatus(msg)).json({ error: msg });
+      appendOperationsActivity({
+        type: 'failure',
+        severity: 'error',
+        actor: actorLabel,
+        targetId: featureId,
+        summary: `Failed running ${entry.name}`,
+        detail: msg,
+      });
+      throw err;
     } finally {
       setFeatureProcessing(featureId, false);
+    }
+  };
+
+  registerOperationsFeatureRunner(executeAdvisorHubFeature);
+
+  app.post('/api/admin/advisor/platform/features/:id/run', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!platformWriteLimiter.check(`plat-run:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Please wait before running another AI feature.' });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const out = await executeAdvisorHubFeature(req.params.id, body, session.label);
+      res.json({
+        featureId: req.params.id,
+        summary: out.summary,
+        snapshot: getAdvisorPlatformSnapshot(platformDeps),
+        advisorSnapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to execute feature.';
+      const status = msg.startsWith('FEATURE_NOT_FOUND:') ? 404 : platformErrorStatus(msg);
+      res.status(status).json({ error: msg.replace(/^FEATURE_NOT_FOUND:\s*/, '') });
     }
   });
 
@@ -3098,6 +3140,324 @@ async function startServer() {
       res.status(500).json({
         error: err instanceof Error ? err.message : 'Unable to export report.',
       });
+    }
+  });
+
+  /* ---------- WPCP-P2.60-V01: AI Operations Centre, Queue, Schedules & Deep SEO/GEO/AEO/LLM ---------- */
+  const VALID_OPS_WORKFLOWS = new Set<OperationsWorkflowType>([
+    'full_website_analysis',
+    'blog_intelligence',
+    'competitor_intelligence',
+    'technical_health',
+    'business_growth',
+  ]);
+
+  app.get('/api/admin/advisor/operations', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.json(getAiOperationsSnapshot(cc));
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load AI Operations snapshot.',
+      });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/features/activate-ready', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      const activated: string[] = [];
+      const skippedConfigRequired: string[] = [];
+      const skippedUnavailable: string[] = [];
+      for (const feat of cc.features) {
+        if (feat.activationStatus === 'config_required') {
+          skippedConfigRequired.push(feat.id);
+          continue;
+        }
+        if (feat.activationStatus === 'unavailable') {
+          skippedUnavailable.push(feat.id);
+          continue;
+        }
+        if (feat.toggleable && !feat.enabledByAdmin) {
+          setAdvisorFeatureEnabled(feat.id, true, platformDeps);
+          activated.push(feat.id);
+        }
+      }
+      appendOperationsActivity({
+        type: 'activation',
+        severity: 'success',
+        actor: session.label,
+        targetId: 'bulk-activate',
+        summary: `Activated ${activated.length} ready feature(s); skipped ${skippedConfigRequired.length} config-required.`,
+        detail: activated.length > 0 ? `Enabled: ${activated.join(', ')}` : 'All ready toggleable features were already enabled.',
+      });
+      const updatedCc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.json({
+        activated,
+        skippedConfigRequired,
+        skippedUnavailable,
+        operations: getAiOperationsSnapshot(updatedCc),
+        platformSnapshot: getAdvisorPlatformSnapshot(platformDeps),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to activate ready features.' });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/features/run-all', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!platformWriteLimiter.check(`ops-bulk:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Wait briefly before queueing a bulk run.' });
+      return;
+    }
+    try {
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      const queuedJobs: unknown[] = [];
+      const skipped: Array<{ id: string; reason: string }> = [];
+      for (const feat of cc.features) {
+        if (feat.activationStatus === 'config_required') {
+          skipped.push({ id: feat.id, reason: 'config_required' });
+          continue;
+        }
+        if (feat.activationStatus === 'available_disabled' || !feat.enabledByAdmin) {
+          skipped.push({ id: feat.id, reason: 'disabled' });
+          continue;
+        }
+        if (!feat.canRunFromHub) {
+          skipped.push({ id: feat.id, reason: 'interactive_only' });
+          continue;
+        }
+        const enq = enqueueOperationsJob({
+          kind: 'bulk_run',
+          targetId: feat.id,
+          label: feat.name,
+          options: feat.id === 'ai-business-strategist' ? { useGemini: false } : {},
+          requestedBy: session.label,
+          dedupe: true,
+        });
+        queuedJobs.push(enq.job);
+      }
+      res.status(202).json({
+        queuedCount: queuedJobs.length,
+        skipped,
+        operations: getAiOperationsSnapshot(cc),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to queue bulk execution.' });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/workflows/run', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    if (!platformWriteLimiter.check(`ops-wf:${session.uid}:${getClientIp(req)}`).allowed) {
+      res.status(429).json({ error: 'Rate limit exceeded. Wait briefly before running another workflow.' });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const wf = typeof body.workflowType === 'string' ? body.workflowType.trim() : '';
+      if (!VALID_OPS_WORKFLOWS.has(wf as OperationsWorkflowType)) {
+        res.status(400).json({ error: 'Invalid workflowType.' });
+        return;
+      }
+      const titles: Record<OperationsWorkflowType, string> = {
+        full_website_analysis: 'Full Website SEO/GEO/AEO/LLM Analysis',
+        blog_intelligence: 'Blog Intelligence & Cannibalisation Scan',
+        competitor_intelligence: 'Competitor Intelligence Research',
+        technical_health: 'Technical Health & Schema Audit',
+        business_growth: 'Business Growth & 7/30/60/90-Day Plan',
+      };
+      const enq = enqueueOperationsJob({
+        kind: 'workflow',
+        targetId: wf,
+        label: titles[wf as OperationsWorkflowType],
+        requestedBy: session.label,
+        dedupe: true,
+      });
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.status(202).json({
+        job: enq.job,
+        deduplicated: enq.deduplicated,
+        operations: getAiOperationsSnapshot(cc),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to enqueue workflow.' });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/jobs/:id/cancel', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const job = cancelOperationsJob(req.params.id, session.label);
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.json({ job, operations: getAiOperationsSnapshot(cc) });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to cancel job.';
+      res.status(msg.includes('JOB_NOT_FOUND') ? 404 : 400).json({ error: msg.replace(/^JOB_NOT_FOUND:\s*/, '') });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/jobs/:id/retry', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const job = retryOperationsJob(req.params.id, session.label);
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.status(202).json({ job, operations: getAiOperationsSnapshot(cc) });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to retry job.';
+      res.status(msg.includes('JOB_NOT_FOUND') ? 404 : 400).json({ error: msg.replace(/^JOB_NOT_FOUND:\s*/, '') });
+    }
+  });
+
+  app.patch('/api/admin/advisor/operations/schedules/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const sched = updateRecurringSchedule(
+        req.params.id,
+        {
+          enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+          paused: typeof body.paused === 'boolean' ? body.paused : undefined,
+          intervalHours: typeof body.intervalHours === 'number' ? body.intervalHours : undefined,
+        },
+        session.label
+      );
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.json({ schedule: sched, operations: getAiOperationsSnapshot(cc) });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update schedule.';
+      res.status(msg.includes('SCHEDULE_NOT_FOUND') ? 404 : 400).json({ error: msg.replace(/^SCHEDULE_NOT_FOUND:\s*/, '') });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/schedules/:id/run', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const job = runScheduleNow(req.params.id, session.label);
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.status(202).json({ job, operations: getAiOperationsSnapshot(cc) });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to trigger schedule.';
+      res.status(msg.includes('SCHEDULE_NOT_FOUND') ? 404 : 400).json({ error: msg.replace(/^SCHEDULE_NOT_FOUND:\s*/, '') });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/competitors', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+      if (!rawUrl) {
+        res.status(400).json({ error: 'Valid public competitor URL is required.' });
+        return;
+      }
+      upsertCompetitorProfile(
+        {
+          url: rawUrl,
+          label: typeof body.label === 'string' ? body.label : undefined,
+          focusServices: typeof body.focusServices === 'string' ? body.focusServices : undefined,
+          notes: typeof body.notes === 'string' ? body.notes : undefined,
+        },
+        session.label
+      );
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.json({
+        operations: getAiOperationsSnapshot(cc),
+        advisorSnapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to save competitor URL.' });
+    }
+  });
+
+  app.delete('/api/admin/advisor/operations/competitors', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const rawUrl = typeof body.url === 'string' ? body.url.trim() : typeof req.query.url === 'string' ? req.query.url.trim() : '';
+      if (!rawUrl) {
+        res.status(400).json({ error: 'Competitor URL is required.' });
+        return;
+      }
+      removeCompetitorProfile(rawUrl, session.label);
+      const cc = getAdvisorControlCentreSnapshot(platformDeps);
+      res.json({
+        operations: getAiOperationsSnapshot(cc),
+        advisorSnapshot: getAiAdvisorStoreSnapshot(),
+      });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to remove competitor.' });
+    }
+  });
+
+  app.post('/api/admin/advisor/operations/recommendations/queue', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const sourceRef = typeof body.sourceRef === 'string' && body.sourceRef.trim() ? body.sourceRef.trim() : 'deep-seo-ops';
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      const summary = typeof body.summary === 'string' ? body.summary.trim() : '';
+      const recommendedAction = typeof body.recommendedAction === 'string' ? body.recommendedAction.trim() : '';
+      if (!title || !recommendedAction) {
+        res.status(400).json({ error: 'Fields "title" and "recommendedAction" are required.' });
+        return;
+      }
+      const priority =
+        body.priority === 'critical' || body.priority === 'high' || body.priority === 'medium'
+          ? body.priority
+          : 'medium';
+      const evidence = Array.isArray(body.evidence)
+        ? body.evidence.filter((e): e is string => typeof e === 'string').slice(0, 8)
+        : [];
+      const queued = queuePlatformRecommendationProposal(
+        {
+          sourceRef,
+          title,
+          summary: summary || title,
+          recommendedAction,
+          priority,
+          evidence,
+          category: 'Technical SEO',
+        },
+        session.label
+      );
+      appendOperationsActivity({
+        type: 'recommendation',
+        severity: 'info',
+        actor: session.label,
+        targetId: queued.proposal.id,
+        summary: `Queued recommendation for human review: ${title}`,
+      });
+      res.status(201).json({
+        proposal: queued.proposal,
+        advisorSnapshot: queued.snapshot,
+        operations: getAiOperationsSnapshot(getAdvisorControlCentreSnapshot(platformDeps)),
+      });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to queue recommendation.' });
     }
   });
 
@@ -4246,6 +4606,7 @@ async function startServer() {
     console.log(`SiteRecover server running on http://0.0.0.0:${PORT}`);
     void initializeKnowledgeBase();
     startDailyAdvisorScheduler();
+    startOperationsScheduler();
   });
 }
 

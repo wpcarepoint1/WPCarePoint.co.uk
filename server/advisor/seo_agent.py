@@ -68,6 +68,14 @@ class StructuredHtmlParser(HTMLParser):
         self.json_ld_details: list[dict[str, Any]] = []
         self.internal_links = 0
         self.external_links = 0
+        self.internal_hrefs: list[str] = []
+        self.external_hrefs: list[str] = []
+        self.malformed_hrefs: list[str] = []
+        self.invalid_json_ld_count = 0
+        self.published_date = ""
+        self.modified_date = ""
+        self.og_title = ""
+        self.og_description = ""
         self.link_labels: list[str] = []
         self.button_labels: list[str] = []
         self.img_count = 0
@@ -100,10 +108,24 @@ class StructuredHtmlParser(HTMLParser):
             self._in_title = True
         elif t == "meta":
             name = attr_map.get("name", "").lower()
+            prop = attr_map.get("property", "").lower()
+            content = attr_map.get("content", "").strip()
             if name == "description" and not self.meta_description:
-                self.meta_description = attr_map.get("content", "").strip()
+                self.meta_description = content
             elif name == "robots" and not self.robots:
-                self.robots = attr_map.get("content", "").strip()
+                self.robots = content
+            elif prop == "og:title" and not self.og_title:
+                self.og_title = content
+            elif prop == "og:description" and not self.og_description:
+                self.og_description = content
+            elif prop in ("article:published_time", "datepublished") and not self.published_date:
+                self.published_date = content[:10]
+            elif prop in ("article:modified_time", "datemodified") and not self.modified_date:
+                self.modified_date = content[:10]
+        elif t == "time":
+            dt_val = attr_map.get("datetime", "").strip()
+            if dt_val and not self.published_date:
+                self.published_date = dt_val[:10]
         elif t == "link":
             rel = attr_map.get("rel", "").lower()
             if "canonical" in rel.split() and not self.canonical:
@@ -119,13 +141,27 @@ class StructuredHtmlParser(HTMLParser):
             self._in_a = True
             self._a_href = href.lower()
             self._a_buf = []
-            if href.startswith("/") and not href.startswith("//"):
+            if not href or href == "#" or href.lower().startswith("javascript:"):
+                if href.lower().startswith("javascript:"):
+                    self.malformed_hrefs.append(href[:60])
+            elif href.startswith("/") and not href.startswith("//"):
                 self.internal_links += 1
+                clean_p = href.split("#")[0].split("?")[0]
+                if clean_p and clean_p not in self.internal_hrefs:
+                    self.internal_hrefs.append(clean_p)
             elif href.startswith("http://") or href.startswith("https://"):
                 if "wpcarepoint.co.uk" in href.lower():
                     self.internal_links += 1
+                    m_path = re.sub(r"^https?://(?:www\.)?wpcarepoint\.co\.uk", "", href, flags=re.I)
+                    clean_p = (m_path or "/").split("#")[0].split("?")[0]
+                    if clean_p and clean_p not in self.internal_hrefs:
+                        self.internal_hrefs.append(clean_p)
                 else:
                     self.external_links += 1
+                    if href not in self.external_hrefs and len(self.external_hrefs) < 25:
+                        self.external_hrefs.append(href[:160])
+            elif not href.startswith(("mailto:", "tel:", "#")):
+                self.malformed_hrefs.append(href[:60])
         elif t == "button":
             self._in_btn = True
             self._btn_buf = []
@@ -205,6 +241,7 @@ class StructuredHtmlParser(HTMLParser):
         try:
             obj = json.loads(raw)
         except Exception:
+            self.invalid_json_ld_count += 1
             return
 
         seen_detail_types = {d["type"] for d in self.json_ld_details}
@@ -423,6 +460,12 @@ def analyze_page_entry(entry: dict[str, Any]) -> dict[str, Any]:
         paragraphs = parser.paragraphs
         internal_links = parser.internal_links
         external_links = parser.external_links
+        internal_hrefs = parser.internal_hrefs
+        malformed_hrefs = parser.malformed_hrefs
+        invalid_json_ld = parser.invalid_json_ld_count
+        robots = parser.robots
+        published_date = parser.published_date or str(entry.get("publishedDate") or "")[:10]
+        modified_date = parser.modified_date or str(entry.get("modifiedDate") or "")[:10]
         img_count = parser.img_count
         img_missing_alt = parser.img_missing_alt
         canonical = parser.canonical
@@ -448,6 +491,12 @@ def analyze_page_entry(entry: dict[str, Any]) -> dict[str, Any]:
         paragraphs = [fallback_text[:320]] if fallback_text else []
         internal_links = int(entry.get("internalLinks") or 4)
         external_links = 1
+        internal_hrefs = []
+        malformed_hrefs = []
+        invalid_json_ld = 0
+        robots = "index, follow"
+        published_date = str(entry.get("publishedDate") or "")[:10]
+        modified_date = str(entry.get("modifiedDate") or "")[:10]
         img_count = 1
         img_missing_alt = 0
         canonical = f"https://wpcarepoint.co.uk{route_path}"
@@ -478,6 +527,15 @@ def analyze_page_entry(entry: dict[str, Any]) -> dict[str, Any]:
     if not schema_types:
         score -= 12
         issues.append("Missing JSON-LD Schema.org graph")
+    if invalid_json_ld > 0:
+        score -= 10
+        issues.append(f"{invalid_json_ld} invalid JSON-LD script block(s)")
+    if malformed_hrefs:
+        score -= 6
+        issues.append(f"{len(malformed_hrefs)} malformed or unsafe link href(s)")
+    if not canonical:
+        score -= 8
+        issues.append("Missing canonical link tag")
     if img_missing_alt > 0:
         score -= 6
         issues.append(f"{img_missing_alt} image(s) missing alt attribute")
@@ -488,8 +546,62 @@ def analyze_page_entry(entry: dict[str, Any]) -> dict[str, Any]:
     raw_text = html_lib.unescape(
         f"{title} {description} {' '.join(h1_list)} {' '.join(h2_list)} {body_text}"
     )
+    lower_raw = raw_text.lower()
     ai_extract = answer_first_score(paragraphs, schema_types, h2_list)
     uk_local_score, surrey_hits, uk_hits = compute_local_uk_signals(raw_text, schema_details)
+
+    has_same_as = any(d.get("hasSameAs") for d in schema_details)
+    has_area_geo = any(d.get("hasAreaServed") or d.get("hasPostalOrGeo") for d in schema_details)
+    has_faq_schema = "FAQPage" in schema_types or any(d.get("hasFaqOrHowTo") for d in schema_details)
+    has_question_heading = any("?" in h or "faq" in h.lower() or re.match(r"^(how|what|why|when|can|do|does|is)\b", h.strip(), re.I) for h in h2_list)
+    lead_para = next((p for p in paragraphs if len(p.split()) >= 12), "")
+    has_direct_answer_lead = 15 <= len(lead_para.split()) <= 70
+    indexable = "noindex" not in robots.lower()
+    brand_present = "wpcarepoint" in lower_raw
+
+    # GEO score: brand identity, entity consistency, UK/Surrey signals, expertise/trust, structured data
+    geo_score = 30
+    if brand_present:
+        geo_score += 18
+    if uk_hits >= 2:
+        geo_score += 12
+    if surrey_hits > 0:
+        geo_score += 10
+    if has_area_geo:
+        geo_score += 12
+    if has_same_as:
+        geo_score += 10
+    if schema_types:
+        geo_score += 8
+    geo_score = min(100, geo_score)
+
+    # AEO score: direct answers, question coverage, FAQ relevance, heading hierarchy
+    aeo_score = 25
+    if has_direct_answer_lead:
+        aeo_score += 25
+    if has_question_heading:
+        aeo_score += 18
+    if has_faq_schema:
+        aeo_score += 20
+    if len(h2_list) >= 3:
+        aeo_score += 12
+    aeo_score = min(100, aeo_score)
+
+    # LLM readiness: accessibility, indexability, entity clarity, structured info, content depth
+    llm_score = 28
+    if indexable and invalid_json_ld == 0:
+        llm_score += 22
+    if brand_present and lang.lower().startswith("en"):
+        llm_score += 14
+    if words >= 300:
+        llm_score += 14
+    elif words >= 150:
+        llm_score += 8
+    if schema_types:
+        llm_score += 12
+    if canonical:
+        llm_score += 10
+    llm_score = min(100, llm_score)
 
     return {
         "routePath": route_path,
@@ -498,18 +610,34 @@ def analyze_page_entry(entry: dict[str, Any]) -> dict[str, Any]:
         "description": description,
         "descriptionLen": desc_len,
         "canonical": canonical,
+        "robots": robots or "index, follow",
+        "indexable": indexable,
         "lang": lang or "en-GB",
         "h1": h1_list[:3],
         "h2": h2_list[:12],
         "h3Count": len(h3_list),
         "schemaTypes": schema_types,
+        "invalidJsonLdCount": invalid_json_ld,
+        "hasSameAsSchema": has_same_as,
+        "hasAreaOrGeoSchema": has_area_geo,
+        "hasFaqSchema": has_faq_schema,
+        "hasDirectAnswerLead": has_direct_answer_lead,
+        "hasQuestionHeading": has_question_heading,
+        "brandEntityPresent": brand_present,
+        "publishedDate": published_date or None,
+        "modifiedDate": modified_date or None,
         "wordCount": words,
         "internalLinks": internal_links,
+        "internalHrefs": internal_hrefs[:60],
         "externalLinks": external_links,
+        "malformedHrefs": malformed_hrefs[:10],
         "imgCount": img_count,
         "imgMissingAlt": img_missing_alt,
         "seoScore": max(0, min(100, score)),
         "aiExtractabilityScore": ai_extract,
+        "geoScore": geo_score,
+        "aeoScore": aeo_score,
+        "llmReadinessScore": llm_score,
         "ukLocalScore": uk_local_score,
         "surreySignals": surrey_hits,
         "ukSignals": uk_hits,
@@ -594,6 +722,466 @@ def analyze_competitor(comp: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def classify_route_type(route_path: str) -> str:
+    if route_path == "/":
+        return "home"
+    if route_path.startswith("/blog/") and route_path != "/blog/":
+        return "blog"
+    if route_path.startswith("/services/") and route_path != "/services/":
+        return "service"
+    if route_path in ("/wordpress-speed-optimisation/", "/white-label-wordpress-support-uk/"):
+        return "service"
+    if route_path in ("/services/", "/blog/"):
+        return "hub"
+    return "utility"
+
+
+def is_excluded_private_route(route_path: str) -> bool:
+    rp = route_path.lower()
+    return (
+        rp.startswith("/69admin")
+        or rp.startswith("/api/")
+        or rp.startswith("/admin")
+        or rp.startswith("/_internal")
+    )
+
+
+def build_deep_operations_report(
+    analyzed_pages: list[dict[str, Any]],
+    analyzed_competitors: list[dict[str, Any]],
+    keyword_gap_matrix: list[dict[str, Any]],
+    ai_infra: dict[str, Any],
+    uk_date: str,
+    engines_used: dict[str, str],
+) -> dict[str, Any]:
+    eligible_pages = [p for p in analyzed_pages if not is_excluded_private_route(p["routePath"])]
+    total = max(1, len(eligible_pages))
+
+    try:
+        today_d = dt.date.fromisoformat(uk_date[:10])
+    except Exception:
+        today_d = dt.date.today()
+
+    # Inbound link graph & orphan detection
+    known_paths = {p["routePath"] for p in eligible_pages}
+    inbound_counts: dict[str, int] = {p["routePath"]: 0 for p in eligible_pages}
+    for p in eligible_pages:
+        for href in p.get("internalHrefs", []):
+            norm = href if href.endswith("/") else f"{href}/"
+            if norm in inbound_counts and norm != p["routePath"]:
+                inbound_counts[norm] += 1
+            elif href in inbound_counts and href != p["routePath"]:
+                inbound_counts[href] += 1
+
+    orphan_routes = [
+        rp for rp, cnt in inbound_counts.items()
+        if rp != "/" and cnt == 0
+    ]
+
+    def tokenize_title(text: str) -> set[str]:
+        stop = {
+            "the", "and", "for", "with", "your", "from", "that", "this", "what",
+            "how", "why", "guide", "wpcarepoint", "uk", "wordpress", "website", "websites",
+        }
+        return {
+            w for w in re.findall(r"[a-z0-9]{4,}", text.lower())
+            if w not in stop
+        }
+
+    blogs: list[dict[str, Any]] = []
+    services: list[dict[str, Any]] = []
+    stale_blogs: list[str] = []
+    blogs_missing_commercial: list[str] = []
+    technical_issues: list[dict[str, Any]] = []
+    deep_pages: list[dict[str, Any]] = []
+
+    for p in eligible_pages:
+        rp = p["routePath"]
+        ptype = classify_route_type(rp)
+        hrefs = p.get("internalHrefs", [])
+        has_commercial = any(
+            h.startswith("/services/") or h in ("/contact/", "/wordpress-speed-optimisation/")
+            for h in hrefs
+        )
+        date_str = p.get("modifiedDate") or p.get("publishedDate")
+        is_stale = False
+        if ptype == "blog" and date_str:
+            try:
+                parsed_d = dt.date.fromisoformat(str(date_str)[:10])
+                is_stale = (today_d - parsed_d).days > 180
+            except Exception:
+                is_stale = False
+
+        if ptype == "blog":
+            blogs.append(p)
+            if is_stale:
+                stale_blogs.append(rp)
+            if not has_commercial:
+                blogs_missing_commercial.append(rp)
+        elif ptype == "service":
+            services.append(p)
+
+        for iss in p.get("issues", []):
+            low = iss.lower()
+            cat = "content"
+            sev = "medium"
+            if "canonical" in low:
+                cat, sev = "canonical", "high"
+            elif "robots" in low or "noindex" in low:
+                cat, sev = "robots", "high"
+            elif "title" in low or "description" in low:
+                cat, sev = "metadata", "medium"
+            elif "h1" in low or "h2" in low:
+                cat, sev = "headings", "medium"
+            elif "json-ld" in low or "schema" in low:
+                cat, sev = "schema", "high" if "invalid" in low or "missing" in low else "medium"
+            elif "link" in low or "href" in low:
+                cat, sev = "links", "high" if "malformed" in low else "low"
+            elif "image" in low or "alt" in low:
+                cat, sev = "images", "medium"
+            technical_issues.append({
+                "routePath": rp,
+                "severity": sev,
+                "category": cat,
+                "detail": iss,
+            })
+
+        deep_pages.append({
+            "routePath": rp,
+            "pageType": ptype,
+            "title": p["title"],
+            "titleLen": p["titleLen"],
+            "descriptionLen": p["descriptionLen"],
+            "canonical": p["canonical"],
+            "robots": p.get("robots", "index, follow"),
+            "indexable": bool(p.get("indexable", True)),
+            "lang": p.get("lang", "en-GB"),
+            "wordCount": p["wordCount"],
+            "internalLinks": p["internalLinks"],
+            "inboundLinks": inbound_counts.get(rp, 0),
+            "externalLinks": p["externalLinks"],
+            "malformedLinks": p.get("malformedHrefs", []),
+            "schemaTypes": p["schemaTypes"],
+            "invalidJsonLdCount": p.get("invalidJsonLdCount", 0),
+            "publishedDate": p.get("publishedDate"),
+            "modifiedDate": p.get("modifiedDate"),
+            "isStaleBlog": is_stale,
+            "hasCommercialLink": has_commercial,
+            "seoScore": p["seoScore"],
+            "geoScore": p["geoScore"],
+            "aeoScore": p["aeoScore"],
+            "llmReadinessScore": p["llmReadinessScore"],
+            "ukLocalScore": p["ukLocalScore"],
+            "issues": p.get("issues", []),
+        })
+
+    # Blog topic overlap / cannibalisation pairs
+    cannibalisation_pairs: list[dict[str, Any]] = []
+    for i in range(len(blogs)):
+        t_i = tokenize_title(f"{blogs[i]['title']} {' '.join(blogs[i].get('h1', []))}")
+        for j in range(i + 1, len(blogs)):
+            t_j = tokenize_title(f"{blogs[j]['title']} {' '.join(blogs[j].get('h1', []))}")
+            shared = sorted(t_i.intersection(t_j))
+            denom = max(1, min(len(t_i), len(t_j)))
+            overlap = round((len(shared) / denom) * 100)
+            if len(shared) >= 2 and overlap >= 40:
+                cannibalisation_pairs.append({
+                    "routes": [blogs[i]["routePath"], blogs[j]["routePath"]],
+                    "sharedTerms": shared[:6],
+                    "overlapScore": overlap,
+                    "riskLevel": "high" if overlap >= 65 else "medium",
+                    "recommendedAction": (
+                        "Differentiate target search intent, update H1/title focus, "
+                        "or cross-link the secondary guide to the primary pillar article."
+                    ),
+                })
+
+    internal_link_opps: list[dict[str, Any]] = []
+    for rp in blogs_missing_commercial[:8]:
+        internal_link_opps.append({
+            "fromRoute": rp,
+            "toRoute": "/services/website-care-support/",
+            "reason": "Blog guide lacks a contextual link to a commercial WPCarePoint service route or /contact/.",
+        })
+    for rp in orphan_routes[:8]:
+        internal_link_opps.append({
+            "fromRoute": "/services/" if rp.startswith("/services/") else "/blog/" if rp.startswith("/blog/") else "/",
+            "toRoute": rp,
+            "reason": "Route had 0 detected inbound links from crawled canonical HTML pages.",
+        })
+
+    avg_tech = round(sum(p["seoScore"] for p in eligible_pages) / total)
+    avg_geo = round(sum(p["geoScore"] for p in eligible_pages) / total)
+    avg_aeo = round(sum(p["aeoScore"] for p in eligible_pages) / total)
+    avg_llm = round(sum(p["llmReadinessScore"] for p in eligible_pages) / total)
+    avg_uk = round(sum(p["ukLocalScore"] for p in eligible_pages) / total)
+    blog_health = (
+        round(sum(p["seoScore"] for p in blogs) / max(1, len(blogs)))
+        if blogs else 0
+    )
+
+    infra_bonus = sum([
+        6 if ai_infra.get("hasRobotsAiBots") else 0,
+        6 if ai_infra.get("hasLlmsTxt") else 0,
+        4 if ai_infra.get("hasRssXml") else 0,
+        4 if ai_infra.get("hasSitemapXml") else 0,
+    ])
+    llm_final = min(100, round(avg_llm * 0.8 + infra_bonus))
+    overall = round((avg_tech * 0.30) + (avg_geo * 0.20) + (avg_aeo * 0.20) + (llm_final * 0.30))
+
+    pages_with_area_geo = sum(1 for p in eligible_pages if p.get("hasAreaOrGeoSchema"))
+    pages_with_same_as = sum(1 for p in eligible_pages if p.get("hasSameAsSchema"))
+    pages_with_direct = sum(1 for p in eligible_pages if p.get("hasDirectAnswerLead"))
+    pages_with_q = sum(1 for p in eligible_pages if p.get("hasQuestionHeading"))
+    pages_with_faq = sum(1 for p in eligible_pages if p.get("hasFaqSchema"))
+    brand_all = sum(1 for p in eligible_pages if p.get("brandEntityPresent")) == len(eligible_pages)
+    noindex_pages = sum(1 for p in eligible_pages if not p.get("indexable", True))
+    malformed_schema_pages = sum(1 for p in eligible_pages if p.get("invalidJsonLdCount", 0) > 0)
+
+    competitor_obs: list[dict[str, Any]] = []
+    for c in analyzed_competitors:
+        reachable = bool(c.get("reachable"))
+        schemas = c.get("schemaTypes") or []
+        sigs = c.get("contentSignals") or {}
+        diffs: list[str] = []
+        if reachable:
+            if not sigs.get("hasFaqSection"):
+                diffs.append("Opportunity: WPCarePoint can provide clearer FAQ/AEO answers than this competitor page.")
+            if not sigs.get("hasLocalUkSignals"):
+                diffs.append("Opportunity: Emphasise verified UK/Surrey positioning and en-GB clarity.")
+            if "FAQPage" not in schemas and "ProfessionalService" not in schemas:
+                diffs.append("Opportunity: Stronger JSON-LD structured data coverage on WPCarePoint service pages.")
+            if not diffs:
+                diffs.append("Differentiate with transparent maintenance process, care documentation, and email-first clarity (Decision #54).")
+        evidence_sum = (
+            f"HTTP {c.get('statusCode', 0)}, {c.get('wordCount', 0)} words, "
+            f"schema: {', '.join(schemas[:5]) if schemas else 'none detected'}, "
+            f"FAQ: {'yes' if sigs.get('hasFaqSection') else 'no'}, "
+            f"UK signals: {'yes' if sigs.get('hasLocalUkSignals') else 'no'}."
+            if reachable else f"Unreachable: {c.get('error', 'No public HTML returned')}."
+        )
+        competitor_obs.append({
+            "url": c["url"],
+            "researchDateIso": uk_date,
+            "reachable": reachable,
+            "statusCode": int(c.get("statusCode") or 0),
+            "title": c.get("title") or "",
+            "wordCount": int(c.get("wordCount") or 0),
+            "schemaTypes": schemas,
+            "evidenceSummary": evidence_sum,
+            "confidence": "high" if reachable and int(c.get("wordCount") or 0) > 200 else "medium" if reachable else "low",
+            "unavailableMetricsNote": "Traffic, revenue, conversion rate, keyword rankings, and backlink counts: Not available.",
+            "differentiationOpportunities": diffs,
+        })
+
+    recommendations: list[dict[str, Any]] = []
+    for iss in technical_issues[:10]:
+        recommendations.append({
+            "id": f"rec-tech-{len(recommendations)+1}",
+            "source": "Python SEO & Technical Engine",
+            "affectedUrl": iss["routePath"],
+            "evidence": iss["detail"],
+            "problem": f"{iss['category'].title()} issue detected on {iss['routePath']}",
+            "proposedAction": f"Review and resolve: {iss['detail']} (route through human Approval Queue before editing).",
+            "priority": iss["severity"],
+            "confidence": "high",
+            "status": "Pending Review",
+        })
+    for pair in cannibalisation_pairs[:4]:
+        recommendations.append({
+            "id": f"rec-blog-{len(recommendations)+1}",
+            "source": "Blog Intelligence",
+            "affectedUrl": pair["routes"][0],
+            "evidence": f"Shared terms ({pair['overlapScore']}% overlap): {', '.join(pair['sharedTerms'])} with {pair['routes'][1]}",
+            "problem": "Potential blog topic overlap / cannibalisation",
+            "proposedAction": pair["recommendedAction"],
+            "priority": pair["riskLevel"],
+            "confidence": "medium",
+            "status": "Pending Review",
+        })
+    for opp in internal_link_opps[:4]:
+        recommendations.append({
+            "id": f"rec-link-{len(recommendations)+1}",
+            "source": "Internal Link Graph",
+            "affectedUrl": opp["fromRoute"],
+            "evidence": opp["reason"],
+            "problem": f"Missing internal link to {opp['toRoute']}",
+            "proposedAction": f"Add a contextual, descriptive internal link from {opp['fromRoute']} to {opp['toRoute']}.",
+            "priority": "medium",
+            "confidence": "high",
+            "status": "Pending Review",
+        })
+
+    action_plans = [
+        {
+            "horizon": "7-day",
+            "focus": "High-confidence technical & schema fixes",
+            "actions": [
+                {
+                    "title": f"Fix {iss['category']} issue on {iss['routePath']}",
+                    "targetUrl": iss["routePath"],
+                    "evidence": iss["detail"],
+                    "priority": "high" if iss["severity"] == "high" else "medium",
+                    "source": "Technical SEO",
+                }
+                for iss in technical_issues[:3]
+            ] or [
+                {
+                    "title": "Maintain clean canonical, robots, and JSON-LD validation across public routes",
+                    "targetUrl": "/",
+                    "evidence": "0 high-severity technical issues flagged in current snapshot.",
+                    "priority": "low",
+                    "source": "Technical SEO",
+                }
+            ],
+        },
+        {
+            "horizon": "30-day",
+            "focus": "Internal linking, blog commercial paths & AEO clarity",
+            "actions": [
+                {
+                    "title": f"Add contextual link from {opp['fromRoute']} to {opp['toRoute']}",
+                    "targetUrl": opp["fromRoute"],
+                    "evidence": opp["reason"],
+                    "priority": "medium",
+                    "source": "Internal Linking",
+                }
+                for opp in internal_link_opps[:3]
+            ] + (
+                [{
+                    "title": "Add concise answer-first lead summaries and FAQ headings to priority service pages",
+                    "targetUrl": "/services/",
+                    "evidence": f"{pages_with_direct}/{len(eligible_pages)} routes currently have a direct-answer lead paragraph.",
+                    "priority": "medium",
+                    "source": "AEO Review",
+                }]
+            ),
+        },
+        {
+            "horizon": "60-day",
+            "focus": "Competitor keyword gap coverage & GEO entity reinforcement",
+            "actions": [
+                {
+                    "title": f"Draft original UK guide covering gap term '{g['keyword']}'",
+                    "targetUrl": "/blog/",
+                    "evidence": f"Competitor mentions: {g['competitorFreq']} vs WPCarePoint: {g['wpcFreq']}.",
+                    "priority": "medium",
+                    "source": "Competitor Gap Matrix",
+                }
+                for g in keyword_gap_matrix[:3]
+            ] + [{
+                "title": "Verify sameAs and areaServed entity consistency across core service pages",
+                "targetUrl": "/about/",
+                "evidence": f"{pages_with_same_as}/{len(eligible_pages)} pages expose sameAs schema.",
+                "priority": "low",
+                "source": "GEO Review",
+            }],
+        },
+        {
+            "horizon": "90-day",
+            "focus": "Sustained content freshness, LLM readiness & conversion review",
+            "actions": [
+                {
+                    "title": "Refresh older UK WordPress articles and re-verify technical SEO checks",
+                    "targetUrl": "/blog/",
+                    "evidence": f"{len(stale_blogs)} stale blog(s) detected (>180 days since published/modified date).",
+                    "priority": "medium" if stale_blogs else "low",
+                    "source": "Blog Intelligence",
+                },
+                {
+                    "title": "Review service page clarity and enquiry conversion paths (keeping /contact/ email-only per Decision #54)",
+                    "targetUrl": "/contact/",
+                    "evidence": f"{len(services)} commercial service routes monitored across UK/Surrey positioning.",
+                    "priority": "medium",
+                    "source": "Business Growth",
+                },
+            ],
+        },
+    ]
+
+    content_opps = [
+        f"Address competitor content gap '{g['keyword']}' with original UK guidance (comp freq {g['competitorFreq']} vs own {g['wpcFreq']})."
+        for g in keyword_gap_matrix[:6]
+    ]
+    if not content_opps:
+        content_opps.append("Run a fresh live competitor scan to populate term-gap content opportunities.")
+
+    return {
+        "id": f"deep-{uk_date}",
+        "generatedAtIso": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "pythonEngineVersion": engines_used["python"],
+        "cppScorerUsed": engines_used["cpp"],
+        "pagesAudited": len(eligible_pages),
+        "blogCount": len(blogs),
+        "serviceCount": len(services),
+        "scores": {
+            "overall": overall,
+            "technicalSeo": avg_tech,
+            "geoReadiness": avg_geo,
+            "aeoReadiness": avg_aeo,
+            "llmReadiness": llm_final,
+            "ukLocalReadiness": avg_uk,
+            "blogHealth": blog_health,
+        },
+        "aiInfra": {
+            "hasRobotsAiBots": bool(ai_infra.get("hasRobotsAiBots")),
+            "hasLlmsTxt": bool(ai_infra.get("hasLlmsTxt")),
+            "hasRssXml": bool(ai_infra.get("hasRssXml")),
+            "hasSitemapXml": bool(ai_infra.get("hasSitemapXml")),
+        },
+        "geoSignals": {
+            "brandEntityConsistent": brand_all,
+            "pagesWithAreaOrGeoSchema": pages_with_area_geo,
+            "pagesWithSameAsSchema": pages_with_same_as,
+            "findings": [
+                f"{pages_with_area_geo}/{len(eligible_pages)} public routes include areaServed or postal/geo schema.",
+                f"{pages_with_same_as}/{len(eligible_pages)} public routes include sameAs identity links.",
+                "Brand entity 'WPCarePoint' appears consistently across audited routes." if brand_all else "Some public routes do not clearly reference WPCarePoint entity identity.",
+            ],
+        },
+        "aeoSignals": {
+            "pagesWithDirectAnswerLead": pages_with_direct,
+            "pagesWithQuestionHeadings": pages_with_q,
+            "pagesWithFaqSchema": pages_with_faq,
+            "findings": [
+                f"{pages_with_direct}/{len(eligible_pages)} routes open with a concise direct-answer paragraph (15–70 words).",
+                f"{pages_with_q}/{len(eligible_pages)} routes contain question-oriented H2 headings.",
+                f"{pages_with_faq}/{len(eligible_pages)} routes expose FAQPage / mainEntity structured data.",
+            ],
+        },
+        "llmSignals": {
+            "accessiblePublicPages": len(eligible_pages) - noindex_pages,
+            "noIndexPages": noindex_pages,
+            "malformedSchemaPages": malformed_schema_pages,
+            "findings": [
+                f"robots.txt AI crawlers: {'configured' if ai_infra.get('hasRobotsAiBots') else 'not detected'}.",
+                f"llms.txt & llms-full.txt: {'present' if ai_infra.get('hasLlmsTxt') else 'missing'}.",
+                f"RSS & Sitemap XML: rss={'yes' if ai_infra.get('hasRssXml') else 'no'}, sitemap={'yes' if ai_infra.get('hasSitemapXml') else 'no'}.",
+                "Note: LLM readiness evaluates accessibility and clarity only — rankings, traffic, or AI citations are never guaranteed.",
+            ],
+        },
+        "technicalIssues": technical_issues[:40],
+        "orphanRoutes": orphan_routes,
+        "internalLinkOpportunities": internal_link_opps,
+        "blogIntelligence": {
+            "discoveredBlogs": [b["routePath"] for b in blogs],
+            "staleBlogs": stale_blogs,
+            "blogsMissingCommercialLinks": blogs_missing_commercial,
+            "cannibalisationPairs": cannibalisation_pairs,
+            "contentOpportunities": content_opps,
+        },
+        "competitorObservations": competitor_obs,
+        "recommendations": recommendations,
+        "actionPlans": action_plans,
+        "limitations": [
+            "Analysis uses local prerendered/registered HTML and safe public fetches; private admin routes (/69admin) and APIs (/api/*) are excluded.",
+            "Competitor traffic, revenue, conversion rates, keyword rankings, and backlink counts are unavailable and never fabricated.",
+            "Internal scores are heuristic readiness indicators, not Google ranking factors or guarantees of AI/LLM citations.",
+        ],
+        "pages": deep_pages,
+    }
+
+
 def main() -> int:
     raw = sys.stdin.read()
     if not raw.strip():
@@ -607,6 +1195,7 @@ def main() -> int:
     competitors_raw = payload.get("competitors") or []
     telemetry = payload.get("telemetry") or {}
     ai_infra = payload.get("aiInfra") or {}
+    mode = str(payload.get("mode") or "audit")
 
     analyzed_pages = [analyze_page_entry(p) for p in site_pages]
     analyzed_competitors = [analyze_competitor(c) for c in competitors_raw]
@@ -688,11 +1277,13 @@ def main() -> int:
         if g.get("term")
     ]
 
-    output = {
-        "enginesUsed": {
-            "python": f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
-            "cpp": "C++17 Native Scorer" if cpp_result else "Python Fallback Scorer",
-        },
+    engines_used = {
+        "python": f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+        "cpp": "C++17 Native Scorer" if cpp_result else "Python Fallback Scorer",
+    }
+
+    output: dict[str, Any] = {
+        "enginesUsed": engines_used,
         "temporalContext": get_uk_seasonal_context(uk_date),
         "scores": {
             "overall": overall_score,
@@ -721,6 +1312,16 @@ def main() -> int:
             "topCarebotTopics": telemetry.get("topCarebotTopics") or [],
         },
     }
+
+    if mode == "deep_operations":
+        output["deepOperations"] = build_deep_operations_report(
+            analyzed_pages,
+            analyzed_competitors,
+            keyword_gap_matrix,
+            ai_infra,
+            uk_date,
+            engines_used,
+        )
 
     sys.stdout.write(json.dumps(output))
     return 0

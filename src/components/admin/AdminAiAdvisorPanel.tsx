@@ -67,6 +67,11 @@ import type {
   AiPlatformSettingsSummary,
   RecommendationQualityAssessment,
 } from '../../types/advisorPlatform';
+import type {
+  AiOperationsSnapshot,
+  OperationsWorkflowType,
+  RecurringScheduleId,
+} from '../../types/aiOperations';
 import type { FollowUpStatus } from '../../lib/adminTypes';
 import type {
   BiBusinessRecommendation,
@@ -284,6 +289,34 @@ interface AdminAiAdvisorPanelProps {
   onAskQuestion: (question: string, targetKeywords: string[]) => Promise<void>;
   onSelectAdminTab: (tab: string) => void;
   onCreateBlogDraft: (opportunity: BlogOpportunityBrief) => void;
+  operationsSnapshot?: AiOperationsSnapshot | null;
+  onRefreshOperations?: () => Promise<void>;
+  onActivateAllReadyFeatures?: () => Promise<void>;
+  onRunAllAvailableFeatures?: () => Promise<void>;
+  onRunOperationsWorkflow?: (workflowType: OperationsWorkflowType) => Promise<void>;
+  onCancelOperationsJob?: (jobId: string) => Promise<void>;
+  onRetryOperationsJob?: (jobId: string) => Promise<void>;
+  onUpdateOperationsSchedule?: (
+    scheduleId: RecurringScheduleId,
+    patch: { enabled?: boolean; paused?: boolean; intervalHours?: number }
+  ) => Promise<void>;
+  onRunOperationsScheduleNow?: (scheduleId: RecurringScheduleId) => Promise<void>;
+  onUpsertOperationsCompetitor?: (input: {
+    url: string;
+    label?: string;
+    focusServices?: string;
+    notes?: string;
+  }) => Promise<void>;
+  onRemoveOperationsCompetitor?: (url: string) => Promise<void>;
+  onQueueOperationsRecommendation?: (input: {
+    sourceRef: string;
+    title: string;
+    summary: string;
+    recommendedAction: string;
+    priority: 'critical' | 'high' | 'medium';
+    evidence: string[];
+    category?: 'Technical SEO' | 'Content Strategy' | 'UX & Conversion';
+  }) => Promise<void>;
 }
 
 type PersonaKey =
@@ -433,6 +466,18 @@ export function AdminAiAdvisorPanel({
   onAskQuestion,
   onSelectAdminTab,
   onCreateBlogDraft,
+  operationsSnapshot = null,
+  onRefreshOperations,
+  onActivateAllReadyFeatures,
+  onRunAllAvailableFeatures,
+  onRunOperationsWorkflow,
+  onCancelOperationsJob,
+  onRetryOperationsJob,
+  onUpdateOperationsSchedule,
+  onRunOperationsScheduleNow,
+  onUpsertOperationsCompetitor,
+  onRemoveOperationsCompetitor,
+  onQueueOperationsRecommendation,
 }: AdminAiAdvisorPanelProps) {
   const [subTab, setSubTab] = useState<AdvisorSubTab>(initialSubTab);
   const [requestedPlatformSection, setRequestedPlatformSection] = useState<PlatformSection | null>(null);
@@ -4318,6 +4363,18 @@ export function AdminAiAdvisorPanel({
           onSaveCareBotConfig={onSaveCareBotConfig}
           requestedSection={requestedPlatformSection}
           onClearRequestedSection={() => setRequestedPlatformSection(null)}
+          operationsSnapshot={operationsSnapshot}
+          onRefreshOperations={onRefreshOperations}
+          onActivateAllReadyFeatures={onActivateAllReadyFeatures}
+          onRunAllAvailableFeatures={onRunAllAvailableFeatures}
+          onRunOperationsWorkflow={onRunOperationsWorkflow}
+          onCancelOperationsJob={onCancelOperationsJob}
+          onRetryOperationsJob={onRetryOperationsJob}
+          onUpdateOperationsSchedule={onUpdateOperationsSchedule}
+          onRunOperationsScheduleNow={onRunOperationsScheduleNow}
+          onUpsertOperationsCompetitor={onUpsertOperationsCompetitor}
+          onRemoveOperationsCompetitor={onRemoveOperationsCompetitor}
+          onQueueOperationsRecommendation={onQueueOperationsRecommendation}
         />
       )}
 
