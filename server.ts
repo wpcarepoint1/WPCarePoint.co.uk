@@ -4240,6 +4240,7 @@ async function startServer() {
   ]);
 
   const ADMIN_ROUTE_PATH = '/69admin/';
+  const AFFILIATE_ROUTE_PATH = '/affiliate/';
 
   const toTrailingSlashRoute = (pathname: string): string => {
     const lower = pathname.trim().toLowerCase();
@@ -4269,6 +4270,10 @@ async function startServer() {
     return toTrailingSlashRoute(pathname) === ADMIN_ROUTE_PATH;
   };
 
+  const isAffiliateEntryRoute = (pathname: string): boolean => {
+    return toTrailingSlashRoute(pathname) === AFFILIATE_ROUTE_PATH;
+  };
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -4292,7 +4297,7 @@ async function startServer() {
         reqPath.startsWith('/node_modules/') ||
         /\.[a-z0-9]{1,8}$/i.test(reqPath);
 
-      if (isAdminEntryRoute(reqPath)) {
+      if (isAdminEntryRoute(reqPath) || isAffiliateEntryRoute(reqPath)) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         res.setHeader('Cache-Control', 'no-store');
         next();
@@ -4538,6 +4543,21 @@ async function startServer() {
           return;
         }
         sendCompressedAsset(req, res, adminEntry, 200);
+        return;
+      }
+
+      if (canonicalRoute === AFFILIATE_ROUTE_PATH) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('Cache-Control', 'no-store');
+        const affiliateEntry = getCachedStaticAsset(
+          path.join(distPath, 'affiliate', 'index.html'),
+          'text/html; charset=utf-8'
+        );
+        if (!affiliateEntry) {
+          res.status(404).send('Not found');
+          return;
+        }
+        sendCompressedAsset(req, res, affiliateEntry, 200);
         return;
       }
 

@@ -24,6 +24,9 @@ import {
 } from './lib/visitorTelemetry';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
+const AffiliateDashboardPage = lazy(
+  () => import('./features/affiliate/components/AffiliateDashboardPage')
+);
 const CareBotWidget = lazy(() =>
   import('./components/carebot/CareBotWidget').then((m) => ({
     default: m.CareBotWidget,
@@ -41,7 +44,12 @@ import {
   resolveRouteBundle,
   type ResolvedRouteBundle,
 } from './routeLoader';
-import { applyAdminSeo, applyHomeSeo, applyNotFoundSeo } from './utils/routeSeo';
+import {
+  applyAdminSeo,
+  applyAffiliateSeo,
+  applyHomeSeo,
+  applyNotFoundSeo,
+} from './utils/routeSeo';
 
 interface AppProps {
   initialRoute: ResolvedRouteBundle;
@@ -76,6 +84,7 @@ function AppShell({ initialRoute }: AppProps) {
       (isAdminPath(window.location.pathname) || isAdminHash(window.location.hash))
   );
   const isDedicatedAdminRoute = routeState.kind === 'admin';
+  const isDedicatedAffiliateRoute = routeState.kind === 'affiliate';
   const isAdminActive = isDedicatedAdminRoute || adminOpen;
   const currentPath = routeState.path;
   const [deferredWidgetsReady, setDeferredWidgetsReady] = useState(
@@ -86,7 +95,7 @@ function AppShell({ initialRoute }: AppProps) {
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
 
-  useVisitorTelemetry(currentPath, isAdminActive);
+  useVisitorTelemetry(currentPath, isAdminActive || isDedicatedAffiliateRoute);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -215,6 +224,10 @@ function AppShell({ initialRoute }: AppProps) {
       applyAdminSeo();
       return;
     }
+    if (isDedicatedAffiliateRoute) {
+      applyAffiliateSeo();
+      return;
+    }
     if (routeState.kind === 'home') {
       applyHomeSeo();
       const fromUrlHash = !pendingHashRef.current && Boolean(window.location.hash);
@@ -229,10 +242,10 @@ function AppShell({ initialRoute }: AppProps) {
     } else if (pendingHashRef.current) {
       flushPendingHashScroll();
     }
-  }, [routeState, isAdminActive, flushPendingHashScroll]);
+  }, [routeState, isAdminActive, isDedicatedAffiliateRoute, flushPendingHashScroll]);
 
   useEffect(() => {
-    if (isAdminActive) return;
+    if (isAdminActive || isDedicatedAffiliateRoute) return;
     const normalizedPath = normalizeAppPath(routeState.path);
     const matchedPost = blogPosts.find((post) => post.routePath === normalizedPath);
     if (!matchedPost) return;
@@ -254,7 +267,7 @@ function AppShell({ initialRoute }: AppProps) {
         prev.kind === 'blog-post' ? { ...prev, post: matchedPost } : prev
       );
     }
-  }, [blogPosts, isAdminActive, routeState.kind, routeState.path, commitRouteNavigation]);
+  }, [blogPosts, isAdminActive, isDedicatedAffiliateRoute, routeState.kind, routeState.path, commitRouteNavigation]);
 
   const navigateToPath = useCallback(
     (rawPath: string) => {
@@ -367,6 +380,11 @@ function AppShell({ initialRoute }: AppProps) {
       applyNotFoundSeo(routeState.path);
     }
   }, [commitRouteNavigation, isDedicatedAdminRoute, routeState]);
+
+  const closeAffiliate = useCallback(() => {
+    window.history.pushState({}, '', '/');
+    void commitRouteNavigation('/', null);
+  }, [commitRouteNavigation]);
 
   const renderMainContent = () => {
     if (routeError) {
@@ -557,6 +575,7 @@ function AppShell({ initialRoute }: AppProps) {
         );
       }
       case 'admin':
+      case 'affiliate':
         return null;
       case 'home':
       default: {
@@ -587,6 +606,27 @@ function AppShell({ initialRoute }: AppProps) {
             }
           >
             <AdminDashboard onClose={closeAdmin} />
+          </Suspense>
+        </RouteErrorBoundary>
+      </div>
+    );
+  }
+
+  if (isDedicatedAffiliateRoute) {
+    return (
+      <div id="top" className="min-h-screen bg-[#f7f9fa] text-[#2e2e2e]">
+        <RouteErrorBoundary
+          resetKey="wpc-affiliate-dashboard-route"
+          onNavigateHome={closeAffiliate}
+        >
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
+                Loading Affiliate Partner Portal...
+              </div>
+            }
+          >
+            <AffiliateDashboardPage onNavigateHome={closeAffiliate} />
           </Suspense>
         </RouteErrorBoundary>
       </div>

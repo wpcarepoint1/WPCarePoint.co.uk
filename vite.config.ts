@@ -1770,6 +1770,57 @@ function buildAdminPrerenderHtml(templateHtml: string): string {
   );
 }
 
+function buildAffiliatePrerenderHtml(templateHtml: string): string {
+  const title = 'Affiliate Partner Portal | WPCarePoint';
+  const description =
+    'Private WPCarePoint Affiliate Partner dashboard. Authenticated partner sign-in required.';
+  const prerenderBody = `<main>
+        <section>
+          <h1>WPCarePoint Affiliate Partner Portal</h1>
+          <p>Private partner workspace. Authorised sign-in is required to view referrals, commissions, or payout requests.</p>
+          <p><a href="/">Return to WPCarePoint homepage</a></p>
+        </section>
+      </main>`;
+
+  return stripImageMeta(
+    templateHtml
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
+      .replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
+        '<meta name="robots" content="noindex, nofollow" />'
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(description)}" />`
+      )
+      .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
+      .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
+      .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(title)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(description)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(title)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(description)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
+      )
+      .replace(/\s*<script[^>]+src="\/wpc-clarity\.js"[^>]*><\/script>\s*/gi, '\n')
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`)
+  );
+}
+
 function renderSitemapImages(images: ImageSeoAsset[]): string {
   return images
     .map(
@@ -2311,6 +2362,19 @@ export default defineConfig(({command}) => {
               injectModulePreloads(rawTemplate, [
                 ...basePreloads,
                 chunkByName.get('AdminDashboard') || '',
+              ])
+            ),
+            'utf-8'
+          );
+
+          const affiliateDir = path.join(distDir, 'affiliate');
+          fs.mkdirSync(affiliateDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(affiliateDir, 'index.html'),
+            buildAffiliatePrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...basePreloads,
+                chunkByName.get('AffiliateDashboardPage') || '',
               ])
             ),
             'utf-8'

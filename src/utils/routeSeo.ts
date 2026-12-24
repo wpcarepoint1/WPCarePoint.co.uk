@@ -42,7 +42,8 @@ export function registerPageSeoOverrides(docs: PageSeoDoc[]): void {
   if (
     lastPublicRouteSeo &&
     typeof window !== 'undefined' &&
-    !window.location.pathname.toLowerCase().startsWith('/69admin')
+    !window.location.pathname.toLowerCase().startsWith('/69admin') &&
+    !window.location.pathname.toLowerCase().startsWith('/affiliate')
   ) {
     applyRouteSeo(lastPublicRouteSeo);
   }
@@ -295,6 +296,42 @@ export function applyAdminSeo(): void {
   const title = 'WPCarePoint Admin | Restricted Workspace';
   const description =
     'Restricted internal administration workspace for WPCarePoint UK. Authentication required.';
+
+  document.title = title;
+  document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow');
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+  document.querySelector('link[rel="canonical"]')?.remove();
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((node) => node.remove());
+  document.querySelector('meta[property="og:url"]')?.remove();
+  stripImageMetaTags();
+
+  setMetaProperty('og:title', title);
+  setMetaProperty('og:description', description);
+
+  setMetaName('twitter:title', title);
+  setMetaName('twitter:description', description);
+
+  const routeScript = getOrCreateJsonLdScript();
+  document
+    .querySelectorAll('script[type="application/ld+json"]')
+    .forEach((node) => {
+      if (node !== routeScript) {
+        node.remove();
+      }
+    });
+  routeScript.textContent = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    description,
+  });
+}
+
+export function applyAffiliateSeo(): void {
+  lastPublicRouteSeo = null;
+  const title = 'Affiliate Partner Portal | WPCarePoint';
+  const description =
+    'Private WPCarePoint Affiliate Partner dashboard. Authenticated partner sign-in required.';
 
   document.title = title;
   document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow');

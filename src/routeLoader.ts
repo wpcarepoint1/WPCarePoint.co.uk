@@ -100,6 +100,10 @@ export type ResolvedRouteBundle =
       path: '/69admin/';
     }
   | {
+      kind: 'affiliate';
+      path: '/affiliate/';
+    }
+  | {
       kind: 'not-found';
       path: string;
       Component: ComponentType<{
@@ -214,7 +218,7 @@ export function prefetchRoute(rawPathname: string): void {
     return;
   }
   const norm = normalizeAppPath(cleanRawPathname(trimmed));
-  if (norm === '/69admin/') {
+  if (norm === '/69admin/' || norm === '/affiliate/') {
     return;
   }
   warmRouteHeroImage(norm);
@@ -238,6 +242,10 @@ async function resolveRouteBundleUncached(
 
   if (norm === '/69admin/') {
     return { kind: 'admin', path: '/69admin/' };
+  }
+
+  if (norm === '/affiliate/') {
+    return { kind: 'affiliate', path: '/affiliate/' };
   }
 
   if (norm === '/contact/') {
