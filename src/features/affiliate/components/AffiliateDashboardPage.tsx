@@ -49,6 +49,8 @@ type DashboardTab = 'overview' | 'submit' | 'history' | 'withdrawals' | 'rules';
 
 interface AffiliateDashboardPageProps {
   onNavigateHome: () => void;
+  approvedOnly?: boolean;
+  onNavigateAccount?: () => void;
 }
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -65,6 +67,8 @@ const NAV_ITEMS: ReadonlyArray<{
 
 export function AffiliateDashboardPage({
   onNavigateHome,
+  approvedOnly = false,
+  onNavigateAccount,
 }: AffiliateDashboardPageProps) {
   const {
     configStatus,
@@ -208,6 +212,42 @@ export function AffiliateDashboardPage({
   }
 
   if (viewState === 'needs_onboarding' || !data.profile) {
+    if (approvedOnly) {
+      return (
+        <div className="min-h-screen bg-[#f7f9fa] flex items-center justify-center p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-[#dde6eb] bg-white p-8 space-y-5">
+            <div className="space-y-2">
+              <h1 className="text-xl font-semibold text-[#003b4f]">
+                Affiliate approval required
+              </h1>
+              <p className="text-sm text-[#57626c]">
+                Partner dashboard access is restricted to approved WPCarePoint affiliates.
+                Submit an application or check your current review status from your account.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {onNavigateAccount && (
+                <button
+                  type="button"
+                  onClick={onNavigateAccount}
+                  className="min-h-[42px] px-4 rounded-lg bg-[#00749c] text-white hover:bg-[#00b2d4] hover:text-[#003b4f] text-sm font-semibold cursor-pointer"
+                >
+                  Go to My Account
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onNavigateHome}
+                className="min-h-[42px] px-4 rounded-lg border border-[#b9ccd6] text-[#003b4f] text-sm font-semibold cursor-pointer"
+              >
+                Return Home
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <AffiliateOnboardingView
         userEmail={user?.email}
@@ -279,6 +319,20 @@ export function AffiliateDashboardPage({
         </nav>
 
         <div className={`p-4 border-t space-y-2 ${isEliteDark ? 'border-[#1f2f3b]' : 'border-[#e9eff2]'}`}>
+          {onNavigateAccount && (
+            <button
+              type="button"
+              onClick={onNavigateAccount}
+              className={`w-full flex items-center gap-2.5 min-h-[40px] px-3 rounded-lg text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                isEliteDark
+                  ? 'text-[#b5c2cc] hover:bg-white/5'
+                  : 'text-[#57626c] hover:bg-[#f7f9fa]'
+              }`}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>My Account</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onNavigateHome}

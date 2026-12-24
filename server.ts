@@ -4241,6 +4241,12 @@ async function startServer() {
 
   const ADMIN_ROUTE_PATH = '/69admin/';
   const AFFILIATE_ROUTE_PATH = '/affiliate/';
+  const ACCOUNT_ROUTE_FILE_MAP: Record<string, string[]> = {
+    '/login/': ['login', 'index.html'],
+    '/account/': ['account', 'index.html'],
+    '/account/affiliate/': ['account', 'affiliate', 'index.html'],
+    '/account/affiliate/dashboard/': ['account', 'affiliate', 'dashboard', 'index.html'],
+  };
 
   const toTrailingSlashRoute = (pathname: string): string => {
     const lower = pathname.trim().toLowerCase();
@@ -4274,6 +4280,13 @@ async function startServer() {
     return toTrailingSlashRoute(pathname) === AFFILIATE_ROUTE_PATH;
   };
 
+  const isAccountEntryRoute = (pathname: string): boolean => {
+    return Object.prototype.hasOwnProperty.call(
+      ACCOUNT_ROUTE_FILE_MAP,
+      toTrailingSlashRoute(pathname)
+    );
+  };
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -4297,7 +4310,11 @@ async function startServer() {
         reqPath.startsWith('/node_modules/') ||
         /\.[a-z0-9]{1,8}$/i.test(reqPath);
 
-      if (isAdminEntryRoute(reqPath) || isAffiliateEntryRoute(reqPath)) {
+      if (
+        isAdminEntryRoute(reqPath) ||
+        isAffiliateEntryRoute(reqPath) ||
+        isAccountEntryRoute(reqPath)
+      ) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         res.setHeader('Cache-Control', 'no-store');
         next();
@@ -4558,6 +4575,22 @@ async function startServer() {
           return;
         }
         sendCompressedAsset(req, res, affiliateEntry, 200);
+        return;
+      }
+
+      const accountParts = ACCOUNT_ROUTE_FILE_MAP[canonicalRoute];
+      if (accountParts) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('Cache-Control', 'no-store');
+        const accountEntry = getCachedStaticAsset(
+          path.join(distPath, ...accountParts),
+          'text/html; charset=utf-8'
+        );
+        if (!accountEntry) {
+          res.status(404).send('Not found');
+          return;
+        }
+        sendCompressedAsset(req, res, accountEntry, 200);
         return;
       }
 

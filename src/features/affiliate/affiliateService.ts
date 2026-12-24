@@ -17,6 +17,10 @@ import { validateMarketCountry } from './marketValidation';
 import { isValidReferralCode, normaliseReferralCode } from './referralTracking';
 import { getAffiliateSupabaseClient } from './supabaseClient';
 import type {
+  AdminCreateManualReferralInput,
+  AdminRejectPayoutInput,
+  AdminSetActiveStatusInput,
+  AffiliateAdminDirectoryRow,
   AffiliateAuditLog,
   AffiliateClick,
   AffiliateLedgerEntry,
@@ -641,8 +645,8 @@ export function createAffiliateService(injectedClient?: SupabaseClient | null) {
       return assertAffiliateProfileShape(data);
     },
 
-    async adminGetAuditLogs(limit = 50): Promise<AffiliateAuditLog[]> {
-      const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    async adminGetAuditLogs(limit = 200): Promise<AffiliateAuditLog[]> {
+      const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
       const { data, error } = await getClient()
         .from('affiliate_admin_audit_logs')
         .select('*')
@@ -653,6 +657,190 @@ export function createAffiliateService(injectedClient?: SupabaseClient | null) {
         throw mapSupabaseError(error);
       }
       return (data ?? []) as AffiliateAuditLog[];
+    },
+
+    async checkIsAdmin(): Promise<boolean> {
+      const { data, error } = await getClient().rpc('affiliate_is_admin');
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return data === true;
+    },
+
+    async adminListAffiliates(): Promise<AffiliateAdminDirectoryRow[]> {
+      const { data, error } = await getClient().rpc('affiliate_admin_list_affiliates');
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!Array.isArray(data)) {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected affiliate directory response.',
+        );
+      }
+      return data.map((row) => {
+        const profile = assertAffiliateProfileShape(row);
+        const emailRaw = (row as Record<string, unknown>).email;
+        return {
+          ...profile,
+          email: typeof emailRaw === 'string' ? emailRaw : null,
+        };
+      });
+    },
+
+    async adminGetAllReferrals(limit = 500): Promise<AffiliateReferral[]> {
+      const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
+      const { data, error } = await getClient()
+        .from('affiliate_referrals')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(safeLimit);
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return (data ?? []).map(assertReferralShape);
+    },
+
+    async adminGetAllPayoutRequests(limit = 500): Promise<AffiliatePayoutRequest[]> {
+      const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
+      const { data, error } = await getClient()
+        .from('affiliate_payout_requests')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(safeLimit);
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return (data ?? []).map(assertPayoutShape);
+    },
+
+    async adminGetAllLedgerEntries(limit = 500): Promise<AffiliateLedgerEntry[]> {
+      const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
+      const { data, error } = await getClient()
+        .from('affiliate_balance_ledger')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(safeLimit);
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return (data ?? []) as AffiliateLedgerEntry[];
+    },
+
+    async adminGetAllClicks(limit = 500): Promise<AffiliateClick[]> {
+      const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
+      const { data, error } = await getClient()
+        .from('affiliate_clicks')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(safeLimit);
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return (data ?? []) as AffiliateClick[];
+    },
+
+    async adminSetAffiliateActiveStatus(
+      input: AdminSetActiveStatusInput,
+    ): Promise<AffiliateProfile> {
+      const affiliateId = assertCleanUuid(input.affiliateId, 'Affiliate ID');
+      const reason = String(input.reason ?? '').trim();
+      if (reason.length < 3) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          'A reason (minimum 3 characters) is required to update account status.',
+        );
+      }
+
+      const { data, error } = await getClient().rpc('affiliate_admin_set_active_status', {
+        p_affiliate_id: affiliateId,
+        p_is_active: Boolean(input.isActive),
+        p_reason: reason,
+      });
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return assertAffiliateProfileShape(data);
+    },
+
+    async adminCreateManualReferral(
+      input: AdminCreateManualReferralInput,
+    ): Promise<AffiliateReferral> {
+      const affiliateId = assertCleanUuid(input.affiliateId, 'Affiliate ID');
+      const clientName = String(input.clientName ?? '').trim();
+      if (clientName.length < 2) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          'Client name must be at least 2 characters.',
+        );
+      }
+      const check = validateMarketCountry(input.market, input.countryCode);
+      if (!check.valid || !check.market) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          check.error ?? 'Invalid market/country combination.',
+        );
+      }
+      const amount = assertPositiveAmount(input.projectAmount, 'Project amount');
+      const reason = String(input.reason ?? '').trim();
+      if (reason.length < 3) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          'Manual referral entry reason must be at least 3 characters.',
+        );
+      }
+      const status = input.status === 'draft' ? 'draft' : 'pending';
+
+      const { data, error } = await getClient().rpc(
+        'affiliate_admin_create_manual_referral',
+        {
+          p_affiliate_id: affiliateId,
+          p_client_name: clientName,
+          p_country_code: check.countryCode,
+          p_market: check.market,
+          p_project_amount: amount,
+          p_status: status,
+          p_proof_url: input.proofUrl ?? null,
+          p_proof_note: input.proofNote ?? null,
+          p_notes: input.notes ?? null,
+          p_reason: reason,
+        },
+      );
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return assertReferralShape(data);
+    },
+
+    async adminRejectPayout(
+      input: AdminRejectPayoutInput,
+    ): Promise<AffiliatePayoutRequest> {
+      const payoutId = assertCleanUuid(input.payoutId, 'Payout ID');
+      const reason = String(input.reason ?? '').trim();
+      if (reason.length < 3) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          'A reason (minimum 3 characters) is required.',
+        );
+      }
+      const targetStatus = input.targetStatus === 'cancelled' ? 'cancelled' : 'rejected';
+
+      const { data, error } = await getClient().rpc('affiliate_admin_reject_payout', {
+        p_payout_id: payoutId,
+        p_reason: reason,
+        p_target_status: targetStatus,
+      });
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      return assertPayoutShape(data);
     },
   };
 }

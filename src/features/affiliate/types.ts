@@ -40,7 +40,9 @@ export type AffiliateAuditEntityType =
   | 'affiliate'
   | 'referral'
   | 'payout'
-  | 'ledger';
+  | 'ledger'
+  | 'customer'
+  | 'application';
 
 export type NumericValue = string | number;
 
@@ -296,6 +298,8 @@ export interface UpdateAffiliateSettingsPatch {
   lifetime_floor_tier1_rate?: NumericValue;
   lifetime_floor_tier2_referrals?: number;
   lifetime_floor_tier2_rate?: NumericValue;
+  referral_attribution_seconds?: number;
+  change_reason?: string | null;
 }
 
 export interface SetTierOverrideInput {
@@ -304,4 +308,33 @@ export interface SetTierOverrideInput {
   rateOverride?: NumericValue | null;
   expiresAt?: string | null;
   reason?: string | null;
+}
+
+export interface AffiliateAdminDirectoryRow extends AffiliateProfile {
+  email: string | null;
+}
+
+export interface AdminSetActiveStatusInput {
+  affiliateId: string;
+  isActive: boolean;
+  reason: string;
+}
+
+export interface AdminCreateManualReferralInput {
+  affiliateId: string;
+  clientName: string;
+  countryCode: string;
+  market: AffiliateMarket;
+  projectAmount: NumericValue;
+  status: 'draft' | 'pending';
+  proofUrl?: string | null;
+  proofNote?: string | null;
+  notes?: string | null;
+  reason: string;
+}
+
+export interface AdminRejectPayoutInput {
+  payoutId: string;
+  reason: string;
+  targetStatus?: 'rejected' | 'cancelled';
 }

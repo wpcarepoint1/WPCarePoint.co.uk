@@ -24,7 +24,15 @@ function sendBeaconEvent(payload: Record<string, unknown>): void {
 }
 
 export function reportCtaEngagement(path: string, label: string): void {
-  if (!path || path.startsWith('/69admin')) return;
+  if (
+    !path ||
+    path.startsWith('/69admin') ||
+    path.startsWith('/affiliate') ||
+    path.startsWith('/login') ||
+    path.startsWith('/account')
+  ) {
+    return;
+  }
   sendBeaconEvent({ type: 'cta', path, label: label.slice(0, 64) });
 }
 
@@ -93,7 +101,14 @@ export function useVisitorTelemetry(currentPath: string, disabled: boolean): voi
 
     const flushVitals = () => {
       const path = window.location.pathname || '/';
-      if (path.startsWith('/69admin')) return;
+      if (
+        path.startsWith('/69admin') ||
+        path.startsWith('/affiliate') ||
+        path.startsWith('/login') ||
+        path.startsWith('/account')
+      ) {
+        return;
+      }
       if (latestLcp > 0) {
         sendBeaconEvent({ type: 'vital', path, metric: 'LCP', value: latestLcp });
       }
