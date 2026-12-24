@@ -10,7 +10,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { affiliateService, AffiliateServiceError } from '../affiliate/affiliateService';
+import { AffiliateServiceError, affiliateService } from '../affiliate/affiliateService';
+import { reportWorkflowConversion } from '../affiliate/attributionTracker';
 import {
   getAffiliateSupabaseClient,
   getAffiliateSupabaseConfigStatus,
@@ -73,6 +74,17 @@ export function useCustomerAccount() {
         setAffiliateStatus(status);
         setSettings(publishedSettings);
         setAuthState('ready');
+
+        // Record registration attribution ONLY for newly created accounts (within 24h)
+        // Server RPC still enforces idempotency, self-referral blocking & 30d window.
+        const createdMs = Date.parse(ensuredProfile.created_at);
+        if (Number.isFinite(createdMs) && Date.now() - createdMs <= 24 * 60 * 60 * 1000) {
+          void reportWorkflowConversion({
+            workflowType: 'account_registration',
+            submissionReference: ensuredProfile.user_id,
+            landingPath: '/login/',
+          });
+        }
       } catch (err) {
         if (seq !== loadSeqRef.current) return;
 

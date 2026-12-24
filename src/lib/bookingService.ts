@@ -22,6 +22,10 @@ import {
   type BookingScheduleDoc,
 } from './adminTypes';
 import { db } from './firebase';
+import {
+  getActiveReferralCodeForSubmission,
+  reportWorkflowConversion,
+} from '../features/affiliate/attributionTracker';
 
 const LOCAL_RECEIPTS_KEY = 'wpc_booking_receipts_v1';
 
@@ -347,6 +351,8 @@ export async function createPublicBooking(
     throw new Error('Please select the primary service area for your consultation.');
   }
 
+  const activeAffiliateRef = getActiveReferralCodeForSubmission();
+
   try {
     const serverRes = await fetch('/api/public/bookings', {
       method: 'POST',
@@ -363,6 +369,15 @@ export async function createPublicBooking(
         websiteUrl,
         serviceInterest,
         notes,
+        ...(activeAffiliateRef
+          ? {
+              attribution: {
+                sourceCategory: 'consultation',
+                landingPage: '/book-appointment/',
+                affiliateRefCode: activeAffiliateRef,
+              },
+            }
+          : {}),
       }),
     });
 
@@ -376,6 +391,13 @@ export async function createPublicBooking(
         );
       }
       saveLocalConfirmedBooking(payload);
+      if (activeAffiliateRef && payload.bookingRef) {
+        void reportWorkflowConversion({
+          workflowType: 'consultation_booking',
+          submissionReference: payload.bookingRef,
+          landingPath: '/book-appointment/',
+        });
+      }
       return payload;
     }
   } catch (err) {
@@ -458,6 +480,13 @@ export async function createPublicBooking(
     ...appointmentPayload,
   };
   saveLocalConfirmedBooking(confirmedDoc);
+  if (activeAffiliateRef) {
+    void reportWorkflowConversion({
+      workflowType: 'consultation_booking',
+      submissionReference: confirmedDoc.bookingRef,
+      landingPath: '/book-appointment/',
+    });
+  }
   return confirmedDoc;
 }
 

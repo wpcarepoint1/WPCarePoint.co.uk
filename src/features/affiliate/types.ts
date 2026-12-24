@@ -42,7 +42,8 @@ export type AffiliateAuditEntityType =
   | 'payout'
   | 'ledger'
   | 'customer'
-  | 'application';
+  | 'application'
+  | 'conversion';
 
 export type NumericValue = string | number;
 
@@ -337,4 +338,108 @@ export interface AdminRejectPayoutInput {
   payoutId: string;
   reason: string;
   targetStatus?: 'rejected' | 'cancelled';
+}
+
+export type AffiliateConversionWorkflowType =
+  | 'consultation_booking'
+  | 'carebot_lead'
+  | 'account_registration';
+
+export type AffiliateConversionStatus =
+  | 'pending_verification'
+  | 'verified'
+  | 'rejected'
+  | 'cancelled'
+  | 'commission_eligible';
+
+export type AffiliateConversionFlag =
+  | 'valid'
+  | 'duplicate_warning'
+  | 'self_referral_blocked'
+  | 'expired_rejected';
+
+export interface ValidateReferralCodeResult {
+  valid: boolean;
+  reason: string;
+}
+
+export interface RecordConversionInput {
+  referralCode: string;
+  workflowType: AffiliateConversionWorkflowType;
+  submissionReference: string;
+  idempotencyKey?: string;
+  attributedAtIso?: string;
+  landingPath?: string;
+  market?: AffiliateMarket | null;
+  countryCode?: string | null;
+  estimatedAmount?: NumericValue | null;
+}
+
+export interface RecordConversionResult {
+  recorded: boolean;
+  duplicate?: boolean;
+  reason: string;
+  conversion_id?: string;
+  status?: AffiliateConversionStatus;
+  attribution_flag?: AffiliateConversionFlag;
+}
+
+export interface AffiliateConversionAdminRow {
+  id: string;
+  affiliate_id: string;
+  affiliate_display_name: string;
+  referral_code: string;
+  workflow_type: AffiliateConversionWorkflowType;
+  submission_reference: string;
+  idempotency_key: string;
+  has_customer_account: boolean;
+  landing_path: string | null;
+  attributed_at: string;
+  expires_at: string | null;
+  market: AffiliateMarket | null;
+  country_code: string | null;
+  estimated_amount: NumericValue | null;
+  status: AffiliateConversionStatus;
+  attribution_flag: AffiliateConversionFlag;
+  linked_referral_id: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  status_reason: string | null;
+  admin_internal_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AffiliateConversionPartnerActivityRow {
+  id: string;
+  workflow_type: AffiliateConversionWorkflowType;
+  masked_reference: string;
+  status: AffiliateConversionStatus;
+  has_linked_referral: boolean;
+  created_at: string;
+}
+
+export interface AffiliateConversionSummary {
+  window_days: number | null;
+  visits: number;
+  attributed_leads: number;
+  pending_conversions: number;
+  verified_conversions: number;
+  commission_eligible: number;
+  rejected_or_cancelled: number;
+  recent_activity: AffiliateConversionPartnerActivityRow[];
+}
+
+export interface AdminPromoteConversionInput {
+  conversionId: string;
+  clientName: string;
+  countryCode: string;
+  market: AffiliateMarket;
+  projectAmount: NumericValue;
+  adminNote?: string | null;
+}
+
+export interface AdminPromoteConversionResult {
+  conversion_id: string;
+  referral: AffiliateReferral;
 }

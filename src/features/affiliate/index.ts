@@ -8,6 +8,7 @@ export * from './marketValidation';
 export * from './currency';
 export * from './commissionEngine';
 export * from './referralTracking';
+export * from './attributionHelpers';
 export * from './supabaseClient';
 export * from './affiliateService';
 export * from './dashboardHelpers';

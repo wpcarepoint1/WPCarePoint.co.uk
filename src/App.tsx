@@ -22,6 +22,7 @@ import {
   reportCtaEngagement,
   useVisitorTelemetry,
 } from './lib/visitorTelemetry';
+import { captureAndTrackReferralVisit } from './features/affiliate/attributionTracker';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 const CustomerAuthPage = lazy(
@@ -114,6 +115,11 @@ function AppShell({ initialRoute }: AppProps) {
     currentPath,
     isAdminActive || isDedicatedAffiliateRoute || isDedicatedAccountRoute
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isAdminActive) return;
+    captureAndTrackReferralVisit(window.location.search, currentPath);
+  }, [currentPath, isAdminActive]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

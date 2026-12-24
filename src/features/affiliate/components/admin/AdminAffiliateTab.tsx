@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ClipboardList,
   FileSpreadsheet,
+  GitPullRequestArrow,
   Handshake,
   LogOut,
   RefreshCw,
@@ -25,6 +26,7 @@ import {
   AdminAffiliateLoginGate,
   AdminAffiliateUnconfiguredNotice,
 } from './AdminAffiliateAuthGates';
+import { AdminAffiliateConversions } from './AdminAffiliateConversions';
 import { AdminAffiliateDirectory } from './AdminAffiliateDirectory';
 import { AdminAffiliatePayouts } from './AdminAffiliatePayouts';
 import { AdminAffiliateReferrals } from './AdminAffiliateReferrals';
@@ -32,6 +34,7 @@ import { AdminAffiliateSettings } from './AdminAffiliateSettings';
 
 type AdminSubTab =
   | 'applications'
+  | 'conversions'
   | 'directory'
   | 'referrals'
   | 'payouts'
@@ -82,6 +85,12 @@ export default function AdminAffiliateTab() {
     () =>
       admin.data.applications.filter((app) => app.status === 'pending_review').length,
     [admin.data.applications],
+  );
+
+  const pendingConversions = useMemo(
+    () =>
+      admin.data.conversions.filter((c) => c.status === 'pending_verification').length,
+    [admin.data.conversions],
   );
 
   if (admin.authState === 'unconfigured') {
@@ -156,6 +165,12 @@ export default function AdminAffiliateTab() {
       label: 'Applications',
       icon: ClipboardList,
       badge: pendingApplications,
+    },
+    {
+      id: 'conversions',
+      label: 'Conversions',
+      icon: GitPullRequestArrow,
+      badge: pendingConversions,
     },
     { id: 'directory', label: 'Affiliates', icon: Users, badge: kpis.totalAffiliates },
     {
@@ -331,6 +346,15 @@ export default function AdminAffiliateTab() {
           onRequestResubmission={admin.requestResubmission}
           onRejectApplication={admin.rejectApplication}
           onSetActiveStatus={admin.setAffiliateActiveStatus}
+          onNotify={notify}
+        />
+      )}
+
+      {subTab === 'conversions' && (
+        <AdminAffiliateConversions
+          conversions={admin.data.conversions}
+          onReviewConversion={admin.reviewConversion}
+          onPromoteConversion={admin.promoteConversion}
           onNotify={notify}
         />
       )}

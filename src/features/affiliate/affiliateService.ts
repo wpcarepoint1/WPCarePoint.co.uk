@@ -15,14 +15,23 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertPositiveAmount, normaliseAmount, normaliseRate } from './currency';
 import { validateMarketCountry } from './marketValidation';
 import { isValidReferralCode, normaliseReferralCode } from './referralTracking';
+import {
+  buildConversionIdempotencyKey,
+  sanitizeAttributionLandingPath,
+} from './attributionHelpers';
 import { getAffiliateSupabaseClient } from './supabaseClient';
 import type {
   AdminCreateManualReferralInput,
+  AdminPromoteConversionInput,
+  AdminPromoteConversionResult,
   AdminRejectPayoutInput,
   AdminSetActiveStatusInput,
   AffiliateAdminDirectoryRow,
   AffiliateAuditLog,
   AffiliateClick,
+  AffiliateConversionAdminRow,
+  AffiliateConversionStatus,
+  AffiliateConversionSummary,
   AffiliateLedgerEntry,
   AffiliateMarket,
   AffiliatePayoutRequest,
@@ -35,9 +44,12 @@ import type {
   CreatePayoutRequestInput,
   NumericValue,
   RecordClickResult,
+  RecordConversionInput,
+  RecordConversionResult,
   SetTierOverrideInput,
   SubmitReferralInput,
   UpdateAffiliateSettingsPatch,
+  ValidateReferralCodeResult,
 } from './types';
 
 export type AffiliateErrorCode =
@@ -841,6 +853,203 @@ export function createAffiliateService(injectedClient?: SupabaseClient | null) {
         throw mapSupabaseError(error);
       }
       return assertPayoutShape(data);
+    },
+
+    // ------------------------------------------------------------------
+    // P2.68 Referral Attribution, Conversion Tracking & Admin Review
+    // ------------------------------------------------------------------
+    async validateReferralCode(rawCode: string): Promise<ValidateReferralCodeResult> {
+      const code = normaliseReferralCode(rawCode);
+      if (!isValidReferralCode(code)) {
+        return { valid: false, reason: 'invalid_format' };
+      }
+
+      const { data, error } = await getClient().rpc('affiliate_validate_referral_code', {
+        p_referral_code: code,
+      });
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!isPlainObject(data) || typeof data.valid !== 'boolean') {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected referral validation response.',
+        );
+      }
+      return {
+        valid: data.valid,
+        reason: typeof data.reason === 'string' ? data.reason : 'unknown',
+      };
+    },
+
+    async recordConversion(input: RecordConversionInput): Promise<RecordConversionResult> {
+      const code = normaliseReferralCode(input.referralCode);
+      if (!isValidReferralCode(code)) {
+        return { recorded: false, reason: 'invalid_code' };
+      }
+
+      const submissionReference = String(input.submissionReference ?? '').trim();
+      if (submissionReference.length < 4 || submissionReference.length > 120) {
+        return { recorded: false, reason: 'invalid_submission_reference' };
+      }
+
+      const idempotencyKey =
+        input.idempotencyKey?.trim() ||
+        buildConversionIdempotencyKey(input.workflowType, submissionReference);
+
+      const safePath = sanitizeAttributionLandingPath(input.landingPath);
+      const amount =
+        input.estimatedAmount !== undefined && input.estimatedAmount !== null
+          ? assertPositiveAmount(input.estimatedAmount, 'Estimated amount')
+          : null;
+
+      const { data, error } = await getClient().rpc('affiliate_record_conversion', {
+        p_referral_code: code,
+        p_workflow_type: input.workflowType,
+        p_submission_reference: submissionReference,
+        p_idempotency_key: idempotencyKey,
+        p_attributed_at: input.attributedAtIso ?? new Date().toISOString(),
+        p_landing_path: safePath,
+        p_market: input.market ?? null,
+        p_country_code: input.countryCode ? input.countryCode.trim().toUpperCase() : null,
+        p_estimated_amount: amount,
+      });
+
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!isPlainObject(data) || typeof data.recorded !== 'boolean') {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected conversion tracking response.',
+        );
+      }
+      return data as unknown as RecordConversionResult;
+    },
+
+    async getMyConversionSummary(days: number | null = 30): Promise<AffiliateConversionSummary> {
+      const { data, error } = await getClient().rpc('affiliate_get_my_conversion_summary', {
+        p_days: days === null ? 0 : Math.max(1, Math.min(3650, Math.floor(days))),
+      });
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!isPlainObject(data) || !Array.isArray(data.recent_activity)) {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected attribution summary response.',
+        );
+      }
+      return data as unknown as AffiliateConversionSummary;
+    },
+
+    async adminListConversions(): Promise<AffiliateConversionAdminRow[]> {
+      const { data, error } = await getClient().rpc('affiliate_admin_list_conversions');
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!Array.isArray(data)) {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected conversion queue response.',
+        );
+      }
+      return data as AffiliateConversionAdminRow[];
+    },
+
+    async adminReviewConversion(input: {
+      conversionId: string;
+      nextStatus: AffiliateConversionStatus;
+      reason?: string | null;
+      adminInternalNote?: string | null;
+    }): Promise<{
+      id: string;
+      status: AffiliateConversionStatus;
+      verified_at: string | null;
+      status_reason: string | null;
+      linked_referral_id: string | null;
+    }> {
+      const conversionId = assertCleanUuid(input.conversionId, 'Conversion ID');
+      const reason = input.reason?.trim() || null;
+      if (
+        (input.nextStatus === 'rejected' || input.nextStatus === 'cancelled') &&
+        (!reason || reason.length < 3)
+      ) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          'A reason (minimum 3 characters) is required when rejecting or cancelling a conversion.',
+        );
+      }
+
+      const { data, error } = await getClient().rpc('affiliate_admin_review_conversion', {
+        p_conversion_id: conversionId,
+        p_next_status: input.nextStatus,
+        p_reason: reason,
+        p_admin_internal_note: input.adminInternalNote?.trim() || null,
+      });
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!isPlainObject(data) || typeof data.id !== 'string' || typeof data.status !== 'string') {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected conversion review response.',
+        );
+      }
+      return data as {
+        id: string;
+        status: AffiliateConversionStatus;
+        verified_at: string | null;
+        status_reason: string | null;
+        linked_referral_id: string | null;
+      };
+    },
+
+    async adminPromoteConversionToReferral(
+      input: AdminPromoteConversionInput,
+    ): Promise<AdminPromoteConversionResult> {
+      const conversionId = assertCleanUuid(input.conversionId, 'Conversion ID');
+      const clientName = String(input.clientName ?? '').trim();
+      if (clientName.length < 2) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          'Client name must be at least 2 characters.',
+        );
+      }
+      const check = validateMarketCountry(input.market, input.countryCode);
+      if (!check.valid || !check.market) {
+        throw new AffiliateServiceError(
+          'validation_error',
+          check.error ?? 'Invalid market/country combination.',
+        );
+      }
+      const amount = assertPositiveAmount(input.projectAmount, 'Project amount');
+
+      const { data, error } = await getClient().rpc(
+        'affiliate_admin_promote_conversion_to_referral',
+        {
+          p_conversion_id: conversionId,
+          p_client_name: clientName,
+          p_country_code: check.countryCode,
+          p_market: check.market,
+          p_project_amount: amount,
+          p_admin_note: input.adminNote?.trim() || null,
+        },
+      );
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+      if (!isPlainObject(data) || typeof data.conversion_id !== 'string' || !isPlainObject(data.referral)) {
+        throw new AffiliateServiceError(
+          'invalid_response',
+          'Received an unexpected conversion promotion response.',
+        );
+      }
+      return {
+        conversion_id: data.conversion_id,
+        referral: assertReferralShape(data.referral),
+      };
     },
   };
 }

@@ -23,12 +23,15 @@ import {
 } from './supabaseClient';
 import type {
   AdminCreateManualReferralInput,
+  AdminPromoteConversionInput,
   AdminRejectPayoutInput,
   AdminSetActiveStatusInput,
   AffiliateAdminDirectoryRow,
   AffiliateAuditLog,
   AffiliateClick,
   AffiliateConfigStatus,
+  AffiliateConversionAdminRow,
+  AffiliateConversionStatus,
   AffiliateLedgerEntry,
   AffiliatePayoutRequest,
   AffiliateReferral,
@@ -49,6 +52,7 @@ export interface AffiliateAdminWorkspaceData {
   settings: AffiliateSettings | null;
   affiliates: AffiliateAdminDirectoryRow[];
   applications: AffiliateApplicationAdminRow[];
+  conversions: AffiliateConversionAdminRow[];
   clicks: AffiliateClick[];
   referrals: AffiliateReferral[];
   payouts: AffiliatePayoutRequest[];
@@ -60,6 +64,7 @@ const EMPTY_ADMIN_DATA: AffiliateAdminWorkspaceData = {
   settings: null,
   affiliates: [],
   applications: [],
+  conversions: [],
   clicks: [],
   referrals: [],
   payouts: [],
@@ -112,6 +117,7 @@ export function useAffiliateAdmin() {
           settings,
           affiliates,
           applications,
+          conversions,
           clicks,
           referrals,
           payouts,
@@ -121,6 +127,7 @@ export function useAffiliateAdmin() {
           affiliateService.getSettings(),
           affiliateService.adminListAffiliates(),
           accountService.adminListApplications().catch(() => []),
+          affiliateService.adminListConversions().catch(() => []),
           affiliateService.adminGetAllClicks(),
           affiliateService.adminGetAllReferrals(),
           affiliateService.adminGetAllPayoutRequests(),
@@ -134,6 +141,7 @@ export function useAffiliateAdmin() {
           settings,
           affiliates,
           applications,
+          conversions,
           clicks,
           referrals,
           payouts,
@@ -330,5 +338,13 @@ export function useAffiliateAdmin() {
       adminInternalNote?: string | null;
       allowResubmission: boolean;
     }) => runAdminMutation(() => accountService.adminRejectApplication(input)),
+    reviewConversion: (input: {
+      conversionId: string;
+      nextStatus: AffiliateConversionStatus;
+      reason?: string | null;
+      adminInternalNote?: string | null;
+    }) => runAdminMutation(() => affiliateService.adminReviewConversion(input)),
+    promoteConversion: (input: AdminPromoteConversionInput) =>
+      runAdminMutation(() => affiliateService.adminPromoteConversionToReferral(input)),
   };
 }

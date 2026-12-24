@@ -12,6 +12,7 @@
 
 import { useMemo, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   BookOpen,
   Calculator,
@@ -20,6 +21,7 @@ import {
   RefreshCw,
   Wallet,
 } from 'lucide-react';
+import { AffiliateAttributionInsights } from './AffiliateAttributionInsights';
 import { AffiliateRulesSummary } from '../../affiliate/components/AffiliateAuthAndOnboarding';
 import { AffiliateDealCalculator } from '../../affiliate/components/AffiliateDealCalculator';
 import { AffiliateHistoryTables } from '../../affiliate/components/AffiliateHistoryTables';
@@ -39,7 +41,7 @@ import {
 import { useAffiliateDashboard } from '../../affiliate/useAffiliateDashboard';
 import type { AffiliateMarket } from '../../affiliate/types';
 
-type PartnerSubTab = 'overview' | 'submit' | 'history' | 'withdrawals' | 'rules';
+type PartnerSubTab = 'overview' | 'attribution' | 'submit' | 'history' | 'withdrawals' | 'rules';
 
 const PARTNER_TABS: ReadonlyArray<{
   id: PartnerSubTab;
@@ -47,6 +49,7 @@ const PARTNER_TABS: ReadonlyArray<{
   icon: typeof LayoutDashboard;
 }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'attribution', label: 'Attribution', icon: Activity },
   { id: 'submit', label: 'Submit Deal', icon: Calculator },
   { id: 'history', label: 'History', icon: History },
   { id: 'withdrawals', label: 'Withdrawals', icon: Wallet },
@@ -297,6 +300,8 @@ export function AccountAffiliateUnlockedPanel() {
           />
         </div>
       )}
+
+      {subTab === 'attribution' && <AffiliateAttributionInsights />}
 
       {subTab === 'submit' && (
         <AffiliateDealCalculator

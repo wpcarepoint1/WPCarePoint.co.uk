@@ -187,6 +187,14 @@ export function registerCareBotRoutes(app: Express): void {
       safeWebsite = validated;
     }
 
+    const rawAffiliateRef =
+      typeof body.affiliateRefCode === 'string'
+        ? body.affiliateRefCode.trim().toUpperCase()
+        : '';
+    const affiliateRefCode = /^[A-Z0-9][A-Z0-9_-]{3,23}$/.test(rawAffiliateRef)
+      ? rawAffiliateRef
+      : undefined;
+
     const reference = `WPC-BOT-${Date.now().toString(36).toUpperCase()}`;
     const receivedAt = new Date().toISOString();
     const record = {
@@ -198,6 +206,7 @@ export function registerCareBotRoutes(app: Express): void {
       websiteUrl: safeWebsite,
       service,
       descriptionLength: description.length,
+      ...(affiliateRefCode ? { affiliateRefCode } : {}),
     };
 
     recordCareBotLead(record);

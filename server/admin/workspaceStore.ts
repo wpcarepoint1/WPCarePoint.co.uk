@@ -809,6 +809,12 @@ function sanitizeLeadAttribution(raw: unknown): LeadAttribution | undefined {
   if (landingPage) result.landingPage = landingPage;
   if (referrer) result.referrer = referrer;
   if (utmSource) result.utmSource = utmSource;
+  if (typeof obj.affiliateRefCode === 'string') {
+    const refCandidate = obj.affiliateRefCode.trim().toUpperCase();
+    if (/^[A-Z0-9][A-Z0-9_-]{3,23}$/.test(refCandidate)) {
+      result.affiliateRefCode = refCandidate;
+    }
+  }
   if (utmMedium) result.utmMedium = utmMedium;
   if (utmCampaign) result.utmCampaign = utmCampaign;
   if (utmTerm) result.utmTerm = utmTerm;
