@@ -1596,9 +1596,9 @@ export function AiExecutionHistoryView({
               </div>
             </div>
             <div className="rounded-lg border border-[#dde6eb] bg-white p-2.5">
-              <div className="text-[#57626c]">Origin / Status</div>
+              <div className="text-[#57626c]">Origin / Status / Retries</div>
               <div className="font-semibold text-[#003b4f] mt-0.5 capitalize">
-                {selectedEntry.origin} · {selectedEntry.status}
+                {selectedEntry.origin} · {selectedEntry.status} · {retryCountByTarget.get(selectedEntry.featureId) ?? 0} retr{(retryCountByTarget.get(selectedEntry.featureId) ?? 0) === 1 ? 'y' : 'ies'}
               </div>
             </div>
           </div>

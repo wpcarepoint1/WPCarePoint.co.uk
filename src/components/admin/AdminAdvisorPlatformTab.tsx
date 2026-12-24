@@ -651,7 +651,7 @@ export function AdminAdvisorPlatformTab({
       {/* 2. ALL AI FEATURES DIRECTORY */}
       {section === 'features' && snapshot.controlCentre && (
         <div className="space-y-5">
-          {operationsSnapshot && (
+          {operationsSnapshot ? (
             <OperationsAuthoritativeStatusBoard
               operations={operationsSnapshot}
               busyKey={busyKey}
@@ -666,7 +666,25 @@ export function AdminAdvisorPlatformTab({
                 }
               }}
             />
-          )}
+          ) : operationsError ? (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2">
+              <span>Authoritative 8-state feature statuses unavailable (showing registry state): {operationsError}</span>
+              {onRefreshOperations && (
+                <button
+                  type="button"
+                  onClick={() => void runAction('ops-retry-feat', onRefreshOperations)}
+                  className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-800 cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : operationsLoading ? (
+            <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-3 text-xs text-[#57626c] flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00749c]" />
+              Loading authoritative 8-state feature statuses…
+            </div>
+          ) : null}
           <AiFeaturesDirectoryView
             controlCentre={snapshot.controlCentre}
             authoritativeStatuses={operationsSnapshot?.featureStatuses}

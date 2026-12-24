@@ -70,6 +70,8 @@ All 7 existing primary sections remain intact and connected to real Express endp
 - `/src/components/admin/AdminAdvisorPlatformTab.tsx`
 - `/src/components/admin/AdminAdvisorOperationsPanel.tsx`
 
+Final polish pass also added a **Cancel** button to exit Competitor Watchlist edit mode, explicit loading/error/retry banners for authoritative 8-state statuses on the **All AI Features** tab, and retry counts inside the **Execution Detail** inspector.
+
 ---
 
 ## 4. Verification & QA Results

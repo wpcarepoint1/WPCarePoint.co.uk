@@ -1328,13 +1328,30 @@ export function OperationsWorkflowsAndQueuePanel({
             placeholder="Focus services"
             className="rounded-lg border border-slate-300 px-2.5 py-1.5"
           />
-          <button
-            type="submit"
-            disabled={busyKey === 'comp-save'}
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#00749c] px-3 py-1.5 font-semibold text-white hover:bg-[#003b4f] disabled:opacity-60 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" /> {editingUrl ? 'Update' : 'Add Competitor'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="submit"
+              disabled={busyKey === 'comp-save'}
+              className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-[#00749c] px-3 py-1.5 font-semibold text-white hover:bg-[#003b4f] disabled:opacity-60 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" /> {editingUrl ? 'Update' : 'Add Competitor'}
+            </button>
+            {editingUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingUrl(null);
+                  setCompUrl('');
+                  setCompLabel('');
+                  setCompFocus('');
+                  setCompNotes('');
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
           <input
             value={compNotes}
             onChange={(e) => setCompNotes(e.target.value)}
