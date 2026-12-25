@@ -22,13 +22,23 @@ interface PersistedTelemetry {
   updatedAt: string;
   totalViews: number;
   totalCtaClicks: number;
+  totalConversions: number;
   routes: Record<string, PersistedRouteStats>;
   ctas: Record<string, number>;
+  conversions: Record<string, number>;
   carebotTopics: Record<string, number>;
   lcpSamples: number[];
   clsSamples: number[];
   inpSamples: number[];
 }
+
+const ALLOWED_CONVERSION_EVENTS = new Set([
+  'hero_primary_cta',
+  'service_cta',
+  'booking_started',
+  'booking_completed',
+  'carebot_enquiry_submitted',
+]);
 
 const MAX_METRIC_SAMPLES = 250;
 let cachedTelemetry: PersistedTelemetry | null = null;
@@ -38,8 +48,10 @@ function emptyTelemetry(): PersistedTelemetry {
     updatedAt: new Date().toISOString(),
     totalViews: 0,
     totalCtaClicks: 0,
+    totalConversions: 0,
     routes: {},
     ctas: {},
+    conversions: {},
     carebotTopics: {},
     lcpSamples: [],
     clsSamples: [],
@@ -61,8 +73,12 @@ function readTelemetry(): PersistedTelemetry {
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
       totalViews: typeof raw.totalViews === 'number' ? raw.totalViews : 0,
       totalCtaClicks: typeof raw.totalCtaClicks === 'number' ? raw.totalCtaClicks : 0,
+      totalConversions:
+        typeof raw.totalConversions === 'number' ? raw.totalConversions : 0,
       routes: raw.routes && typeof raw.routes === 'object' ? raw.routes : {},
       ctas: raw.ctas && typeof raw.ctas === 'object' ? raw.ctas : {},
+      conversions:
+        raw.conversions && typeof raw.conversions === 'object' ? raw.conversions : {},
       carebotTopics:
         raw.carebotTopics && typeof raw.carebotTopics === 'object'
           ? raw.carebotTopics
@@ -176,6 +192,12 @@ export function recordTelemetryBeacon(input: Record<string, unknown>): void {
       store.totalCtaClicks += 1;
       store.ctas[label] = (store.ctas[label] || 0) + 1;
     }
+  } else if (type === 'conversion') {
+    const event = sanitizeTag(input.event, 48).toLowerCase();
+    if (ALLOWED_CONVERSION_EVENTS.has(event)) {
+      store.totalConversions += 1;
+      store.conversions[event] = (store.conversions[event] || 0) + 1;
+    }
   }
 
   // Cap stored route buckets safely
@@ -250,6 +272,10 @@ export function getTelemetrySnapshot(): TelemetrySnapshot {
     .sort((a, b) => b.count - a.count)
     .slice(0, 8);
 
+  const conversionEvents = Object.entries(store.conversions)
+    .map(([event, count]) => ({ event, count }))
+    .sort((a, b) => b.count - a.count);
+
   return {
     updatedAt: store.updatedAt,
     totalViews: store.totalViews,
@@ -262,5 +288,7 @@ export function getTelemetrySnapshot(): TelemetrySnapshot {
     topRoutes,
     topCtas,
     topCarebotTopics,
+    totalConversions: store.totalConversions,
+    conversionEvents,
   };
 }

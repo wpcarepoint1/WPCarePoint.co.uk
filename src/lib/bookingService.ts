@@ -347,6 +347,14 @@ export async function createPublicBooking(
     throw new Error('Please select the primary service area for your consultation.');
   }
 
+  let firstTouch: Record<string, unknown> | undefined;
+  try {
+    const mod = await import('./marketingAttribution');
+    firstTouch = mod.getFirstTouchAttribution() as Record<string, unknown> | undefined;
+  } catch {
+    firstTouch = undefined;
+  }
+
   try {
     const serverRes = await fetch('/api/public/bookings', {
       method: 'POST',
@@ -363,6 +371,7 @@ export async function createPublicBooking(
         websiteUrl,
         serviceInterest,
         notes,
+        ...(firstTouch ? { attribution: firstTouch } : {}),
       }),
     });
 

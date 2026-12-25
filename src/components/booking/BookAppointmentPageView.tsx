@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -48,6 +48,7 @@ import {
   loadBookingAvailability,
   loadLocalConfirmedBookings,
 } from '../../lib/bookingService';
+import { reportConversionEvent } from '../../lib/visitorTelemetry';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
@@ -107,6 +108,40 @@ export function BookAppointmentPageView({
   const [confirmedBooking, setConfirmedBooking] = useState<AppointmentDoc | null>(null);
   const [recentBookings, setRecentBookings] = useState<AppointmentDoc[]>([]);
   const [activeProcessStep, setActiveProcessStep] = useState(0);
+  const submittingRef = useRef(false);
+  const bookingStartedRef = useRef(false);
+
+  const markBookingStarted = useCallback(() => {
+    if (bookingStartedRef.current) return;
+    bookingStartedRef.current = true;
+    reportConversionEvent('/book-appointment/', 'booking_started');
+  }, []);
+
+  // Safely apply ?track= and ?service= query parameters when arriving from homepage/service CTAs.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const trackParam = params.get('track')?.trim().toLowerCase();
+    const serviceParam = params.get('service')?.trim().toLowerCase();
+
+    if (trackParam) {
+      const matchedTrack = CONSULTATION_TRACKS.find((t) => t.id === trackParam);
+      if (matchedTrack) {
+        setSelectedTrackId(matchedTrack.id);
+        if (!serviceParam) {
+          setServiceInterest(matchedTrack.recommendedService);
+        }
+      }
+    }
+    if (serviceParam) {
+      const matchedService = BOOKING_SERVICE_OPTIONS.find(
+        (opt) => opt.toLowerCase() === serviceParam
+      );
+      if (matchedService) {
+        setServiceInterest(matchedService);
+      }
+    }
+  }, []);
 
   const selectedTrack = useMemo(
     () =>
@@ -313,12 +348,15 @@ export function BookAppointmentPageView({
   );
 
   const handleTrackSelect = (track: ConsultationTrack) => {
+    markBookingStarted();
     setSelectedTrackId(track.id);
     setServiceInterest(track.recommendedService);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    markBookingStarted();
     setFormError(null);
 
     if (!schedule.enabled) {
@@ -346,6 +384,7 @@ export function BookAppointmentPageView({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const booking = await createPublicBooking({
@@ -361,6 +400,7 @@ export function BookAppointmentPageView({
         serviceInterest,
         notes,
       });
+      reportConversionEvent('/book-appointment/', 'booking_completed');
       setConfirmedBooking(booking);
       setRecentBookings(loadLocalConfirmedBookings());
       await refreshAvailability();
@@ -373,6 +413,7 @@ export function BookAppointmentPageView({
       );
       await refreshAvailability();
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -886,7 +927,10 @@ export function BookAppointmentPageView({
                                 bookable ? '' : ' (unavailable)'
                               }`}
                               aria-pressed={isSelected}
-                              onClick={() => setSelectedDate(cell.dateIso)}
+                              onClick={() => {
+                                markBookingStarted();
+                                setSelectedDate(cell.dateIso);
+                              }}
                               className={`min-h-[44px] rounded-xl text-xs font-semibold tabular-nums transition-all flex flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                                 isSelected
                                   ? 'bg-[#003b4f] text-white shadow-xs cursor-pointer'

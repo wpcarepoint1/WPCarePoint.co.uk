@@ -24,10 +24,12 @@ import {
   APPOINTMENT_STATUS_META,
   APPOINTMENT_STATUSES,
   BLUEPRINT_LIMITS,
+  LEAD_SOURCE_LABELS,
   type AppointmentDoc,
   type AppointmentSlotDoc,
   type AppointmentStatus,
   type BookingScheduleDoc,
+  type LeadSourceCategory,
 } from '../../lib/adminTypes';
 import { formatUkShortDate, getUkTodayIso } from '../../lib/bookingService';
 
@@ -143,6 +145,40 @@ export function AdminAppointmentsTab({
     [items, ukToday]
   );
 
+  const conversionSummary = useMemo(() => {
+    const sourceCounts = new Map<LeadSourceCategory, number>();
+    const serviceCounts = new Map<string, number>();
+    let convertedCount = 0;
+
+    for (const appt of items) {
+      if (appt.convertedLeadId) convertedCount += 1;
+      const cat: LeadSourceCategory = appt.attribution?.sourceCategory || 'unknown';
+      sourceCounts.set(cat, (sourceCounts.get(cat) || 0) + 1);
+      const service = (appt.serviceInterest || 'Unspecified').trim();
+      serviceCounts.set(service, (serviceCounts.get(service) || 0) + 1);
+    }
+
+    const sources = Array.from(sourceCounts.entries())
+      .map(([category, count]) => ({
+        category,
+        label: LEAD_SOURCE_LABELS[category] || LEAD_SOURCE_LABELS.unknown,
+        count,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    const services = Array.from(serviceCounts.entries())
+      .map(([service, count]) => ({ service, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 4);
+
+    return {
+      total: items.length,
+      convertedCount,
+      sources,
+      services,
+    };
+  }, [items]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items
@@ -225,6 +261,12 @@ export function AdminAppointmentsTab({
       'Client Notes',
       'Admin Notes',
       'Converted Lead ID',
+      'Lead Source',
+      'Landing Page',
+      'Referrer Host',
+      'UTM Source',
+      'UTM Medium',
+      'UTM Campaign',
     ];
     const rows = filtered.map((a) =>
       [
@@ -243,6 +285,16 @@ export function AdminAppointmentsTab({
         escapeCsvCell(a.notes),
         escapeCsvCell(a.adminNotes),
         escapeCsvCell(a.convertedLeadId),
+        escapeCsvCell(
+          a.attribution?.sourceCategory
+            ? LEAD_SOURCE_LABELS[a.attribution.sourceCategory] || a.attribution.sourceCategory
+            : LEAD_SOURCE_LABELS.unknown
+        ),
+        escapeCsvCell(a.attribution?.landingPage),
+        escapeCsvCell(a.attribution?.referrer),
+        escapeCsvCell(a.attribution?.utmSource),
+        escapeCsvCell(a.attribution?.utmMedium),
+        escapeCsvCell(a.attribution?.utmCampaign),
       ].join(',')
     );
     const csv = [headers.map((h) => escapeCsvCell(h)).join(','), ...rows].join('\n');
@@ -400,6 +452,67 @@ export function AdminAppointmentsTab({
 
       {subView === 'ledger' ? (
         <div className="space-y-4">
+          {/* Factual Source & Conversion Summary */}
+          <div className="rounded-2xl border border-[#dde6eb] bg-white p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                Booking Conversion Summary
+              </p>
+              <p className="text-lg font-semibold text-[#003b4f] tabular-nums">
+                {conversionSummary.total} booked · {conversionSummary.convertedCount} converted to leads
+              </p>
+              <p className="text-xs text-[#57626c]">
+                Live counts from recorded bookings only. Unrecorded sources remain labelled Unknown.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#57626c]">
+                Traffic Sources
+              </p>
+              {conversionSummary.sources.length === 0 ? (
+                <p className="text-xs text-[#57626c]">No bookings recorded yet.</p>
+              ) : (
+                <ul className="space-y-1 text-xs">
+                  {conversionSummary.sources.slice(0, 4).map((src) => (
+                    <li
+                      key={src.category}
+                      className="flex items-center justify-between gap-2 text-[#003b4f]"
+                    >
+                      <span className="truncate">{src.label}</span>
+                      <span className="font-mono font-semibold tabular-nums text-[#00749c]">
+                        {src.count}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#57626c]">
+                Top Service Interests
+              </p>
+              {conversionSummary.services.length === 0 ? (
+                <p className="text-xs text-[#57626c]">No service interest data yet.</p>
+              ) : (
+                <ul className="space-y-1 text-xs">
+                  {conversionSummary.services.map((svc) => (
+                    <li
+                      key={svc.service}
+                      className="flex items-center justify-between gap-2 text-[#003b4f]"
+                    >
+                      <span className="truncate">{svc.service}</span>
+                      <span className="font-mono font-semibold tabular-nums text-[#00749c]">
+                        {svc.count}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
           {/* Filter & Search Bar */}
           <div className="rounded-2xl border border-[#dde6eb] bg-white p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1032,6 +1145,41 @@ export function AdminAppointmentsTab({
                 {inspecting.clientEmail}
                 {inspecting.websiteUrl ? ` · ${inspecting.websiteUrl}` : ''}
               </p>
+              <div className="pt-2 mt-2 border-t border-[#e9eff2] space-y-0.5 text-[#57626c]">
+                <p>
+                  <span className="font-semibold text-[#003b4f]">Source:</span>{' '}
+                  {inspecting.attribution?.sourceCategory
+                    ? LEAD_SOURCE_LABELS[inspecting.attribution.sourceCategory] ||
+                      inspecting.attribution.sourceCategory
+                    : LEAD_SOURCE_LABELS.unknown}
+                </p>
+                {inspecting.attribution?.landingPage && (
+                  <p>
+                    <span className="font-semibold text-[#003b4f]">Landing page:</span>{' '}
+                    {inspecting.attribution.landingPage}
+                  </p>
+                )}
+                {inspecting.attribution?.referrer && (
+                  <p>
+                    <span className="font-semibold text-[#003b4f]">Referrer:</span>{' '}
+                    {inspecting.attribution.referrer}
+                  </p>
+                )}
+                {(inspecting.attribution?.utmSource ||
+                  inspecting.attribution?.utmMedium ||
+                  inspecting.attribution?.utmCampaign) && (
+                  <p>
+                    <span className="font-semibold text-[#003b4f]">Campaign:</span>{' '}
+                    {[
+                      inspecting.attribution.utmSource,
+                      inspecting.attribution.utmMedium,
+                      inspecting.attribution.utmCampaign,
+                    ]
+                      .filter(Boolean)
+                      .join(' / ')}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div>

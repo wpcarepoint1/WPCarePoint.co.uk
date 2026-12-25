@@ -236,6 +236,7 @@ export default function CareBotChat({
           <CareBotMessage
             key={msg.id}
             message={msg}
+            currentPath={currentPath}
             loading={loading}
             onNavigatePath={(path) => {
               onNavigatePath(path);

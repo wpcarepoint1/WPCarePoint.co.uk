@@ -18,6 +18,8 @@ export interface TelemetrySnapshot {
   topRoutes: VisitorRouteStat[];
   topCtas: Array<{ label: string; count: number }>;
   topCarebotTopics: Array<{ topic: string; count: number }>;
+  totalConversions?: number;
+  conversionEvents?: Array<{ event: string; count: number }>;
 }
 
 export interface AnalyzedSitePageSummary {

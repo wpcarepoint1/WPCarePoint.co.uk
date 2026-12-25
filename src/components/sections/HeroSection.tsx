@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { reportConversionEvent } from '../../lib/visitorTelemetry';
 import { prefetchRoute } from '../../routeLoader';
 import { AuroraTextEffect } from '../home/AuroraTextEffect';
 import { HeroMascot3D } from '../home/HeroMascot3D';
@@ -104,6 +105,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 onPointerDown={() => prefetchRoute('/book-appointment/')}
                 onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                   e.preventDefault();
+                  reportConversionEvent('/', 'hero_primary_cta');
                   if (onNavigatePath) {
                     onNavigatePath('/book-appointment/');
                   } else {
@@ -136,21 +138,26 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               </Button>
             </div>
 
-            <p
+            <div
               style={{ '--wpc-hero-delay': '180ms' } as CSSProperties}
-              className="wpc-hero-stagger mt-3 text-sm text-[#57626c] flex flex-wrap items-center gap-x-1.5"
+              className="wpc-hero-stagger mt-3.5 space-y-1 text-sm text-[#57626c]"
             >
-              <span>Direct enquiries:</span>
-              <a
-                href={`mailto:${brand.email}?subject=${encodeURIComponent(
-                  'Consultation & Project Scoping Enquiry'
-                )}`}
-                aria-label={`${brand.email} — Consultation & Project Scoping Enquiry`}
-                className="inline-flex items-center min-h-[44px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
-              >
-                {brand.email}
-              </a>
-            </p>
+              <p className="text-xs sm:text-[13px] font-medium text-[#57626c]">
+                Free scoping · UK weekday slots · Written plan before work starts
+              </p>
+              <p className="flex flex-wrap items-center gap-x-1.5">
+                <span>Direct enquiries:</span>
+                <a
+                  href={`mailto:${brand.email}?subject=${encodeURIComponent(
+                    'Consultation & Project Scoping Enquiry'
+                  )}`}
+                  aria-label={`${brand.email} — Consultation & Project Scoping Enquiry`}
+                  className="inline-flex items-center min-h-[44px] font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                >
+                  {brand.email}
+                </a>
+              </p>
+            </div>
           </div>
 
           <div

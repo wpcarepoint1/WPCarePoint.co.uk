@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -7,11 +7,17 @@ import {
   ShieldAlert,
   UserCheck,
 } from 'lucide-react';
+import {
+  getFirstTouchAttribution,
+  mapPathToCareBotService,
+} from '../../lib/marketingAttribution';
+import { reportConversionEvent } from '../../lib/visitorTelemetry';
 import { CAREBOT_COPY, CAREBOT_SERVICE_OPTIONS } from './carebot.config';
 import type { CareBotMessageItem } from './carebot.types';
 
 interface CareBotMessageProps {
   message: CareBotMessageItem;
+  currentPath?: string;
   loading: boolean;
   onNavigatePath: (path: string) => void;
   onFollowUpClick: (question: string) => void;
@@ -58,6 +64,7 @@ function renderSafeMessageText(text: string): ReactNode {
 
 export function CareBotMessage({
   message,
+  currentPath = '/',
   loading,
   onNavigatePath,
   onFollowUpClick,
@@ -69,20 +76,26 @@ export function CareBotMessage({
   const [leadName, setLeadName] = useState('');
   const [leadEmail, setLeadEmail] = useState('');
   const [leadWebsite, setLeadWebsite] = useState('');
-  const [leadService, setLeadService] = useState(CAREBOT_SERVICE_OPTIONS[0]);
+  const [leadService, setLeadService] = useState(() => {
+    const mapped = mapPathToCareBotService(currentPath);
+    return CAREBOT_SERVICE_OPTIONS.includes(mapped) ? mapped : CAREBOT_SERVICE_OPTIONS[0];
+  });
   const [leadDesc, setLeadDesc] = useState('');
   const [leadConsent, setLeadConsent] = useState(false);
   const [leadBusy, setLeadBusy] = useState(false);
   const [leadError, setLeadError] = useState<string | null>(null);
   const [leadSuccessRef, setLeadSuccessRef] = useState<string | null>(null);
+  const leadSubmittingRef = useRef(false);
 
   const handleLeadSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (leadBusy) return;
+    if (leadSubmittingRef.current || leadBusy) return;
+    leadSubmittingRef.current = true;
     setLeadError(null);
     setLeadBusy(true);
 
     try {
+      const attribution = getFirstTouchAttribution();
       const res = await fetch('/api/carebot/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -94,6 +107,7 @@ export function CareBotMessage({
           description: leadDesc,
           consent: leadConsent,
           region: 'uk',
+          ...(attribution ? { attribution } : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -105,12 +119,14 @@ export function CareBotMessage({
           data.error || 'Could not submit your enquiry. Please check the fields and consent box.'
         );
       } else {
+        reportConversionEvent(currentPath, 'carebot_enquiry_submitted');
         setLeadSuccessRef(data.reference);
         setLeadOpen(false);
       }
     } catch {
       setLeadError('Network issue prevented submission. Please email wpcarepoint@gmail.com.');
     } finally {
+      leadSubmittingRef.current = false;
       setLeadBusy(false);
     }
   };

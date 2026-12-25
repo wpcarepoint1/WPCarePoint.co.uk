@@ -187,6 +187,70 @@ export function registerCareBotRoutes(app: Express): void {
       safeWebsite = validated;
     }
 
+    const ALLOWED_SOURCE_CATEGORIES = new Set([
+      'organic_search',
+      'direct',
+      'referral',
+      'campaign',
+      'contact_form',
+      'consultation',
+      'unknown',
+    ]);
+    let safeAttribution:
+      | {
+          sourceCategory: string;
+          landingPage?: string;
+          referrer?: string;
+          utmSource?: string;
+          utmMedium?: string;
+          utmCampaign?: string;
+          utmTerm?: string;
+          utmContent?: string;
+        }
+      | undefined;
+    if (body.attribution && typeof body.attribution === 'object' && !Array.isArray(body.attribution)) {
+      const a = body.attribution as Record<string, unknown>;
+      const rawCat = sanitiseVisitorInput(a.sourceCategory, 40).toLowerCase();
+      const sourceCategory = ALLOWED_SOURCE_CATEGORIES.has(rawCat) ? rawCat : 'unknown';
+      const rawLanding = sanitiseVisitorInput(a.landingPage, 160).split('?')[0].split('#')[0];
+      const landingPage =
+        rawLanding.startsWith('/') &&
+        !rawLanding.startsWith('//') &&
+        !rawLanding.toLowerCase().startsWith('/69admin') &&
+        !rawLanding.toLowerCase().startsWith('/api') &&
+        !rawLanding.toLowerCase().startsWith('/login') &&
+        !rawLanding.toLowerCase().startsWith('/account')
+          ? rawLanding
+          : undefined;
+      const rawRef = sanitiseVisitorInput(a.referrer, 240);
+      let referrer: string | undefined;
+      if (rawRef) {
+        try {
+          const parsed = new URL(/^https?:\/\//i.test(rawRef) ? rawRef : `https://${rawRef}`);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            referrer = parsed.hostname.toLowerCase().replace(/^www\./, '').slice(0, 120) || undefined;
+          }
+        } catch {
+          referrer = undefined;
+        }
+      }
+      const utmSource = sanitiseVisitorInput(a.utmSource, 80) || undefined;
+      const utmMedium = sanitiseVisitorInput(a.utmMedium, 80) || undefined;
+      const utmCampaign = sanitiseVisitorInput(a.utmCampaign, 120) || undefined;
+      const utmTerm = sanitiseVisitorInput(a.utmTerm, 120) || undefined;
+      const utmContent = sanitiseVisitorInput(a.utmContent, 120) || undefined;
+      safeAttribution = {
+        sourceCategory,
+        ...(landingPage ? { landingPage } : {}),
+        ...(referrer ? { referrer } : {}),
+        ...(utmSource ? { utmSource } : {}),
+        ...(utmMedium ? { utmMedium } : {}),
+        ...(utmCampaign ? { utmCampaign } : {}),
+        ...(utmTerm ? { utmTerm } : {}),
+        ...(utmContent ? { utmContent } : {}),
+      };
+    }
+
     const reference = `WPC-BOT-${Date.now().toString(36).toUpperCase()}`;
     const receivedAt = new Date().toISOString();
     const record = {
@@ -198,6 +262,7 @@ export function registerCareBotRoutes(app: Express): void {
       websiteUrl: safeWebsite,
       service,
       descriptionLength: description.length,
+      ...(safeAttribution ? { attribution: safeAttribution } : {}),
     };
 
     recordCareBotLead(record);

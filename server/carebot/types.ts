@@ -119,6 +119,17 @@ export interface CareBotChatResponse {
   };
 }
 
+export interface CareBotLeadAttribution {
+  sourceCategory: string;
+  landingPage?: string;
+  referrer?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmTerm?: string;
+  utmContent?: string;
+}
+
 export interface CareBotLeadRequest {
   name: string;
   email: string;
@@ -128,6 +139,7 @@ export interface CareBotLeadRequest {
   consent: boolean;
   region?: RegionCode;
   conversationSummary?: string;
+  attribution?: CareBotLeadAttribution;
 }
 
 export interface CareBotLeadRecord {
@@ -139,6 +151,7 @@ export interface CareBotLeadRecord {
   websiteUrl: string;
   service: string;
   descriptionLength: number;
+  attribution?: CareBotLeadAttribution;
 }
 
 export interface CareBotStatusResponse {

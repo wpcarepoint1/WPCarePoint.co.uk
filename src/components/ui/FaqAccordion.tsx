@@ -1,12 +1,13 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronsUpDown, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronsUpDown, Search, X } from 'lucide-react';
 import type { FaqEntry } from '../../data/homepageData';
 
 interface FaqAccordionProps {
   items: FaqEntry[];
+  onNavigatePath?: (path: string) => void;
 }
 
-export function FaqAccordion({ items }: FaqAccordionProps) {
+export function FaqAccordion({ items, onNavigatePath }: FaqAccordionProps) {
   const accordionInstanceId = `wpc-faq-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [openIds, setOpenIds] = useState<string[]>(() =>
     items[0]?.id ? [items[0].id] : []
@@ -194,8 +195,25 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                   data-open={isOpen ? 'true' : 'false'}
                 >
                   <div className="wpc-accordion-inner">
-                    <div className="px-5 sm:pl-[4rem] sm:pr-14 pb-5 sm:pb-6 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                      {item.answer}
+                    <div className="px-5 sm:pl-[4rem] sm:pr-14 pb-5 sm:pb-6 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed space-y-3">
+                      <p>{item.answer}</p>
+                      {item.linkLabel && item.linkHref && (
+                        <div>
+                          <a
+                            href={item.linkHref}
+                            onClick={(e) => {
+                              if (onNavigatePath && item.linkHref?.startsWith('/')) {
+                                e.preventDefault();
+                                onNavigatePath(item.linkHref);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                          >
+                            <span>{item.linkLabel}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

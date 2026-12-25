@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { ConversionEventName } from './marketingAttribution';
 
 function sendBeaconEvent(payload: Record<string, unknown>): void {
   if (typeof window === 'undefined') return;
@@ -33,6 +34,18 @@ export function reportCtaEngagement(path: string, label: string): void {
     return;
   }
   sendBeaconEvent({ type: 'cta', path, label: label.slice(0, 64) });
+}
+
+export function reportConversionEvent(path: string, event: ConversionEventName): void {
+  const safePath = path && path.startsWith('/') ? path : '/';
+  if (
+    safePath.startsWith('/69admin') ||
+    safePath.startsWith('/login') ||
+    safePath.startsWith('/account')
+  ) {
+    return;
+  }
+  sendBeaconEvent({ type: 'conversion', path: safePath, event });
 }
 
 export function useVisitorTelemetry(currentPath: string, disabled: boolean): void {

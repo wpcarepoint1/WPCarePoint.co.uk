@@ -104,6 +104,14 @@ function AppShell({ initialRoute }: AppProps) {
     isAdminActive || isDedicatedAccountRoute
   );
 
+  // Capture privacy-safe, first-party first-touch attribution once per browser session.
+  useEffect(() => {
+    if (isAdminActive || isDedicatedAccountRoute) return;
+    void import('./lib/marketingAttribution')
+      .then((mod) => mod.captureFirstTouchAttribution())
+      .catch(() => {});
+  }, [isAdminActive, isDedicatedAccountRoute]);
+
   // One-time cleanup of retired affiliate browser storage/cookie keys so no stale values linger.
   useEffect(() => {
     if (typeof window === 'undefined') return;

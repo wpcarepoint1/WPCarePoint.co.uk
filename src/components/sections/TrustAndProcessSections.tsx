@@ -7,6 +7,8 @@ import {
 } from '../../data/homepageData';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { STUDIO_IMAGES } from '../../data/imageSeoData';
+import { reportConversionEvent } from '../../lib/visitorTelemetry';
+import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
@@ -90,6 +92,32 @@ export function TrustAndProcessSections({
                 </StaggerItem>
               ))}
             </FadeInUpOnScroll>
+          </div>
+
+          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-3.5 pt-2">
+            <Button
+              href="/book-appointment/"
+              onMouseEnter={() => prefetchRoute('/book-appointment/')}
+              onFocus={() => prefetchRoute('/book-appointment/')}
+              onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                if (onNavigatePath) {
+                  e.preventDefault();
+                  reportConversionEvent('/', 'service_cta');
+                  onNavigatePath('/book-appointment/');
+                }
+              }}
+              variant="primary"
+              size="md"
+            >
+              Book a Consultation
+            </Button>
+            <Button
+              href="#portfolio-preview"
+              variant="secondary"
+              size="md"
+            >
+              Inspect Verified Work on Fiverr
+            </Button>
           </div>
         </div>
       </section>
@@ -302,20 +330,36 @@ export function TrustAndProcessSections({
                   </Button>
 
                   <Button
-                    href={onNavigatePath ? '/contact/' : `mailto:${brand.email}`}
+                    href="/book-appointment/?track=project-scoping"
+                    onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                    onFocus={() => prefetchRoute('/book-appointment/')}
                     onClick={(e: MouseEvent<HTMLAnchorElement>) => {
                       if (onNavigatePath) {
                         e.preventDefault();
-                        onNavigatePath('/contact/');
+                        reportConversionEvent('/', 'service_cta');
+                        onNavigatePath('/book-appointment/?track=project-scoping');
                       }
                     }}
                     variant="secondary"
                     size="md"
                     className="w-full"
                   >
-                    <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Contact WPCarePoint</span>
+                    <span>Book a Scoping Slot</span>
                   </Button>
+
+                  <a
+                    href={onNavigatePath ? '/contact/' : `mailto:${brand.email}`}
+                    onClick={(e) => {
+                      if (onNavigatePath) {
+                        e.preventDefault();
+                        onNavigatePath('/contact/');
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Or email WPCarePoint directly</span>
+                  </a>
                 </div>
               </SpotlightCard>
             </StaggerItem>
@@ -344,7 +388,7 @@ export function TrustAndProcessSections({
           />
 
           <FadeInUpOnScroll>
-            <FaqAccordion items={faqs} />
+            <FaqAccordion items={faqs} onNavigatePath={onNavigatePath} />
           </FadeInUpOnScroll>
         </div>
       </section>

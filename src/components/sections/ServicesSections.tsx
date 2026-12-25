@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } fro
 import { ArrowRight, Check, Search, Wrench, Zap } from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { STUDIO_IMAGES, type ImageSeoAsset } from '../../data/imageSeoData';
+import { reportConversionEvent } from '../../lib/visitorTelemetry';
 import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -41,6 +42,27 @@ export function ServicesSections({
     CORE_SERVICE_TRACKS.find((t) => t.id === 'seo-ai-search') ??
     CORE_SERVICE_TRACKS[4] ??
     CORE_SERVICE_TRACKS[0];
+
+  const buildBookingHref = (track?: string, service?: string) => {
+    const params = new URLSearchParams();
+    if (track) params.set('track', track);
+    if (service) params.set('service', service);
+    const qs = params.toString();
+    return qs ? `/book-appointment/?${qs}` : '/book-appointment/';
+  };
+
+  const handleBookingLinkClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    e.preventDefault();
+    reportConversionEvent('/', 'service_cta');
+    if (onNavigatePath) {
+      onNavigatePath(href);
+    } else {
+      onJumpToSection('#contact');
+    }
+  };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (CORE_SERVICE_TRACKS.length === 0) return;
@@ -196,6 +218,27 @@ export function ServicesSections({
                         </p>
                       </div>
 
+                      {(activeTrack.bestFor || activeTrack.problemsSolved) && (
+                        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#e9eff2] bg-[#f7f9fa] px-4 py-3 text-xs leading-relaxed">
+                          {activeTrack.bestFor && (
+                            <div>
+                              <dt className="font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                                Best for
+                              </dt>
+                              <dd className="text-[#2e2e2e] mt-0.5">{activeTrack.bestFor}</dd>
+                            </div>
+                          )}
+                          {activeTrack.problemsSolved && (
+                            <div>
+                              <dt className="font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                                Solves
+                              </dt>
+                              <dd className="text-[#2e2e2e] mt-0.5">{activeTrack.problemsSolved}</dd>
+                            </div>
+                          )}
+                        </dl>
+                      )}
+
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {activeTrack.deliverables.map((item, itemIdx) => (
                           <li
@@ -259,7 +302,7 @@ export function ServicesSections({
                         size="md"
                         className="group"
                       >
-                        <span>Explore {activeTrack.title}</span>
+                        <span>{activeTrack.ctaLabel || `Explore ${activeTrack.title}`}</span>
                         <ArrowRight
                           className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
                           aria-hidden="true"
@@ -267,14 +310,24 @@ export function ServicesSections({
                       </Button>
 
                       <a
-                        href="#contact"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onJumpToSection('#contact');
-                        }}
-                        className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                        href={buildBookingHref(
+                          activeTrack.bookingTrack,
+                          activeTrack.bookingService
+                        )}
+                        onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                        onFocus={() => prefetchRoute('/book-appointment/')}
+                        onClick={(e) =>
+                          handleBookingLinkClick(
+                            e,
+                            buildBookingHref(
+                              activeTrack.bookingTrack,
+                              activeTrack.bookingService
+                            )
+                          )
+                        }
+                        className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                       >
-                        Book a consultation →
+                        Book a scoping slot →
                       </a>
                     </div>
                   </div>
@@ -556,7 +609,7 @@ export function ServicesSections({
                       Need a standalone WordPress fix or malware triage?
                     </h3>
                     <p className="text-sm sm:text-[15px] text-[#2e2e2e] mt-2.5 leading-relaxed max-w-xl">
-                      Resolve plugin conflicts, fatal PHP errors, or security incidents without a monthly contract.
+                      Resolve plugin conflicts, fatal PHP errors, or security incidents without a monthly contract. Email your URL and error details or reserve a 15-minute triage slot—we confirm scope in writing before changes begin.
                     </p>
                   </div>
 
@@ -581,35 +634,49 @@ export function ServicesSections({
                   </ul>
                 </div>
 
-                <div className="pt-5 border-t border-[#e9eff2] flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="pt-5 border-t border-[#e9eff2] flex flex-wrap items-center gap-3">
                   <Button
-                    href={`mailto:${brand.email}?subject=${encodeURIComponent(
-                      'WordPress Quick Fix Request'
-                    )}`}
+                    href={buildBookingHref('quick-check', 'Website Care & Technical Support')}
+                    onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                    onFocus={() => prefetchRoute('/book-appointment/')}
+                    onClick={(e: MouseEvent<HTMLAnchorElement>) =>
+                      handleBookingLinkClick(
+                        e,
+                        buildBookingHref('quick-check', 'Website Care & Technical Support')
+                      )
+                    }
                     variant="primary"
                     size="md"
                     className="group/btn"
                   >
-                    <span>Request Quick Fix</span>
+                    <span>Book 15-Min Triage</span>
                     <ArrowRight
                       className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-focus-visible/btn:translate-x-0.5"
                       aria-hidden="true"
                     />
                   </Button>
+                  <Button
+                    href={`mailto:${brand.email}?subject=${encodeURIComponent(
+                      'WordPress Quick Fix Request'
+                    )}`}
+                    variant="secondary"
+                    size="md"
+                  >
+                    Email Quick Fix Details
+                  </Button>
                   {onNavigatePath && (
-                    <Button
+                    <a
                       href="/services/website-care-support/#care-emergency"
                       onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
                       onFocus={() => prefetchRoute('/services/website-care-support/')}
-                      onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                      onClick={(e) => {
                         e.preventDefault();
                         onNavigatePath('/services/website-care-support/#care-emergency');
                       }}
-                      variant="secondary"
-                      size="md"
+                      className="inline-flex items-center min-h-[44px] px-1 text-xs font-semibold text-[#57626c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                     >
-                      Emergency Triage Details
-                    </Button>
+                      Emergency Triage Details →
+                    </a>
                   )}
                 </div>
               </div>
@@ -709,14 +776,18 @@ export function ServicesSections({
                     />
                   </a>
                   <a
-                    href="#contact"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onJumpToSection('#contact');
-                    }}
-                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                    href={buildBookingHref('architecture-audit', 'SEO & AI Search Optimisation')}
+                    onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                    onFocus={() => prefetchRoute('/book-appointment/')}
+                    onClick={(e) =>
+                      handleBookingLinkClick(
+                        e,
+                        buildBookingHref('architecture-audit', 'SEO & AI Search Optimisation')
+                      )
+                    }
+                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                   >
-                    Request SEO Scope
+                    Book SEO &amp; AI Review
                   </a>
                 </div>
               </SpotlightCard>
@@ -806,14 +877,18 @@ export function ServicesSections({
                     />
                   </a>
                   <a
-                    href="#contact"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onJumpToSection('#contact');
-                    }}
-                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                    href={buildBookingHref('architecture-audit', 'WordPress Speed Optimisation')}
+                    onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                    onFocus={() => prefetchRoute('/book-appointment/')}
+                    onClick={(e) =>
+                      handleBookingLinkClick(
+                        e,
+                        buildBookingHref('architecture-audit', 'WordPress Speed Optimisation')
+                      )
+                    }
+                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
                   >
-                    Book a Speed Consultation
+                    Book Speed Review
                   </a>
                 </div>
               </SpotlightCard>

@@ -2881,6 +2881,25 @@ export function AdminAiAdvisorPanel({
                   </div>
                 </div>
               )}
+
+              <div className="border-t border-[#e9eff2] pt-3 space-y-1.5">
+                <p className="text-xs font-semibold text-[#57626c]">
+                  Measured Conversion Events ({telemetry?.totalConversions ?? 0} total)
+                </p>
+                {telemetry?.conversionEvents && telemetry.conversionEvents.length > 0 ? (
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-[#003b4f]">
+                    {telemetry.conversionEvents.map((ev) => (
+                      <span key={ev.event}>
+                        {ev.event} ({ev.count})
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#57626c]">
+                    No conversion events recorded yet.
+                  </p>
+                )}
+              </div>
             </section>
           </div>
 

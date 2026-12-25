@@ -17,6 +17,11 @@ export interface CoreServiceTrack {
   routePath?: string;
   serviceSlug?: string;
   anchorId: string;
+  bestFor?: string;
+  problemsSolved?: string;
+  ctaLabel?: string;
+  bookingTrack?: 'quick-check' | 'project-scoping' | 'architecture-audit';
+  bookingService?: string;
 }
 
 export interface CarePlanTier {
@@ -60,6 +65,8 @@ export interface FaqEntry {
   id: string;
   question: string;
   answer: string;
+  linkLabel?: string;
+  linkHref?: string;
 }
 
 export const FIVERR_PROOF_LINKS = {
@@ -177,6 +184,11 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     routePath: '/services/website-development/',
     serviceSlug: 'website-development',
     anchorId: 'website-development',
+    bestFor: 'UK businesses launching or replacing dated, slow websites.',
+    problemsSolved: 'Heavy page-builders, fragile plugins, and poor mobile layouts.',
+    ctaLabel: 'Explore Web Development',
+    bookingTrack: 'project-scoping',
+    bookingService: 'Website Design & Development',
   },
   {
     id: 'ecommerce-development',
@@ -195,6 +207,11 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     routePath: '/services/ecommerce-development/',
     serviceSlug: 'ecommerce-development',
     anchorId: 'ecommerce-development',
+    bestFor: 'UK retailers running WooCommerce or moving off rigid platforms.',
+    problemsSolved: 'Sluggish baskets, VAT rounding issues, and gateway failures.',
+    ctaLabel: 'Explore eCommerce',
+    bookingTrack: 'project-scoping',
+    bookingService: 'WooCommerce Development',
   },
   {
     id: 'ai-automation',
@@ -213,6 +230,11 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     routePath: '/services/ai-business-automation/',
     serviceSlug: 'ai-business-automation',
     anchorId: 'ai-automation',
+    bestFor: 'Operations teams handling repetitive enquiries, quotes, or billing.',
+    problemsSolved: 'Manual copy-pasting, dropped enquiries, and disconnected tools.',
+    ctaLabel: 'Explore AI Automation',
+    bookingTrack: 'architecture-audit',
+    bookingService: 'AI & Business Automation',
   },
   {
     id: 'website-care',
@@ -231,6 +253,11 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     routePath: '/services/website-care-support/',
     serviceSlug: 'website-care-support',
     anchorId: 'website-care',
+    bestFor: 'Business owners wanting stable uptime without in-house WordPress staff.',
+    problemsSolved: 'Broken live updates, unverified backups, and security incidents.',
+    ctaLabel: 'Explore Care & Support',
+    bookingTrack: 'quick-check',
+    bookingService: 'Website Care & Technical Support',
   },
   {
     id: 'seo-ai-search',
@@ -249,6 +276,11 @@ export const CORE_SERVICE_TRACKS: CoreServiceTrack[] = [
     routePath: '/services/ai-search-optimisation/',
     serviceSlug: 'ai-search-optimisation',
     anchorId: 'seo-ai-search',
+    bestFor: 'UK sites needing stronger crawlability, Core Web Vitals, and clarity.',
+    problemsSolved: 'Slow mobile pages, redirect chains, and missing Schema.org data.',
+    ctaLabel: 'Explore SEO & AI Search',
+    bookingTrack: 'architecture-audit',
+    bookingService: 'SEO & AI Search Optimisation',
   },
 ];
 
@@ -374,29 +406,39 @@ export const HOMEPAGE_FAQS: FaqEntry[] = [
     question: 'Do you build with both WordPress and React / Next.js?',
     answer:
       'Yes. We build custom WordPress block themes for content teams and React, Next.js, and TypeScript platforms for custom portals and apps.',
+    linkLabel: 'View Web Development service',
+    linkHref: '/services/website-development/',
   },
   {
     id: 'faq-care-pricing',
     question: 'Why do Website Care Plans show "Enquire for Pricing"?',
     answer:
       'Backup frequency and staging QA vary between brochure sites and busy WooCommerce stores. Written scoping keeps pricing matched strictly to need.',
+    linkLabel: 'Compare Website Care Plans',
+    linkHref: '/services/website-care-support/',
   },
   {
     id: 'faq-quick-fix',
     question: 'Can we book a one-off WordPress fix without a monthly Care Plan?',
     answer:
       'Yes. WordPress Quick Fixes resolve plugin errors, PHP faults, layouts, and security triage with zero ongoing tie-in.',
+    linkLabel: 'Book a 15-minute triage slot',
+    linkHref: '/book-appointment/?track=quick-check&service=Website+Care+%26+Technical+Support',
   },
   {
     id: 'faq-speed-seo',
     question: 'How do WordPress Speed and SEO & AI Search work together?',
     answer:
       'We pair Core Web Vitals speed tuning with clean crawl structure, single-hop 301s, Schema.org JSON-LD, and concise AIO/GEO copy.',
+    linkLabel: 'Explore WordPress Speed Optimisation',
+    linkHref: '/wordpress-speed-optimisation/',
   },
   {
     id: 'faq-contact',
     question: 'How do we start a consultation with WPCarePoint?',
     answer:
-      'Email wpcarepoint@gmail.com with your URL and priorities, or book a UK slot online via /book-appointment/.',
+      'Email wpcarepoint@gmail.com with your URL and priorities, or pick a free UK scoping slot online with zero obligation.',
+    linkLabel: 'Book an appointment online',
+    linkHref: '/book-appointment/',
   },
 ];
