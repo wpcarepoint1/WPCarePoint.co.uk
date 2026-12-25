@@ -9,10 +9,6 @@ import {
 } from 'lucide-react';
 import { CAREBOT_COPY, CAREBOT_SERVICE_OPTIONS } from './carebot.config';
 import type { CareBotMessageItem } from './carebot.types';
-import {
-  getActiveReferralCodeForSubmission,
-  reportWorkflowConversion,
-} from '../../features/affiliate/attributionTracker';
 
 interface CareBotMessageProps {
   message: CareBotMessageItem;
@@ -87,7 +83,6 @@ export function CareBotMessage({
     setLeadBusy(true);
 
     try {
-      const activeAffiliateRef = getActiveReferralCodeForSubmission();
       const res = await fetch('/api/carebot/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -99,7 +94,6 @@ export function CareBotMessage({
           description: leadDesc,
           consent: leadConsent,
           region: 'uk',
-          ...(activeAffiliateRef ? { affiliateRefCode: activeAffiliateRef } : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -113,13 +107,6 @@ export function CareBotMessage({
       } else {
         setLeadSuccessRef(data.reference);
         setLeadOpen(false);
-        if (activeAffiliateRef) {
-          void reportWorkflowConversion({
-            workflowType: 'carebot_lead',
-            submissionReference: data.reference,
-            landingPath: typeof window !== 'undefined' ? window.location.pathname : '/',
-          });
-        }
       }
     } catch {
       setLeadError('Network issue prevented submission. Please email wpcarepoint@gmail.com.');

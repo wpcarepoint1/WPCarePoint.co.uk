@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react';
-import { ArrowUpRight, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Check, Mail, ShieldCheck } from 'lucide-react';
 import {
   FIVERR_PORTFOLIO_SHOWCASE,
   WHY_CHOOSE_POINTS,
@@ -31,61 +31,66 @@ export function TrustAndProcessSections({
 
   return (
     <>
-      {/* Section 6: Why Choose WPCarePoint (Editorial Ledger Layout) */}
+      {/* Section 6: Why Choose WPCarePoint (Centered Modern 2x2 Grid + Studio Photo) */}
       <section
         id="why-wpcarepoint"
-        className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
+        className="scroll-mt-24 overflow-x-clip py-20 lg:py-28 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <ScrollReveal
-            enableBlur
-            blurStrength={2}
-            baseOpacity={0.24}
-            baseRotation={1}
-            className="lg:col-span-5 lg:sticky lg:top-24"
-          >
-            <SectionHeading
-              revealMode="none"
-              eyebrow="Why Choose WPCarePoint"
-              title="Direct engineering without page-builder bloat or agency lock-in."
-              description="Work directly with senior UK engineers while keeping 100% ownership."
-            />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+          <SectionHeading
+            align="center"
+            revealMode="scroll-reveal"
+            eyebrow="Why Choose WPCarePoint"
+            title="Direct engineering without page-builder bloat or agency lock-in."
+            description="Work directly with senior UK engineers while keeping 100% ownership."
+          />
 
-            <ResponsivePicture
-              asset={STUDIO_IMAGES.surreyOfficeExterior}
-              priority="lazy"
-              aspectClass="aspect-[4/3]"
-              sizes="(max-width: 1024px) 100vw, 40vw"
-              figureClassName="mt-8 group relative rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
-            />
-          </ScrollReveal>
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+            <ScrollReveal
+              enableBlur
+              blurStrength={2}
+              baseOpacity={0.24}
+              baseRotation={1}
+              className="lg:col-span-5 flex"
+            >
+              <ResponsivePicture
+                asset={STUDIO_IMAGES.surreyOfficeExterior}
+                priority="lazy"
+                aspectClass="aspect-[4/3] lg:aspect-auto lg:flex-1 lg:min-h-[320px]"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                figureClassName="group relative w-full h-full flex flex-col rounded-3xl overflow-hidden border border-[#d6e2e8] bg-[#eef3f6] shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]"
+                captionClassName="px-5 py-4 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+              />
+            </ScrollReveal>
 
-          <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
-            {WHY_CHOOSE_POINTS.map((point, idx) => (
-              <StaggerItem key={point.index} index={idx}>
-                <article className="wpc-ledger-row group py-6 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-2 sm:px-3 -mx-2 sm:-mx-3 rounded-xl">
-                  <div className="sm:col-span-2 flex items-center justify-between sm:block">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
-                      {point.index}
-                    </span>
-                  </div>
-                  <div className="sm:col-span-10 space-y-2">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
+            <FadeInUpOnScroll
+              variant="right"
+              className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5"
+            >
+              {WHY_CHOOSE_POINTS.map((point, idx) => (
+                <StaggerItem key={point.index} index={idx} className="flex">
+                  <article className="group w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c]/55 p-6 sm:p-7 flex flex-col justify-between gap-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-22px_rgba(0,59,79,0.25)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-display text-2xl font-semibold text-[#00749c] tabular-nums">
+                          {point.index}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#57626c] text-right">
+                          {point.standard}
+                        </span>
+                      </div>
+                      <h3 className="text-lg font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
                         {point.title}
                       </h3>
-                      <span className="text-xs font-mono text-[#57626c]">
-                        {point.standard}
-                      </span>
                     </div>
-                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                    <p className="text-sm text-[#2e2e2e] leading-relaxed">
                       {point.description}
                     </p>
-                  </div>
-                </article>
-              </StaggerItem>
-            ))}
-          </FadeInUpOnScroll>
+                  </article>
+                </StaggerItem>
+              ))}
+            </FadeInUpOnScroll>
+          </div>
         </div>
       </section>
 
@@ -104,7 +109,7 @@ export function TrustAndProcessSections({
             tone="dark"
           />
 
-          <FadeInUpOnScroll className="mt-12 relative">
+          <FadeInUpOnScroll className="mt-12 max-w-6xl mx-auto relative">
             {/* Subtle desktop connecting progress rail synced to active/hovered stage */}
             <div aria-hidden="true" className="hidden lg:block relative mb-6 px-7">
               <div className="relative h-[2px] bg-white/10 overflow-hidden rounded-full">
@@ -200,7 +205,7 @@ export function TrustAndProcessSections({
       {/* Section 8: Genuine Fiverr Portfolio & Client Reviews */}
       <section
         id="portfolio-preview"
-        className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <SectionHeading
@@ -210,7 +215,7 @@ export function TrustAndProcessSections({
             description="Inspect delivered WordPress and WooCommerce builds and client reviews at source."
           />
 
-          <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+          <FadeInUpOnScroll className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
             <StaggerItem index={0} className="lg:col-span-7 flex">
               <PortfolioCard item={primaryPortfolio} />
             </StaggerItem>
@@ -219,29 +224,66 @@ export function TrustAndProcessSections({
               <SpotlightCard
                 as="aside"
                 id="testimonials"
-                className="w-full scroll-mt-24 wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c]/50 p-5 sm:p-8 flex flex-col justify-between gap-6"
+                className="w-full scroll-mt-24 wpc-studio-card rounded-3xl border border-[#d6e2e8] bg-white hover:border-[#00749c]/60 p-6 sm:p-9 flex flex-col justify-between gap-7 shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]"
               >
                 <BorderBeam durationSec={8} />
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                    <ShieldCheck className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
-                    <span className="font-semibold text-[#00749c]">Verified Fiverr Account</span>
-                    <span className="text-[#57626c]" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-[#57626c]">@hdhiren</span>
+                <div className="flex-1 flex flex-col justify-center space-y-6">
+                  <div className="flex flex-col items-center text-center space-y-3.5">
+                    <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center">
+                      <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
+                      <span className="font-semibold text-[#00749c]">Verified Fiverr Account</span>
+                      <span className="text-[#57626c]" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="text-[#57626c]">@hdhiren</span>
+                    </div>
+
+                    <h3 className="text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
+                      Authentic Client Reviews
+                    </h3>
+
+                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed max-w-sm">
+                      Unedited client reviews across WordPress, WooCommerce, and speed work on Fiverr—zero synthetic star widgets.
+                    </p>
                   </div>
 
-                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
-                    Authentic Client Reviews
-                  </h3>
-
-                  <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                    Unedited client reviews across WordPress, WooCommerce, and speed work on Fiverr—zero synthetic star widgets.
-                  </p>
+                  <ul className="divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
+                    {[
+                      {
+                        title: 'Unedited source reviews',
+                        detail: 'Read feedback directly on Fiverr at @hdhiren.',
+                      },
+                      {
+                        title: 'Real delivered work',
+                        detail: 'WordPress builds, WooCommerce fixes, and speed tuning.',
+                      },
+                      {
+                        title: 'Zero synthetic widgets',
+                        detail: 'No invented ratings or self-hosted testimonial boxes.',
+                      },
+                    ].map((row) => (
+                      <li key={row.title} className="flex items-start gap-3 py-3.5">
+                        <Check
+                          className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <p className="text-sm font-semibold text-[#003b4f] leading-snug">
+                            {row.title}
+                          </p>
+                          <p className="text-xs text-[#57626c] mt-0.5 leading-relaxed">
+                            {row.detail}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
-                <div className="pt-4 border-t border-[#e9eff2] flex flex-col gap-3">
+                <div className="pt-1 flex flex-col gap-3">
                   <Button
                     href={brand.fiverrProfileUrl}
                     target="_blank"
@@ -280,7 +322,7 @@ export function TrustAndProcessSections({
           </FadeInUpOnScroll>
 
           {extraPortfolio.length > 0 && (
-            <FadeInUpOnScroll className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+            <FadeInUpOnScroll className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
               {extraPortfolio.map((item, idx) => (
                 <StaggerItem key={item.id} index={idx} className="flex">
                   <PortfolioCard item={item} />
@@ -291,18 +333,17 @@ export function TrustAndProcessSections({
         </div>
       </section>
 
-      {/* Section 9: FAQ Section */}
-      <section id="faq" className="scroll-mt-24 py-18 lg:py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <div className="lg:col-span-4 lg:sticky lg:top-24">
-            <SectionHeading
-              eyebrow="Frequently Asked Questions"
-              title="Clear answers on builds, care plans, and support."
-              description="Clear rules on platforms, email scoping, and delivery."
-            />
-          </div>
+      {/* Section 9: FAQ Section (Centered Single-Column Layout) */}
+      <section id="faq" className="scroll-mt-24 py-20 lg:py-28 bg-white">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-10 lg:space-y-12">
+          <SectionHeading
+            align="center"
+            eyebrow="Frequently Asked Questions"
+            title="Clear answers on builds, care plans, and support."
+            description="Clear rules on platforms, email scoping, and delivery."
+          />
 
-          <FadeInUpOnScroll className="lg:col-span-8">
+          <FadeInUpOnScroll>
             <FaqAccordion items={faqs} />
           </FadeInUpOnScroll>
         </div>

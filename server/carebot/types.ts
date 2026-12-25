@@ -139,7 +139,6 @@ export interface CareBotLeadRecord {
   websiteUrl: string;
   service: string;
   descriptionLength: number;
-  affiliateRefCode?: string;
 }
 
 export interface CareBotStatusResponse {

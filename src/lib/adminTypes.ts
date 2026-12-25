@@ -128,7 +128,6 @@ export interface LeadAttribution {
   utmCampaign?: string;
   utmTerm?: string;
   utmContent?: string;
-  affiliateRefCode?: string;
 }
 
 export interface LeadFollowUpRecord {

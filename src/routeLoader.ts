@@ -100,24 +100,12 @@ export type ResolvedRouteBundle =
       path: '/69admin/';
     }
   | {
-      kind: 'affiliate';
-      path: '/affiliate/';
-    }
-  | {
       kind: 'login';
       path: '/login/';
     }
   | {
       kind: 'account';
       path: '/account/';
-    }
-  | {
-      kind: 'account-affiliate';
-      path: '/account/affiliate/';
-    }
-  | {
-      kind: 'account-affiliate-dashboard';
-      path: '/account/affiliate/dashboard/';
     }
   | {
       kind: 'not-found';
@@ -236,11 +224,8 @@ export function prefetchRoute(rawPathname: string): void {
   const norm = normalizeAppPath(cleanRawPathname(trimmed));
   if (
     norm === '/69admin/' ||
-    norm === '/affiliate/' ||
     norm === '/login/' ||
-    norm === '/account/' ||
-    norm === '/account/affiliate/' ||
-    norm === '/account/affiliate/dashboard/'
+    norm === '/account/'
   ) {
     return;
   }
@@ -267,24 +252,12 @@ async function resolveRouteBundleUncached(
     return { kind: 'admin', path: '/69admin/' };
   }
 
-  if (norm === '/affiliate/') {
-    return { kind: 'affiliate', path: '/affiliate/' };
-  }
-
   if (norm === '/login/') {
     return { kind: 'login', path: '/login/' };
   }
 
   if (norm === '/account/') {
     return { kind: 'account', path: '/account/' };
-  }
-
-  if (norm === '/account/affiliate/') {
-    return { kind: 'account-affiliate', path: '/account/affiliate/' };
-  }
-
-  if (norm === '/account/affiliate/dashboard/') {
-    return { kind: 'account-affiliate-dashboard', path: '/account/affiliate/dashboard/' };
   }
 
   if (norm === '/contact/') {

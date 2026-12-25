@@ -67,12 +67,12 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {items.length > 3 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] px-4 py-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-3">
           <div className="relative flex-1 min-w-0">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#57626c]"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#57626c]"
               aria-hidden="true"
             />
             <input
@@ -82,7 +82,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter questions (e.g. WooCommerce, backups, staging)..."
               aria-label="Filter frequently asked questions"
-              className="w-full min-h-[44px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-10 py-2 text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+              className="w-full min-h-[44px] rounded-xl border border-[#dde6eb] bg-white pl-10 pr-10 py-2 text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
             />
             {query && (
               <button
@@ -96,10 +96,10 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
             )}
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 px-1 sm:px-0">
             <span
               aria-live="polite"
-              className="text-xs font-mono text-[#57626c] tabular-nums"
+              className="text-xs font-mono text-[#57626c] tabular-nums whitespace-nowrap"
             >
               {filteredItems.length} / {items.length} shown
             </span>
@@ -108,7 +108,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
               aria-pressed={allVisibleOpen}
               onClick={handleToggleAll}
               disabled={filteredItems.length === 0}
-              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:text-[#00749c] px-3.5 py-2 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:text-[#00749c] px-4 py-2 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{allVisibleOpen ? 'Collapse All' : 'Expand All'}</span>
@@ -118,7 +118,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
       )}
 
       {filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-[#dde6eb] bg-white p-8 text-center space-y-3">
+        <div className="rounded-2xl border border-[#dde6eb] bg-white p-10 text-center space-y-3">
           <p className="text-sm font-semibold text-[#003b4f]">
             No questions matched "{query}".
           </p>
@@ -131,7 +131,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
           </button>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#dde6eb] bg-white divide-y divide-[#e9eff2] overflow-hidden shadow-[0_12px_30px_-20px_rgba(0,59,79,0.14)]">
+        <div className="space-y-3">
           {filteredItems.map((item, idx) => {
             const isOpen = openIds.includes(item.id);
             const num = String(idx + 1).padStart(2, '0');
@@ -140,22 +140,12 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
             return (
               <div
                 key={item.id}
-                className={`relative transition-colors duration-200 ${
-                  isOpen ? 'bg-[#f4f8fa]' : 'bg-white'
+                className={`rounded-2xl border overflow-hidden transition-colors duration-200 ${
+                  isOpen
+                    ? 'border-[#00749c]/45 bg-[#f4f8fa] shadow-[0_10px_28px_-20px_rgba(0,59,79,0.2)]'
+                    : 'border-[#dde6eb] bg-white hover:border-[#b9ccd6]'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute left-0 top-0 bottom-0 w-1 bg-[#00749c] transition-transform duration-300 origin-top ${
-                    isOpen ? 'scale-y-100' : 'scale-y-0'
-                  }`}
-                />
-                {isOpen && (
-                  <span
-                    aria-hidden="true"
-                    className="wpc-shimmer-line pointer-events-none block h-[2px] w-full bg-[#00749c]/25"
-                  />
-                )}
                 <button
                   id={triggerId}
                   ref={(el) => {
@@ -166,9 +156,9 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                   aria-controls={panelId}
                   onClick={() => toggleItem(item.id)}
                   onKeyDown={(e) => handleTriggerKeyDown(e, idx)}
-                  className="group w-full min-h-[60px] px-4 sm:px-6 py-4 sm:py-5 text-left flex items-center justify-between gap-4 hover:bg-[#f7f9fa] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c]"
+                  className="group w-full min-h-[64px] px-5 sm:px-7 py-4 sm:py-5 text-left flex items-center justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c]"
                 >
-                  <span className="flex items-baseline gap-3.5 min-w-0">
+                  <span className="flex items-baseline gap-4 min-w-0">
                     <span
                       aria-hidden="true"
                       className={`text-xs font-mono font-semibold tabular-nums shrink-0 transition-colors ${
@@ -179,17 +169,17 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                     </span>
                     <span
                       className={`text-base sm:text-[17px] font-semibold leading-snug transition-colors ${
-                        isOpen ? 'text-[#00749c]' : 'text-[#003b4f] group-hover:text-[#00749c]'
+                        isOpen ? 'text-[#003b4f]' : 'text-[#003b4f] group-hover:text-[#00749c]'
                       }`}
                     >
                       {item.question}
                     </span>
                   </span>
                   <span
-                    className={`h-8 w-8 rounded-full border shrink-0 inline-flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.35,0.64,1)] ${
+                    className={`h-9 w-9 rounded-full border shrink-0 inline-flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.35,0.64,1)] ${
                       isOpen
-                        ? 'border-[#00749c] bg-[#00749c] text-white rotate-180 scale-105'
-                        : 'border-[#dde6eb] bg-white text-[#00749c] group-hover:border-[#00749c] group-hover:scale-105 group-focus-visible:border-[#00749c]'
+                        ? 'border-[#003b4f] bg-[#003b4f] text-white rotate-180'
+                        : 'border-[#dde6eb] bg-[#f7f9fa] text-[#00749c] group-hover:border-[#00749c] group-hover:bg-white'
                     }`}
                     aria-hidden="true"
                   >
@@ -204,7 +194,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                   data-open={isOpen ? 'true' : 'false'}
                 >
                   <div className="wpc-accordion-inner">
-                    <div className="pl-4 sm:pl-[3.25rem] pr-4 sm:pr-6 pb-5 sm:pb-6 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed max-w-2xl">
+                    <div className="px-5 sm:pl-[4rem] sm:pr-14 pb-5 sm:pb-6 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
                       {item.answer}
                     </div>
                   </div>

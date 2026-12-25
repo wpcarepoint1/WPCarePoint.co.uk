@@ -22,7 +22,6 @@ import {
   reportCtaEngagement,
   useVisitorTelemetry,
 } from './lib/visitorTelemetry';
-import { captureAndTrackReferralVisit } from './features/affiliate/attributionTracker';
 
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 const CustomerAuthPage = lazy(
@@ -30,12 +29,6 @@ const CustomerAuthPage = lazy(
 );
 const CustomerDashboardPage = lazy(
   () => import('./features/account/components/CustomerDashboardPage')
-);
-const AffiliateApplicationPage = lazy(
-  () => import('./features/account/components/AffiliateApplicationPage')
-);
-const ApprovedAffiliateDashboardRoute = lazy(
-  () => import('./features/account/components/ApprovedAffiliateDashboardRoute')
 );
 const CareBotWidget = lazy(() =>
   import('./components/carebot/CareBotWidget').then((m) => ({
@@ -57,7 +50,6 @@ import {
 import {
   applyAccountSeo,
   applyAdminSeo,
-  applyAffiliateSeo,
   applyHomeSeo,
   applyNotFoundSeo,
 } from './utils/routeSeo';
@@ -95,12 +87,8 @@ function AppShell({ initialRoute }: AppProps) {
       (isAdminPath(window.location.pathname) || isAdminHash(window.location.hash))
   );
   const isDedicatedAdminRoute = routeState.kind === 'admin';
-  const isDedicatedAffiliateRoute = routeState.kind === 'affiliate';
   const isDedicatedAccountRoute =
-    routeState.kind === 'login' ||
-    routeState.kind === 'account' ||
-    routeState.kind === 'account-affiliate' ||
-    routeState.kind === 'account-affiliate-dashboard';
+    routeState.kind === 'login' || routeState.kind === 'account';
   const isAdminActive = isDedicatedAdminRoute || adminOpen;
   const currentPath = routeState.path;
   const [deferredWidgetsReady, setDeferredWidgetsReady] = useState(
@@ -113,13 +101,26 @@ function AppShell({ initialRoute }: AppProps) {
 
   useVisitorTelemetry(
     currentPath,
-    isAdminActive || isDedicatedAffiliateRoute || isDedicatedAccountRoute
+    isAdminActive || isDedicatedAccountRoute
   );
 
+  // One-time cleanup of retired affiliate browser storage/cookie keys so no stale values linger.
   useEffect(() => {
-    if (typeof window === 'undefined' || isAdminActive) return;
-    captureAndTrackReferralVisit(window.location.search, currentPath);
-  }, [currentPath, isAdminActive]);
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.removeItem('wpc_affiliate_ref');
+      window.localStorage.removeItem('wpc_affiliate_market');
+      window.localStorage.removeItem('wpc_affiliate_recent_links');
+    } catch {
+      // Ignore storage restrictions in strict privacy contexts
+    }
+    try {
+      const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `wpc_ref=; Max-Age=0; SameSite=Lax; Path=/${secureFlag}`;
+    } catch {
+      // Ignore cookie access errors
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -248,10 +249,6 @@ function AppShell({ initialRoute }: AppProps) {
       applyAdminSeo();
       return;
     }
-    if (isDedicatedAffiliateRoute) {
-      applyAffiliateSeo();
-      return;
-    }
     if (isDedicatedAccountRoute) {
       const seoByKind: Record<string, [string, string]> = {
         login: [
@@ -261,14 +258,6 @@ function AppShell({ initialRoute }: AppProps) {
         account: [
           'My Account | WPCarePoint',
           'Private WPCarePoint customer account dashboard.',
-        ],
-        'account-affiliate': [
-          'Affiliate Programme Application | WPCarePoint',
-          'Apply for the WPCarePoint Affiliate Partner Programme or view your application status.',
-        ],
-        'account-affiliate-dashboard': [
-          'Partner Dashboard | WPCarePoint',
-          'Private dashboard for approved WPCarePoint affiliate partners.',
         ],
       };
       const [title, desc] = seoByKind[routeState.kind] ?? [
@@ -295,13 +284,12 @@ function AppShell({ initialRoute }: AppProps) {
   }, [
     routeState,
     isAdminActive,
-    isDedicatedAffiliateRoute,
     isDedicatedAccountRoute,
     flushPendingHashScroll,
   ]);
 
   useEffect(() => {
-    if (isAdminActive || isDedicatedAffiliateRoute || isDedicatedAccountRoute) return;
+    if (isAdminActive || isDedicatedAccountRoute) return;
     const normalizedPath = normalizeAppPath(routeState.path);
     const matchedPost = blogPosts.find((post) => post.routePath === normalizedPath);
     if (!matchedPost) return;
@@ -323,7 +311,7 @@ function AppShell({ initialRoute }: AppProps) {
         prev.kind === 'blog-post' ? { ...prev, post: matchedPost } : prev
       );
     }
-  }, [blogPosts, isAdminActive, isDedicatedAffiliateRoute, routeState.kind, routeState.path, commitRouteNavigation]);
+  }, [blogPosts, isAdminActive, isDedicatedAccountRoute, routeState.kind, routeState.path, commitRouteNavigation]);
 
   const navigateToPath = useCallback(
     (rawPath: string) => {
@@ -442,11 +430,6 @@ function AppShell({ initialRoute }: AppProps) {
       applyNotFoundSeo(routeState.path);
     }
   }, [commitRouteNavigation, isDedicatedAdminRoute, routeState]);
-
-  const closeAffiliate = useCallback(() => {
-    window.history.pushState({}, '', '/');
-    void commitRouteNavigation('/', null);
-  }, [commitRouteNavigation]);
 
   const renderMainContent = () => {
     if (routeError) {
@@ -637,11 +620,8 @@ function AppShell({ initialRoute }: AppProps) {
         );
       }
       case 'admin':
-      case 'affiliate':
       case 'login':
       case 'account':
-      case 'account-affiliate':
-      case 'account-affiliate-dashboard':
         return null;
       case 'home':
       default: {
@@ -678,27 +658,6 @@ function AppShell({ initialRoute }: AppProps) {
     );
   }
 
-  if (isDedicatedAffiliateRoute) {
-    return (
-      <div id="top" className="min-h-screen bg-[#f7f9fa] text-[#2e2e2e]">
-        <RouteErrorBoundary
-          resetKey="wpc-affiliate-dashboard-route"
-          onNavigateHome={closeAffiliate}
-        >
-          <Suspense
-            fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
-                Opening your WPCarePoint account...
-              </div>
-            }
-          >
-            <ApprovedAffiliateDashboardRoute onNavigate={navigateToPath} />
-          </Suspense>
-        </RouteErrorBoundary>
-      </div>
-    );
-  }
-
   if (isDedicatedAccountRoute) {
     return (
       <div id="top" className="min-h-screen bg-[#f7f9fa] text-[#2e2e2e]">
@@ -718,12 +677,6 @@ function AppShell({ initialRoute }: AppProps) {
             )}
             {routeState.kind === 'account' && (
               <CustomerDashboardPage onNavigate={navigateToPath} />
-            )}
-            {routeState.kind === 'account-affiliate' && (
-              <AffiliateApplicationPage onNavigate={navigateToPath} />
-            )}
-            {routeState.kind === 'account-affiliate-dashboard' && (
-              <ApprovedAffiliateDashboardRoute onNavigate={navigateToPath} />
             )}
           </Suspense>
         </RouteErrorBoundary>

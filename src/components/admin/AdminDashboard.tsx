@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   BookOpen,
@@ -11,7 +11,6 @@ import {
   Eye,
   EyeOff,
   Globe,
-  Handshake,
   Headphones,
   HelpCircle,
   Inbox,
@@ -264,12 +263,7 @@ type TabId =
   | 'guides'
   | 'carebot'
   | 'audit'
-  | 'affiliates'
   | 'system';
-
-const AdminAffiliateTab = lazy(
-  () => import('../../features/affiliate/components/admin/AdminAffiliateTab')
-);
 
 type NavGroup = 'Workspace' | 'Website Content' | 'Operations & Security';
 
@@ -1211,12 +1205,6 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       group: 'Workspace',
       icon: Inbox,
       badge: newLeadCount,
-    },
-    {
-      id: 'affiliates',
-      label: 'Affiliate Programme',
-      group: 'Workspace',
-      icon: Handshake,
     },
     { id: 'brand', label: 'Site & Brand', group: 'Website Content', icon: Settings },
     { id: 'services', label: 'Services', group: 'Website Content', icon: Layers },
@@ -3694,18 +3682,6 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           )}
 
           {activeTab === 'audit' && <AdminAuditTab items={snapshot.auditLogs} />}
-
-          {activeTab === 'affiliates' && (
-            <Suspense
-              fallback={
-                <div className="bg-white border border-slate-200 rounded-xl p-8 text-sm text-[#57626c]">
-                  Loading Affiliate Programme administration workspace…
-                </div>
-              }
-            >
-              <AdminAffiliateTab />
-            </Suspense>
-          )}
 
           {activeTab === 'system' && authToken && (
             <AdminAccountSystemTab

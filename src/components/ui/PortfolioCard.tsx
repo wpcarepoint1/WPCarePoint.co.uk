@@ -16,7 +16,7 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
   return (
     <SpotlightCard
       as="article"
-      className="group wpc-studio-card h-full rounded-2xl border border-[#dde6eb] bg-white overflow-hidden flex flex-col justify-between hover:border-[#00749c]"
+      className="group wpc-studio-card h-full rounded-3xl border border-[#d6e2e8] bg-white overflow-hidden flex flex-col justify-between hover:border-[#00749c] shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]"
     >
       <div>
         <a

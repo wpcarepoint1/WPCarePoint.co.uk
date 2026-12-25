@@ -11,7 +11,6 @@
     var pathname = String(loc.pathname || '').toLowerCase();
     if (hostname !== 'wpcarepoint.co.uk') return;
     if (pathname === '/69admin' || pathname.indexOf('/69admin/') === 0) return;
-    if (pathname === '/affiliate' || pathname.indexOf('/affiliate/') === 0) return;
     if (pathname === '/login' || pathname.indexOf('/login/') === 0) return;
     if (pathname === '/account' || pathname.indexOf('/account/') === 0) return;
 

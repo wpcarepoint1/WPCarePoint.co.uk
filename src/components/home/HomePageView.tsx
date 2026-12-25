@@ -66,23 +66,27 @@ export function HomePageView({
       {/* Direct discovery strip for Agency Partnerships & UK Technical Guides */}
       <section
         aria-labelledby="agency-and-guides-heading"
-        className="bg-[#f7f9fa] border-t border-[#dde6eb] py-16 md:py-20"
+        className="bg-[#f7f9fa] border-t border-[#dde6eb] py-20 md:py-24"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-8 md:mb-10">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.18em] text-[#00749c]">
-              Partnerships &amp; Technical Guides
-            </p>
+          <div className="max-w-2xl mx-auto text-center mb-10 md:mb-12">
+            <div className="inline-flex items-center gap-3.5">
+              <span aria-hidden="true" className="h-px w-8 bg-[#dde6eb]" />
+              <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+                Partnerships &amp; Technical Guides
+              </p>
+              <span aria-hidden="true" className="h-px w-8 bg-[#dde6eb]" />
+            </div>
             <h2
               id="agency-and-guides-heading"
-              className="mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight text-[#003b4f]"
+              className="mt-3 text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#003b4f] text-balance"
             >
               Built for UK agencies and hands-on site owners.
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <article className="flex flex-col justify-between rounded-2xl bg-white border border-[#dde6eb] p-6 sm:p-8 shadow-[0_12px_30px_-22px_rgba(0,59,79,0.28)]">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+            <article className="flex flex-col justify-between rounded-3xl bg-white border border-[#d6e2e8] p-6 sm:p-8 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.22)]">
               <div>
                 <a
                   href="/white-label-wordpress-support-uk/"
@@ -131,7 +135,7 @@ export function HomePageView({
               </div>
             </article>
 
-            <article className="flex flex-col justify-between rounded-2xl bg-white border border-[#dde6eb] p-6 sm:p-8 shadow-[0_12px_30px_-22px_rgba(0,59,79,0.28)]">
+            <article className="flex flex-col justify-between rounded-3xl bg-white border border-[#d6e2e8] p-6 sm:p-8 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.22)]">
               <div>
                 <a
                   href="/blog/"
@@ -141,7 +145,7 @@ export function HomePageView({
                   className="block rounded-xl focus-visible:outline-none"
                 >
                   <ResponsivePicture
-                    asset={STUDIO_IMAGES.wpSpeedAnalytics}
+                    asset={STUDIO_IMAGES.gutenbergSystem}
                     priority="lazy"
                     aspectClass="aspect-[16/9]"
                     sizes="(max-width: 768px) 100vw, 50vw"

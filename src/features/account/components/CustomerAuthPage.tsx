@@ -1,6 +1,5 @@
 /**
  * WPCarePoint Customer Sign-In & Registration Page (/login/)
- * Task: WPCP-P2.66-V01
  *
  * Supports Google OAuth via Supabase Auth, email/password sign-in and signup,
  * password recovery, safe validated return URL redirects, and session restore.
@@ -9,10 +8,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, KeyRound, Mail } from 'lucide-react';
-import {
-  ACCOUNT_DASHBOARD_ROUTE,
-  sanitizeReturnPath,
-} from '../accountHelpers';
+import { ACCOUNT_DASHBOARD_ROUTE, sanitizeReturnPath } from '../accountHelpers';
 import { useCustomerAccount } from '../useCustomerAccount';
 import { AccountShell, AccountUnconfiguredNotice } from './AccountShell';
 
@@ -125,7 +121,9 @@ export function CustomerAuthPage({ onNavigate }: CustomerAuthPageProps) {
       }
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Unable to complete authentication request.',
+        err instanceof Error
+          ? err.message
+          : 'Unable to complete authentication request.',
       );
     } finally {
       setBusy(false);
@@ -143,13 +141,12 @@ export function CustomerAuthPage({ onNavigate }: CustomerAuthPageProps) {
           ? 'Create a customer account'
           : 'Reset your password'
       }
-      subtitle="Access your WPCarePoint customer profile, explore services, or apply for the Affiliate Partner Programme."
+      subtitle="Access your WPCarePoint customer profile and explore WordPress, WooCommerce, and website care services."
       activeSection="auth"
       onNavigate={onNavigate}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <section className="lg:col-span-6 rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-6">
-          {/* Google Sign-In */}
           {mode !== 'reset' && (
             <>
               <button
@@ -198,7 +195,10 @@ export function CustomerAuthPage({ onNavigate }: CustomerAuthPageProps) {
               role="alert"
               className="flex items-start gap-2.5 rounded-lg border border-[#f0c7c7] bg-[#fdf3f3] p-3.5 text-xs text-[#8a1f1f]"
             >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <AlertCircle
+                className="h-4 w-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <span>{displayedError}</span>
             </div>
           )}
@@ -208,7 +208,10 @@ export function CustomerAuthPage({ onNavigate }: CustomerAuthPageProps) {
               role="status"
               className="flex items-start gap-2.5 rounded-lg border border-[#bfe0c9] bg-[#f2fbf5] p-3.5 text-xs text-[#1f5c35]"
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <span>{notice}</span>
             </div>
           )}
@@ -300,7 +303,9 @@ export function CustomerAuthPage({ onNavigate }: CustomerAuthPageProps) {
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full min-h-[42px] pl-10 pr-3.5 rounded-lg border border-[#c6d5dd] bg-white text-sm text-[#2e2e2e] focus:outline-none focus:ring-2 focus:ring-[#00749c]"
                     placeholder={
-                      mode === 'register' ? 'At least 8 characters' : 'Your password'
+                      mode === 'register'
+                        ? 'At least 8 characters'
+                        : 'Your password'
                     }
                   />
                 </div>
@@ -363,25 +368,50 @@ export function CustomerAuthPage({ onNavigate }: CustomerAuthPageProps) {
               Standard Customer Account
             </h2>
             <p className="text-sm text-[#57626c]">
-              Every new sign-up — including first-time Google sign-in — creates a
-              standard customer account only. It does not grant affiliate or
-              administrative privileges.
+              Every new sign-up — including first-time Google sign-in — creates
+              a standard customer account only. It does not grant administrative
+              privileges.
             </p>
             <ul className="text-xs text-[#57626c] space-y-1.5 list-disc pl-5">
               <li>Manage your contact details and company information.</li>
-              <li>Browse WPCarePoint UK WordPress, WooCommerce, and care services.</li>
-              <li>Apply to become an approved Affiliate Partner whenever ready.</li>
+              <li>
+                Browse WPCarePoint UK WordPress, WooCommerce, and care services.
+              </li>
+              <li>
+                Contact our UK team directly by email or book a consultation for
+                written project scoping.
+              </li>
             </ul>
           </div>
 
           <div className="rounded-2xl border border-[#dde6eb] bg-[#eef5f8]/60 p-6 space-y-2">
             <h2 className="text-sm font-semibold text-[#003b4f]">
-              Interested in the Affiliate Programme?
+              Need WordPress Support or a New Build?
             </h2>
             <p className="text-xs text-[#57626c]">
-              Sign in or create your customer account first, then submit an application
-              for review at <code className="font-mono">/account/affiliate/</code>.
-              Approved partners receive access to the full commission dashboard.
+              Every project is scoped clearly in writing. Reach out via{' '}
+              <a
+                href="/contact/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/contact/');
+                }}
+                className="font-semibold text-[#00749c] hover:underline"
+              >
+                /contact/
+              </a>{' '}
+              or schedule a consultation at{' '}
+              <a
+                href="/book-appointment/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/book-appointment/');
+                }}
+                className="font-semibold text-[#00749c] hover:underline"
+              >
+                /book-appointment/
+              </a>
+              .
             </p>
           </div>
         </aside>

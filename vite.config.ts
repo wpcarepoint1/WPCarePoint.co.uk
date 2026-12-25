@@ -1770,56 +1770,6 @@ function buildAdminPrerenderHtml(templateHtml: string): string {
   );
 }
 
-function buildAffiliatePrerenderHtml(templateHtml: string): string {
-  const title = 'Affiliate Partner Portal | WPCarePoint';
-  const description =
-    'Private WPCarePoint Affiliate Partner dashboard. Authenticated partner sign-in required.';
-  const prerenderBody = `<main>
-        <section>
-          <h1>WPCarePoint Affiliate Partner Portal</h1>
-          <p>Private partner workspace. Authorised sign-in is required to view referrals, commissions, or payout requests.</p>
-          <p><a href="/">Return to WPCarePoint homepage</a></p>
-        </section>
-      </main>`;
-
-  return stripImageMeta(
-    templateHtml
-      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
-      .replace(
-        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
-        '<meta name="robots" content="noindex, nofollow" />'
-      )
-      .replace(
-        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-        `<meta name="description" content="${escapeHtml(description)}" />`
-      )
-      .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/g, '')
-      .replace(/<link\s+rel="alternate"[\s\S]*?\/>\s*/g, '')
-      .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/g, '')
-      .replace(
-        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-        `<meta property="og:title" content="${escapeHtml(title)}" />`
-      )
-      .replace(
-        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-        `<meta property="og:description" content="${escapeHtml(description)}" />`
-      )
-      .replace(
-        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
-        `<meta name="twitter:title" content="${escapeHtml(title)}" />`
-      )
-      .replace(
-        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-        `<meta name="twitter:description" content="${escapeHtml(description)}" />`
-      )
-      .replace(
-        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
-        `<script id="wpc-route-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${escapeHtml(title)}"}</script>`
-      )
-      .replace(/\s*<script[^>]+src="\/wpc-clarity\.js"[^>]*><\/script>\s*/gi, '\n')
-      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`)
-  );
-}
 
 function buildAccountPrerenderHtml(
   templateHtml: string,
@@ -2418,19 +2368,6 @@ export default defineConfig(({command}) => {
             'utf-8'
           );
 
-          const affiliateDir = path.join(distDir, 'affiliate');
-          fs.mkdirSync(affiliateDir, {recursive: true});
-          fs.writeFileSync(
-            path.join(affiliateDir, 'index.html'),
-            buildAffiliatePrerenderHtml(
-              injectModulePreloads(rawTemplate, [
-                ...basePreloads,
-                chunkByName.get('AffiliateDashboardPage') || '',
-              ])
-            ),
-            'utf-8'
-          );
-
           const accountRoutes: Array<{
             parts: string[];
             chunk: string;
@@ -2446,7 +2383,7 @@ export default defineConfig(({command}) => {
               description:
                 'Sign in or create a WPCarePoint customer account. Private authentication page.',
               heading: 'WPCarePoint Customer Sign In',
-              body: 'Sign in with Google or email to access your customer profile or affiliate application.',
+              body: 'Sign in with Google or email to manage your WPCarePoint customer profile.',
             },
             {
               parts: ['account'],
@@ -2455,25 +2392,7 @@ export default defineConfig(({command}) => {
               description:
                 'Private WPCarePoint customer account portal. Authentication required.',
               heading: 'WPCarePoint Customer Account',
-              body: 'Manage your customer profile, view WPCarePoint services, or apply for the affiliate programme.',
-            },
-            {
-              parts: ['account', 'affiliate'],
-              chunk: 'AffiliateApplicationPage',
-              title: 'Affiliate Programme Application | WPCarePoint',
-              description:
-                'Apply for the WPCarePoint Affiliate Partner Programme or view your application review status.',
-              heading: 'WPCarePoint Affiliate Application',
-              body: 'Authenticated customer sign-in is required to apply or check application review status.',
-            },
-            {
-              parts: ['account', 'affiliate', 'dashboard'],
-              chunk: 'ApprovedAffiliateDashboardRoute',
-              title: 'Partner Dashboard | WPCarePoint',
-              description:
-                'Private dashboard for approved WPCarePoint affiliate partners.',
-              heading: 'WPCarePoint Approved Partner Dashboard',
-              body: 'Approved affiliate partner access is required to view referral links, commissions, or payouts.',
+              body: 'Manage your customer profile and explore WPCarePoint WordPress services.',
             },
           ];
 

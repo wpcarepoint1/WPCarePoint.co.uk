@@ -1,28 +1,20 @@
 /**
  * WPCarePoint Customer Account Portal — Authenticated Account Hook
- * Task: WPCP-P2.66-V01
  *
- * Manages Supabase Auth sessions (Google OAuth + email/password),
- * idempotently provisions normal customer_profiles rows via RPC,
- * loads redacted affiliate status, and guards against duplicate mutations.
- * Never grants affiliate or admin privileges client-side.
+ * Manages Supabase Auth sessions (Google OAuth + email/password) and
+ * idempotently provisions normal customer_profiles rows via RPC.
+ * Never grants elevated privileges client-side.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { AffiliateServiceError, affiliateService } from '../affiliate/affiliateService';
-import { reportWorkflowConversion } from '../affiliate/attributionTracker';
+import { AccountServiceError, accountService } from './accountService';
 import {
-  getAffiliateSupabaseClient,
-  getAffiliateSupabaseConfigStatus,
-} from '../affiliate/supabaseClient';
-import type { AffiliateConfigStatus, AffiliateSettings } from '../affiliate/types';
-import { accountService } from './accountService';
-import type {
-  CustomerAffiliateStatus,
-  CustomerProfile,
-  SubmitAffiliateApplicationInput,
-} from './types';
+  getSupabaseClient,
+  getSupabaseConfigStatus,
+  type SupabaseConfigStatus,
+} from './supabaseClient';
+import type { CustomerProfile } from './types';
 
 export type CustomerAccountAuthState =
   | 'unconfigured'
@@ -32,17 +24,14 @@ export type CustomerAccountAuthState =
   | 'error';
 
 export function useCustomerAccount() {
-  const [configStatus] = useState<AffiliateConfigStatus>(() =>
-    getAffiliateSupabaseConfigStatus(),
+  const [configStatus] = useState<SupabaseConfigStatus>(() =>
+    getSupabaseConfigStatus(),
   );
   const [authState, setAuthState] = useState<CustomerAccountAuthState>(() =>
     configStatus.configured ? 'loading' : 'unconfigured',
   );
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
-  const [affiliateStatus, setAffiliateStatus] =
-    useState<CustomerAffiliateStatus | null>(null);
-  const [settings, setSettings] = useState<AffiliateSettings | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -62,33 +51,15 @@ export function useCustomerAccount() {
       setErrorMessage(null);
 
       try {
-        const [ensuredProfile, status, publishedSettings] = await Promise.all([
-          accountService.ensureCustomerProfile(),
-          accountService.getMyAffiliateStatus(),
-          affiliateService.getSettings().catch(() => null),
-        ]);
-
+        const ensuredProfile = await accountService.ensureCustomerProfile();
         if (seq !== loadSeqRef.current) return;
 
         setProfile(ensuredProfile);
-        setAffiliateStatus(status);
-        setSettings(publishedSettings);
         setAuthState('ready');
-
-        // Record registration attribution ONLY for newly created accounts (within 24h)
-        // Server RPC still enforces idempotency, self-referral blocking & 30d window.
-        const createdMs = Date.parse(ensuredProfile.created_at);
-        if (Number.isFinite(createdMs) && Date.now() - createdMs <= 24 * 60 * 60 * 1000) {
-          void reportWorkflowConversion({
-            workflowType: 'account_registration',
-            submissionReference: ensuredProfile.user_id,
-            landingPath: '/login/',
-          });
-        }
       } catch (err) {
         if (seq !== loadSeqRef.current) return;
 
-        if (err instanceof AffiliateServiceError) {
+        if (err instanceof AccountServiceError) {
           if (err.code === 'not_configured') {
             setAuthState('unconfigured');
             return;
@@ -96,14 +67,15 @@ export function useCustomerAccount() {
           if (err.code === 'unauthenticated') {
             setUser(null);
             setProfile(null);
-            setAffiliateStatus(null);
             setErrorMessage('Your session expired. Please sign in again.');
             setAuthState('unauthenticated');
             return;
           }
           setErrorMessage(err.message);
         } else {
-          setErrorMessage('Unable to load your account right now. Please try again.');
+          setErrorMessage(
+            'Unable to load your account right now. Please try again.',
+          );
         }
         setAuthState('error');
       } finally {
@@ -119,7 +91,7 @@ export function useCustomerAccount() {
       return;
     }
 
-    const client = getAffiliateSupabaseClient();
+    const client = getSupabaseClient();
     if (!client) {
       setAuthState('unconfigured');
       return;
@@ -141,7 +113,6 @@ export function useCustomerAccount() {
           void loadAccountData(false);
         } else {
           setProfile(null);
-          setAffiliateStatus(null);
           setAuthState('unauthenticated');
         }
       })
@@ -158,11 +129,14 @@ export function useCustomerAccount() {
       if (!nextUser || event === 'SIGNED_OUT') {
         loadSeqRef.current += 1;
         setProfile(null);
-        setAffiliateStatus(null);
         setAuthState('unauthenticated');
         return;
       }
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      if (
+        event === 'SIGNED_IN' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED'
+      ) {
         void loadAccountData(event === 'TOKEN_REFRESHED');
       }
     });
@@ -176,7 +150,7 @@ export function useCustomerAccount() {
   const runMutation = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T> => {
       if (mutationLockRef.current) {
-        throw new AffiliateServiceError(
+        throw new AccountServiceError(
           'conflict',
           'Another update is currently processing. Please wait a moment.',
         );
@@ -198,8 +172,6 @@ export function useCustomerAccount() {
     authState,
     user,
     profile,
-    affiliateStatus,
-    settings,
     errorMessage,
     refreshing,
     refresh: () => loadAccountData(true),
@@ -214,12 +186,12 @@ export function useCustomerAccount() {
       password: string;
       returnPath?: string | null;
     }) => accountService.registerWithEmail(input),
-    sendPasswordReset: (email: string) => accountService.sendPasswordReset(email),
+    sendPasswordReset: (email: string) =>
+      accountService.sendPasswordReset(email),
     signOut: async () => {
       await accountService.signOut();
       setUser(null);
       setProfile(null);
-      setAffiliateStatus(null);
       setAuthState('unauthenticated');
     },
     updateProfile: (input: {
@@ -228,7 +200,5 @@ export function useCustomerAccount() {
       companyName: string;
       websiteUrl: string;
     }) => runMutation(() => accountService.updateCustomerProfile(input)),
-    submitApplication: (input: SubmitAffiliateApplicationInput) =>
-      runMutation(() => accountService.submitAffiliateApplication(input)),
   };
 }

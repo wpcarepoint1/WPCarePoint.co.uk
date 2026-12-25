@@ -1,21 +1,17 @@
 /**
  * WPCarePoint Customer Account Portal — Shared Shell & Unconfigured Notice
- * Task: WPCP-P2.66-V01
  */
 
 import type { ReactNode } from 'react';
-import { ArrowLeft, Handshake, LayoutDashboard, LogOut, ShieldAlert } from 'lucide-react';
-import type { AffiliateConfigStatus } from '../../affiliate/types';
-import {
-  ACCOUNT_AFFILIATE_SECTION_ROUTE,
-  ACCOUNT_DASHBOARD_ROUTE,
-} from '../accountHelpers';
+import { ArrowLeft, LayoutDashboard, LogOut, ShieldAlert } from 'lucide-react';
+import { ACCOUNT_DASHBOARD_ROUTE } from '../accountHelpers';
+import type { SupabaseConfigStatus } from '../supabaseClient';
 
 interface AccountShellProps {
   title: string;
   subtitle?: string;
   userEmail?: string | null;
-  activeSection?: 'account' | 'affiliate' | 'auth';
+  activeSection?: 'account' | 'auth';
   onNavigate: (path: string) => void;
   onSignOut?: () => void;
   children: ReactNode;
@@ -47,7 +43,10 @@ export function AccountShell({
             </a>
 
             {activeSection !== 'auth' && (
-              <nav aria-label="Account navigation" className="hidden sm:flex items-center gap-1">
+              <nav
+                aria-label="Account navigation"
+                className="hidden sm:flex items-center gap-1"
+              >
                 <a
                   href={ACCOUNT_DASHBOARD_ROUTE}
                   onClick={(e) => {
@@ -62,21 +61,6 @@ export function AccountShell({
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>My Account</span>
-                </a>
-                <a
-                  href={ACCOUNT_AFFILIATE_SECTION_ROUTE}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(ACCOUNT_AFFILIATE_SECTION_ROUTE);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                    activeSection === 'affiliate'
-                      ? 'bg-[#eef5f8] text-[#00749c]'
-                      : 'text-[#57626c] hover:text-[#003b4f] hover:bg-[#f7f9fa]'
-                  }`}
-                >
-                  <Handshake className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Affiliate Programme</span>
                 </a>
               </nav>
             )}
@@ -170,19 +154,22 @@ export function AccountUnconfiguredNotice({
   configStatus,
   onNavigate,
 }: {
-  configStatus: AffiliateConfigStatus;
+  configStatus: SupabaseConfigStatus;
   onNavigate: (path: string) => void;
 }) {
   return (
     <AccountShell
       title="Customer Accounts Not Configured"
-      subtitle="Connect your Supabase project and Google OAuth provider to enable customer sign-in and affiliate applications."
+      subtitle="Connect your Supabase project and Google OAuth provider to enable customer sign-in and profile management."
       activeSection="auth"
       onNavigate={onNavigate}
     >
       <div className="max-w-2xl rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-4">
         <div className="flex items-start gap-3">
-          <ShieldAlert className="h-5 w-5 text-[#9a6300] shrink-0 mt-0.5" aria-hidden="true" />
+          <ShieldAlert
+            className="h-5 w-5 text-[#9a6300] shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
           <div className="space-y-2 text-sm text-[#2e2e2e]">
             <p className="font-semibold text-[#003b4f]">
               Required environment variables are missing in this local preview:
@@ -200,15 +187,19 @@ export function AccountUnconfiguredNotice({
           </p>
           <p>
             1. Add <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-            <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> (never a service-role key).
+            <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> (never a
+            service-role key).
           </p>
           <p>
-            2. Enable the Google OAuth provider in Supabase Authentication and configure the
-            redirect URL <code className="font-mono">/login/</code>.
+            2. Enable the Google OAuth provider in Supabase Authentication and
+            configure the redirect URL <code className="font-mono">/login/</code>.
           </p>
           <p>
-            3. Run database migrations through{' '}
-            <code className="font-mono">20261224000600_unified_account_resubmission_workflow.sql</code>.
+            3. Apply database migrations through{' '}
+            <code className="font-mono">
+              20261225000900_decommission_affiliate_programme.sql
+            </code>
+            .
           </p>
         </div>
         <button

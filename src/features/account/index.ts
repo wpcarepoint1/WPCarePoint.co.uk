@@ -1,9 +1,8 @@
-/**
- * WPCarePoint Customer Account Portal — Public Module Exports
- * Task: WPCP-P2.66-V01
- */
-
 export * from './types';
 export * from './accountHelpers';
 export * from './accountService';
+export * from './supabaseClient';
 export * from './useCustomerAccount';
+export { CustomerAuthPage } from './components/CustomerAuthPage';
+export { CustomerDashboardPage } from './components/CustomerDashboardPage';
+export { AccountShell, AccountUnconfiguredNotice } from './components/AccountShell';

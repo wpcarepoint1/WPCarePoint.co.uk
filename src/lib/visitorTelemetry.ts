@@ -27,7 +27,6 @@ export function reportCtaEngagement(path: string, label: string): void {
   if (
     !path ||
     path.startsWith('/69admin') ||
-    path.startsWith('/affiliate') ||
     path.startsWith('/login') ||
     path.startsWith('/account')
   ) {
@@ -103,7 +102,6 @@ export function useVisitorTelemetry(currentPath: string, disabled: boolean): voi
       const path = window.location.pathname || '/';
       if (
         path.startsWith('/69admin') ||
-        path.startsWith('/affiliate') ||
         path.startsWith('/login') ||
         path.startsWith('/account')
       ) {

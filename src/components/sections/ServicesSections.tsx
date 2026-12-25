@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import { ArrowRight, Check, Wrench, Zap } from 'lucide-react';
+import { ArrowRight, Check, Search, Wrench, Zap } from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { STUDIO_IMAGES, type ImageSeoAsset } from '../../data/imageSeoData';
 import { prefetchRoute } from '../../routeLoader';
@@ -60,14 +60,15 @@ export function ServicesSections({
       {/* Section 3: Interactive Service Capabilities Explorer */}
       <section
         id="services-overview"
-        className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
+            align="center"
             revealMode="scroll-reveal"
             eyebrow="Capabilities"
             title="Five focused disciplines engineered cleanly together."
-            description="Select a track to inspect deliverables or open its full specification."
+            description="Select a track below to inspect key deliverables or open its full specification."
             actions={
               onNavigatePath ? (
                 <Button
@@ -87,13 +88,14 @@ export function ServicesSections({
             }
           />
 
-          {/* Interactive Tablist + Active Specification Panel */}
-          <FadeInUpOnScroll className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            <StaggerItem
-              index={0}
-              className="lg:col-span-5 rounded-2xl border border-[#dde6eb] bg-white divide-y divide-[#e9eff2] overflow-hidden shadow-[0_8px_24px_-18px_rgba(0,59,79,0.12)]"
-            >
-              <div role="tablist" aria-label="WPCarePoint Core Services" className="divide-y divide-[#e9eff2]">
+          {/* Centered Horizontal Segmented Track Selector */}
+          <FadeInUpOnScroll className="mt-10 lg:mt-12 space-y-6">
+            <StaggerItem index={0} className="max-w-6xl mx-auto">
+              <div
+                role="tablist"
+                aria-label="WPCarePoint Core Services"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 p-2 rounded-2xl border border-[#dde6eb] bg-white shadow-[0_8px_24px_-18px_rgba(0,59,79,0.12)]"
+              >
                 {CORE_SERVICE_TRACKS.map((track, idx) => {
                   const isSelected = idx === safeTrackIndex;
                   return (
@@ -107,63 +109,47 @@ export function ServicesSections({
                       tabIndex={isSelected ? 0 : -1}
                       onClick={() => setActiveTrackIndex(idx)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={`group relative w-full text-left px-4 sm:px-6 py-4 sm:py-5 transition-all duration-200 flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c] ${
+                      className={`group relative w-full min-h-[68px] text-left sm:text-center px-4 py-3.5 rounded-xl transition-all duration-200 flex sm:flex-col items-center justify-between sm:justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                         isSelected
-                          ? 'bg-[#003b4f] text-white'
-                          : 'bg-white hover:bg-[#f2f7f9] text-[#003b4f]'
+                          ? 'bg-[#003b4f] text-white shadow-[0_10px_22px_-14px_rgba(0,59,79,0.65)]'
+                          : 'bg-transparent hover:bg-[#f2f7f9] text-[#003b4f]'
                       }`}
                     >
-                      {/* Animated active-state indicator bar */}
                       <span
-                        aria-hidden="true"
-                        className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-[#00b2d4] transition-transform duration-200 origin-center ${
-                          isSelected ? 'scale-y-100' : 'scale-y-0 group-hover:scale-y-50'
-                        }`}
-                      />
-                      <div className="min-w-0 pl-1">
-                        <span
-                          className={`text-xs font-mono font-semibold tabular-nums transition-colors ${
-                            isSelected ? 'text-[#5ce1f7]' : 'text-[#00749c]'
-                          }`}
-                        >
-                          {track.index} {track.subtitle}
-                        </span>
-                        <p className="text-base sm:text-[17px] font-semibold mt-1 leading-snug">
-                          {track.title}
-                        </p>
-                      </div>
-                      <span
-                        aria-hidden="true"
-                        className={`h-8 w-8 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 ${
-                          isSelected
-                            ? 'bg-[#00749c] text-white scale-105'
-                            : 'bg-[#f7f9fa] text-[#57626c] group-hover:bg-white group-hover:text-[#00749c]'
+                        className={`text-[11px] font-mono font-semibold tabular-nums transition-colors ${
+                          isSelected ? 'text-[#5ce1f7]' : 'text-[#00749c]'
                         }`}
                       >
-                        <ArrowRight
-                          className={`h-4 w-4 transition-transform duration-200 ${
-                            isSelected
-                              ? 'translate-x-0.5'
-                              : 'group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5'
-                          }`}
-                        />
+                        {track.index}
                       </span>
+                      <span className="flex-1 sm:flex-none text-sm font-semibold leading-snug text-left sm:text-center">
+                        {track.title}
+                      </span>
+                      <ArrowRight
+                        className={`h-4 w-4 shrink-0 sm:hidden transition-transform duration-200 ${
+                          isSelected
+                            ? 'text-[#5ce1f7] translate-x-0.5'
+                            : 'text-[#57626c]'
+                        }`}
+                        aria-hidden="true"
+                      />
                     </button>
                   );
                 })}
               </div>
             </StaggerItem>
 
-            <StaggerItem index={1} className="lg:col-span-7 space-y-5">
+            {/* Centered Balanced Showcase Panel */}
+            <StaggerItem index={1} className="max-w-6xl mx-auto">
               <SpotlightCard
                 id={`panel-${activeTrack.id}`}
                 role="tabpanel"
                 aria-labelledby={`tab-${activeTrack.id}`}
-                className="relative rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-8 lg:p-9 space-y-6 shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
+                className="relative rounded-3xl border border-[#dde6eb] bg-white overflow-hidden shadow-[0_18px_42px_-26px_rgba(0,59,79,0.18)]"
               >
                 <BorderBeam durationSec={8} />
-                {/* Animated Track Blueprint Progress Bar */}
-                <div aria-hidden="true" className="h-1 w-full rounded-full bg-[#eef3f6] overflow-hidden">
+                {/* Thin Track Progress Hairline */}
+                <div aria-hidden="true" className="h-1 w-full bg-[#eef3f6]">
                   <div
                     className="h-full w-full bg-gradient-to-r from-[#003b4f] via-[#00749c] to-[#00b2d4] origin-left transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     style={{
@@ -171,126 +157,129 @@ export function ServicesSections({
                     }}
                   />
                 </div>
-                <div key={activeTrack.id} className="wpc-panel-enter space-y-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e9eff2] pb-5">
-                    <div>
-                      <div className="flex items-center gap-2.5 text-xs font-mono">
-                        <span className="font-semibold uppercase tracking-wider text-[#00749c]">
-                          {activeTrack.index} {activeTrack.subtitle}
-                        </span>
-                        <span aria-hidden="true" className="text-[#57626c]">
-                          /
-                        </span>
-                        <span className="text-[#57626c] tabular-nums">
-                          Track {String(safeTrackIndex + 1).padStart(2, '0')} of{' '}
+
+                <div
+                  key={activeTrack.id}
+                  className="wpc-panel-enter grid grid-cols-1 lg:grid-cols-12 items-stretch"
+                >
+                  <div className="lg:col-span-6 flex bg-[#eef3f6] border-b lg:border-b-0 lg:border-r border-[#e9eff2]">
+                    <ResponsivePicture
+                      asset={TRACK_VISUAL_MAP[activeTrack.id] ?? STUDIO_IMAGES.wpArchitecture}
+                      priority="lazy"
+                      aspectClass="aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[340px]"
+                      sizes="(max-width: 1024px) 100vw, 48vw"
+                      figureClassName="group w-full h-full flex flex-col overflow-hidden bg-[#eef3f6]"
+                      captionClassName="px-5 py-3.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-7">
+                    <div className="space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#e9eff2]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                          <span className="font-semibold uppercase tracking-wider text-[#00749c]">
+                            {activeTrack.index} {activeTrack.subtitle}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono text-[#57626c] tabular-nums">
+                          Track {String(safeTrackIndex + 1).padStart(2, '0')} /{' '}
                           {String(trackCount).padStart(2, '0')}
                         </span>
                       </div>
-                      <h3 className="text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#003b4f] mt-1.5">
-                        {activeTrack.title}
-                      </h3>
+
+                      <div>
+                        <h3 className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-[#003b4f] leading-tight">
+                          {activeTrack.title}
+                        </h3>
+                        <p className="mt-3 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                          {activeTrack.description}
+                        </p>
+                      </div>
+
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {activeTrack.deliverables.map((item, itemIdx) => (
+                          <li
+                            key={item}
+                            style={{ '--wpc-item-index': itemIdx } as CSSProperties}
+                            className="wpc-panel-item flex items-start gap-2.5 rounded-xl border border-[#e9eff2] bg-[#f7f9fa] px-3.5 py-3 text-sm text-[#2e2e2e] leading-snug"
+                          >
+                            <Check
+                              className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <span className="text-xs font-mono text-[#57626c]">
-                      {activeTrack.standards}
-                    </span>
-                  </div>
 
-                  <p className="text-base text-[#2e2e2e] leading-relaxed">
-                    {activeTrack.description}
-                  </p>
-
-                  <ResponsivePicture
-                    asset={TRACK_VISUAL_MAP[activeTrack.id] ?? STUDIO_IMAGES.wpArchitecture}
-                    priority="lazy"
-                    aspectClass="aspect-[16/9]"
-                    sizes="(max-width: 1024px) 100vw, 55vw"
-                    figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
-                  />
-
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                    {activeTrack.deliverables.map((item, itemIdx) => (
-                      <li
-                        key={item}
-                        style={{ '--wpc-item-index': itemIdx } as CSSProperties}
-                        className="wpc-panel-item flex items-start gap-2.5 rounded-xl border border-[#e9eff2] bg-[#f7f9fa]/70 hover:bg-white hover:border-[#00749c]/45 transition-colors px-4 py-3 text-sm text-[#2e2e2e] leading-snug"
+                    <div className="pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
+                      <Button
+                        href={
+                          activeTrack.routePath ||
+                          (activeTrack.serviceSlug
+                            ? `/services/${activeTrack.serviceSlug}/`
+                            : '/services/')
+                        }
+                        onMouseEnter={() => {
+                          const target =
+                            activeTrack.routePath ||
+                            (activeTrack.serviceSlug
+                              ? `/services/${activeTrack.serviceSlug}/`
+                              : '/services/');
+                          prefetchRoute(target);
+                        }}
+                        onFocus={() => {
+                          const target =
+                            activeTrack.routePath ||
+                            (activeTrack.serviceSlug
+                              ? `/services/${activeTrack.serviceSlug}/`
+                              : '/services/');
+                          prefetchRoute(target);
+                        }}
+                        onPointerDown={() => {
+                          const target =
+                            activeTrack.routePath ||
+                            (activeTrack.serviceSlug
+                              ? `/services/${activeTrack.serviceSlug}/`
+                              : '/services/');
+                          prefetchRoute(target);
+                        }}
+                        onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                          e.preventDefault();
+                          if (activeTrack.routePath && onNavigatePath) {
+                            onNavigatePath(activeTrack.routePath);
+                          } else if (activeTrack.serviceSlug) {
+                            onExploreService(activeTrack.serviceSlug);
+                          } else if (onNavigatePath) {
+                            onNavigatePath('/services/');
+                          }
+                        }}
+                        variant="primary"
+                        size="md"
+                        className="group"
                       >
-                        <Check
-                          className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                        <span>Explore {activeTrack.title}</span>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
                           aria-hidden="true"
                         />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                      </Button>
 
-                  <div className="pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
-                    <Button
-                      href={
-                        activeTrack.routePath ||
-                        (activeTrack.serviceSlug
-                          ? `/services/${activeTrack.serviceSlug}/`
-                          : '/services/')
-                      }
-                      onMouseEnter={() => {
-                        const target =
-                          activeTrack.routePath ||
-                          (activeTrack.serviceSlug
-                            ? `/services/${activeTrack.serviceSlug}/`
-                            : '/services/');
-                        prefetchRoute(target);
-                      }}
-                      onFocus={() => {
-                        const target =
-                          activeTrack.routePath ||
-                          (activeTrack.serviceSlug
-                            ? `/services/${activeTrack.serviceSlug}/`
-                            : '/services/');
-                        prefetchRoute(target);
-                      }}
-                      onPointerDown={() => {
-                        const target =
-                          activeTrack.routePath ||
-                          (activeTrack.serviceSlug
-                            ? `/services/${activeTrack.serviceSlug}/`
-                            : '/services/');
-                        prefetchRoute(target);
-                      }}
-                      onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-                        e.preventDefault();
-                        if (activeTrack.routePath && onNavigatePath) {
-                          onNavigatePath(activeTrack.routePath);
-                        } else if (activeTrack.serviceSlug) {
-                          onExploreService(activeTrack.serviceSlug);
-                        } else if (onNavigatePath) {
-                          onNavigatePath('/services/');
-                        }
-                      }}
-                      variant="primary"
-                      size="md"
-                      className="group"
-                    >
-                      <span>Explore {activeTrack.title}</span>
-                      <ArrowRight
-                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </Button>
-
-                    <a
-                      href="#contact"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onJumpToSection('#contact');
-                      }}
-                      className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-2"
-                    >
-                      Book a consultation on this service →
-                    </a>
+                      <a
+                        href="#contact"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onJumpToSection('#contact');
+                        }}
+                        className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                      >
+                        Book a consultation →
+                      </a>
+                    </div>
                   </div>
                 </div>
               </SpotlightCard>
-
             </StaggerItem>
           </FadeInUpOnScroll>
         </div>
@@ -362,12 +351,12 @@ export function ServicesSections({
 
           {careViewMode === 'cards' ? (
             <FadeInUpOnScroll
-              className={`mt-8 grid grid-cols-1 gap-6 lg:gap-7 items-stretch ${
+              className={`mt-8 grid grid-cols-1 gap-6 lg:gap-7 items-stretch mx-auto ${
                 CARE_PLAN_TIERS.length === 1
-                  ? 'md:grid-cols-1 max-w-md mx-auto'
+                  ? 'md:grid-cols-1 max-w-md'
                   : CARE_PLAN_TIERS.length === 2
-                  ? 'md:grid-cols-2 max-w-4xl mx-auto'
-                  : 'md:grid-cols-3'
+                  ? 'md:grid-cols-2 max-w-4xl'
+                  : 'md:grid-cols-3 max-w-6xl'
               }`}
             >
               {CARE_PLAN_TIERS.map((tier, idx) => (
@@ -450,7 +439,7 @@ export function ServicesSections({
               ))}
             </FadeInUpOnScroll>
           ) : (
-            <SpotlightCard className="wpc-panel-enter mt-8 rounded-2xl border border-[#dde6eb] bg-white overflow-hidden shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]">
+            <SpotlightCard className="wpc-panel-enter mt-8 max-w-6xl mx-auto rounded-3xl border border-[#d6e2e8] bg-white overflow-hidden shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]">
               <BorderBeam durationSec={9} />
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left border-collapse text-sm">
@@ -533,71 +522,96 @@ export function ServicesSections({
             </SpotlightCard>
           )}
 
-          {/* Decision #16: Security Visual + One-Off WordPress Quick Fix Pathway */}
-          <FadeInUpOnScroll delay={0.08} className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            <div className="lg:col-span-5 flex">
-              <ResponsivePicture
-                asset={STUDIO_IMAGES.wpSecurityLab}
-                priority="lazy"
-                aspectClass="aspect-[16/10]"
-                sizes="(max-width: 1024px) 100vw, 40vw"
-                figureClassName="group w-full rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] flex flex-col justify-between"
-                captionClassName="px-4 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
-              />
-            </div>
-
+          {/* Decision #16: Unified Security Visual + One-Off WordPress Quick Fix Pathway */}
+          <FadeInUpOnScroll delay={0.08} className="mt-12 max-w-6xl mx-auto">
             <SpotlightCard
               as="aside"
               id="quick-fix"
-              className="lg:col-span-7 group wpc-studio-card scroll-mt-24 rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-5 sm:p-8 flex flex-col justify-between gap-6"
+              className="group wpc-studio-card scroll-mt-24 rounded-3xl border border-[#d6e2e8] bg-white hover:border-[#00749c] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-[0_18px_42px_-26px_rgba(0,59,79,0.18)]"
             >
-              <div className="flex items-start gap-4 max-w-2xl">
-                <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
-                  <Wrench className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                    One-Off Repairs &amp; Emergency Triage
-                  </p>
-                  <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] mt-1">
-                    Need a standalone WordPress fix or malware triage?
-                  </h3>
-                  <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
-                    Resolve plugin conflicts, fatal PHP errors, or security incidents without a monthly contract.
-                  </p>
-                </div>
+              <div className="lg:col-span-5 flex bg-[#eef3f6] border-b lg:border-b-0 lg:border-r border-[#e9eff2]">
+                <ResponsivePicture
+                  asset={STUDIO_IMAGES.wpSecurityLab}
+                  priority="lazy"
+                  aspectClass="aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[280px]"
+                  sizes="(max-width: 1024px) 100vw, 40vw"
+                  figureClassName="group w-full h-full flex flex-col overflow-hidden bg-[#eef3f6]"
+                  captionClassName="px-5 py-3.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+                />
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 pt-2 border-t border-[#e9eff2]">
-                {onNavigatePath && (
+              <div className="lg:col-span-7 p-6 sm:p-9 lg:p-11 flex flex-col justify-center gap-6">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-11 w-11 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                      <Wrench className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+                      One-Off Repairs &amp; Emergency Triage
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#003b4f] leading-snug text-balance">
+                      Need a standalone WordPress fix or malware triage?
+                    </h3>
+                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] mt-2.5 leading-relaxed max-w-xl">
+                      Resolve plugin conflicts, fatal PHP errors, or security incidents without a monthly contract.
+                    </p>
+                  </div>
+
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 pt-1">
+                    {[
+                      'Plugin conflicts & fatal PHP errors',
+                      'Malware triage & hardening',
+                      'Isolated staging verification',
+                      'No monthly contract required',
+                    ].map((point) => (
+                      <li
+                        key={point}
+                        className="flex items-center gap-2.5 text-sm text-[#2e2e2e]"
+                      >
+                        <Check
+                          className="h-4 w-4 text-[#00749c] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-5 border-t border-[#e9eff2] flex flex-col sm:flex-row sm:items-center gap-3">
                   <Button
-                    href="/services/website-care-support/#care-emergency"
-                    onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
-                    onFocus={() => prefetchRoute('/services/website-care-support/')}
-                    onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-                      e.preventDefault();
-                      onNavigatePath('/services/website-care-support/#care-emergency');
-                    }}
-                    variant="secondary"
+                    href={`mailto:${brand.email}?subject=${encodeURIComponent(
+                      'WordPress Quick Fix Request'
+                    )}`}
+                    variant="primary"
                     size="md"
+                    className="group/btn"
                   >
-                    Emergency Triage Details
+                    <span>Request Quick Fix</span>
+                    <ArrowRight
+                      className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-focus-visible/btn:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Button>
-                )}
-                <Button
-                  href={`mailto:${brand.email}?subject=${encodeURIComponent(
-                    'WordPress Quick Fix Request'
-                  )}`}
-                  variant="primary"
-                  size="md"
-                  className="group/btn"
-                >
-                  <span>Request Quick Fix</span>
-                  <ArrowRight
-                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-focus-visible/btn:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </Button>
+                  {onNavigatePath && (
+                    <Button
+                      href="/services/website-care-support/#care-emergency"
+                      onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
+                      onFocus={() => prefetchRoute('/services/website-care-support/')}
+                      onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                        e.preventDefault();
+                        onNavigatePath('/services/website-care-support/#care-emergency');
+                      }}
+                      variant="secondary"
+                      size="md"
+                    >
+                      Emergency Triage Details
+                    </Button>
+                  )}
+                </div>
               </div>
             </SpotlightCard>
           </FadeInUpOnScroll>
@@ -607,119 +621,169 @@ export function ServicesSections({
       {/* Section 5: Speed, Technical SEO & AI Search Spotlight */}
       <section
         id="seo-ai-search"
-        className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <FadeInUpOnScroll className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            <StaggerItem index={0} className="lg:col-span-6 space-y-5">
-              <div className="inline-flex items-center gap-3">
-                <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#dde6eb]" />
-                <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
-                  Speed, Technical SEO &amp; AI Search
-                </p>
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#003b4f] leading-[1.1] text-balance">
-                Faster Core Web Vitals and structured clarity for Google UK and AI search.
-              </h2>
-              <p className="text-base sm:text-[17px] text-[#2e2e2e] leading-relaxed">
-                {seoAiSearchTrack.description}
-              </p>
-              <ul className="space-y-3 pt-2">
-                {seoAiSearchTrack.deliverables.map((item) => (
-                  <li
-                    key={item}
-                    className="flex items-start gap-2.5 text-sm sm:text-[15px] text-[#2e2e2e] leading-snug"
-                  >
-                    <Check
-                      className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pt-4 flex flex-wrap gap-4">
-                <Button
-                  href="/services/ai-search-optimisation/"
-                  onMouseEnter={() => prefetchRoute('/services/ai-search-optimisation/')}
-                  onFocus={() => prefetchRoute('/services/ai-search-optimisation/')}
-                  onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-                    e.preventDefault();
-                    if (onNavigatePath) {
-                      onNavigatePath('/services/ai-search-optimisation/');
-                    } else {
-                      onExploreService('ai-search-optimisation');
-                    }
-                  }}
-                  variant="secondary"
-                  size="md"
-                  className="group"
-                >
-                  <span>SEO &amp; AI Search Details</span>
-                  <ArrowRight
-                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </Button>
-              </div>
-            </StaggerItem>
+          <SectionHeading
+            align="center"
+            revealMode="scroll-reveal"
+            eyebrow="Speed, Technical SEO & AI Search"
+            title="Faster Core Web Vitals and structured clarity for Google UK and AI search."
+            description="Two complementary engineering tracks built for real-world load speed, clean crawlability, and accurate search visibility."
+          />
 
-            <StaggerItem index={1} className="lg:col-span-6">
+          <FadeInUpOnScroll className="mt-12 max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+            {/* Left Balanced Card: Technical SEO & AI Search */}
+            <StaggerItem index={0} className="flex">
               <SpotlightCard
-                as="aside"
-                className="group wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-white hover:border-[#00749c] p-5 sm:p-8 lg:p-9 space-y-6 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.16)]"
+                as="article"
+                className="group wpc-studio-card w-full rounded-3xl border border-[#d6e2e8] bg-white hover:border-[#00749c] overflow-hidden flex flex-col justify-between shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]"
               >
                 <BorderBeam durationSec={9} />
-                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-                  <div className="flex items-center gap-2 text-[#00749c]">
-                    <Zap
-                      className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                      aria-hidden="true"
-                    />
-                    <span className="text-xs font-mono font-semibold uppercase tracking-wider">
-                      WordPress Speed Optimisation
-                    </span>
+                <div>
+                  <ResponsivePicture
+                    asset={STUDIO_IMAGES.seoAiSearchGraph}
+                    priority="lazy"
+                    aspectClass="aspect-[16/9]"
+                    sizes="(max-width: 1024px) 100vw, 48vw"
+                    figureClassName="group w-full overflow-hidden bg-[#eef3f6] border-b border-[#e9eff2]"
+                    captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  />
+
+                  <div className="p-6 sm:p-8 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[#00749c]">
+                        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+                          Technical SEO &amp; AI Search
+                        </span>
+                      </div>
+                      <span className="text-xs font-mono text-[#57626c]">Schema · AIO / GEO</span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
+                        Structured clarity for Google UK and AI discovery.
+                      </h3>
+                      <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                        {seoAiSearchTrack.description}
+                      </p>
+                    </div>
+
+                    <ul className="divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2]">
+                      {seoAiSearchTrack.deliverables.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-center gap-3 py-3 text-sm text-[#2e2e2e] leading-snug"
+                        >
+                          <Check
+                            className="h-4 w-4 text-[#00749c] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <span className="text-xs font-mono text-[#57626c]">CWV · Staging Tested</span>
                 </div>
 
-                <ResponsivePicture
-                  asset={STUDIO_IMAGES.seoAiSearchGraph}
-                  priority="lazy"
-                  aspectClass="aspect-[16/9]"
-                  sizes="(max-width: 1024px) 100vw, 45vw"
-                  figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                  captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
-                />
+                <div className="px-6 sm:px-8 py-4 bg-[#f7f9fa] border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
+                  <a
+                    href="/services/ai-search-optimisation/"
+                    onMouseEnter={() => prefetchRoute('/services/ai-search-optimisation/')}
+                    onFocus={() => prefetchRoute('/services/ai-search-optimisation/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (onNavigatePath) {
+                        onNavigatePath('/services/ai-search-optimisation/');
+                      } else {
+                        onExploreService('ai-search-optimisation');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors group/link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                  >
+                    <span>SEO &amp; AI Search Details</span>
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-150 group-hover/link:translate-x-1 group-focus-visible/link:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </a>
+                  <a
+                    href="#contact"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onJumpToSection('#contact');
+                    }}
+                    className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1"
+                  >
+                    Request SEO Scope
+                  </a>
+                </div>
+              </SpotlightCard>
+            </StaggerItem>
 
-                <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
-                  Diagnostic Core Web Vitals tuning—without brittle caching tricks.
-                </h3>
+            {/* Right Balanced Card: WordPress Speed Optimisation */}
+            <StaggerItem index={1} className="flex">
+              <SpotlightCard
+                as="aside"
+                className="group wpc-studio-card w-full rounded-3xl border border-[#d6e2e8] bg-white hover:border-[#00749c] overflow-hidden flex flex-col justify-between shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]"
+              >
+                <BorderBeam durationSec={9} />
+                <div>
+                  <ResponsivePicture
+                    asset={STUDIO_IMAGES.wpSpeedAnalytics}
+                    priority="lazy"
+                    aspectClass="aspect-[16/9]"
+                    sizes="(max-width: 1024px) 100vw, 48vw"
+                    figureClassName="group w-full overflow-hidden bg-[#eef3f6] border-b border-[#e9eff2]"
+                    captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  />
 
-                <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                  We trace slowdowns across images, scripts, SQL tables, and TTFB—applying fixes safely in staging.
-                </p>
+                  <div className="p-6 sm:p-8 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[#00749c]">
+                        <Zap
+                          className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+                          WordPress Speed Optimisation
+                        </span>
+                      </div>
+                      <span className="text-xs font-mono text-[#57626c]">CWV · Staging Tested</span>
+                    </div>
 
-                <dl className="divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2] text-sm">
-                  <div className="wpc-ledger-row py-4">
-                    <dt className="font-semibold text-[#003b4f]">
-                      LCP, INP &amp; CLS Engineering
-                    </dt>
-                    <dd className="text-[#57626c] mt-1">
-                      WebP media, font preloads, and zero mobile layout shift.
-                    </dd>
+                    <div className="space-y-2.5">
+                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
+                        Diagnostic Core Web Vitals tuning—without brittle caching tricks.
+                      </h3>
+                      <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                        We trace slowdowns across images, scripts, SQL tables, and TTFB—applying fixes safely in staging.
+                      </p>
+                    </div>
+
+                    <dl className="divide-y divide-[#e9eff2] border-t border-b border-[#e9eff2] text-sm">
+                      <div className="py-3.5">
+                        <dt className="font-semibold text-[#003b4f]">
+                          LCP, INP &amp; CLS Engineering
+                        </dt>
+                        <dd className="text-[#57626c] mt-0.5">
+                          WebP media, font preloads, and zero mobile layout shift.
+                        </dd>
+                      </div>
+                      <div className="py-3.5">
+                        <dt className="font-semibold text-[#003b4f]">
+                          WooCommerce-Safe Caching
+                        </dt>
+                        <dd className="text-[#57626c] mt-0.5">
+                          Dynamic baskets, forms, and nonces kept safely excluded.
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
-                  <div className="wpc-ledger-row py-4">
-                    <dt className="font-semibold text-[#003b4f]">
-                      WooCommerce-Safe Caching
-                    </dt>
-                    <dd className="text-[#57626c] mt-1">
-                      Dynamic baskets, forms, and nonces kept safely excluded.
-                    </dd>
-                  </div>
-                </dl>
+                </div>
 
-                <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                <div className="px-6 sm:px-8 py-4 bg-[#f7f9fa] border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
                   <a
                     href="/wordpress-speed-optimisation/"
                     onMouseEnter={() => prefetchRoute('/wordpress-speed-optimisation/')}

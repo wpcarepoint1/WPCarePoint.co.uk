@@ -30,8 +30,12 @@ export function SectionHeading({
   const descColor = tone === 'dark' ? 'text-white/80' : 'text-[#57626c]';
 
   const layoutClasses = `flex flex-col ${
-    actions ? 'lg:flex-row lg:items-end lg:justify-between gap-6' : 'gap-3'
-  } ${isCentered ? 'text-center items-center mx-auto max-w-3xl' : ''} ${className}`.trim();
+    isCentered
+      ? 'text-center items-center mx-auto max-w-3xl gap-5'
+      : actions
+      ? 'lg:flex-row lg:items-end lg:justify-between gap-6'
+      : 'gap-3'
+  } ${className}`.trim();
 
   const innerContent = (
     <>
@@ -59,12 +63,12 @@ export function SectionHeading({
           {title}
         </h2>
         {description && (
-          <p className={`text-base sm:text-[17px] mt-4 leading-relaxed ${descColor}`}>
+          <p className={`text-base sm:text-[17px] mt-4 leading-relaxed text-balance ${descColor}`}>
             {description}
           </p>
         )}
       </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+      {actions && <div className={`shrink-0 ${isCentered ? 'pt-1' : ''}`}>{actions}</div>}
     </>
   );
 
