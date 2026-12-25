@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CONTACT_PAGE_DATA } from '../../data/contactPageData';
 import { BRAND_INFO } from '../../data/homepageData';
+import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
 import {
   STUDIO_IMAGES,
   buildImageObjectJsonLd,
@@ -131,6 +132,7 @@ export function ContactPageView({
               '@type': 'Organization',
               name: BRAND_INFO.name,
               url: 'https://wpcarepoint.co.uk/',
+              logo: BRAND_LOGO_ABSOLUTE_URL,
               email: BRAND_INFO.email,
               address: {
                 '@type': 'PostalAddress',

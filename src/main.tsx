@@ -19,6 +19,28 @@ function renderBootstrapFallback(rootEl: HTMLElement) {
     'max-width:560px;width:100%;background:#ffffff;border:1px solid #dde6eb;border-radius:20px;padding:32px;'
   );
 
+  const brandRow = document.createElement('div');
+  brandRow.setAttribute(
+    'style',
+    'display:flex;align-items:center;gap:10px;margin:0 0 18px 0;'
+  );
+
+  const logoImg = document.createElement('img');
+  logoImg.src = '/assets/aistudio/WPCarePoint_logo_aa1597be.png';
+  logoImg.alt = '';
+  logoImg.width = 36;
+  logoImg.height = 36;
+  logoImg.setAttribute('style', 'width:36px;height:36px;object-fit:contain;display:block;');
+
+  const brandName = document.createElement('span');
+  brandName.textContent = 'WPCarePoint';
+  brandName.setAttribute(
+    'style',
+    'font-size:16px;font-weight:700;letter-spacing:-0.01em;color:#003b4f;'
+  );
+
+  brandRow.append(logoImg, brandName);
+
   const heading = document.createElement('h1');
   heading.textContent = 'Unable to load the requested view right now.';
   heading.setAttribute(
@@ -63,7 +85,7 @@ function renderBootstrapFallback(rootEl: HTMLElement) {
   );
 
   actions.append(retryBtn, homeLink, emailLink);
-  card.append(heading, message, actions);
+  card.append(brandRow, heading, message, actions);
   section.append(card);
   rootEl.append(section);
 }

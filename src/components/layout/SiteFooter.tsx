@@ -7,6 +7,7 @@ import {
   usePrefersReducedMotion,
 } from '../MotionPrimitives';
 import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
+import { BrandLogo } from '../ui/BrandLogo';
 
 interface SiteFooterProps {
   onNavigateHome: (hash?: string) => void;
@@ -54,12 +55,11 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               }}
               className="group inline-flex min-h-[44px] items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-xl"
             >
-              <span
-                aria-hidden="true"
-                className="h-8 w-8 rounded-xl bg-[#00749c] border border-white/20 flex items-center justify-center font-mono text-xs font-bold text-white transition-transform duration-200 group-hover:scale-105 group-focus-visible:scale-105"
-              >
-                WP
-              </span>
+              <BrandLogo
+                size={38}
+                surface="dark"
+                className="transition-transform duration-200 group-hover:scale-105 group-focus-visible:scale-105"
+              />
               <span className="font-display text-xl font-semibold tracking-tight text-white">
                 {brand.name}
               </span>

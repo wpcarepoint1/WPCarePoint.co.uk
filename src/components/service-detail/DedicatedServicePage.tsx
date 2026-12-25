@@ -9,6 +9,7 @@ import {
   getServiceSecondaryVisualAsset,
 } from '../../data/imageSeoData';
 import { applyRouteSeo } from '../../utils/routeSeo';
+import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
 import { CtaSection } from '../ui/CtaSection';
 import { ServicePageHero } from './ServicePageHero';
 import {
@@ -88,6 +89,7 @@ export function DedicatedServicePage({
               '@type': 'Organization',
               name: 'WPCarePoint',
               url: 'https://wpcarepoint.co.uk/',
+              logo: BRAND_LOGO_ABSOLUTE_URL,
               email: 'wpcarepoint@gmail.com',
             },
           },

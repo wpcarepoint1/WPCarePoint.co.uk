@@ -11,6 +11,7 @@ import { applyRouteSeo } from '../../utils/routeSeo';
 import { buildWebpSrcSet } from '../../utils/responsiveImage';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
+import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 import { CtaSection } from '../ui/CtaSection';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
@@ -70,6 +71,7 @@ export function AboutPageView({
               '@type': 'Organization',
               name: BRAND_INFO.name,
               url: 'https://wpcarepoint.co.uk/',
+              logo: BRAND_LOGO_ABSOLUTE_URL,
               email: BRAND_INFO.email,
               address: {
                 '@type': 'PostalAddress',

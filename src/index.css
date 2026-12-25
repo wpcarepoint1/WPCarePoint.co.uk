@@ -247,9 +247,22 @@
   transform: translate3d(280%, 0, 0);
 }
 
+.wpc-btn-shine:active {
+  transform: scale(0.985);
+}
+
 .wpc-btn-shine > * {
   position: relative;
   z-index: 1;
+}
+
+/* Crisp compositor-only icon badge hover glide */
+.wpc-icon-tile {
+  transition: transform var(--wpc-dur-fast) var(--wpc-ease-out-expo);
+}
+
+.group:hover .wpc-icon-tile {
+  transform: translate3d(0, -2px, 0) scale(1.04);
 }
 
 /* Editorial ledger row hover accent hairline */
@@ -572,9 +585,8 @@
 
   .group:hover .wpc-brand-badge,
   .group:focus-visible .wpc-brand-badge {
-    transform: scale(1.07) rotate(-4deg);
-    background-color: #00749c;
-    box-shadow: 0 8px 18px -6px rgba(0, 116, 156, 0.45);
+    transform: scale(1.06) rotate(-3deg);
+    box-shadow: 0 6px 14px -8px rgba(0, 116, 156, 0.35);
   }
 
   .group:hover .wpc-brand-badge::after,
@@ -1371,6 +1383,7 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-process-node,
   .wpc-media-reveal,
   .wpc-studio-card,
+  .wpc-icon-tile,
   .wpc-btn-shine,
   .wpc-btn-magnetic,
   .wpc-ledger-row,

@@ -11,6 +11,7 @@ import {
   type ParsedBlogPost,
 } from '../../lib/markdownParser';
 import { applyRouteSeo } from '../../utils/routeSeo';
+import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
 import { CtaSection } from '../ui/CtaSection';
 import { ResponsivePicture } from '../ui/ResponsivePicture';
 
@@ -153,6 +154,7 @@ export function BlogPostView({
               '@type': 'ProfessionalService',
               name: 'WPCarePoint',
               url: 'https://wpcarepoint.co.uk/',
+              logo: BRAND_LOGO_ABSOLUTE_URL,
             },
             mainEntityOfPage: {
               '@type': 'WebPage',

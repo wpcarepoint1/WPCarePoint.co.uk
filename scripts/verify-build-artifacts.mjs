@@ -279,8 +279,20 @@ if (!fs.existsSync(DIST_DIR)) {
   if (fs.existsSync(path.join(DIST_DIR, 'src', 'assets', 'fonts'))) {
     fail('dist/src/assets/fonts should not exist alongside bundled dist/assets/*.woff2 fonts.');
   }
-  if (fs.existsSync(path.join(DIST_DIR, 'assets', 'aistudio'))) {
-    fail('dist/assets/aistudio/ should not exist in production builds (unreferenced prompt attachment bloat).');
+  const distAiStudioDir = path.join(DIST_DIR, 'assets', 'aistudio');
+  const requiredBrandLogo = 'WPCarePoint_logo_aa1597be.png';
+  if (!fs.existsSync(path.join(distAiStudioDir, requiredBrandLogo))) {
+    fail(`Missing required brand logo: dist/assets/aistudio/${requiredBrandLogo}`);
+  }
+  if (fs.existsSync(distAiStudioDir)) {
+    const extraAttachments = fs
+      .readdirSync(distAiStudioDir)
+      .filter((entry) => entry !== requiredBrandLogo);
+    if (extraAttachments.length > 0) {
+      fail(
+        `dist/assets/aistudio/ contains unexpected unreferenced prompt attachment(s): ${extraAttachments.join(', ')}`
+      );
+    }
   }
   const brokenRestListRe = /\/(?:services|carePlans|faqs|portfolio|seoPages)\?pageSize=/;
   for (const assetFile of distAssetFiles) {

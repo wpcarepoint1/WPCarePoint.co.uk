@@ -1,5 +1,14 @@
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import { ArrowRight, Check, Search, Wrench, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Layers,
+  Search,
+  ShieldCheck,
+  Wrench,
+  Zap,
+} from 'lucide-react';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { STUDIO_IMAGES, type ImageSeoAsset } from '../../data/imageSeoData';
 import { reportConversionEvent } from '../../lib/visitorTelemetry';
@@ -82,15 +91,15 @@ export function ServicesSections({
       {/* Section 3: Interactive Service Capabilities Explorer */}
       <section
         id="services-overview"
-        className="scroll-mt-24 py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 py-16 lg:py-20 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             align="center"
             revealMode="scroll-reveal"
             eyebrow="Capabilities"
-            title="Five focused disciplines engineered cleanly together."
-            description="Select a track below to inspect key deliverables or open its full specification."
+            title="Five disciplines engineered cleanly together."
+            description="Select a track to inspect deliverables or open its full page."
             actions={
               onNavigatePath ? (
                 <Button
@@ -131,7 +140,7 @@ export function ServicesSections({
                       tabIndex={isSelected ? 0 : -1}
                       onClick={() => setActiveTrackIndex(idx)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={`group relative w-full min-h-[68px] text-left sm:text-center px-4 py-3.5 rounded-xl transition-all duration-200 flex sm:flex-col items-center justify-between sm:justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                      className={`group relative w-full min-h-[60px] text-left sm:text-center px-3.5 py-3 rounded-xl transition-all duration-200 flex sm:flex-col items-center justify-between sm:justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                         isSelected
                           ? 'bg-[#003b4f] text-white shadow-[0_10px_22px_-14px_rgba(0,59,79,0.65)]'
                           : 'bg-transparent hover:bg-[#f2f7f9] text-[#003b4f]'
@@ -195,7 +204,7 @@ export function ServicesSections({
                     />
                   </div>
 
-                  <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-7">
+                  <div className="lg:col-span-6 p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
                     <div className="space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#e9eff2]">
                         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
@@ -341,14 +350,14 @@ export function ServicesSections({
       {/* Section 4: Website Care & Technical Support */}
       <section
         id="website-care"
-        className="scroll-mt-24 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
+        className="scroll-mt-24 py-16 lg:py-20 bg-white border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             align="center"
             eyebrow="Website Care & Support"
-            title="Predictable care keeping business sites backed up and stable."
-            description="Three scoped monthly tiers—plus standalone one-off WordPress repairs."
+            title="Predictable care for business websites."
+            description="Three scoped monthly tiers—plus standalone repairs."
             actions={
               onNavigatePath ? (
                 <Button
@@ -437,7 +446,7 @@ export function ServicesSections({
                         </div>
                       )}
 
-                      <div className="p-5 sm:p-8">
+                      <div className="p-5 sm:p-7">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
                             {tier.name}
@@ -445,15 +454,15 @@ export function ServicesSections({
                         </div>
                         <p className="text-xs text-[#57626c] mt-1">{tier.audience}</p>
 
-                        <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
+                        <p className="mt-4 pb-4 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
                           {tier.pricingLabel}
                         </p>
 
-                        <p className="mt-5 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                        <p className="mt-4 text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
                           {tier.summary}
                         </p>
 
-                        <ul className="mt-6 space-y-3">
+                        <ul className="mt-5 space-y-2.5">
                           {tier.highlights.map((bullet) => (
                             <li
                               key={bullet}
@@ -593,42 +602,42 @@ export function ServicesSections({
                 />
               </div>
 
-              <div className="lg:col-span-7 p-6 sm:p-9 lg:p-11 flex flex-col justify-center gap-6">
+              <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-5">
                 <div className="space-y-4">
                   <div className="flex items-center gap-3.5">
-                    <div className="h-11 w-11 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                    <div className="wpc-icon-tile h-11 w-11 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0">
                       <Wrench className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
-                      One-Off Repairs &amp; Emergency Triage
+                      One-Off Repairs &amp; Triage
                     </p>
                   </div>
 
                   <div>
-                    <h3 className="text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#003b4f] leading-snug text-balance">
-                      Need a standalone WordPress fix or malware triage?
+                    <h3 className="text-2xl sm:text-[1.6rem] font-semibold tracking-tight text-[#003b4f] leading-snug text-balance">
+                      Need a standalone WordPress fix?
                     </h3>
-                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] mt-2.5 leading-relaxed max-w-xl">
-                      Resolve plugin conflicts, fatal PHP errors, or security incidents without a monthly contract. Email your URL and error details or reserve a 15-minute triage slot—we confirm scope in writing before changes begin.
+                    <p className="text-sm sm:text-[15px] text-[#2e2e2e] mt-2 leading-relaxed max-w-xl">
+                      Fix plugin conflicts, PHP errors, or malware incidents with written scope and no monthly contract.
                     </p>
                   </div>
 
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 pt-1">
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     {[
-                      'Plugin conflicts & fatal PHP errors',
-                      'Malware triage & hardening',
-                      'Isolated staging verification',
-                      'No monthly contract required',
-                    ].map((point) => (
+                      { label: 'Plugin & PHP errors', Icon: AlertTriangle },
+                      { label: 'Malware triage & hardening', Icon: ShieldCheck },
+                      { label: 'Isolated staging checks', Icon: Layers },
+                      { label: 'Zero monthly lock-in', Icon: Check },
+                    ].map(({ label, Icon }) => (
                       <li
-                        key={point}
-                        className="flex items-center gap-2.5 text-sm text-[#2e2e2e]"
+                        key={label}
+                        className="flex items-center gap-2.5 rounded-xl border border-[#e9eff2] bg-[#f7f9fa] px-3.5 py-2.5 text-sm font-medium text-[#2e2e2e]"
                       >
-                        <Check
+                        <Icon
                           className="h-4 w-4 text-[#00749c] shrink-0"
                           aria-hidden="true"
                         />
-                        <span>{point}</span>
+                        <span>{label}</span>
                       </li>
                     ))}
                   </ul>
@@ -688,18 +697,18 @@ export function ServicesSections({
       {/* Section 5: Speed, Technical SEO & AI Search Spotlight */}
       <section
         id="seo-ai-search"
-        className="scroll-mt-24 py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
+        className="scroll-mt-24 py-16 lg:py-20 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             align="center"
             revealMode="scroll-reveal"
             eyebrow="Speed, Technical SEO & AI Search"
-            title="Faster Core Web Vitals and structured clarity for Google UK and AI search."
-            description="Two complementary engineering tracks built for real-world load speed, clean crawlability, and accurate search visibility."
+            title="Faster Core Web Vitals and clearer structure."
+            description="Built for real load speed, clean crawlability, and accurate search visibility."
           />
 
-          <FadeInUpOnScroll className="mt-12 max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+          <FadeInUpOnScroll className="mt-10 max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-7 items-stretch">
             {/* Left Balanced Card: Technical SEO & AI Search */}
             <StaggerItem index={0} className="flex">
               <SpotlightCard
@@ -717,10 +726,12 @@ export function ServicesSections({
                     captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
                   />
 
-                  <div className="p-6 sm:p-8 space-y-5">
+                  <div className="p-6 sm:p-7 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[#00749c]">
-                        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-2.5 text-[#00749c]">
+                        <span className="wpc-icon-tile h-8 w-8 rounded-xl bg-[#003b4f] text-[#5ce1f7] inline-flex items-center justify-center shrink-0">
+                          <Search className="h-4 w-4" aria-hidden="true" />
+                        </span>
                         <span className="text-xs font-mono font-semibold uppercase tracking-wider">
                           Technical SEO &amp; AI Search
                         </span>
@@ -728,11 +739,11 @@ export function ServicesSections({
                       <span className="text-xs font-mono text-[#57626c]">Schema · AIO / GEO</span>
                     </div>
 
-                    <div className="space-y-2.5">
-                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
+                    <div className="space-y-2">
+                      <h3 className="text-xl sm:text-[1.4rem] font-semibold tracking-tight text-[#003b4f] leading-snug">
                         Structured clarity for Google UK and AI discovery.
                       </h3>
-                      <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
+                      <p className="text-sm text-[#57626c] leading-relaxed">
                         {seoAiSearchTrack.description}
                       </p>
                     </div>
@@ -810,13 +821,12 @@ export function ServicesSections({
                     captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
                   />
 
-                  <div className="p-6 sm:p-8 space-y-5">
+                  <div className="p-6 sm:p-7 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[#00749c]">
-                        <Zap
-                          className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                          aria-hidden="true"
-                        />
+                      <div className="flex items-center gap-2.5 text-[#00749c]">
+                        <span className="wpc-icon-tile h-8 w-8 rounded-xl bg-[#00749c] text-white inline-flex items-center justify-center shrink-0">
+                          <Zap className="h-4 w-4" aria-hidden="true" />
+                        </span>
                         <span className="text-xs font-mono font-semibold uppercase tracking-wider">
                           WordPress Speed Optimisation
                         </span>
@@ -824,12 +834,12 @@ export function ServicesSections({
                       <span className="text-xs font-mono text-[#57626c]">CWV · Staging Tested</span>
                     </div>
 
-                    <div className="space-y-2.5">
-                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f] leading-snug">
-                        Diagnostic Core Web Vitals tuning—without brittle caching tricks.
+                    <div className="space-y-2">
+                      <h3 className="text-xl sm:text-[1.4rem] font-semibold tracking-tight text-[#003b4f] leading-snug">
+                        Diagnostic speed tuning without brittle caching tricks.
                       </h3>
-                      <p className="text-sm sm:text-[15px] text-[#2e2e2e] leading-relaxed">
-                        We trace slowdowns across images, scripts, SQL tables, and TTFB—applying fixes safely in staging.
+                      <p className="text-sm text-[#57626c] leading-relaxed">
+                        Bottlenecks across images, scripts, SQL, and TTFB fixed safely on staging.
                       </p>
                     </div>
 

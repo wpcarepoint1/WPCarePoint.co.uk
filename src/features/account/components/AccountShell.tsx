@@ -4,6 +4,7 @@
 
 import type { ReactNode } from 'react';
 import { ArrowLeft, LayoutDashboard, LogOut, ShieldAlert } from 'lucide-react';
+import { BrandLogo } from '../../../components/ui/BrandLogo';
 import { ACCOUNT_DASHBOARD_ROUTE } from '../accountHelpers';
 import type { SupabaseConfigStatus } from '../supabaseClient';
 
@@ -37,9 +38,14 @@ export function AccountShell({
                 e.preventDefault();
                 onNavigate('/');
               }}
-              className="text-base font-bold tracking-tight text-[#003b4f] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+              className="group inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-[#003b4f] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-lg py-0.5"
             >
-              WPCarePoint
+              <BrandLogo
+                size={32}
+                surface="light"
+                className="transition-transform duration-200 group-hover:scale-105"
+              />
+              <span>WPCarePoint</span>
             </a>
 
             {activeSection !== 'auth' && (
@@ -111,7 +117,10 @@ export function AccountShell({
 
       <footer className="border-t border-[#dde6eb] bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#57626c]">
-          <span>WPCarePoint UK — Customer Account Portal</span>
+          <span className="inline-flex items-center gap-2">
+            <BrandLogo size={22} surface="light" />
+            <span>WPCarePoint UK — Customer Account Portal</span>
+          </span>
           <div className="flex items-center gap-4">
             <a
               href="/services/"

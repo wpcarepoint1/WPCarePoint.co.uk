@@ -17,16 +17,6 @@ interface HeroSectionProps {
   onNavigatePath?: (path: string) => void;
 }
 
-const HERO_CAPABILITIES = [
-  'WordPress Engineering',
-  'WooCommerce Retail',
-  'Core Web Vitals Speed',
-  'Technical SEO & AI Search',
-  'Staging-First Delivery',
-  'Full Code Ownership',
-  'UK GDPR & WCAG 2.2 AA',
-] as const;
-
 export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProps) {
   const { brand } = useSiteContent();
   const [imgFailed, setImgFailed] = useState(false);
@@ -46,9 +36,9 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
         className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-14 right-[max(2rem,calc(50%-39rem))] h-44 w-44 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
       />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-12 sm:pb-20 lg:pt-14 lg:pb-24">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
         {/* Tier 1: Editorial Statement + Interactive 3D Companion Showcase */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-10 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-7">
             <div
               style={{ '--wpc-hero-delay': '0ms' } as CSSProperties}
@@ -88,15 +78,14 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
             <p
               style={{ '--wpc-hero-delay': '70ms' } as CSSProperties}
-              className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-5 leading-relaxed max-w-xl"
+              className="wpc-hero-stagger text-base sm:text-[18px] text-[#2e2e2e] mt-4 leading-relaxed max-w-xl"
             >
-              UK WordPress builds, WooCommerce stores, Core Web Vitals speed, and
-              staging-first care—with 100% code and hosting ownership.
+              Lean builds, Core Web Vitals speed, and staging-first care—with 100% client ownership.
             </p>
 
             <div
               style={{ '--wpc-hero-delay': '130ms' } as CSSProperties}
-              className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
+              className="wpc-hero-stagger mt-7 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
             >
               <Button
                 href="/book-appointment/"
@@ -140,10 +129,10 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
 
             <div
               style={{ '--wpc-hero-delay': '180ms' } as CSSProperties}
-              className="wpc-hero-stagger mt-3.5 space-y-1 text-sm text-[#57626c]"
+              className="wpc-hero-stagger mt-3 space-y-0.5 text-sm text-[#57626c]"
             >
               <p className="text-xs sm:text-[13px] font-medium text-[#57626c]">
-                Free scoping · UK weekday slots · Written plan before work starts
+                Free scoping · UK weekday slots · Zero lock-in
               </p>
               <p className="flex flex-wrap items-center gap-x-1.5">
                 <span>Direct enquiries:</span>
@@ -171,20 +160,20 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
         {/* Full-Width 4-Column Engineering Commitments Strip */}
         <div
           style={{ '--wpc-hero-delay': '140ms' } as CSSProperties}
-          className="wpc-hero-stagger mt-8 lg:mt-10"
+          className="wpc-hero-stagger mt-7 lg:mt-9"
         >
-          <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/95 p-5 sm:px-7 sm:py-5 shadow-[0_16px_38px_-26px_rgba(0,59,79,0.14)]">
+          <SpotlightCard className="rounded-2xl border border-[#dde6eb]/90 bg-white/95 px-5 py-4 sm:px-7 sm:py-4.5 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]">
             <BorderBeam durationSec={9} />
-            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-4">
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-3">
               {HERO_COMMITMENTS.map((item) => (
                 <div
                   key={item.label}
-                  className="wpc-ledger-row pb-3 lg:pb-1 border-b lg:border-b-0 border-[#e9eff2] transition-colors"
+                  className="wpc-ledger-row pb-2.5 lg:pb-0.5 border-b lg:border-b-0 border-[#e9eff2] transition-colors"
                 >
                   <dt className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#57626c]">
                     {item.label}
                   </dt>
-                  <dd className="text-base sm:text-[16px] font-semibold text-[#003b4f] mt-1 leading-snug">
+                  <dd className="text-[15px] font-semibold text-[#003b4f] mt-0.5 leading-snug">
                     {item.value}
                   </dd>
                 </div>
@@ -194,7 +183,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
         </div>
 
         {/* Tier 2: Multi-Plate Architectural Studio Showcase */}
-        <div className="mt-8 lg:mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+        <div className="mt-6 lg:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           <div
             style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-7"
@@ -354,36 +343,14 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </span>
                 </div>
                 <p className="text-sm sm:text-base font-semibold text-[#003b4f] leading-snug group-hover:text-[#00749c] transition-colors">
-                  Verified Fiverr Portfolio &amp; Reviews
+                  Verified Fiverr Portfolio
                 </p>
                 <p className="text-xs text-[#57626c] leading-relaxed">
-                  Delivered work &amp; client reviews at source.
+                  Real builds &amp; reviews at source.
                 </p>
               </div>
             </SpotlightCard>
           </div>
-        </div>
-
-        {/* Tier 3: Static Architectural Capabilities Strip */}
-        <div
-          style={{ '--wpc-hero-delay': '210ms' } as CSSProperties}
-          className="wpc-hero-stagger mt-10 pt-6 border-t border-[#dde6eb]/80"
-        >
-          <ul
-            aria-label="Core engineering capabilities"
-            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs sm:text-sm font-mono text-[#003b4f]/85"
-          >
-            {HERO_CAPABILITIES.map((cap, idx) => (
-              <li key={cap} className="inline-flex items-center gap-3">
-                {idx > 0 && (
-                  <span aria-hidden="true" className="text-[#00749c]/50">
-                    ·
-                  </span>
-                )}
-                <span className="font-medium tracking-tight">{cap}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     </section>

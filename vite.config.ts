@@ -454,6 +454,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           '@type': 'Organization',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
+          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
           email: 'wpcarepoint@gmail.com',
           address: {
             '@type': 'PostalAddress',
@@ -1189,6 +1190,7 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
           '@type': 'ProfessionalService',
           name: BRAND_INFO.name,
           url: 'https://wpcarepoint.co.uk/',
+          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
           email: BRAND_INFO.email,
         },
         areaServed: {'@type': 'Country', name: 'United Kingdom'},
@@ -1354,6 +1356,7 @@ function buildBlogIndexPrerenderHtml(
           '@type': 'ProfessionalService',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
+          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
         },
         blogPost: posts.map((post) => ({
           '@type': 'BlogPosting',
@@ -1498,6 +1501,7 @@ function buildBlogPostPrerenderHtml(
           '@type': 'ProfessionalService',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
+          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
         },
         mainEntityOfPage: {
           '@type': 'WebPage',
@@ -2106,8 +2110,16 @@ export default defineConfig(({command}) => {
           }
           const distDir = path.resolve(__dirname, 'dist');
           const distAiStudioAttachments = path.join(distDir, 'assets', 'aistudio');
+          const retainedAiStudioAssets = new Set(['WPCarePoint_logo_aa1597be.png']);
           if (fs.existsSync(distAiStudioAttachments)) {
-            fs.rmSync(distAiStudioAttachments, {recursive: true, force: true});
+            for (const entry of fs.readdirSync(distAiStudioAttachments)) {
+              if (!retainedAiStudioAssets.has(entry)) {
+                fs.rmSync(path.join(distAiStudioAttachments, entry), {
+                  recursive: true,
+                  force: true,
+                });
+              }
+            }
           }
           const srcImages = path.resolve(__dirname, 'src/assets/images');
           const distImages = path.resolve(distDir, 'src/assets/images');

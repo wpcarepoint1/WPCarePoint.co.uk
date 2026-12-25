@@ -11,6 +11,7 @@ import { useSiteContent } from '../../context/SiteContentContext';
 import { NAV_ITEMS, NAV_SERVICE_DROPDOWN } from '../../data/homepageData';
 import { prefetchRoute, prefetchServiceShell } from '../../routeLoader';
 import { useScrolled } from '../MotionPrimitives';
+import { BrandLogo } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 
 interface SiteHeaderProps {
@@ -335,12 +336,11 @@ export function SiteHeader({
               style={{ '--wpc-nav-index': 0 } as CSSProperties}
               className="wpc-header-nav-item group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-xl py-1"
             >
-              <span
-                aria-hidden="true"
-                className="wpc-brand-badge h-8 w-8 rounded-xl bg-[#003b4f] flex items-center justify-center font-mono text-xs font-bold tracking-tight text-white"
-              >
-                WP
-              </span>
+              <BrandLogo
+                size={36}
+                surface="light"
+                className="wpc-brand-badge"
+              />
               <span className="font-display text-[17px] font-semibold tracking-tight text-[#003b4f] transition-colors group-hover:text-[#00749c]">
                 {brand.name}
               </span>

@@ -32,6 +32,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { BrandLogo } from '../ui/BrandLogo';
 import {
   isAdminPath,
   scrubAuthActionParamsFromUrl,
@@ -1310,9 +1311,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
         <div className="w-full max-w-md mx-auto rounded-3xl border border-[#dde6eb] bg-white p-7 sm:p-8 shadow-[0_24px_60px_-30px_rgba(0,59,79,0.22)] space-y-6 my-auto">
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2.5">
-              <span className="h-9 w-9 rounded-xl bg-[#003b4f] text-white font-mono text-xs font-bold inline-flex items-center justify-center">
-                WP
-              </span>
+              <BrandLogo size={38} surface="light" />
               <div>
                 <p className="text-sm font-semibold text-[#003b4f] leading-tight">
                   WPCarePoint UK
@@ -1582,9 +1581,12 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     <>
       <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
         <div className="inline-flex items-center gap-2.5 min-w-0">
-          <span className="h-9 w-9 rounded-xl bg-[#00749c] border border-white/20 font-mono text-xs font-bold inline-flex items-center justify-center shrink-0">
-            WP
-          </span>
+          <BrandLogo
+            size={36}
+            surface="dark"
+            decorative={!isCompactDesktop}
+            alt="WPCarePoint"
+          />
           {!isCompactDesktop && (
             <div className="min-w-0">
               <p className="text-sm font-semibold leading-tight truncate">

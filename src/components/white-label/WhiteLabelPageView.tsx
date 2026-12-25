@@ -4,6 +4,7 @@ import { BRAND_INFO } from '../../data/homepageData';
 import { STUDIO_IMAGES, buildImageObjectJsonLd } from '../../data/imageSeoData';
 import { WHITE_LABEL_PAGE_DATA } from '../../data/whiteLabelPageData';
 import { applyRouteSeo } from '../../utils/routeSeo';
+import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
 import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { ResponsivePicture } from '../ui/ResponsivePicture';
@@ -39,6 +40,7 @@ export function WhiteLabelPageView({
               '@type': 'ProfessionalService',
               name: BRAND_INFO.name,
               url: 'https://wpcarepoint.co.uk/',
+              logo: BRAND_LOGO_ABSOLUTE_URL,
               email: BRAND_INFO.email,
             },
             areaServed: { '@type': 'Country', name: 'United Kingdom' },

@@ -1,3 +1,4 @@
+import { BRAND_LOGO_ABSOLUTE_URL } from '../components/ui/BrandLogo';
 import { BRAND_INFO } from '../data/homepageData';
 import {
   STUDIO_IMAGES,
@@ -77,6 +78,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
       url: 'https://wpcarepoint.co.uk/',
       email: BRAND_INFO.email,
       image: getAbsoluteImageUrl(STUDIO_IMAGES.heroStudio.imageUrl),
+      logo: BRAND_LOGO_ABSOLUTE_URL,
       sameAs: ['https://www.fiverr.com/hdhiren'],
       knowsAbout: [
         'WordPress Development UK',

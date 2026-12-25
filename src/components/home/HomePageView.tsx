@@ -66,14 +66,14 @@ export function HomePageView({
       {/* Direct discovery strip for Agency Partnerships & UK Technical Guides */}
       <section
         aria-labelledby="agency-and-guides-heading"
-        className="bg-[#f7f9fa] border-t border-[#dde6eb] py-20 md:py-24"
+        className="bg-[#f7f9fa] border-t border-[#dde6eb] py-16 md:py-20"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mx-auto text-center mb-10 md:mb-12">
+          <div className="max-w-2xl mx-auto text-center mb-9 md:mb-11">
             <div className="inline-flex items-center gap-3.5">
               <span aria-hidden="true" className="h-px w-8 bg-[#dde6eb]" />
               <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
-                Partnerships &amp; Technical Guides
+                Partnerships &amp; Guides
               </p>
               <span aria-hidden="true" className="h-px w-8 bg-[#dde6eb]" />
             </div>
@@ -81,12 +81,12 @@ export function HomePageView({
               id="agency-and-guides-heading"
               className="mt-3 text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#003b4f] text-balance"
             >
-              Built for UK agencies and hands-on site owners.
+              For UK agencies and site owners.
             </h2>
           </div>
 
-          <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-            <article className="flex flex-col justify-between rounded-3xl bg-white border border-[#d6e2e8] p-6 sm:p-8 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.22)]">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-7">
+            <article className="group wpc-studio-card flex flex-col justify-between rounded-3xl bg-white border border-[#d6e2e8] hover:border-[#00749c]/60 p-6 sm:p-7 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.22)]">
               <div>
                 <a
                   href="/white-label-wordpress-support-uk/"
@@ -112,11 +112,11 @@ export function HomePageView({
                 <h3 className="mt-2.5 text-xl font-bold text-[#003b4f]">
                   White-Label WordPress Support UK
                 </h3>
-                <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4f5d69]">
-                  Confidential WordPress &amp; WooCommerce builds, staging updates, and branded reports under NDA.
+                <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#57626c]">
+                  Confidential WordPress &amp; WooCommerce delivery under NDA.
                 </p>
               </div>
-              <div className="mt-6 pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-5 pt-4 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-mono text-[#57626c]">
                   Enquire for Partner Pricing
                 </span>
@@ -135,7 +135,7 @@ export function HomePageView({
               </div>
             </article>
 
-            <article className="flex flex-col justify-between rounded-3xl bg-white border border-[#d6e2e8] p-6 sm:p-8 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.22)]">
+            <article className="group wpc-studio-card flex flex-col justify-between rounded-3xl bg-white border border-[#d6e2e8] hover:border-[#00749c]/60 p-6 sm:p-7 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.22)]">
               <div>
                 <a
                   href="/blog/"
@@ -159,10 +159,10 @@ export function HomePageView({
                 <h3 className="mt-2.5 text-xl font-bold text-[#003b4f]">
                   UK WordPress &amp; WooCommerce Guides
                 </h3>
-                <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4f5d69]">
-                  Practical checklists for safe staging updates, Core Web Vitals, and UK eCommerce.
+                <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#57626c]">
+                  Practical checklists for staging updates, speed, and UK eCommerce.
                 </p>
-                <ul className="mt-4 space-y-1.5 text-sm">
+                <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                   <li>
                     <a
                       href="/blog/wordpress-maintenance-checklist-uk/"
@@ -205,9 +205,9 @@ export function HomePageView({
                   </li>
                 </ul>
               </div>
-              <div className="mt-6 pt-5 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-5 pt-4 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-mono text-[#57626c]">
-                  Updated in Markdown · RSS Available
+                  Markdown · RSS Feed
                 </span>
                 <a
                   href="/blog/"

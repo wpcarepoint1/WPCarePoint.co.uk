@@ -24,8 +24,8 @@ interface CtaSectionProps {
 export function CtaSection({
   id = 'contact',
   eyebrow = 'Book a Consultation',
-  headline = 'Start a scoping enquiry directly by email.',
-  description = 'Send your website URL, objectives, or technical issue to wpcarepoint@gmail.com for a clear written reply.',
+  headline = 'Start a scoping enquiry by email.',
+  description = 'Send your URL and priorities to wpcarepoint@gmail.com for a clear written reply.',
   mailtoSubject = 'WPCarePoint Consultation & Project Scoping',
   primaryButtonLabel,
   contactRouteHref,
@@ -40,7 +40,7 @@ export function CtaSection({
   return (
     <section
       id={id}
-      className="relative overflow-hidden scroll-mt-24 py-20 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-t border-white/10"
+      className="relative overflow-hidden scroll-mt-24 py-16 lg:py-20 bg-[#003b4f] bg-deep-teal-grid text-white border-t border-white/10"
     >
       {/* Subtle decorative radial ambient glow (desktop-only, disabled under prefers-reduced-motion) */}
       <div

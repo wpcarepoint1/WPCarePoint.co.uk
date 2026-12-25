@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, Home, Mail, RotateCcw } from 'lucide-react';
 import { BRAND_INFO } from '../../data/homepageData';
+import { BrandLogo } from './BrandLogo';
 
 interface RouteErrorBoundaryProps {
   children: ReactNode;
@@ -57,8 +58,16 @@ export class RouteErrorBoundary extends Component<
       >
         <div className="max-w-3xl mx-auto px-6">
           <div className="rounded-3xl border border-[#dde6eb] bg-white p-8 sm:p-10 shadow-[0_18px_42px_-26px_rgba(0,59,79,0.18)] space-y-6">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f2f7f9] border border-[#dde6eb] text-[#00749c]">
-              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-4">
+              <div className="inline-flex items-center gap-2.5">
+                <BrandLogo size={36} surface="light" />
+                <span className="font-display text-base font-semibold tracking-tight text-[#003b4f]">
+                  {BRAND_INFO.name}
+                </span>
+              </div>
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#f2f7f9] border border-[#dde6eb] text-[#00749c]">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
             </div>
 
             <div className="space-y-3">

@@ -1,4 +1,5 @@
 import { ArrowRight, Compass, Home, Layers, Mail } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { BorderBeam } from './BorderBeam';
 import { Button } from './Button';
 import { SpotlightCard } from './SpotlightCard';
@@ -23,9 +24,28 @@ export function NotFoundPageView({
       <div className="relative max-w-4xl mx-auto px-6">
         <SpotlightCard className="wpc-route-enter rounded-3xl border border-[#dde6eb] bg-white/95 backdrop-blur-sm p-8 sm:p-12 shadow-[0_18px_40px_-24px_rgba(0,59,79,0.16)]">
           <BorderBeam durationSec={9} />
-          <div className="inline-flex items-center gap-2.5 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c] mb-5">
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>HTTP 404 · Page Not Found</span>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateHome();
+              }}
+              className="group inline-flex items-center gap-2.5 text-[#003b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-lg"
+            >
+              <BrandLogo
+                size={36}
+                surface="light"
+                className="transition-transform duration-200 group-hover:scale-105"
+              />
+              <span className="font-display text-base font-semibold tracking-tight">
+                WPCarePoint
+              </span>
+            </a>
+            <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              <span>HTTP 404 · Page Not Found</span>
+            </div>
           </div>
 
           <h1 className="wpc-hero-h1 font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold text-[#003b4f] tracking-[-0.03em] leading-[1.1]">
