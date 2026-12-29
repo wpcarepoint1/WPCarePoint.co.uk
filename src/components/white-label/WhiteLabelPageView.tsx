@@ -110,7 +110,7 @@ export function WhiteLabelPageView({
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="hover:text-[#00749c] transition-colors rounded"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[#00749c] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               Home
             </a>
@@ -121,7 +121,7 @@ export function WhiteLabelPageView({
                 e.preventDefault();
                 onNavigatePath('/services/');
               }}
-              className="hover:text-[#00749c] transition-colors rounded"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[#00749c] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               Services
             </a>
@@ -170,7 +170,7 @@ export function WhiteLabelPageView({
                 aspectClass="aspect-[16/10]"
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 figureClassName="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
-                captionClassName="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                captionClassName="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                 withTilt
                 withBeam
               />
@@ -225,7 +225,12 @@ export function WhiteLabelPageView({
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-[#dde6eb]">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="White-label WordPress support volume tiers table"
+            className="overflow-x-auto rounded-2xl border border-[#dde6eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+          >
             <table className="w-full text-left border-collapse text-sm">
               <caption className="sr-only">
                 WPCarePoint UK white-label WordPress support volume tiers
@@ -312,7 +317,7 @@ export function WhiteLabelPageView({
                   aspectClass="aspect-[16/9]"
                   sizes="(max-width: 1024px) 100vw, 40vw"
                   figureClassName="group rounded-2xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                  captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                  captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                 />
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
                   Monthly Client Report

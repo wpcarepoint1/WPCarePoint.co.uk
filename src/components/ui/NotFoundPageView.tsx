@@ -22,7 +22,7 @@ export function NotFoundPageView({
         className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-24 right-12 h-80 w-80 rounded-full"
       />
       <div className="relative max-w-4xl mx-auto px-6">
-        <SpotlightCard className="wpc-route-enter rounded-3xl border border-[#dde6eb] bg-white/95 backdrop-blur-sm p-8 sm:p-12 shadow-[0_18px_40px_-24px_rgba(0,59,79,0.16)]">
+        <SpotlightCard className="wpc-route-enter rounded-3xl border border-[#dde6eb] bg-white p-8 sm:p-12 shadow-[0_18px_40px_-24px_rgba(0,59,79,0.16)]">
           <BorderBeam durationSec={9} />
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <a

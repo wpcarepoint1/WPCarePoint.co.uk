@@ -75,6 +75,7 @@ import type {
 import type { FollowUpStatus } from '../../lib/adminTypes';
 import type {
   BiBusinessRecommendation,
+  BiGrowthAnalyticsPayload,
   BiPeriodPreset,
   BiReportCategory,
   BiReportPayload,
@@ -225,6 +226,16 @@ interface AdminAiAdvisorPanelProps {
   }) => Promise<BiReportPayload>;
   onExportBiReportCsv?: (params: {
     category: BiReportCategory;
+    period: BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }) => Promise<{ filename: string }>;
+  onFetchGrowthAnalytics?: (params: {
+    period: BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }) => Promise<BiGrowthAnalyticsPayload>;
+  onExportGrowthAnalyticsCsv?: (params: {
     period: BiPeriodPreset;
     startDate?: string;
     endDate?: string;
@@ -436,6 +447,8 @@ export function AdminAiAdvisorPanel({
   onUpdateLeadFollowUpStatus,
   onFetchBiReport,
   onExportBiReportCsv,
+  onFetchGrowthAnalytics,
+  onExportGrowthAnalyticsCsv,
   onQueueBiRecommendation,
   platformSnapshot = null,
   platformLoading = false,
@@ -4311,6 +4324,8 @@ export function AdminAiAdvisorPanel({
           }}
           onOpenQueueTab={() => setSubTab('queue')}
           onOpenLeadsTab={() => onSelectAdminTab('leads')}
+          onFetchGrowthAnalytics={onFetchGrowthAnalytics}
+          onExportGrowthAnalyticsCsv={onExportGrowthAnalyticsCsv}
         />
       )}
 

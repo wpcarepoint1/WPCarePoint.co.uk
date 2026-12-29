@@ -996,6 +996,13 @@ export function recordCareBotLead(lead: CareBotLeadRecord): void {
   persistStore();
 }
 
+export function getCareBotLeadsForBi(): CareBotLeadRecord[] {
+  return store.recentLeads.map((l) => ({
+    ...l,
+    ...(l.attribution ? { attribution: { ...l.attribution } } : {}),
+  }));
+}
+
 export function getCareBotPublicStatus(region: RegionCode): CareBotStatusResponse {
   const excludedSet = new Set(store.excludedPaths);
   const activeDocs = store.documents.filter((d) => !excludedSet.has(d.routePath));

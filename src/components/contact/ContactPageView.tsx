@@ -21,7 +21,7 @@ import {
 } from '../../data/imageSeoData';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { applyRouteSeo } from '../../utils/routeSeo';
-import { buildWebpSrcSet } from '../../utils/responsiveImage';
+import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { AnimatedCopyButton } from '../ui/AnimatedCopyButton';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -339,6 +339,11 @@ export function ContactPageView({
                   ) : (
                     <picture>
                       <source
+                        type="image/avif"
+                        srcSet={buildAvifSrcSet(CONTACT_PAGE_DATA.imageUrl, heroAsset.width)}
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                      />
+                      <source
                         type="image/webp"
                         srcSet={buildWebpSrcSet(CONTACT_PAGE_DATA.imageUrl, heroAsset.width)}
                         sizes="(max-width: 1024px) 100vw, 50vw"
@@ -349,7 +354,7 @@ export function ContactPageView({
                         width={heroAsset.width}
                         height={heroAsset.height}
                         loading="eager"
-                        decoding="async"
+                        decoding="sync"
                         fetchPriority="high"
                         referrerPolicy="no-referrer"
                         onError={() => setImgFailed(true)}
@@ -358,7 +363,7 @@ export function ContactPageView({
                     </picture>
                   )}
                 </div>
-                <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
+                <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]">
                   {CONTACT_PAGE_DATA.imageCaption}
                 </figcaption>
               </InteractiveTiltFrame>
@@ -439,7 +444,7 @@ export function ContactPageView({
                     aspectClass="aspect-[16/9]"
                     sizes="(max-width: 1024px) 100vw, 40vw"
                     figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                   />
                   <div>
                     <p className="text-xs font-mono uppercase tracking-wider text-[#57626c]">
@@ -511,7 +516,7 @@ export function ContactPageView({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setSelectedTrack(opt)}
-                          className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                          className={`min-h-[44px] sm:min-h-[36px] rounded-xl px-3 py-1 text-xs font-medium border transition-[background-color,border-color,color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                             active
                               ? 'bg-[#003b4f] border-[#003b4f] text-white shadow-xs'
                               : 'bg-[#f7f9fa] border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
@@ -537,7 +542,7 @@ export function ContactPageView({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setSelectedPlatform(opt)}
-                          className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                          className={`min-h-[44px] sm:min-h-[36px] rounded-xl px-3 py-1 text-xs font-medium border transition-[background-color,border-color,color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                             active
                               ? 'bg-[#00749c] border-[#00749c] text-white shadow-xs'
                               : 'bg-[#f7f9fa] border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
@@ -563,7 +568,7 @@ export function ContactPageView({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setSelectedUrgency(opt)}
-                          className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                          className={`min-h-[44px] sm:min-h-[36px] rounded-xl px-3 py-1 text-xs font-medium border transition-[background-color,border-color,color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                             active
                               ? 'bg-[#003b4f] border-[#003b4f] text-white shadow-xs'
                               : 'bg-[#f7f9fa] border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
@@ -590,7 +595,7 @@ export function ContactPageView({
                     value={siteUrlInput}
                     onChange={(e) => setSiteUrlInput(e.target.value)}
                     placeholder="e.g. yourbusiness.co.uk"
-                    className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2 text-xs font-mono text-[#003b4f] placeholder:text-[#57626c] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2 text-xs font-mono text-[#003b4f] placeholder:text-[#57626c] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
                   />
                 </div>
               </div>
@@ -745,10 +750,10 @@ export function ContactPageView({
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[210px] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-[border-color,background-color,box-shadow,transform] duration-200 flex min-h-[210px] ${
                       isSelected
-                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
-                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                        ? 'border-[#00b2d4]/80 bg-[#0d4d63] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-[#064357] hover:bg-[#0b4a60] hover:border-[#00b2d4]/65 hover:-translate-y-1'
                     }`}
                   >
                     <span
@@ -777,7 +782,7 @@ export function ContactPageView({
                           Step
                         </span>
                         <span
-                          className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                          className={`font-display text-3xl font-semibold origin-bottom-right transition-[color,transform] duration-200 tabular-nums leading-none ${
                             isSelected
                               ? 'text-[#5ce1f7] scale-105'
                               : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
@@ -861,7 +866,7 @@ export function ContactPageView({
                     <span>{item.ctaLabel}</span>
                     <span
                       aria-hidden="true"
-                      className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                      className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>

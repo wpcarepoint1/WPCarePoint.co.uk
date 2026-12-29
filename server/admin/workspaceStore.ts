@@ -48,6 +48,30 @@ import {
   type SiteSettingsDoc,
 } from '../../src/lib/adminTypes.ts';
 import { CORE_PROTECTED_ROUTE_SET } from '../../src/lib/coreProtectedRoutes.ts';
+import {
+  estimateReadingTime,
+  isSafeBlogImageUrl,
+  isSafeCanonicalUrl,
+  sanitizeBlogMarkdown,
+} from '../../src/lib/markdownParser.ts';
+import { getBuiltInBlogSlugsServer } from './blogCatalog.ts';
+
+export class BlogStoreError extends Error {
+  public readonly statusCode: number;
+  public readonly latestUpdatedAt?: string;
+  public readonly latestRevision?: number;
+  constructor(
+    message: string,
+    statusCode = 400,
+    meta?: { latestUpdatedAt?: string; latestRevision?: number }
+  ) {
+    super(message);
+    this.name = 'BlogStoreError';
+    this.statusCode = statusCode;
+    this.latestUpdatedAt = meta?.latestUpdatedAt;
+    this.latestRevision = meta?.latestRevision;
+  }
+}
 
 function routePathToSeoDocId(routePath: string): string {
   const clean = routePath.trim().toLowerCase().replace(/^\/+|\/+$/g, '');
@@ -170,6 +194,10 @@ function emptyWorkspace(): PersistedWorkspaceData {
 }
 
 let cachedWorkspace: PersistedWorkspaceData | null = null;
+
+export function resetWorkspaceCacheForTests(): void {
+  cachedWorkspace = null;
+}
 
 function readWorkspace(): PersistedWorkspaceData {
   if (cachedWorkspace) return cachedWorkspace;
@@ -649,22 +677,139 @@ export function deleteServerPageSeo(id: string): void {
   writeWorkspace(ws);
 }
 
+export interface BlogListQueryOptions {
+  status?: 'all' | 'draft' | 'published' | 'archived';
+  category?: string;
+  search?: string;
+  sort?: 'updated_desc' | 'published_desc' | 'title_asc';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PaginatedBlogListResult {
+  items: BlogArticleDoc[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  counts: {
+    all: number;
+    published: number;
+    draft: number;
+    archived: number;
+    builtInOverrides: number;
+  };
+  categories: string[];
+}
+
+export function getPaginatedServerBlogPosts(
+  opts: BlogListQueryOptions = {}
+): PaginatedBlogListResult {
+  const ws = readWorkspace();
+  const statusFilter = opts.status || 'all';
+  const categoryFilter = (opts.category || '').trim().toLowerCase();
+  const searchQuery = (opts.search || '').trim().toLowerCase();
+  const sort = opts.sort || 'updated_desc';
+  const pageSize = Math.min(50, Math.max(1, Math.floor(opts.pageSize || 10)));
+
+  const counts = {
+    all: ws.blogPosts.length,
+    published: ws.blogPosts.filter((p) => p.status === 'published').length,
+    draft: ws.blogPosts.filter((p) => p.status === 'draft').length,
+    archived: ws.blogPosts.filter((p) => p.status === 'archived').length,
+    builtInOverrides: ws.blogPosts.filter((p) => p.isBuiltInOverride).length,
+  };
+
+  const categories = Array.from(
+    new Set(ws.blogPosts.map((p) => p.category).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
+  let filtered = [...ws.blogPosts];
+  if (statusFilter !== 'all') {
+    filtered = filtered.filter((p) => p.status === statusFilter);
+  }
+  if (categoryFilter && categoryFilter !== 'all') {
+    filtered = filtered.filter((p) => p.category.toLowerCase() === categoryFilter);
+  }
+  if (searchQuery) {
+    filtered = filtered.filter((p) => {
+      const haystack = [
+        p.title,
+        p.slug,
+        p.description,
+        p.excerpt || '',
+        p.category,
+        p.author,
+        ...(p.tags || []),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(searchQuery);
+    });
+  }
+
+  filtered.sort((a, b) => {
+    if (sort === 'title_asc') return a.title.localeCompare(b.title);
+    if (sort === 'published_desc') {
+      return (b.datePublished || '').localeCompare(a.datePublished || '');
+    }
+    return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(totalPages, Math.max(1, Math.floor(opts.page || 1)));
+  const start = (page - 1) * pageSize;
+  const items = filtered.slice(start, start + pageSize);
+
+  return { items, total, page, pageSize, totalPages, counts, categories };
+}
+
+export function getServerBlogArticleById(id: string): BlogArticleDoc | null {
+  const cleanId = cleanText(id, 120);
+  if (!cleanId) return null;
+  const ws = readWorkspace();
+  return (
+    ws.blogPosts.find((p) => p.id === cleanId || p.slug === cleanId.toLowerCase()) ??
+    null
+  );
+}
+
+function normalizeBlogStatus(raw: unknown): 'draft' | 'published' | 'archived' {
+  if (raw === 'published') return 'published';
+  if (raw === 'archived') return 'archived';
+  return 'draft';
+}
+
 export function saveServerBlogArticle(
   existingId: string | null,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  options?: { actorLabel?: string; enforceConflictCheck?: boolean }
 ): BlogArticleDoc {
   const ws = readWorkspace();
   const title = cleanText(body.title, BLUEPRINT_LIMITS.blogArticle.title);
-  const description = cleanText(
+  const rawDescription = cleanText(
     body.description,
     BLUEPRINT_LIMITS.blogArticle.description
   );
-  const bodyMarkdown = cleanMarkdown(
-    body.bodyMarkdown,
-    BLUEPRINT_LIMITS.blogArticle.bodyMarkdown
+  const excerpt = cleanText(body.excerpt, BLUEPRINT_LIMITS.blogArticle.excerpt);
+  const description = rawDescription || excerpt.slice(0, BLUEPRINT_LIMITS.blogArticle.description);
+  const bodyMarkdown = sanitizeBlogMarkdown(
+    cleanMarkdown(body.bodyMarkdown, BLUEPRINT_LIMITS.blogArticle.bodyMarkdown)
   );
-  if (!title || !description || !bodyMarkdown) {
-    throw new Error('Article title, description, and body Markdown are required.');
+  const nextStatus = normalizeBlogStatus(body.status);
+
+  if (!title) {
+    throw new BlogStoreError('Post title is required.', 400);
+  }
+  if (nextStatus === 'published' && (!description || !bodyMarkdown)) {
+    throw new BlogStoreError(
+      'Publishing requires a post title, meta description (or excerpt), and article content.',
+      400
+    );
+  }
+  if (!description && !bodyMarkdown) {
+    throw new BlogStoreError('Article description and body Markdown are required.', 400);
   }
 
   const rawSlug = cleanText(body.slug, BLUEPRINT_LIMITS.blogArticle.slug) || title;
@@ -674,12 +819,123 @@ export function saveServerBlogArticle(
     .replace(/^-|-$/g, '')
     .slice(0, BLUEPRINT_LIMITS.blogArticle.slug);
 
-  const docId = existingId ? slugifyDocId(existingId, cleanSlug) : cleanSlug;
+  if (!cleanSlug || !/^[a-z0-9-]+$/.test(cleanSlug)) {
+    throw new BlogStoreError('URL slug must contain lowercase letters, numbers, and hyphens only.', 400);
+  }
+
+  const normalizedExistingId = existingId ? slugifyDocId(existingId, cleanSlug) : null;
+  const existing = normalizedExistingId
+    ? ws.blogPosts.find((b) => b.id === normalizedExistingId) ?? null
+    : null;
+
+  // Optimistic concurrency check to prevent silent overwrites
+  if (
+    existing &&
+    options?.enforceConflictCheck !== false &&
+    typeof body.expectedUpdatedAt === 'string' &&
+    body.expectedUpdatedAt.trim() &&
+    existing.updatedAt !== body.expectedUpdatedAt.trim()
+  ) {
+    throw new BlogStoreError(
+      'This post was modified by another session. Refresh to load the latest version before saving.',
+      409,
+      {
+        latestUpdatedAt: existing.updatedAt,
+        latestRevision: existing.revision ?? 1,
+      }
+    );
+  }
+
+  const isBuiltInOverride = Boolean(body.isBuiltInOverride ?? existing?.isBuiltInOverride);
+  const builtInSlugs = getBuiltInBlogSlugsServer();
+
+  // Prevent slug collisions across custom CMS posts
+  const duplicateCustom = ws.blogPosts.find(
+    (b) => b.slug.toLowerCase() === cleanSlug && (!existing || b.id !== existing.id)
+  );
+  if (duplicateCustom) {
+    throw new BlogStoreError(
+      `The URL slug "/blog/${cleanSlug}/" is already used by "${duplicateCustom.title}". Choose a unique slug.`,
+      409
+    );
+  }
+
+  // Prevent non-override custom posts from hijacking built-in Markdown guide URLs
+  if (
+    builtInSlugs.has(cleanSlug) &&
+    !isBuiltInOverride &&
+    (!existing || existing.slug !== cleanSlug)
+  ) {
+    throw new BlogStoreError(
+      `The URL slug "/blog/${cleanSlug}/" is reserved by a built-in guide. Choose a different slug or edit the built-in guide explicitly.`,
+      409
+    );
+  }
+
+  const docId = existing ? existing.id : normalizedExistingId || cleanSlug;
+
+  // Validate optional featured image URL strictly
+  let featuredImageUrl = '';
+  if (typeof body.featuredImageUrl === 'string' && body.featuredImageUrl.trim()) {
+    const candidate = body.featuredImageUrl.trim().slice(0, BLUEPRINT_LIMITS.blogArticle.featuredImageUrl);
+    if (!isSafeBlogImageUrl(candidate)) {
+      throw new BlogStoreError(
+        'Featured image URL must be a relative site path (e.g. /assets/...) or an HTTPS URL.',
+        400
+      );
+    }
+    featuredImageUrl = candidate;
+  }
+
+  // Validate optional canonical URL strictly
+  let canonicalUrl = '';
+  if (typeof body.canonicalUrl === 'string' && body.canonicalUrl.trim()) {
+    const candidate = body.canonicalUrl.trim().slice(0, BLUEPRINT_LIMITS.blogArticle.canonicalUrl);
+    if (!isSafeCanonicalUrl(candidate)) {
+      throw new BlogStoreError(
+        'Canonical URL must be an HTTPS URL or a root-relative path (e.g. /blog/your-slug/).',
+        400
+      );
+    }
+    canonicalUrl = candidate;
+  }
+
   const rawRelService = cleanText(
     body.relatedServicePath,
     BLUEPRINT_LIMITS.blogArticle.relatedServicePath
   );
-  const relService = rawRelService.startsWith('/') ? rawRelService : '/services/';
+  const relService =
+    rawRelService.startsWith('/') && !rawRelService.startsWith('//')
+      ? rawRelService
+      : '/services/';
+
+  const rawTags = Array.isArray(body.tags)
+    ? body.tags
+    : typeof body.tags === 'string'
+      ? body.tags.split(',')
+      : [];
+  const tags = cleanStringArrayInput(
+    rawTags,
+    BLUEPRINT_LIMITS.blogArticle.maxTags,
+    BLUEPRINT_LIMITS.blogArticle.tag
+  );
+
+  const nowIso = new Date().toISOString();
+  const todayIso = nowIso.slice(0, 10);
+  const validDate = (val: unknown, fallback: string) => {
+    const s = cleanText(val, BLUEPRINT_LIMITS.blogArticle.date);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : fallback;
+  };
+
+  const nextRevision = (existing?.revision ?? 0) + 1;
+  const publishedAt =
+    nextStatus === 'published'
+      ? existing?.publishedAt || nowIso
+      : existing?.publishedAt ?? null;
+  const archivedAt =
+    nextStatus === 'archived'
+      ? existing?.archivedAt || nowIso
+      : null;
 
   const saved: BlogArticleDoc = {
     id: docId,
@@ -690,6 +946,7 @@ export function saveServerBlogArticle(
       BLUEPRINT_LIMITS.blogArticle.metaTitle
     ),
     description,
+    ...(excerpt ? { excerpt } : {}),
     summaryAnswer: cleanText(
       body.summaryAnswer,
       BLUEPRINT_LIMITS.blogArticle.summaryAnswer
@@ -697,18 +954,31 @@ export function saveServerBlogArticle(
     category:
       cleanText(body.category || 'Technical Guide', BLUEPRINT_LIMITS.blogArticle.category) ||
       'Technical Guide',
-    datePublished:
-      cleanText(body.datePublished, BLUEPRINT_LIMITS.blogArticle.date) ||
-      new Date().toISOString().slice(0, 10),
-    dateModified:
-      cleanText(body.dateModified, BLUEPRINT_LIMITS.blogArticle.date) ||
-      new Date().toISOString().slice(0, 10),
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(featuredImageUrl ? { featuredImageUrl } : {}),
+    ...(featuredImageUrl || body.featuredImageAlt
+      ? {
+          featuredImageAlt: cleanText(
+            body.featuredImageAlt,
+            BLUEPRINT_LIMITS.blogArticle.featuredImageAlt
+          ),
+        }
+      : {}),
+    ...(canonicalUrl ? { canonicalUrl } : {}),
+    ...(cleanText(body.ogTitle, BLUEPRINT_LIMITS.blogArticle.ogTitle)
+      ? { ogTitle: cleanText(body.ogTitle, BLUEPRINT_LIMITS.blogArticle.ogTitle) }
+      : {}),
+    ...(cleanText(body.ogDescription, BLUEPRINT_LIMITS.blogArticle.ogDescription)
+      ? { ogDescription: cleanText(body.ogDescription, BLUEPRINT_LIMITS.blogArticle.ogDescription) }
+      : {}),
+    datePublished: validDate(body.datePublished, existing?.datePublished || todayIso),
+    dateModified: validDate(body.dateModified, todayIso),
     readingTime:
-      cleanText(body.readingTime || '6 min read', BLUEPRINT_LIMITS.blogArticle.readingTime) ||
-      '6 min read',
+      cleanText(body.readingTime, BLUEPRINT_LIMITS.blogArticle.readingTime) ||
+      estimateReadingTime(bodyMarkdown),
     author:
       cleanText(
-        body.author || 'WPCarePoint Engineering Team',
+        body.author || existing?.author || 'WPCarePoint Engineering Team',
         BLUEPRINT_LIMITS.blogArticle.author
       ) || 'WPCarePoint Engineering Team',
     relatedServicePath: relService,
@@ -726,32 +996,114 @@ export function saveServerBlogArticle(
       BLUEPRINT_LIMITS.blogArticle.companionPostLabel
     ),
     bodyMarkdown,
-    status: body.status === 'published' ? 'published' : 'draft',
-    isBuiltInOverride: Boolean(body.isBuiltInOverride),
-    updatedAt: new Date().toISOString(),
-    updatedBy: 'wpc-owner',
+    status: nextStatus,
+    isBuiltInOverride,
+    revision: nextRevision,
+    createdAt: existing?.createdAt || nowIso,
+    publishedAt,
+    archivedAt,
+    updatedAt: nowIso,
+    updatedBy: cleanText(options?.actorLabel || 'wpc-owner', 80) || 'wpc-owner',
   };
 
   ws.blogPosts = [saved, ...ws.blogPosts.filter((b) => b.id !== docId)];
+
+  let auditAction = existing ? 'update' : 'create';
+  if (existing && existing.status !== saved.status) {
+    auditAction =
+      saved.status === 'published'
+        ? 'publish'
+        : saved.status === 'archived'
+          ? 'archive'
+          : 'unpublish';
+  } else if (!existing && saved.status === 'published') {
+    auditAction = 'publish';
+  }
+
   appendAudit(
     ws,
-    existingId ? 'update' : 'create',
+    auditAction,
     'blogPosts',
-    `${existingId ? 'Updated' : 'Created'} ${saved.status} guide "/blog/${saved.slug}/"`
+    `${auditAction === 'publish' ? 'Published' : auditAction === 'unpublish' ? 'Reverted to draft' : auditAction === 'archive' ? 'Archived' : existing ? 'Updated' : 'Created'} guide "/blog/${saved.slug}/" (${saved.status})`
   );
   writeWorkspace(ws);
   return saved;
 }
 
+export function updateServerBlogArticleStatus(
+  id: string,
+  nextStatusRaw: unknown,
+  expectedUpdatedAt?: string,
+  actorLabel = 'wpc-owner'
+): BlogArticleDoc {
+  const ws = readWorkspace();
+  const existing = ws.blogPosts.find((b) => b.id === id || b.slug === id);
+  if (!existing) {
+    throw new BlogStoreError(`Blog post "${id}" was not found.`, 404);
+  }
+  if (
+    expectedUpdatedAt &&
+    expectedUpdatedAt.trim() &&
+    existing.updatedAt !== expectedUpdatedAt.trim()
+  ) {
+    throw new BlogStoreError(
+      'This post was modified in another session. Refresh before changing its status.',
+      409,
+      {
+        latestUpdatedAt: existing.updatedAt,
+        latestRevision: existing.revision ?? 1,
+      }
+    );
+  }
+  const nextStatus = normalizeBlogStatus(nextStatusRaw);
+  if (nextStatus === 'published' && (!existing.title || !existing.description || !existing.bodyMarkdown)) {
+    throw new BlogStoreError(
+      'Cannot publish an incomplete post. Title, description, and body content are required.',
+      400
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const updated: BlogArticleDoc = {
+    ...existing,
+    status: nextStatus,
+    publishedAt: nextStatus === 'published' ? existing.publishedAt || nowIso : existing.publishedAt ?? null,
+    archivedAt: nextStatus === 'archived' ? nowIso : null,
+    dateModified: nowIso.slice(0, 10),
+    revision: (existing.revision ?? 1) + 1,
+    updatedAt: nowIso,
+    updatedBy: cleanText(actorLabel, 80) || 'wpc-owner',
+  };
+
+  ws.blogPosts = [updated, ...ws.blogPosts.filter((b) => b.id !== existing.id)];
+  const actionLabel =
+    nextStatus === 'published'
+      ? 'publish'
+      : nextStatus === 'archived'
+        ? 'archive'
+        : 'unpublish';
+  appendAudit(
+    ws,
+    actionLabel,
+    'blogPosts',
+    `${nextStatus === 'published' ? 'Published' : nextStatus === 'archived' ? 'Archived' : 'Reverted to draft'} guide "/blog/${updated.slug}/"`
+  );
+  writeWorkspace(ws);
+  return updated;
+}
+
 export function deleteServerBlogArticle(id: string): void {
   const ws = readWorkspace();
   const existing = ws.blogPosts.find((b) => b.id === id);
+  if (!existing) {
+    return;
+  }
   ws.blogPosts = ws.blogPosts.filter((b) => b.id !== id);
   appendAudit(
     ws,
     'delete',
     'blogPosts',
-    `Removed blog record "${existing?.title || id}"`
+    `Removed blog record "${existing.title}" (/blog/${existing.slug}/)`
   );
   writeWorkspace(ws);
 }

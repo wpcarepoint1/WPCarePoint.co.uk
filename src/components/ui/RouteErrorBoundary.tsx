@@ -53,6 +53,7 @@ export class RouteErrorBoundary extends Component<
 
     return (
       <section
+        role="alert"
         aria-labelledby="wpc-error-boundary-heading"
         className="py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >

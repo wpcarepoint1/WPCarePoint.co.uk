@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { AlertCircle, ArrowRight, Check, Compass, ShieldCheck, Wrench } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  Check,
+  Compass,
+  ShieldCheck,
+  Wrench,
+} from 'lucide-react';
 import {
   type DedicatedServicePageConfig,
   type ServiceProblemsSectionConfig,
@@ -7,6 +15,7 @@ import {
 } from '../../data/servicePageTypes';
 import { BRAND_INFO } from '../../data/homepageData';
 import type { ImageSeoAsset } from '../../data/imageSeoData';
+import { mapPathToBookingContext } from '../../lib/marketingAttribution';
 import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem, useScrollSpy } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -16,6 +25,13 @@ import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
+import { getServiceVisualTheme } from './serviceVisualTheme';
+
+const ServiceVisualDiagram = lazy(() =>
+  import('./ServiceVisualDiagrams').then((m) => ({
+    default: m.ServiceVisualDiagram,
+  }))
+);
 
 export type SectionSurface = 'white' | 'slate';
 
@@ -31,24 +47,31 @@ function getCardSurfaceClasses(surface: SectionSurface): string {
 
 export function ServiceJumpNav({
   links,
+  routePath,
   onJumpToSection,
+  onNavigatePath,
 }: {
   links: DedicatedServicePageConfig['jumpLinks'];
+  routePath?: string;
   onJumpToSection: (targetId: string) => void;
+  onNavigatePath?: (path: string) => void;
 }) {
   const sectionIds = useMemo(() => links.map((l) => l.targetId), [links]);
   const activeId = useScrollSpy(sectionIds, 210);
+  const bookingHint = routePath ? mapPathToBookingContext(routePath) : null;
+  const bookingHref = bookingHint
+    ? `/book-appointment/?track=${encodeURIComponent(
+        bookingHint.trackId
+      )}&service=${encodeURIComponent(bookingHint.service)}`
+    : null;
 
   return (
     <nav
       aria-label="Page Sections"
-      className="bg-white/95 backdrop-blur-sm border-b border-[#dde6eb] shadow-[0_6px_20px_-16px_rgba(0,59,79,0.12)]"
+      className="bg-white border-b border-[#dde6eb]"
     >
-      <div className="max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
-          On This Page
-        </span>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <div className="max-w-7xl mx-auto px-6 py-2.5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-6 overflow-x-auto wpc-no-scrollbar py-1 min-w-0">
           {links.map((item) => {
             const isActive = activeId === item.targetId;
             return (
@@ -56,32 +79,43 @@ export function ServiceJumpNav({
                 key={item.targetId}
                 href={`#${item.targetId}`}
                 aria-label={`${item.label} section on this page`}
+                aria-current={isActive ? 'location' : undefined}
                 data-active={isActive ? 'true' : 'false'}
                 onClick={(e) => {
                   e.preventDefault();
                   onJumpToSection(item.targetId);
                 }}
-                className={`group wpc-nav-link inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-1 ${
+                className={`wpc-nav-link inline-flex items-center min-h-[44px] sm:min-h-[38px] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-0.5 ${
                   isActive || item.targetId === 'contact'
                     ? 'text-[#00749c] hover:text-[#003b4f]'
                     : 'text-[#2e2e2e] hover:text-[#00749c]'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full transition-all duration-200 ${
-                    isActive
-                      ? 'bg-[#00b2d4] scale-125'
-                      : item.targetId === 'contact'
-                        ? 'bg-[#00b2d4]'
-                        : 'bg-[#b9ccd6] group-hover:bg-[#00749c]'
-                  }`}
-                />
-                <span>{item.label}</span>
+                {item.label}
               </a>
             );
           })}
         </div>
+
+        {bookingHref && (
+          <a
+            href={bookingHref}
+            onMouseEnter={() => prefetchRoute('/book-appointment/')}
+            onFocus={() => prefetchRoute('/book-appointment/')}
+            onClick={(e) => {
+              e.preventDefault();
+              if (onNavigatePath) {
+                onNavigatePath(bookingHref);
+              } else {
+                window.location.assign(bookingHref);
+              }
+            }}
+            className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[#003b4f] hover:text-[#00749c] whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+          >
+            <Calendar className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            <span>Book Scoping</span>
+          </a>
+        )}
       </div>
     </nav>
   );
@@ -97,26 +131,26 @@ export function ServiceIntroSection({
   return (
     <section
       id={intro.id}
-      className={`scroll-mt-20 overflow-x-clip py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 overflow-x-clip py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
         <ScrollReveal
           enableBlur
           blurStrength={2}
           baseOpacity={0.22}
-          baseRotation={1}
+          baseRotation={0.8}
           className="lg:col-span-7 space-y-5"
         >
           <div className="inline-flex items-center gap-3">
             <span aria-hidden="true" className="wpc-rule-draw h-px w-6 bg-[#b9ccd6]" />
-            <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#00749c]">
+            <p className="text-xs font-semibold tracking-[0.04em] text-[#00749c]">
               {intro.eyebrow}
             </p>
           </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold tracking-tight text-[#003b4f] leading-tight text-balance">
+          <h2 className="text-2xl sm:text-3xl lg:text-[2.25rem] font-semibold tracking-[-0.025em] text-[#003b4f] leading-[1.15] text-balance">
             {intro.title}
           </h2>
-          <div className="space-y-4 pt-2">
+          <div className="space-y-4 pt-2 max-w-[65ch]">
             {intro.paragraphs.map((paragraph) => (
               <p
                 key={paragraph}
@@ -131,25 +165,23 @@ export function ServiceIntroSection({
         <FadeInUpOnScroll delay={0.08} variant="right" className="lg:col-span-5">
           <SpotlightCard
             as="aside"
-            className={`wpc-studio-card rounded-2xl border border-[#dde6eb] ${getCardSurfaceClasses(
+            className={`wpc-studio-card rounded-3xl border border-[#dde6eb] ${getCardSurfaceClasses(
               surface
-            )} p-6 sm:p-8 space-y-5 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]`}
+            )} p-7 sm:p-8 shadow-[0_14px_34px_-24px_rgba(0,59,79,0.14)]`}
           >
             <BorderBeam durationSec={9} />
             <div className="flex items-center gap-2 text-[#00749c]">
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="text-xs font-mono font-semibold uppercase tracking-wider">
-                {intro.asideEyebrow}
-              </span>
+              <span className="text-xs font-semibold">{intro.asideEyebrow}</span>
             </div>
 
-            <h3 className="text-lg font-bold text-[#003b4f] leading-snug">
+            <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] mt-2 leading-snug">
               {intro.asideTitle}
             </h3>
 
-            <dl className="space-y-4 pt-4 border-t border-[#dde6eb]">
+            <dl className="mt-5 divide-y divide-[#e9eff2] border-t border-[#dde6eb]">
               {intro.asidePoints.map((pt) => (
-                <div key={pt.title}>
+                <div key={pt.title} className="py-4 first:pt-4 last:pb-0">
                   <dt className="text-sm font-semibold text-[#003b4f]">{pt.title}</dt>
                   <dd className="text-sm text-[#2e2e2e] mt-1 leading-relaxed">
                     {pt.detail}
@@ -173,12 +205,10 @@ export function ServiceSuitabilitySection({
   onNavigatePath: (path: string) => void;
   surface?: SectionSurface;
 }) {
-  const cardBg = getCardSurfaceClasses(surface);
-
   return (
     <section
       id={suitability.id}
-      className={`scroll-mt-20 py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6">
         <SectionHeading
@@ -187,82 +217,71 @@ export function ServiceSuitabilitySection({
           description={suitability.description}
         />
 
-        <FadeInUpOnScroll className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <StaggerItem index={0} className="lg:col-span-7 flex">
-            <SpotlightCard
-              className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} p-6 sm:p-8 flex flex-col justify-between`}
-            >
-              <div>
-                <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{suitability.goodFitTitle}</span>
-                </div>
+        {/* Flattened layout: zero nested boxes inside bordered boxes */}
+        <FadeInUpOnScroll className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start pt-10 border-t border-[#dde6eb]">
+          <StaggerItem index={0} className="lg:col-span-7">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#00749c]">
+              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{suitability.goodFitTitle}</span>
+            </div>
 
-                <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5 pt-5 border-t border-[#dde6eb]">
-                  {suitability.goodFit.map((item) => (
-                    <div
-                      key={item.title}
-                      className="rounded-xl border border-[#e9eff2] bg-white/80 hover:border-[#00749c]/45 transition-colors p-4 space-y-1.5"
-                    >
-                      <dt className="text-sm font-bold text-[#003b4f] leading-snug">
-                        {item.title}
-                      </dt>
-                      <dd className="text-xs sm:text-sm text-[#2e2e2e] leading-relaxed">
-                        {item.detail}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </SpotlightCard>
+            <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-7">
+              {suitability.goodFit.map((item) => (
+                <div
+                  key={item.title}
+                  className="pb-5 border-b border-[#dde6eb] space-y-1.5"
+                >
+                  <dt className="text-base font-semibold text-[#003b4f] leading-snug">
+                    {item.title}
+                  </dt>
+                  <dd className="text-sm text-[#2e2e2e] leading-relaxed">
+                    {item.detail}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </StaggerItem>
 
-          <StaggerItem index={1} className="lg:col-span-5 flex">
-            <SpotlightCard
-              as="aside"
-              className={`w-full wpc-studio-card rounded-2xl border border-[#b9ccd6] ${cardBg} p-6 sm:p-8 flex flex-col justify-between`}
-            >
-              <BorderBeam durationSec={8} />
-              <div>
-                <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                  <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{suitability.considerOtherTitle}</span>
-                </div>
-
-                <ul className="mt-5 pt-4 border-t border-[#dde6eb] space-y-3">
-                  {suitability.considerOther.map((alt) => (
-                    <li key={alt.label}>
-                      <a
-                        href={alt.routePath}
-                        onMouseEnter={() => prefetchRoute(alt.routePath)}
-                        onFocus={() => prefetchRoute(alt.routePath)}
-                        onPointerDown={() => prefetchRoute(alt.routePath)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onNavigatePath(alt.routePath);
-                        }}
-                        className="group block rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:-translate-y-0.5 transition-all duration-200 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-bold text-[#003b4f] group-hover:text-[#00749c] transition-colors">
-                            {alt.label}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] text-[#00749c] inline-flex items-center justify-center shrink-0 transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
-                          >
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#2e2e2e] mt-1.5 leading-relaxed">
-                          {alt.note}
-                        </p>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+          <StaggerItem index={1} className="lg:col-span-5">
+            <aside className="space-y-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#00749c]">
+                <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{suitability.considerOtherTitle}</span>
               </div>
-            </SpotlightCard>
+
+              <ul className="space-y-3 pt-1">
+                {suitability.considerOther.map((alt) => (
+                  <li key={alt.label}>
+                    <a
+                      href={alt.routePath}
+                      onMouseEnter={() => prefetchRoute(alt.routePath)}
+                      onFocus={() => prefetchRoute(alt.routePath)}
+                      onPointerDown={() => prefetchRoute(alt.routePath)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigatePath(alt.routePath);
+                      }}
+                      className="group block rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] hover:-translate-y-0.5 transition-[border-color,transform] duration-200 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm sm:text-base font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors">
+                          {alt.label}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-7 w-7 rounded-full bg-[#f7f9fa] border border-[#dde6eb] text-[#00749c] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#57626c] mt-2 leading-relaxed">
+                        {alt.note}
+                      </p>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </aside>
           </StaggerItem>
         </FadeInUpOnScroll>
       </div>
@@ -278,11 +297,16 @@ export function ServiceProblemsSection({
   surface?: SectionSurface;
 }) {
   const cardBg = getCardSurfaceClasses(surface);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    setFocusedIndex(null);
+  }, [problems]);
 
   return (
     <section
       id={problems.id}
-      className={`scroll-mt-20 py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6">
         <SectionHeading
@@ -292,51 +316,62 @@ export function ServiceProblemsSection({
         />
 
         {problems.layout === 'comparison-rows' ? (
-          <FadeInUpOnScroll className="mt-10 space-y-4">
-            {problems.items.map((item, idx) => (
-              <StaggerItem key={item.index} index={idx}>
-                <SpotlightCard
-                  as="article"
-                  className={`wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start`}
-                >
-                  <div className="lg:col-span-4 space-y-1.5">
-                    <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#00749c] tabular-nums">
-                      <span>{item.index}</span>
-                      <span aria-hidden="true" className="text-[#57626c]">
-                        ·
-                      </span>
-                      <span className="uppercase tracking-wider text-[#57626c]">
-                        Challenge
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-bold text-[#003b4f] leading-snug">
-                      {item.problem}
-                    </h3>
-                  </div>
-
-                  <div className="lg:col-span-4 space-y-1">
-                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
-                      Practical Impact
-                    </p>
-                    <p className="text-sm text-[#2e2e2e] leading-relaxed">{item.impact}</p>
-                  </div>
-
-                  <div className="lg:col-span-4 lg:pl-6 lg:border-l border-t lg:border-t-0 pt-4 lg:pt-0 border-[#dde6eb] space-y-1.5">
-                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                      How We Address It
-                    </p>
-                    <p className="text-sm font-medium text-[#003b4f] leading-relaxed">
-                      {item.solution}
-                    </p>
-                    {item.boundaryNote && (
-                      <p className="text-xs font-mono text-[#57626c] pt-1">
-                        {item.boundaryNote}
+          <FadeInUpOnScroll className="mt-10 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
+            {problems.items.map((item, idx) => {
+              const isHighlighted = focusedIndex === idx;
+              return (
+                <StaggerItem key={item.index} index={idx}>
+                  <article
+                    className={`wpc-ledger-row group py-7 sm:py-8 px-4 sm:px-6 -mx-4 sm:-mx-6 rounded-2xl grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start transition-colors ${
+                      isHighlighted
+                        ? surface === 'white'
+                          ? 'bg-[#f2f8fa]'
+                          : 'bg-white shadow-[0_12px_28px_-22px_rgba(0,59,79,0.2)]'
+                        : 'hover:bg-[#f7f9fa]/80'
+                    }`}
+                  >
+                    <div className="lg:col-span-4 space-y-1.5">
+                      <p className="text-xs font-mono font-semibold text-[#00749c] tabular-nums">
+                        {item.index} · Challenge
                       </p>
-                    )}
-                  </div>
-                </SpotlightCard>
-              </StaggerItem>
-            ))}
+                      <h3 className="text-lg font-semibold text-[#003b4f] leading-snug">
+                        <button
+                          type="button"
+                          aria-pressed={isHighlighted}
+                          onClick={() => setFocusedIndex(isHighlighted ? null : idx)}
+                          className="text-left hover:text-[#00749c] transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                        >
+                          {item.problem}
+                        </button>
+                      </h3>
+                    </div>
+
+                    <div className="lg:col-span-4 space-y-1.5">
+                      <p className="text-xs font-semibold text-[#57626c]">
+                        Practical Impact
+                      </p>
+                      <p className="text-sm text-[#2e2e2e] leading-relaxed">
+                        {item.impact}
+                      </p>
+                    </div>
+
+                    <div className="lg:col-span-4 rounded-xl bg-[#f7f9fa] border border-[#e9eff2] p-4 space-y-1.5">
+                      <p className="text-xs font-semibold text-[#00749c]">
+                        How We Address It
+                      </p>
+                      <p className="text-sm font-medium text-[#003b4f] leading-relaxed">
+                        {item.solution}
+                      </p>
+                      {item.boundaryNote && (
+                        <p className="text-xs font-mono text-[#57626c] pt-1">
+                          {item.boundaryNote}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                </StaggerItem>
+              );
+            })}
           </FadeInUpOnScroll>
         ) : problems.layout === 'guardrail-cards' ? (
           <FadeInUpOnScroll className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
@@ -346,27 +381,21 @@ export function ServiceProblemsSection({
                   as="article"
                   className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] overflow-hidden flex flex-col justify-between`}
                 >
-                  <div className="relative px-6 sm:px-7 py-4 bg-[#003b4f]/[0.04] border-b border-[#dde6eb] flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#00749c] tabular-nums">
+                  <div className="px-6 sm:px-7 py-4 bg-[#003b4f]/[0.035] border-b border-[#dde6eb] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#00749c] tabular-nums">
                       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>
-                        {item.index} Safeguard &amp; Risk Control
-                      </span>
+                      <span>{item.index} Safeguard &amp; Risk Control</span>
                     </div>
                     {item.boundaryNote && (
                       <span className="text-xs font-mono text-[#57626c]">
                         {item.boundaryNote}
                       </span>
                     )}
-                    <span
-                      aria-hidden="true"
-                      className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-[#00749c]/20"
-                    />
                   </div>
 
                   <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
                     <div>
-                      <h3 className="text-lg font-bold text-[#003b4f] leading-snug">
+                      <h3 className="text-lg font-semibold text-[#003b4f] leading-snug">
                         {item.problem}
                       </h3>
                       <p className="text-sm text-[#2e2e2e] mt-2 leading-relaxed">
@@ -374,8 +403,8 @@ export function ServiceProblemsSection({
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-[#dde6eb]">
-                      <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                    <div className="pt-4 border-t border-[#e9eff2]">
+                      <p className="text-xs font-semibold text-[#00749c]">
                         Engineering Control
                       </p>
                       <p className="text-sm font-medium text-[#003b4f] mt-1.5 leading-relaxed">
@@ -397,9 +426,9 @@ export function ServiceProblemsSection({
                 >
                   <div>
                     <p className="text-xs font-mono font-semibold text-[#00749c] tabular-nums">
-                      {item.index} Common Friction
+                      {item.index} · Common Friction
                     </p>
-                    <h3 className="text-lg font-bold text-[#003b4f] mt-2 leading-snug">
+                    <h3 className="text-lg font-semibold text-[#003b4f] mt-2 leading-snug">
                       {item.problem}
                     </h3>
                     <p className="text-sm text-[#2e2e2e] mt-2 leading-relaxed">
@@ -407,10 +436,8 @@ export function ServiceProblemsSection({
                     </p>
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-[#dde6eb]">
-                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                      Practical Fix
-                    </p>
+                  <div className="mt-5 pt-4 border-t border-[#e9eff2]">
+                    <p className="text-xs font-semibold text-[#00749c]">Practical Fix</p>
                     <p className="text-sm font-medium text-[#003b4f] mt-1 leading-relaxed">
                       {item.solution}
                     </p>
@@ -436,11 +463,16 @@ export function ServiceCapabilitiesSection({
 }) {
   const cardBg = getCardSurfaceClasses(surface);
   const useBento = layout === 'bento-featured' && capabilities.items.length === 4;
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelectedIdx(null);
+  }, [capabilities]);
 
   return (
     <section
       id={capabilities.id}
-      className={`scroll-mt-20 py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6">
         <SectionHeading
@@ -450,8 +482,55 @@ export function ServiceCapabilitiesSection({
           description={capabilities.description}
         />
 
+        {/* Interactive Capability Focus Filter — all items stay in DOM for SEO */}
+        {capabilities.items.length > 2 && (
+          <div className="mt-8 flex justify-start">
+            <div
+              role="group"
+              aria-label="Highlight capability"
+              className={`inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#dde6eb] p-1 ${
+                surface === 'white' ? 'bg-[#f7f9fa]' : 'bg-white'
+              }`}
+            >
+              <button
+                type="button"
+                aria-pressed={selectedIdx === null}
+                onClick={() => setSelectedIdx(null)}
+                className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                  selectedIdx === null
+                    ? 'bg-[#003b4f] text-white'
+                    : 'text-[#57626c] hover:text-[#003b4f]'
+                }`}
+              >
+                All ({capabilities.items.length})
+              </button>
+              {capabilities.items.map((item, idx) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  aria-pressed={selectedIdx === idx}
+                  aria-label={`Highlight capability ${item.index}: ${item.title}`}
+                  onClick={() => setSelectedIdx(idx)}
+                  className={`min-h-[40px] min-w-[44px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] whitespace-nowrap ${
+                    selectedIdx === idx
+                      ? 'bg-[#00749c] text-white'
+                      : 'text-[#57626c] hover:text-[#003b4f]'
+                  }`}
+                >
+                  <span className="font-mono tabular-nums sm:mr-1.5 opacity-90">
+                    {item.index}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {item.title.split('&')[0].trim().slice(0, 22)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <FadeInUpOnScroll
-          className={`mt-10 grid gap-6 items-stretch ${
+          className={`mt-8 grid gap-6 items-stretch ${
             useBento
               ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-6'
               : 'grid-cols-1 md:grid-cols-2'
@@ -459,38 +538,47 @@ export function ServiceCapabilitiesSection({
         >
           {capabilities.items.map((item, idx) => {
             const isHeroFeature = useBento && idx === 0;
+            const isSpotlighted = selectedIdx === idx;
+            const isDimmed = selectedIdx !== null && selectedIdx !== idx;
             const bentoSpan = !useBento
               ? ''
               : idx === 0
-              ? 'md:col-span-2 lg:col-span-6'
-              : idx === 3
-              ? 'md:col-span-2 lg:col-span-2'
-              : 'md:col-span-1 lg:col-span-2';
+                ? 'md:col-span-2 lg:col-span-6'
+                : idx === 3
+                  ? 'md:col-span-2 lg:col-span-2'
+                  : 'md:col-span-1 lg:col-span-2';
 
             return (
               <StaggerItem
                 key={item.title}
                 index={idx}
-                className={`flex ${bentoSpan}`}
+                className={`flex transition-opacity duration-200 ${
+                  isDimmed ? 'opacity-75 hover:opacity-100 focus-within:opacity-100' : 'opacity-100'
+                } ${bentoSpan}`}
               >
                 <SpotlightCard
                   as="article"
-                  className={`w-full wpc-studio-card rounded-2xl border border-[#dde6eb] ${cardBg} hover:border-[#00749c] p-6 sm:p-7 ${
+                  onClick={() => setSelectedIdx(isSpotlighted ? null : idx)}
+                  className={`w-full wpc-studio-card rounded-2xl border p-6 sm:p-8 cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 ${
+                    isSpotlighted
+                      ? 'border-[#00749c] ring-1 ring-[#00749c]/25 bg-white shadow-[0_18px_36px_-22px_rgba(0,116,156,0.3)]'
+                      : `border-[#dde6eb] ${cardBg} hover:border-[#00749c]`
+                  } ${
                     isHeroFeature
                       ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start'
                       : 'flex flex-col justify-between'
                   }`}
                 >
-                  {isHeroFeature && <BorderBeam durationSec={8} />}
+                  {(isHeroFeature || isSpotlighted) && <BorderBeam durationSec={8} />}
                   <div className={isHeroFeature ? 'lg:col-span-6' : ''}>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-mono font-semibold text-[#00749c] tabular-nums">
                         {item.index}
                       </span>
-                      <span className="font-mono text-[#57626c]">{item.subtitle}</span>
+                      <span className="text-[#57626c] font-medium">{item.subtitle}</span>
                     </div>
 
-                    <h3 className="text-xl font-bold text-[#003b4f] mt-2.5 leading-snug">
+                    <h3 className="text-xl font-semibold text-[#003b4f] mt-2.5 leading-snug">
                       {item.title}
                     </h3>
 
@@ -502,7 +590,7 @@ export function ServiceCapabilitiesSection({
                   <ul
                     className={
                       isHeroFeature
-                        ? 'lg:col-span-6 lg:pt-0 lg:border-t-0 lg:pl-8 lg:border-l border-t pt-5 border-[#e9eff2] space-y-3'
+                        ? 'lg:col-span-6 rounded-xl bg-white/80 border border-[#e9eff2] p-5 space-y-3'
                         : 'mt-5 pt-5 border-t border-[#e9eff2] space-y-2.5'
                     }
                   >
@@ -541,26 +629,27 @@ export function ServiceCarePlansOverviewSection({
   return (
     <section
       id={carePlans.id}
-      className={`scroll-mt-20 py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6">
         <SectionHeading
+          align="center"
           eyebrow={carePlans.eyebrow}
           title={carePlans.title}
           description={carePlans.description}
         />
 
-        <div className="mt-8 flex justify-start">
+        <div className="mt-8 flex justify-center">
           <div
             role="group"
             aria-label="Care tier view mode"
-            className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-1.5 shadow-[0_6px_16px_-12px_rgba(0,59,79,0.12)]"
+            className="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-1.5"
           >
             <button
               type="button"
               aria-pressed={careViewMode === 'cards'}
               onClick={() => setCareViewMode('cards')}
-              className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+              className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-[background-color,color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                 careViewMode === 'cards'
                   ? 'bg-[#003b4f] text-white shadow-sm'
                   : 'text-[#003b4f] hover:bg-white'
@@ -572,7 +661,7 @@ export function ServiceCarePlansOverviewSection({
               type="button"
               aria-pressed={careViewMode === 'compare'}
               onClick={() => setCareViewMode('compare')}
-              className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+              className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-[background-color,color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                 careViewMode === 'compare'
                   ? 'bg-[#003b4f] text-white shadow-sm'
                   : 'text-[#003b4f] hover:bg-white'
@@ -584,38 +673,30 @@ export function ServiceCarePlansOverviewSection({
         </div>
 
         {careViewMode === 'cards' ? (
-          <FadeInUpOnScroll className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+          <FadeInUpOnScroll className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
             {carePlans.plans.map((tier, idx) => (
               <StaggerItem key={tier.id} index={idx} className="flex">
                 <SpotlightCard
                   as="article"
-                  className={`wpc-studio-card w-full rounded-2xl border overflow-hidden flex flex-col justify-between ${
+                  className={`wpc-studio-card w-full rounded-3xl border overflow-hidden flex flex-col justify-between ${
                     tier.highlighted
-                      ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25'
+                      ? 'bg-[#f7f9fa] border-[#00749c] ring-1 ring-[#00749c]/25 shadow-[0_18px_40px_-24px_rgba(0,116,156,0.28)]'
                       : 'bg-white border-[#dde6eb] hover:border-[#00749c]/50'
                   }`}
                 >
                   {tier.highlighted && <BorderBeam durationSec={6} />}
                   <div>
                     {tier.highlighted && (
-                      <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-mono relative">
-                        <span className="font-semibold uppercase tracking-wider text-[#5ce1f7]">
-                          Recommended Tier
-                        </span>
+                      <div className="bg-[#003b4f] px-6 py-2.5 flex items-center justify-between text-xs font-semibold">
+                        <span className="text-[#5ce1f7]">Recommended Tier</span>
                         <span className="text-white/85">Growth &amp; Speed</span>
-                        <span
-                          aria-hidden="true"
-                          className="wpc-shimmer-line pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#00b2d4]/25"
-                        />
                       </div>
                     )}
 
                     <div className="p-7 sm:p-8">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
-                          {tier.name}
-                        </h3>
-                      </div>
+                      <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#003b4f]">
+                        {tier.name}
+                      </h3>
                       <p className="text-xs text-[#57626c] mt-1">{tier.audience}</p>
 
                       <p className="mt-5 pb-5 border-b border-[#e9eff2] text-lg font-mono font-bold text-[#00749c]">
@@ -655,7 +736,7 @@ export function ServiceCarePlansOverviewSection({
                     >
                       <span>{tier.pricingLabel}</span>
                       <ArrowRight
-                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </Button>
@@ -665,13 +746,21 @@ export function ServiceCarePlansOverviewSection({
             ))}
           </FadeInUpOnScroll>
         ) : (
-          <SpotlightCard className="wpc-panel-enter mt-8 rounded-2xl border border-[#dde6eb] bg-white overflow-hidden shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]">
+          <SpotlightCard className="wpc-panel-enter mt-10 rounded-3xl border border-[#dde6eb] bg-white overflow-hidden shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]">
             <BorderBeam durationSec={9} />
-            <div className="overflow-x-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Care plan coverage comparison table"
+              className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c]"
+            >
               <table className="w-full min-w-[640px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-[#003b4f] text-white">
-                    <th scope="col" className="px-6 py-4 font-mono text-xs uppercase tracking-wider text-white/85">
+                    <th
+                      scope="col"
+                      className="px-6 py-4 text-xs font-semibold text-white/85"
+                    >
                       Operational Dimension
                     </th>
                     {carePlans.plans.map((tier) => (
@@ -698,25 +787,43 @@ export function ServiceCarePlansOverviewSection({
                     },
                     {
                       label: 'Update & Verification',
-                      values: carePlans.plans.map((t) => t.highlights[1] ?? 'Staging verified'),
+                      values: carePlans.plans.map(
+                        (t) => t.highlights[1] ?? 'Staging verified'
+                      ),
                     },
                     {
                       label: 'Security & Performance',
-                      values: carePlans.plans.map((t) => t.highlights[2] ?? 'Proactive monitoring'),
+                      values: carePlans.plans.map(
+                        (t) => t.highlights[2] ?? 'Proactive monitoring'
+                      ),
                     },
                     {
                       label: 'Additional Coverage',
-                      values: carePlans.plans.map((t) => t.highlights[3] ?? 'Direct UK support'),
+                      values: carePlans.plans.map(
+                        (t) => t.highlights[3] ?? 'Direct UK support'
+                      ),
                     },
                   ].map((row) => (
-                    <tr key={row.label} className="wpc-ledger-row hover:bg-[#f7f9fa] transition-colors">
-                      <th scope="row" className="px-6 py-4 font-semibold text-[#003b4f] align-top">
+                    <tr
+                      key={row.label}
+                      className="wpc-ledger-row hover:bg-[#f7f9fa] transition-colors"
+                    >
+                      <th
+                        scope="row"
+                        className="px-6 py-4 font-semibold text-[#003b4f] align-top"
+                      >
                         {row.label}
                       </th>
                       {row.values.map((val, colIdx) => (
-                        <td key={`${row.label}-${colIdx}`} className="px-6 py-4 text-[#2e2e2e] align-top">
+                        <td
+                          key={`${row.label}-${colIdx}`}
+                          className="px-6 py-4 text-[#2e2e2e] align-top"
+                        >
                           <span className="inline-flex items-start gap-2">
-                            <Check className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5" aria-hidden="true" />
+                            <Check
+                              className="h-4 w-4 text-[#00749c] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
                             <span>{val}</span>
                           </span>
                         </td>
@@ -733,17 +840,17 @@ export function ServiceCarePlansOverviewSection({
           <SpotlightCard
             as="aside"
             id="one-off-fixes"
-            className="group scroll-mt-24 mt-8 wpc-studio-card rounded-2xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+            className="group scroll-mt-24 mt-8 wpc-studio-card rounded-3xl border border-[#b9ccd6] bg-[#f7f9fa] hover:border-[#00749c] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
           >
-            <div className="flex items-start gap-4 max-w-2xl">
-              <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+            <div className="flex flex-col sm:flex-row items-start gap-4 max-w-2xl">
+              <div className="h-12 w-12 rounded-2xl bg-[#003b4f] text-[#5ce1f7] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                 <Wrench className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                <p className="text-xs font-semibold text-[#00749c]">
                   {carePlans.quickFixEyebrow}
                 </p>
-                <h3 className="text-lg sm:text-xl font-bold text-[#003b4f] mt-1">
+                <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] mt-1">
                   {carePlans.quickFixTitle}
                 </h3>
                 <p className="text-sm text-[#2e2e2e] mt-1.5 leading-relaxed">
@@ -763,7 +870,7 @@ export function ServiceCarePlansOverviewSection({
               >
                 <span>{carePlans.quickFixButtonLabel}</span>
                 <ArrowRight
-                  className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-focus-visible/btn:translate-x-0.5"
+                  className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5"
                   aria-hidden="true"
                 />
               </Button>
@@ -777,17 +884,20 @@ export function ServiceCarePlansOverviewSection({
 
 export function ServiceTechnicalGridSection({
   technical,
+  serviceId,
   surface = 'white',
 }: {
   technical: DedicatedServicePageConfig['technicalSection'];
+  serviceId?: DedicatedServicePageConfig['id'];
   surface?: SectionSurface;
 }) {
   const cardBg = getCardSurfaceClasses(surface);
+  const theme = serviceId ? getServiceVisualTheme(serviceId) : null;
 
   return (
     <section
       id={technical.id}
-      className={`scroll-mt-20 py-16 lg:py-20 ${getSectionSurfaceClasses(surface)}`}
+      className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
       <div className="max-w-7xl mx-auto px-6">
         <SectionHeading
@@ -796,7 +906,46 @@ export function ServiceTechnicalGridSection({
           description={technical.description}
         />
 
-        <FadeInUpOnScroll className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        {theme && (
+          <div className="mt-10">
+            <Suspense
+              fallback={
+                <div
+                  aria-label={theme.diagramTitle}
+                  className="rounded-3xl border border-[#dde6eb] bg-white p-6 sm:p-8 min-h-[380px] sm:min-h-[330px] flex flex-col justify-between"
+                >
+                  <div className="space-y-2 max-w-2xl">
+                    <p className="text-xs font-semibold text-[#00749c]">
+                      {theme.diagramEyebrow}
+                    </p>
+                    <h3 className="text-xl font-semibold text-[#003b4f]">
+                      {theme.diagramTitle}
+                    </h3>
+                    <p className="text-sm text-[#57626c]">{theme.diagramDescription}</p>
+                  </div>
+                  <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[0, 1, 2, 3].map((slot) => (
+                      <div
+                        key={slot}
+                        aria-hidden="true"
+                        className="h-20 rounded-2xl border border-[#e9eff2] bg-[#f7f9fa]"
+                      />
+                    ))}
+                  </div>
+                </div>
+              }
+            >
+              <ServiceVisualDiagram
+                type={theme.diagramType}
+                eyebrow={theme.diagramEyebrow}
+                title={theme.diagramTitle}
+                description={theme.diagramDescription}
+              />
+            </Suspense>
+          </div>
+        )}
+
+        <FadeInUpOnScroll className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           {technical.pillars.map((pillar, idx) => {
             const isEmergencyTriage = pillar.id === 'care-emergency';
             return (
@@ -804,7 +953,7 @@ export function ServiceTechnicalGridSection({
                 <SpotlightCard
                   as="article"
                   id={pillar.id}
-                  className={`scroll-mt-24 w-full wpc-studio-card rounded-2xl border p-6 sm:p-7 flex flex-col justify-between ${
+                  className={`scroll-mt-24 w-full wpc-studio-card rounded-2xl border p-6 sm:p-8 flex flex-col justify-between ${
                     isEmergencyTriage
                       ? 'border-[#00749c] bg-[#f2f7f9] hover:border-[#003b4f]'
                       : `border-[#dde6eb] ${cardBg} hover:border-[#00749c]`
@@ -812,26 +961,21 @@ export function ServiceTechnicalGridSection({
                 >
                   {isEmergencyTriage && <BorderBeam durationSec={7} />}
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#00749c] tabular-nums">
-                          {pillar.index}
-                        </span>
-                        <span aria-hidden="true" className="text-[#57626c]">
-                          ·
-                        </span>
-                        <span className="font-semibold uppercase tracking-wider text-[#57626c]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-mono font-semibold text-[#00749c] tabular-nums">
+                        {pillar.index} ·{' '}
+                        <span className="font-sans font-semibold text-[#57626c]">
                           {pillar.eyebrow}
                         </span>
-                      </div>
+                      </span>
                       {isEmergencyTriage && (
-                        <span className="font-semibold text-[#00749c] uppercase tracking-wider">
+                        <span className="font-semibold text-[#00749c]">
                           Urgent Support Pathway
                         </span>
                       )}
                     </div>
 
-                    <h3 className="text-xl font-bold text-[#003b4f] mt-2.5 leading-snug">
+                    <h3 className="text-xl font-semibold text-[#003b4f] mt-2.5 leading-snug">
                       {pillar.title}
                     </h3>
 
@@ -839,7 +983,7 @@ export function ServiceTechnicalGridSection({
                       {pillar.summary}
                     </p>
 
-                    <ul className="mt-5 pt-5 border-t border-[#dde6eb] space-y-2.5">
+                    <ul className="mt-5 pt-5 border-t border-[#e9eff2] space-y-2.5">
                       {pillar.bullets.map((bullet) => (
                         <li
                           key={bullet}
@@ -856,8 +1000,8 @@ export function ServiceTechnicalGridSection({
                   </div>
 
                   {pillar.calloutLabel && pillar.calloutText && (
-                    <div className="mt-6 pt-4 border-t border-[#dde6eb] text-xs leading-relaxed">
-                      <span className="font-mono font-semibold text-[#00749c]">
+                    <div className="mt-6 pt-4 border-t border-[#e9eff2] text-xs leading-relaxed">
+                      <span className="font-semibold text-[#00749c]">
                         {pillar.calloutLabel}:{' '}
                       </span>
                       <span className="text-[#2e2e2e]">{pillar.calloutText}</span>
@@ -943,10 +1087,10 @@ export function ServiceProcessAndTrustSection({
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[240px] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-[border-color,background-color,box-shadow,transform] duration-200 flex min-h-[240px] ${
                       isSelected
-                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
-                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                        ? 'border-[#00b2d4]/80 bg-[#0d4d63] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-[#064357] hover:bg-[#0b4a60] hover:border-[#00b2d4]/65 hover:-translate-y-1'
                     }`}
                   >
                     <span
@@ -963,7 +1107,7 @@ export function ServiceProcessAndTrustSection({
                       className="w-full h-full p-6 sm:p-7 flex flex-col justify-between text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00b2d4]"
                     >
                       <div>
-                        <p className="text-xs font-mono text-[#5ce1f7] transition-transform duration-200 group-hover:translate-x-0.5">
+                        <p className="text-xs font-medium text-[#5ce1f7]">
                           {step.deliverable}
                         </p>
                         <h3 className="text-xl font-semibold text-white mt-3 leading-snug">
@@ -974,11 +1118,9 @@ export function ServiceProcessAndTrustSection({
                         </p>
                       </div>
                       <div className="w-full pt-6 mt-6 border-t border-white/10 flex items-end justify-between">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-white/85">
-                          Stage
-                        </span>
+                        <span className="text-xs font-medium text-white/75">Stage</span>
                         <span
-                          className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
+                          className={`font-display text-3xl font-semibold transition-transform duration-200 origin-bottom-right tabular-nums leading-none ${
                             isSelected
                               ? 'text-[#5ce1f7] scale-105'
                               : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
@@ -1005,7 +1147,7 @@ export function ServiceProcessAndTrustSection({
             enableBlur
             blurStrength={2}
             baseOpacity={0.24}
-            baseRotation={1}
+            baseRotation={0.8}
             className="lg:col-span-5 lg:sticky lg:top-24"
           >
             <SectionHeading
@@ -1021,17 +1163,20 @@ export function ServiceProcessAndTrustSection({
                 priority="lazy"
                 aspectClass="aspect-[4/3]"
                 sizes="(max-width: 1024px) 100vw, 40vw"
-                figureClassName="mt-8 group rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
+                figureClassName="mt-8 group rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_14px_34px_-22px_rgba(0,59,79,0.16)]"
               />
             )}
           </ScrollReveal>
 
-          <FadeInUpOnScroll variant="right" className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]">
+          <FadeInUpOnScroll
+            variant="right"
+            className="lg:col-span-7 divide-y divide-[#dde6eb] border-t border-b border-[#dde6eb]"
+          >
             {whyChoose.items.map((item, idx) => (
               <StaggerItem key={item.title} index={idx}>
-                <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/80 px-3 -mx-3 rounded-xl">
+                <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/80 px-4 -mx-4 rounded-xl">
                   <div className="sm:col-span-2">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] transition-colors tabular-nums">
                       {item.index}
                     </span>
                   </div>
@@ -1040,7 +1185,7 @@ export function ServiceProcessAndTrustSection({
                       <h3 className="text-lg sm:text-xl font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors leading-snug">
                         {item.title}
                       </h3>
-                      <span className="text-xs font-mono text-[#57626c]">
+                      <span className="text-xs font-medium text-[#57626c]">
                         {item.standard}
                       </span>
                     </div>
@@ -1073,9 +1218,9 @@ export function ServiceFaqAndRelatedSection({
     <>
       <section
         id={faqSection.id}
-        className="scroll-mt-20 py-16 lg:py-20 bg-white border-b border-[#dde6eb]"
+        className="scroll-mt-20 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-4 lg:sticky lg:top-24">
             <SectionHeading
               eyebrow={faqSection.eyebrow}
@@ -1090,7 +1235,7 @@ export function ServiceFaqAndRelatedSection({
         </div>
       </section>
 
-      <section className="py-16 lg:py-20 bg-[#f7f9fa]">
+      <section className="py-18 lg:py-24 bg-[#f7f9fa]">
         <div className="max-w-7xl mx-auto px-6">
           <SectionHeading
             eyebrow={relatedSection.eyebrow}
@@ -1135,13 +1280,13 @@ export function ServiceFaqAndRelatedSection({
                       onNavigateHome(item.href);
                     }
                   }}
-                  className="group w-full wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 sm:p-7 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                  className="group w-full wpc-studio-card rounded-3xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-7 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                 >
                   <div>
-                    <p className="text-xs font-mono font-semibold text-[#00749c] uppercase tracking-wider">
+                    <p className="text-xs font-semibold text-[#00749c]">
                       {item.eyebrow}
                     </p>
-                    <h3 className="text-lg font-bold text-[#003b4f] mt-2 group-hover:text-[#00749c] transition-colors leading-snug">
+                    <h3 className="text-lg font-semibold text-[#003b4f] mt-2 group-hover:text-[#00749c] transition-colors leading-snug">
                       {item.title}
                     </h3>
                     <p className="text-sm text-[#2e2e2e] mt-2.5 leading-relaxed">
@@ -1149,11 +1294,11 @@ export function ServiceFaqAndRelatedSection({
                     </p>
                   </div>
 
-                  <span className="mt-5 pt-4 border-t border-[#e9eff2] inline-flex items-center justify-between gap-2 min-h-[44px] text-xs font-semibold text-[#00749c]">
+                  <span className="mt-6 pt-4 border-t border-[#e9eff2] inline-flex items-center justify-between gap-2 min-h-[40px] text-xs font-semibold text-[#00749c]">
                     <span>{item.ctaLabel}</span>
                     <span
                       aria-hidden="true"
-                      className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                      className="h-7 w-7 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>

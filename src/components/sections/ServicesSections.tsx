@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -42,6 +42,7 @@ export function ServicesSections({
   const { brand, services: CORE_SERVICE_TRACKS, carePlans: CARE_PLAN_TIERS } = useSiteContent();
   const [activeTrackIndex, setActiveTrackIndex] = useState(0);
   const [careViewMode, setCareViewMode] = useState<'cards' | 'compare'>('cards');
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const trackCount = Math.max(1, CORE_SERVICE_TRACKS.length);
   const safeTrackIndex =
@@ -74,15 +75,22 @@ export function ServicesSections({
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (CORE_SERVICE_TRACKS.length === 0) return;
+    const count = CORE_SERVICE_TRACKS.length;
+    if (count === 0) return;
+    let nextIndex: number | null = null;
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActiveTrackIndex((index + 1) % CORE_SERVICE_TRACKS.length);
+      nextIndex = (index + 1) % count;
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (index - 1 + count) % count;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = count - 1;
+    }
+    if (nextIndex !== null) {
       event.preventDefault();
-      setActiveTrackIndex(
-        (index - 1 + CORE_SERVICE_TRACKS.length) % CORE_SERVICE_TRACKS.length
-      );
+      setActiveTrackIndex(nextIndex);
+      tabRefs.current[nextIndex]?.focus();
     }
   };
 
@@ -133,6 +141,9 @@ export function ServicesSections({
                     <button
                       key={track.id}
                       id={`tab-${track.id}`}
+                      ref={(el) => {
+                        tabRefs.current[idx] = el;
+                      }}
                       role="tab"
                       type="button"
                       aria-selected={isSelected}
@@ -140,7 +151,7 @@ export function ServicesSections({
                       tabIndex={isSelected ? 0 : -1}
                       onClick={() => setActiveTrackIndex(idx)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={`group relative w-full min-h-[60px] text-left sm:text-center px-3.5 py-3 rounded-xl transition-all duration-200 flex sm:flex-col items-center justify-between sm:justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                      className={`group relative w-full min-h-[60px] text-left sm:text-center px-3.5 py-3 rounded-xl transition-[background-color,color,box-shadow] duration-200 flex sm:flex-col items-center justify-between sm:justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                         isSelected
                           ? 'bg-[#003b4f] text-white shadow-[0_10px_22px_-14px_rgba(0,59,79,0.65)]'
                           : 'bg-transparent hover:bg-[#f2f7f9] text-[#003b4f]'
@@ -200,7 +211,7 @@ export function ServicesSections({
                       aspectClass="aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[340px]"
                       sizes="(max-width: 1024px) 100vw, 48vw"
                       figureClassName="group w-full h-full flex flex-col overflow-hidden bg-[#eef3f6]"
-                      captionClassName="px-5 py-3.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+                      captionClassName="px-5 py-3.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c] leading-relaxed"
                     />
                   </div>
 
@@ -503,7 +514,12 @@ export function ServicesSections({
           ) : (
             <SpotlightCard className="wpc-panel-enter mt-8 max-w-6xl mx-auto rounded-3xl border border-[#d6e2e8] bg-white overflow-hidden shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]">
               <BorderBeam durationSec={9} />
-              <div className="overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Website care plan comparison table"
+                className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00749c]"
+              >
                 <table className="w-full min-w-[640px] text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-[#003b4f] text-white">
@@ -598,7 +614,7 @@ export function ServicesSections({
                   aspectClass="aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[280px]"
                   sizes="(max-width: 1024px) 100vw, 40vw"
                   figureClassName="group w-full h-full flex flex-col overflow-hidden bg-[#eef3f6]"
-                  captionClassName="px-5 py-3.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+                  captionClassName="px-5 py-3.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c] leading-relaxed"
                 />
               </div>
 
@@ -723,7 +739,7 @@ export function ServicesSections({
                     aspectClass="aspect-[16/9]"
                     sizes="(max-width: 1024px) 100vw, 48vw"
                     figureClassName="group w-full overflow-hidden bg-[#eef3f6] border-b border-[#e9eff2]"
-                    captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                    captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                   />
 
                   <div className="p-6 sm:p-7 space-y-4">
@@ -818,7 +834,7 @@ export function ServicesSections({
                     aspectClass="aspect-[16/9]"
                     sizes="(max-width: 1024px) 100vw, 48vw"
                     figureClassName="group w-full overflow-hidden bg-[#eef3f6] border-b border-[#e9eff2]"
-                    captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                    captionClassName="px-5 py-3 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                   />
 
                   <div className="p-6 sm:p-7 space-y-4">

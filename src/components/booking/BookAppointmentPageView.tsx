@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -546,7 +555,7 @@ export function BookAppointmentPageView({
                 aspectClass="aspect-[16/10]"
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 figureClassName="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
-                captionClassName="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                captionClassName="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                 withTilt
                 withBeam
               />
@@ -720,16 +729,38 @@ export function BookAppointmentPageView({
                     aria-label="Consultation type"
                     className="grid grid-cols-1 gap-3"
                   >
-                    {CONSULTATION_TRACKS.map((track) => {
+                    {CONSULTATION_TRACKS.map((track, idx) => {
                       const active = track.id === selectedTrackId;
+                      const handleTrackKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+                        let nextIdx: number | null = null;
+                        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                          nextIdx = (idx + 1) % CONSULTATION_TRACKS.length;
+                        } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                          nextIdx =
+                            (idx - 1 + CONSULTATION_TRACKS.length) %
+                            CONSULTATION_TRACKS.length;
+                        }
+                        if (nextIdx !== null) {
+                          e.preventDefault();
+                          const nextTrack = CONSULTATION_TRACKS[nextIdx];
+                          handleTrackSelect(nextTrack);
+                          const buttons =
+                            e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                              '[role="radio"]'
+                            );
+                          buttons?.[nextIdx]?.focus();
+                        }
+                      };
                       return (
                         <button
                           key={track.id}
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          tabIndex={active ? 0 : -1}
                           onClick={() => handleTrackSelect(track)}
-                          className={`w-full text-left rounded-2xl border p-4 sm:p-5 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                          onKeyDown={handleTrackKeyDown}
+                          className={`w-full text-left rounded-2xl border p-4 sm:p-5 transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                             active
                               ? 'border-[#00749c] bg-[#f2f7f9] shadow-[0_10px_28px_-20px_rgba(0,116,156,0.45)]'
                               : 'border-[#dde6eb] bg-white hover:border-[#00749c]/60 hover:bg-[#f7f9fa]'
@@ -787,16 +818,37 @@ export function BookAppointmentPageView({
                       aria-label="Meeting format"
                       className="grid grid-cols-1 sm:grid-cols-2 gap-3"
                     >
-                      {BOOKING_CHANNEL_OPTIONS.map((channel) => {
+                      {BOOKING_CHANNEL_OPTIONS.map((channel, idx) => {
                         const active = selectedChannel === channel.id;
+                        const handleChannelKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+                          let nextIdx: number | null = null;
+                          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                            nextIdx = (idx + 1) % BOOKING_CHANNEL_OPTIONS.length;
+                          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                            nextIdx =
+                              (idx - 1 + BOOKING_CHANNEL_OPTIONS.length) %
+                              BOOKING_CHANNEL_OPTIONS.length;
+                          }
+                          if (nextIdx !== null) {
+                            e.preventDefault();
+                            setSelectedChannel(BOOKING_CHANNEL_OPTIONS[nextIdx].id);
+                            const buttons =
+                              e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                                '[role="radio"]'
+                              );
+                            buttons?.[nextIdx]?.focus();
+                          }
+                        };
                         return (
                           <button
                             key={channel.id}
                             type="button"
                             role="radio"
                             aria-checked={active}
+                            tabIndex={active ? 0 : -1}
                             onClick={() => setSelectedChannel(channel.id)}
-                            className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                            onKeyDown={handleChannelKeyDown}
+                            className={`rounded-xl border p-3.5 text-left transition-[border-color,background-color,color] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                               active
                                 ? 'border-[#003b4f] bg-[#003b4f] text-white'
                                 : 'border-[#dde6eb] bg-[#f7f9fa] text-[#003b4f] hover:border-[#00749c] hover:bg-white'
@@ -864,7 +916,11 @@ export function BookAppointmentPageView({
                   ) : null}
 
                   {availabilityNotice ? (
-                    <p className="text-xs text-[#57626c] rounded-xl bg-[#f7f9fa] border border-[#e9eff2] px-3.5 py-2.5">
+                    <p
+                      role="status"
+                      aria-live="polite"
+                      className="text-xs text-[#57626c] rounded-xl bg-[#f7f9fa] border border-[#e9eff2] px-3.5 py-2.5"
+                    >
                       {availabilityNotice}
                     </p>
                   ) : null}
@@ -938,7 +994,7 @@ export function BookAppointmentPageView({
                                     ? 'bg-white border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] cursor-pointer'
                                     : cell.inCurrentMonth
                                       ? 'text-[#57626c] font-normal bg-transparent cursor-not-allowed'
-                                      : 'text-[#5f6b77] font-normal bg-transparent cursor-not-allowed'
+                                      : 'text-[#57626c] font-normal bg-transparent cursor-not-allowed'
                               }`}
                             >
                               <span>{cell.dayNumber}</span>
@@ -976,17 +1032,52 @@ export function BookAppointmentPageView({
                           aria-label="Available UK start times"
                           className="grid grid-cols-2 gap-2"
                         >
-                          {timeSlotStatuses.map(({ time, available, reason }) => {
+                          {timeSlotStatuses.map(({ time, available, reason }, idx) => {
                             const active = selectedTime === time && available;
+                            const firstAvailableIdx = timeSlotStatuses.findIndex((s) => s.available);
+                            const hasSelectedAvailable = timeSlotStatuses.some(
+                              (s) => s.available && s.time === selectedTime
+                            );
+                            const tabIdx = active
+                              ? 0
+                              : !hasSelectedAvailable && idx === firstAvailableIdx
+                                ? 0
+                                : -1;
+                            const handleSlotKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+                              const step =
+                                e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                                  ? 1
+                                  : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                                    ? -1
+                                    : 0;
+                              if (step === 0) return;
+                              const enabledIndices = timeSlotStatuses
+                                .map((s, i) => (s.available ? i : -1))
+                                .filter((i) => i >= 0);
+                              const pos = enabledIndices.indexOf(idx);
+                              if (pos === -1 || enabledIndices.length === 0) return;
+                              e.preventDefault();
+                              const nextPos =
+                                (pos + step + enabledIndices.length) % enabledIndices.length;
+                              const nextSlotIdx = enabledIndices[nextPos];
+                              setSelectedTime(timeSlotStatuses[nextSlotIdx].time);
+                              const buttons =
+                                e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                                  '[role="radio"]'
+                                );
+                              buttons?.[nextSlotIdx]?.focus();
+                            };
                             return (
                               <button
                                 key={time}
                                 type="button"
                                 role="radio"
                                 aria-checked={active}
+                                tabIndex={available ? tabIdx : -1}
                                 disabled={!available}
                                 onClick={() => setSelectedTime(time)}
-                                className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-mono font-semibold tabular-nums transition-all flex items-center justify-between gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                                onKeyDown={handleSlotKeyDown}
+                                className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-mono font-semibold tabular-nums transition-[border-color,background-color,color,box-shadow] flex items-center justify-between gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                                   active
                                     ? 'bg-[#00749c] border-[#00749c] text-white shadow-xs cursor-pointer'
                                     : available
@@ -1070,6 +1161,7 @@ export function BookAppointmentPageView({
                   <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {formError ? (
                       <div
+                        id="booking-form-error"
                         role="alert"
                         className="rounded-xl border border-[#f5c2c7] bg-[#fdf2f3] p-3.5 text-xs text-[#842029] flex items-start gap-2.5"
                       >
@@ -1089,8 +1181,10 @@ export function BookAppointmentPageView({
                         id="booking-name"
                         name="clientName"
                         type="text"
+                        autoComplete="name"
                         required
                         maxLength={120}
+                        aria-describedby={formError ? 'booking-form-error' : undefined}
                         value={clientName}
                         onChange={(e) => setClientName(e.target.value)}
                         placeholder="e.g. Sarah Bennett"
@@ -1109,8 +1203,10 @@ export function BookAppointmentPageView({
                         id="booking-email"
                         name="clientEmail"
                         type="email"
+                        autoComplete="email"
                         required
                         maxLength={160}
+                        aria-describedby={formError ? 'booking-form-error' : undefined}
                         value={clientEmail}
                         onChange={(e) => setClientEmail(e.target.value)}
                         placeholder="name@yourcompany.co.uk"
@@ -1130,6 +1226,7 @@ export function BookAppointmentPageView({
                           id="booking-company"
                           name="company"
                           type="text"
+                          autoComplete="organization"
                           maxLength={140}
                           value={company}
                           onChange={(e) => setCompany(e.target.value)}
@@ -1148,6 +1245,7 @@ export function BookAppointmentPageView({
                           id="booking-website"
                           name="websiteUrl"
                           type="url"
+                          autoComplete="url"
                           maxLength={300}
                           value={websiteUrl}
                           onChange={(e) => setWebsiteUrl(e.target.value)}
@@ -1265,7 +1363,8 @@ export function BookAppointmentPageView({
                             <button
                               type="button"
                               onClick={() => handleDownloadIcs(b)}
-                              className="inline-flex items-center gap-1 font-semibold text-[#00749c] hover:underline cursor-pointer"
+                              aria-label={`Download calendar invite (.ics) for booking ${b.bookingRef}`}
+                              className="inline-flex min-h-[44px] sm:min-h-[28px] px-1.5 items-center gap-1 font-semibold text-[#00749c] hover:underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                             >
                               <Download className="h-3 w-3" aria-hidden="true" />
                               <span>.ics</span>
@@ -1306,7 +1405,7 @@ export function BookAppointmentPageView({
                     tone="dark"
                     key={step.step}
                     onMouseEnter={() => setActiveProcessStep(idx)}
-                    className={`rounded-2xl border transition-all duration-200 flex min-h-[200px] ${
+                    className={`rounded-2xl border transition-[border-color,background-color,transform] duration-200 flex min-h-[200px] ${
                       isSelected
                         ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1'
                         : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'

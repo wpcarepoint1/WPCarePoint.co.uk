@@ -4,16 +4,16 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'ai-powered-website-development',
   routePath: '/services/ai-powered-website-development/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/ai-powered-website-development/',
-  metaTitle: 'AI-Powered Website Development UK',
+  metaTitle: 'AI-Powered Website Features & Builds UK | WPCarePoint',
   metaDescription:
-    'Scoped AI website features built for UK businesses: grounded search, guided briefs and editorial tools with UK GDPR boundaries. Enquire today.',
+    'Add practical AI features to UK websites: grounded site search, guided enquiry briefs and editorial tools with disclosure and human guardrails.',
   serviceSchemaName: 'AI-Powered Website Development',
   breadcrumbLabel: 'AI-Powered Website Development',
   hero: {
     eyebrow: 'Supporting Service · Scoped AI Website Features (UK)',
-    headline: 'Practical AI website features built with human guardrails.',
+    headline: 'AI-powered website features built with human oversight and guardrails.',
     description:
-      'Grounded site search and structured brief triage—bound strictly to approved UK docs.',
+      'Add grounded site search, guided enquiry briefs, and editorial tools bound strictly to approved UK content with clear disclosure.',
     primaryCtaLabel: 'Discuss AI Feature Scope',
     secondaryCtaLabel: 'View AI Boundaries',
     secondaryCtaTargetId: 'ai-web-guardrails',
@@ -346,7 +346,7 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'AI & Business Automation',
         description:
           'Sync enquiries, CRM pipelines, and admin workflows safely with human checkpoints.',
-        ctaLabel: 'Explore Business Automation',
+        ctaLabel: 'Automate back-office workflows',
         targetType: 'route',
         href: '/services/ai-business-automation/',
       },
@@ -355,16 +355,16 @@ export const AI_POWERED_WEBSITE_DEV_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Custom Web Solutions & Integrations',
         description:
           'Deterministic REST APIs, interactive calculators, and custom WordPress or React modules.',
-        ctaLabel: 'Explore Custom Solutions',
+        ctaLabel: 'Scope custom API integrations',
         targetType: 'route',
         href: '/services/custom-web-solutions-integrations/',
       },
       {
         eyebrow: 'External Discovery',
-        title: 'SEO & AI Search Optimisation',
+        title: 'AI Search Optimisation (AIO & GEO)',
         description:
           'Help external AI tools (ChatGPT, Gemini, Claude) and Google understand your site.',
-        ctaLabel: 'Explore AI Search Readiness',
+        ctaLabel: 'Structure content for AI search',
         targetType: 'route',
         href: '/services/ai-search-optimisation/',
       },

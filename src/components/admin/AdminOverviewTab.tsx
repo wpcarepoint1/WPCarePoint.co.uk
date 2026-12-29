@@ -1,43 +1,47 @@
+import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
+  AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  BarChart3,
   BookOpen,
-  Bot,
-  Calendar,
   CalendarClock,
   CheckCircle2,
   ClipboardList,
-  Database,
+  ExternalLink,
+  FileEdit,
   Globe,
-  Inbox,
+  HardDrive,
   Layers,
   Loader2,
-  MapPin,
   Plus,
-  Radar,
+  RefreshCw,
   Search,
+  Server,
   Settings,
   ShieldCheck,
   Sparkles,
+  Users,
 } from 'lucide-react';
-import { BLOG_POSTS, BUILTIN_BLOG_SLUGS } from '../../lib/blogContent';
-import { evaluateSeoCatalogHealth } from '../../lib/seoRegistry';
 import {
-  LEAD_STATUSES,
-  LEAD_STATUS_META,
-  type AdminRole,
-} from '../../lib/adminTypes';
-import type { AdminWorkspaceSnapshot } from '../../lib/adminService';
+  fetchAdminOverview,
+  type AdminOverviewResponse,
+  type AdminWorkspaceSnapshot,
+} from '../../lib/adminService';
+import { BLOG_POSTS } from '../../lib/blogContent';
 import type { AiAdvisorStoreSnapshot } from '../../types/aiAdvisor';
+import { BiHorizontalBarChart, BiTrendChart } from './BiGrowthCharts';
 
-export interface OverviewTabProps {
+interface AdminOverviewTabProps {
   snapshot: AdminWorkspaceSnapshot;
-  role: AdminRole;
+  role: 'admin' | 'editor';
   seeding: boolean;
-  loadingData?: boolean;
+  loadingData: boolean;
   lastRefreshedAt: string | null;
   onSeedDefaults: () => void;
   onSelectTab: (tab: string) => void;
+  authToken?: string | null;
+  onCreateBlogPost?: () => void;
   advisorSnapshot?: AiAdvisorStoreSnapshot | null;
   advisorRunningAudit?: boolean;
   advisorScanningCompetitors?: boolean;
@@ -48,997 +52,895 @@ export interface OverviewTabProps {
   onRunUkResearch?: () => void;
 }
 
+type OverviewPeriod = 'today' | '7d' | '30d' | '90d' | 'all';
+
+const PERIOD_OPTIONS: Array<{ value: OverviewPeriod; label: string }> = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: '7 Days' },
+  { value: '30d', label: '30 Days' },
+  { value: '90d', label: '90 Days' },
+  { value: 'all', label: 'All Time' },
+];
+
+function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  const diffMin = Math.floor((Date.now() - ms) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  return iso.slice(0, 10);
+}
+
+function statusLabelAndStyle(status: 'operational' | 'attention' | 'not_configured' | 'unavailable'): {
+  label: string;
+  className: string;
+} {
+  switch (status) {
+    case 'operational':
+      return {
+        label: 'Operational',
+        className: 'text-[#0d653b] bg-[#ebf7f0] border-[#b7e2c8]',
+      };
+    case 'attention':
+      return {
+        label: 'Needs attention',
+        className: 'text-[#92400e] bg-[#fef3c7] border-[#f5d08a]',
+      };
+    case 'not_configured':
+      return {
+        label: 'Not configured',
+        className: 'text-[#57626c] bg-[#f2f5f7] border-[#d7e1e7]',
+      };
+    default:
+      return {
+        label: 'Unavailable',
+        className: 'text-[#991b1b] bg-[#fee2e2] border-[#f4b4b4]',
+      };
+  }
+}
+
 export function AdminOverviewTab({
   snapshot,
-  role,
-  seeding,
-  loadingData = false,
+  loadingData,
   lastRefreshedAt,
-  onSeedDefaults,
   onSelectTab,
-  advisorSnapshot = null,
-  advisorRunningAudit = false,
-  advisorScanningCompetitors = false,
-  advisorRunningUkResearch = false,
+  authToken,
+  onCreateBlogPost,
   advisorBackendUnavailable = false,
-  onRunAdvisorAudit,
-  onScanCompetitors,
-  onRunUkResearch,
-}: OverviewTabProps) {
-  const isAdmin = role === 'admin';
-  const isUnseeded =
-    !snapshot.siteSettings &&
-    snapshot.services.length === 0 &&
-    snapshot.carePlans.length === 0 &&
-    snapshot.faqs.length === 0;
+}: AdminOverviewTabProps) {
+  const [period, setPeriod] = useState<OverviewPeriod>('30d');
+  const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const newLeadCount = snapshot.leads.filter((l) => l.status === 'new').length;
-  const openLeadCount = snapshot.leads.filter(
-    (l) => l.status === 'new' || l.status === 'qualified' || l.status === 'proposal'
+  const loadOverview = useCallback(
+    async (selectedPeriod: OverviewPeriod) => {
+      if (!authToken) return;
+      setOverviewLoading(true);
+      setOverviewError(null);
+      try {
+        const data = await fetchAdminOverview(authToken, selectedPeriod);
+        setOverview(data);
+      } catch (err) {
+        setOverviewError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load live Overview metrics from the backend.'
+        );
+      } finally {
+        setOverviewLoading(false);
+      }
+    },
+    [authToken]
+  );
+
+  useEffect(() => {
+    void loadOverview(period);
+  }, [loadOverview, period]);
+
+  // Accurate local fallback counts when backend Overview is unreachable (zero fabricated metrics)
+  const localBuiltInCount = BLOG_POSTS.length;
+  const localCustomPublished = snapshot.blogPosts.filter(
+    (p) => p.status === 'published' && !BLOG_POSTS.some((b) => b.slug === p.slug)
   ).length;
-  const dueLeadCount = snapshot.leads.filter(
-    (l) =>
-      Boolean(l.followUpDate) &&
-      l.followUpDate! <= todayIso &&
-      l.status !== 'won' &&
-      l.status !== 'archived'
-  ).length;
+  const localDraftCount = snapshot.blogPosts.filter((p) => p.status === 'draft').length;
+  const localArchivedCount = snapshot.blogPosts.filter((p) => p.status === 'archived').length;
 
-  const customPublishedGuides = snapshot.blogPosts.filter(
-    (b) => b.status === 'published' && !BUILTIN_BLOG_SLUGS.has(b.slug)
-  ).length;
-  const draftGuidesCount = snapshot.blogPosts.filter(
-    (b) => b.status === 'draft'
-  ).length;
-  const publishedGuidesTotal = BLOG_POSTS.length + customPublishedGuides;
+  const publishedTotal = overview?.contentOverview.totalPublished ?? localBuiltInCount + localCustomPublished;
+  const draftsTotal = overview?.contentOverview.drafts ?? localDraftCount;
+  const archivedTotal = overview?.contentOverview.archived ?? localArchivedCount;
+  const servicePagesCount = overview?.performance.publishedServicePages ?? 12;
 
-  const seoAudit = evaluateSeoCatalogHealth(snapshot.seoPages);
-  const seoTotalRoutes = seoAudit.entries.length;
-  const seoCustomisedCount = seoAudit.entries.filter((e) => Boolean(e.override)).length;
-  const seoWarningCount = seoAudit.warningCount;
+  const quickActions = [
+    {
+      id: 'create-blog',
+      label: 'Create Blog Post',
+      detail: 'Open WordPress-style editor',
+      icon: Plus,
+      primary: true,
+      onClick: () => {
+        if (onCreateBlogPost) {
+          onCreateBlogPost();
+        } else {
+          onSelectTab('guides');
+        }
+      },
+    },
+    {
+      id: 'manage-blogs',
+      label: 'Manage All Blogs',
+      detail: `${publishedTotal} published · ${draftsTotal} drafts`,
+      icon: BookOpen,
+      onClick: () => onSelectTab('guides'),
+    },
+    {
+      id: 'view-site',
+      label: 'View Website',
+      detail: 'Open live homepage',
+      icon: Globe,
+      href: '/',
+    },
+    {
+      id: 'view-services',
+      label: 'View Services',
+      detail: 'Open /services/ hub',
+      icon: Layers,
+      href: '/services/',
+    },
+    {
+      id: 'view-enquiries',
+      label: 'View Enquiries',
+      detail: `${snapshot.leads.length} CRM records`,
+      icon: Users,
+      onClick: () => onSelectTab('leads'),
+    },
+    {
+      id: 'view-consultations',
+      label: 'Consultations',
+      detail: `${snapshot.appointments.length} bookings`,
+      icon: CalendarClock,
+      onClick: () => onSelectTab('appointments'),
+    },
+    {
+      id: 'open-seo',
+      label: 'SEO Workspace',
+      detail: `${snapshot.seoPages.length} custom overrides`,
+      icon: Search,
+      onClick: () => onSelectTab('seo'),
+    },
+    {
+      id: 'open-bi',
+      label: 'Business Intelligence',
+      detail: 'Full attribution & CSV export',
+      icon: BarChart3,
+      onClick: () => onSelectTab('bi'),
+    },
+    {
+      id: 'open-settings',
+      label: 'System Settings',
+      detail: 'Password, health & backups',
+      icon: Settings,
+      onClick: () => onSelectTab('system'),
+    },
+  ];
 
-  const kpis = isAdmin
-    ? [
-        {
-          label: 'Client Enquiries',
-          value: snapshot.leads.length,
-          sub:
-            dueLeadCount > 0
-              ? `${dueLeadCount} follow-up due · ${openLeadCount} open`
-              : `${newLeadCount} new · ${openLeadCount} active pipeline`,
-          icon: Inbox,
-          tab: 'leads',
-        },
-        {
-          label: 'Services & Plans',
-          value: snapshot.services.length + snapshot.carePlans.length,
-          sub: `${snapshot.services.filter((s) => s.visible).length} services · ${snapshot.carePlans.length} plans · ${snapshot.faqs.length} FAQs`,
-          icon: Layers,
-          tab: 'services',
-        },
-        {
-          label: 'Blog & Guides',
-          value: publishedGuidesTotal,
-          sub:
-            draftGuidesCount > 0
-              ? `${publishedGuidesTotal} live · ${draftGuidesCount} CMS drafts`
-              : `${BLOG_POSTS.length} built-in · ${customPublishedGuides} custom`,
-          icon: BookOpen,
-          tab: 'guides',
-        },
-        {
-          label: 'SEO Route Health',
-          value: `${seoTotalRoutes - seoWarningCount}/${seoTotalRoutes}`,
-          sub:
-            seoWarningCount > 0
-              ? `${seoWarningCount} route warnings · ${seoCustomisedCount} custom`
-              : `${seoCustomisedCount} customised · All clean`,
-          icon: Search,
-          tab: 'seo',
-        },
-      ]
-    : [
-        {
-          label: 'Core Services',
-          value: snapshot.services.length,
-          sub: `${snapshot.services.filter((s) => s.visible).length} visible on site`,
-          icon: Layers,
-          tab: 'services',
-        },
-        {
-          label: 'Care Plans & FAQs',
-          value: snapshot.carePlans.length + snapshot.faqs.length,
-          sub: `${snapshot.carePlans.length} plans · ${snapshot.faqs.length} FAQs`,
-          icon: ShieldCheck,
-          tab: 'carePlans',
-        },
-        {
-          label: 'Blog & Guides',
-          value: publishedGuidesTotal,
-          sub:
-            draftGuidesCount > 0
-              ? `${publishedGuidesTotal} live · ${draftGuidesCount} drafts`
-              : `${BLOG_POSTS.length} UK guides live`,
-          icon: BookOpen,
-          tab: 'guides',
-        },
-        {
-          label: 'SEO Route Health',
-          value: `${seoTotalRoutes - seoWarningCount}/${seoTotalRoutes}`,
-          sub:
-            seoWarningCount > 0
-              ? `${seoWarningCount} route warnings`
-              : `${seoCustomisedCount} customised · All clean`,
-          icon: Search,
-          tab: 'seo',
-        },
-      ];
-
-  const leadCounts = LEAD_STATUSES.map((st) => ({
-    status: st,
-    count: snapshot.leads.filter((l) => l.status === st).length,
-    meta: LEAD_STATUS_META[st],
+  const sourceChartItems = (overview?.business.acquisitionSources ?? []).slice(0, 6).map((row) => ({
+    key: row.category,
+    label: row.label,
+    value: row.enquiries,
+    sublabel: `${row.sharePct}%`,
+    secondaryLabel: `${row.consultations} consultations · ${row.wonLeads} won`,
   }));
 
-  const totalLeads = snapshot.leads.length || 1;
-  const recentLeads = snapshot.leads.slice(0, 4);
+  const serviceChartItems = (overview?.business.servicePerformance ?? []).slice(0, 6).map((row) => ({
+    key: row.serviceKey,
+    label: row.serviceLabel,
+    value: row.totalEnquiries,
+    sublabel: row.bookingRatePct !== null ? `${row.bookingRatePct}% booked` : undefined,
+    secondaryLabel: `${row.crmLeads} CRM · ${row.consultations} bookings · ${row.carebotEnquiries} CareBot`,
+  }));
 
   return (
     <div className="space-y-6">
-      {/* Quick Actions & Status Strip */}
-      <div className="rounded-2xl border border-[#dde6eb] bg-white p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      {/* Header & Controls */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-[#dde6eb] pb-5">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#0d653b]">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Admin Backend Connected
-            </span>
-            {loadingData && (
-              <span className="inline-flex items-center gap-1 text-xs font-mono text-[#00749c]">
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                Syncing…
-              </span>
-            )}
-            {lastRefreshedAt && !loadingData && (
-              <span className="text-xs font-mono text-[#57626c] tabular-nums">
-                · Synced {new Date(lastRefreshedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-[#2e2e2e]">
-            Manage live wpcarepoint.co.uk content, 31-route SEO metadata, appointments, blog guides, enquiries, CareBot UK, and admin password security.
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+            Website Report &amp; Operations Command Centre
+          </p>
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#003b4f]">
+            Overview
+          </h2>
+          <p className="text-sm text-[#57626c]">
+            Evidence-based summary across website content, business enquiries, search visibility, and backend operations. Zero customer PII is included in aggregated reports.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onSelectTab('appointments')}
-              className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Appointments ({snapshot.appointments.length})</span>
-            </button>
-          )}
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onSelectTab('leads')}
-              className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Leads CRM</span>
-            </button>
-          )}
+          <div
+            role="group"
+            aria-label="Reporting period"
+            className="inline-flex rounded-lg border border-[#d7e1e7] bg-white p-0.5"
+          >
+            {PERIOD_OPTIONS.map((opt) => {
+              const active = period === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPeriod(opt.value)}
+                  className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                    active
+                      ? 'bg-[#003b4f] text-white'
+                      : 'text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f6f8]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
-            onClick={() => onSelectTab('seo')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+            onClick={() => void loadOverview(period)}
+            disabled={overviewLoading || loadingData}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#d7e1e7] bg-white px-3 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
           >
-            <Search className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>SEO &amp; Metadata</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('seo-analyzer')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>Service Meta Analyzer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('seo-cwv-audit')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#00749c] bg-[#e6f5fa] hover:bg-[#d7eff7] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Activity className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>CWV &amp; SEO Audit</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('guides')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>Blog &amp; Guides</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('brand')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Brand Settings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('advisor')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>AI Advisor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('system')}
-            className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>System &amp; Backup</span>
+            {overviewLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
-      {/* Daily AI Growth, Competitor & Search Advisor Summary (Directly Under Overview) */}
-      <section className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-[#57626c]">
-              <span className="font-semibold text-[#00749c]">
-                Daily AI Advisor
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {advisorSnapshot?.latestReport?.modelUsed ||
-                  'Python 3.11 + C++17 + Gemini AI'}
-              </span>
-              {advisorSnapshot?.latestReport && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">
-                    {advisorSnapshot.latestReport.ukTimestampLabel}
-                  </span>
-                </>
-              )}
-            </div>
-            <h2 className="text-base sm:text-lg font-semibold text-[#003b4f]">
-              {advisorSnapshot?.latestReport
-                ? advisorSnapshot.latestReport.headline
-                : 'Audit full site, benchmark UK competitors, and track live UK search demand'}
-            </h2>
-            <p className="text-xs sm:text-sm text-[#57626c] max-w-3xl leading-relaxed">
-              {advisorBackendUnavailable
-                ? 'Launch the full-stack Node.js server to activate Python 3.11, native C++17 scoring, competitor HTML inspection, and Google Search grounded Gemini 4 reports.'
-                : advisorSnapshot?.latestReport
-                  ? advisorSnapshot.latestReport.executiveSummary
-                  : 'Combines Experience Marketer, UK Researcher, SEO & AI Search Expert (Google, ChatGPT, Perplexity, Gemini, Claude), Senior Developer, and Business Mentor in one workspace.'}
+      {/* Persistence & Error Notices */}
+      {(overviewError || advisorBackendUnavailable) && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-[#f5d08a] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e]"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">Live backend Overview metrics unavailable</p>
+            <p>
+              {overviewError ||
+                'Running without a live Express backend. Showing local workspace content counts only; traffic, GSC, and BI reports require the running Node.js server.'}
             </p>
           </div>
+        </div>
+      )}
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {onRunAdvisorAudit && !advisorBackendUnavailable && (
-              <button
-                type="button"
-                disabled={advisorRunningAudit}
-                onClick={onRunAdvisorAudit}
-                className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-              >
-                {advisorRunningAudit ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>
-                  {advisorRunningAudit ? 'Auditing Site…' : 'Run Daily Audit Now'}
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onSelectTab('advisor')}
-              className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#00749c] bg-[#eef8fc] hover:bg-[#dff1f9] text-[#003b4f] px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-            >
-              <span>Open AI Advisor</span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            </button>
-          </div>
+      {overview && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+            overview.persistence.mode === 'unconfigured_production'
+              ? 'border-[#f4b4b4] bg-[#fef2f2] text-[#991b1b]'
+              : overview.persistence.durableAcrossRedeploys
+                ? 'border-[#b7e2c8] bg-[#f1faf5] text-[#0d653b]'
+                : 'border-[#dde6eb] bg-[#f7f9fa] text-[#57626c]'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            <HardDrive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold text-[#003b4f]">Storage:</strong>{' '}
+              {overview.persistence.label}
+              {overview.persistence.durableAcrossRedeploys
+                ? ' — durable PostgreSQL & private media storage active.'
+                : overview.persistence.mode === 'unconfigured_production'
+                  ? ' — production writes blocked until SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set.'
+                  : ' — development-only local persistence (NOT durable across static hosting or ephemeral redeploys).'}
+              {overview.persistence.backupCount > 0 && overview.persistence.lastBackupAt
+                ? ` · Last backup ${overview.persistence.lastBackupAt.slice(0, 10)}`
+                : ''}
+            </span>
+          </span>
+          <span className="font-mono text-[11px] tabular-nums">
+            Updated {formatRelativeTime(overview.generatedAtIso || lastRefreshedAt)}
+          </span>
+        </div>
+      )}
+
+      {/* A. Website Performance Summary */}
+      <section aria-labelledby="overview-perf-heading" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="overview-perf-heading" className="text-sm font-semibold text-[#003b4f]">
+            Website Performance Summary
+          </h3>
+          <span className="text-xs text-[#57626c]">
+            {overview?.performance.dateWindowLabel || `Period: ${period}`}
+          </span>
         </div>
 
-        {advisorSnapshot?.latestReport && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#e9eff2] text-xs font-mono tabular-nums">
-            <div>
-              <p className="text-[#57626c]">Overall Score</p>
-              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
-                {advisorSnapshot.latestReport.quantitative.scores.overall}/100
-              </p>
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          {[
+            {
+              label: 'Website Visits',
+              value:
+                overview?.performance.websiteVisits.status === 'recorded' &&
+                overview.performance.websiteVisits.value !== null
+                  ? overview.performance.websiteVisits.value.toLocaleString('en-GB')
+                  : 'Unavailable',
+              sub:
+                overview?.performance.websiteVisits.status === 'recorded'
+                  ? 'Recorded telemetry views'
+                  : 'No analytics beacon connected',
+            },
+            {
+              label: 'Published Blogs',
+              value: String(publishedTotal),
+              sub: `${overview?.contentOverview.builtInGuides ?? localBuiltInCount} built-in · ${overview?.contentOverview.customPublished ?? localCustomPublished} CMS`,
+            },
+            {
+              label: 'Service Pages',
+              value: String(servicePagesCount),
+              sub: 'Hub + 11 dedicated pages',
+            },
+            {
+              label: 'Unique Enquiries',
+              value: overview ? String(overview.performance.uniqueEnquiries) : 'Unavailable',
+              sub: overview ? 'Deduplicated across sources' : 'Requires live backend',
+            },
+            {
+              label: 'Consultations',
+              value: overview ? String(overview.performance.consultationBookings) : 'Unavailable',
+              sub: overview ? `${overview.performance.carebotEnquiries} CareBot enquiries` : 'Requires live backend',
+            },
+            {
+              label: 'Lead → Won Rate',
+              value:
+                overview && overview.performance.conversionRatePercent !== null
+                  ? `${overview.performance.conversionRatePercent}%`
+                  : overview
+                    ? '0%'
+                    : 'Unavailable',
+              sub: overview
+                ? overview.performance.previousPeriodAvailable
+                  ? 'Period comparison active'
+                  : 'Limited prior history'
+                : 'Requires live backend',
+            },
+          ].map((kpi) => (
+            <div
+              key={kpi.label}
+              className="rounded-xl border border-[#dde6eb] bg-white p-4 flex flex-col justify-between gap-1.5"
+            >
+              <span className="text-[11px] font-medium text-[#57626c]">{kpi.label}</span>
+              <span className="font-display text-2xl font-semibold tracking-tight text-[#003b4f] tabular-nums">
+                {kpi.value}
+              </span>
+              <span className="text-[11px] text-[#57626c] leading-snug">{kpi.sub}</span>
             </div>
-            <div>
-              <p className="text-[#57626c]">Google &amp; Bing SEO</p>
-              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
-                {advisorSnapshot.latestReport.quantitative.scores.googleSeo}/100
-              </p>
-            </div>
-            <div>
-              <p className="text-[#57626c]">AI / LLM Rank Ready</p>
-              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
-                {advisorSnapshot.latestReport.quantitative.scores.aiLlmRank}/100
-              </p>
-            </div>
-            <div>
-              <p className="text-[#57626c]">UX &amp; Visitor Views</p>
-              <p className="mt-0.5 text-lg font-semibold text-[#003b4f]">
-                {advisorSnapshot.latestReport.quantitative.scores.uxAndWebVitals}/100 ·{' '}
-                {advisorSnapshot.telemetry.totalViews} views
-              </p>
+          ))}
+        </div>
+      </section>
+
+      {/* F. Quick Actions */}
+      <section aria-labelledby="overview-actions-heading" className="space-y-3">
+        <h3 id="overview-actions-heading" className="text-sm font-semibold text-[#003b4f]">
+          Quick Actions
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            const sharedClass = action.primary
+              ? 'flex items-center justify-between gap-3 rounded-xl border border-[#00749c] bg-[#00749c] hover:bg-[#003b4f] hover:border-[#003b4f] px-4 py-3 text-left text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] focus-visible:ring-offset-2'
+              : 'flex items-center justify-between gap-3 rounded-xl border border-[#dde6eb] bg-white hover:border-[#00749c] px-4 py-3 text-left text-[#003b4f] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]';
+            const inner = (
+              <>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${action.primary ? 'text-white' : 'text-[#00749c]'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold truncate">{action.label}</span>
+                    <span
+                      className={`block text-[11px] truncate ${
+                        action.primary ? 'text-white/85' : 'text-[#57626c]'
+                      }`}
+                    >
+                      {action.detail}
+                    </span>
+                  </span>
+                </span>
+                {action.href ? (
+                  <ExternalLink
+                    className={`h-3.5 w-3.5 shrink-0 ${action.primary ? 'text-white/80' : 'text-[#57626c]'}`}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <ArrowRight
+                    className={`h-3.5 w-3.5 shrink-0 ${action.primary ? 'text-white/80' : 'text-[#57626c]'}`}
+                    aria-hidden="true"
+                  />
+                )}
+              </>
+            );
+            if (action.href) {
+              return (
+                <a
+                  key={action.id}
+                  href={action.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={sharedClass}
+                >
+                  {inner}
+                </a>
+              );
+            }
+            return (
+              <button key={action.id} type="button" onClick={action.onClick} className={sharedClass}>
+                {inner}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* B. Leads & Business Activity (reusing BI API data directly — zero PII) */}
+      <section aria-labelledby="overview-bi-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="overview-bi-heading" className="text-sm font-semibold text-[#003b4f]">
+              Leads &amp; Business Activity
+            </h3>
+            <p className="text-xs text-[#57626c]">
+              Powered directly by the Business Intelligence engine (deduplicated counts, no personal contact details).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSelectTab('bi')}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
+          >
+            <span>Open Full BI &amp; Export</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {overviewLoading && !overview ? (
+          <div className="rounded-xl border border-[#dde6eb] bg-white p-8 flex items-center justify-center gap-2 text-xs text-[#57626c]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#00749c]" aria-hidden="true" />
+            <span>Loading aggregated business activity…</span>
+          </div>
+        ) : overview ? (
+          <div className="space-y-4">
+            <BiTrendChart
+              title="Enquiry & Consultation Trend"
+              subtitle={overview.business.periodLabel}
+              buckets={overview.business.trend}
+              granularity={overview.business.granularity}
+            />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <BiHorizontalBarChart
+                title="Enquiries by Source"
+                subtitle="Verified acquisition channels & attribution"
+                items={sourceChartItems}
+                primaryLabel="enquiries"
+                accentColor="#00749c"
+              />
+              <BiHorizontalBarChart
+                title="Most-Requested Services"
+                subtitle="CRM enquiries, consultations & CareBot interest"
+                items={serviceChartItems}
+                primaryLabel="enquiries"
+                accentColor="#003b4f"
+              />
             </div>
           </div>
-        )}
-
-        {/* Pending Approvals & Clear Plain-English SEO / Blog Advice */}
-        {!advisorBackendUnavailable && (() => {
-          const allProposals = advisorSnapshot?.proposals || [];
-          const pendingProposals = allProposals.filter((p) => p.status === 'pending');
-          const pendingBlogs = pendingProposals.filter((p) => p.kind === 'blog');
-          const pendingSeos = pendingProposals.filter((p) => p.kind === 'seo');
-          const pendingImps = pendingProposals.filter((p) => p.kind === 'improvement');
-          const recentActivity = (advisorSnapshot?.activityLog || []).slice(0, 4);
-          const isBootstrapping =
-            !advisorSnapshot ||
-            !advisorSnapshot.latestReport ||
-            !advisorSnapshot.liveCompetitorScan ||
-            !advisorSnapshot.ukLocalResearch;
-
-          return (
-            <div className="space-y-4 pt-3 border-t border-[#e9eff2]">
-              <div className="rounded-xl bg-[#eef8fc] p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-[#00749c]">
-                    <span className="font-semibold">Approval Queue</span>
-                    <span aria-hidden="true" className="text-[#8cbccf]">·</span>
-                    <span>
-                      {isBootstrapping
-                        ? 'Preparing live insights in background'
-                        : 'Waiting for your review'}
-                    </span>
-                  </div>
-                  <p className="text-sm font-semibold text-[#003b4f]">
-                    {pendingProposals.length > 0
-                      ? `${pendingBlogs.length} ready blog ${pendingBlogs.length === 1 ? 'post' : 'posts'} · ${pendingSeos.length} SEO metadata ${pendingSeos.length === 1 ? 'fix' : 'fixes'} · ${pendingImps.length} UX & code tasks`
-                      : 'AI Advisor prepares competitor-beating blog posts and SEO upgrades automatically'}
-                  </p>
-                  {pendingBlogs[0]?.blogDraft && (
-                    <p className="text-xs text-[#2e2e2e] truncate">
-                      <span className="font-semibold text-[#003b4f]">Next ready post: </span>
-                      “{pendingBlogs[0].blogDraft.title}”
-                      <span className="text-[#57626c]"> · {pendingBlogs[0].advisedBy}</span>
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('advisor:queue')}
-                  className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>
-                    {pendingProposals.length > 0
-                      ? `Review & Approve (${pendingProposals.length})`
-                      : 'Open Approvals & Activity'}
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1.5">
-                  <p className="font-semibold text-[#003b4f]">SEO Work Needed</p>
-                  <p className="text-[#57626c] leading-relaxed">
-                    {pendingSeos.length > 0
-                      ? `${pendingSeos.length} ready SEO metadata updates drafted (priority route: ${pendingSeos[0]?.seoDraft?.routePath || '/'}).${seoWarningCount > 0 ? ` ${seoWarningCount} catalogue warnings.` : ''}`
-                      : seoWarningCount > 0
-                        ? `${seoWarningCount} routes have metadata warnings in SEO & Metadata.`
-                        : 'Route metadata looks healthy; run a fresh audit for new CTR gains.'}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1.5">
-                  <p className="font-semibold text-[#003b4f]">Blog Plan &amp; Live Posts</p>
-                  <p className="text-[#57626c] leading-relaxed">
-                    {publishedGuidesTotal} live {publishedGuidesTotal === 1 ? 'post' : 'posts'} ({BLOG_POSTS.length} built-in, {customPublishedGuides} custom).{' '}
-                    {pendingBlogs.length > 0
-                      ? `${pendingBlogs.length} full draft${pendingBlogs.length === 1 ? '' : 's'} ready for 1-click publish.`
-                      : 'New competitor-beating drafts appear automatically after scans.'}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-[#f7f9fa] p-3.5 space-y-1.5">
-                  <p className="font-semibold text-[#003b4f]">Latest AI Advisor Activity</p>
-                  {recentActivity.length > 0 ? (
-                    <ul className="space-y-1 text-[#2e2e2e]">
-                      {recentActivity.map((act) => (
-                        <li key={act.id} className="truncate" title={act.summary}>
-                          <span className="font-mono tabular-nums text-[#00749c]">
-                            {new Date(act.timestampIso).toLocaleTimeString('en-GB', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>{' '}
-                          · {act.summary}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-[#57626c] leading-relaxed">
-                      Running initial audit, competitor scan, and UK keyword research in the background.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Live UK Competitor Tracking + UK & Surrey Local Intent Research Overview Grid */}
-        {!advisorBackendUnavailable && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[#e9eff2]">
-            {/* Live Competitor Tracking Strip */}
-            <div className="rounded-xl bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#003b4f]">
-                    <Radar className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                    Live UK Competitor Tracker
-                  </span>
-                  <span className="text-[#57626c] tabular-nums">
-                    {advisorSnapshot?.liveCompetitorScan
-                      ? `${advisorSnapshot.liveCompetitorScan.agenciesReachable}/${advisorSnapshot.liveCompetitorScan.agenciesScanned} reachable · ${new Date(
-                          advisorSnapshot.liveCompetitorScan.scannedAtIso
-                        ).toLocaleTimeString('en-GB', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}`
-                      : `${advisorSnapshot?.competitorWatchlist.length || 4} queued · scanning`}
-                  </span>
-                </div>
-
-                {advisorSnapshot?.liveCompetitorScan ? (
-                  <div className="space-y-1.5 text-xs text-[#2e2e2e]">
-                    <p>
-                      <span className="font-semibold text-[#003b4f]">Top Keyword Gaps: </span>
-                      <span className="font-mono text-[#00749c]">
-                        {advisorSnapshot.liveCompetitorScan.keywordGapMatrix
-                          .slice(0, 5)
-                          .map((g) => `${g.keyword} (+${g.gap})`)
-                          .join(' · ') || 'Aligned closely with watchlist'}
-                      </span>
-                    </p>
-                    <p className="text-[#57626c]">
-                      <span className="font-semibold text-[#003b4f]">Schema &amp; Funnel: </span>
-                      {advisorSnapshot.liveCompetitorScan.schemaPatternsSummary[0] ||
-                        'JSON-LD @type inspection ready.'}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#57626c] leading-relaxed">
-                    Scanning top UK WordPress agencies live to extract JSON-LD schema types, pricing/CTA strategies, and keyword gaps.
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {onScanCompetitors && (
-                  <button
-                    type="button"
-                    disabled={advisorScanningCompetitors}
-                    onClick={onScanCompetitors}
-                    className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {advisorScanningCompetitors ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Radar className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    <span>
-                      {advisorScanningCompetitors
-                        ? 'Scanning UK Agencies…'
-                        : 'Scan Competitors'}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('advisor:competitors')}
-                  className="inline-flex items-center gap-1 h-8 rounded-lg border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>Inspect Matrix</span>
-                  <ArrowRight className="h-3 w-3 text-[#00749c]" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {/* UK & Surrey Local Intent Keyword Research Strip */}
-            <div className="rounded-xl bg-[#f7f9fa] p-4 flex flex-col justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#003b4f]">
-                    <MapPin className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                    UK &amp; Surrey Local Search
-                  </span>
-                  <span className="text-[#57626c] tabular-nums">
-                    {advisorSnapshot?.ukLocalResearch
-                      ? `Readiness ${advisorSnapshot.ukLocalResearch.ukLocalReadinessScore}/100 · ${advisorSnapshot.ukLocalResearch.regionFocus}`
-                      : 'Surrey RH1 & England'}
-                  </span>
-                </div>
-
-                {advisorSnapshot?.ukLocalResearch ? (
-                  <div className="space-y-1.5 text-xs text-[#2e2e2e]">
-                    <p>
-                      <span className="font-semibold text-[#003b4f]">Seasonal Window: </span>
-                      <span>{advisorSnapshot.ukLocalResearch.seasonalContextLabel}</span>
-                    </p>
-                    <p className="text-[#57626c]">
-                      <span className="font-semibold text-[#003b4f]">Regional Signals: </span>
-                      <span className="font-mono tabular-nums text-[#00749c]">
-                        {advisorSnapshot.ukLocalResearch.surreyMentionCount} Surrey ·{' '}
-                        {advisorSnapshot.ukLocalResearch.ukEntityMentionCount} UK terms ·{' '}
-                        {advisorSnapshot.ukLocalResearch.regionalSearchQueries.length} queries
-                      </span>
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#57626c] leading-relaxed">
-                    Analysing real-time regional search queries across Surrey, London &amp; England, seasonal demand triggers, and target SEO structures.
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {onRunUkResearch && (
-                  <button
-                    type="button"
-                    disabled={advisorRunningUkResearch}
-                    onClick={onRunUkResearch}
-                    className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[#00749c] hover:bg-[#003b4f] disabled:opacity-60 text-white px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {advisorRunningUkResearch ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <MapPin className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    <span>
-                      {advisorRunningUkResearch
-                        ? 'Researching…'
-                        : 'Research UK & Surrey'}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('advisor:ukLocal')}
-                  className="inline-flex items-center gap-1 h-8 rounded-lg border border-[#ccd9e0] bg-white hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>Open Keyword Module</span>
-                  <ArrowRight className="h-3 w-3 text-[#00749c]" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-[#cfdbe2] bg-white p-6 text-center text-xs text-[#57626c]">
+            Aggregated business analytics require the running Express backend.
           </div>
         )}
       </section>
 
-      {/* First-Time Seed Notice */}
-      {isAdmin && isUnseeded && (
-        <div className="rounded-2xl border border-[#b4dfee] bg-[#eef8fc] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1">
-            <p className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.1em] text-[#00749c]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              First-Time Workspace Setup
-            </p>
-            <h2 className="text-lg font-semibold text-[#003b4f]">
-              Import current wpcarepoint.co.uk content into Admin Workspace
-            </h2>
-            <p className="text-sm text-[#2e2e2e] max-w-2xl">
-              Your admin workspace store is ready and currently has no admin-managed records. Seed your baseline brand settings, 5 core services, 3 Care Plans, homepage FAQs, portfolio proof card, and UK CareBot AI defaults with one click.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={seeding}
-            onClick={onSeedDefaults}
-            className="shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#003b4f] hover:bg-[#00749c] disabled:opacity-60 text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
-          >
-            {seeding ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Database className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{seeding ? 'Importing...' : 'Seed Default Site Data'}</span>
-          </button>
-        </div>
-      )}
-
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {kpis.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => onSelectTab(item.tab)}
-              className="text-left rounded-2xl border border-[#dde6eb] bg-white p-5 hover:border-[#00749c] hover:shadow-[0_12px_28px_-18px_rgba(0,59,79,0.22)] transition-all cursor-pointer group"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#57626c]">
-                  {item.label}
-                </span>
-                <span className="h-9 w-9 rounded-xl bg-[#f2f7f9] text-[#00749c] inline-flex items-center justify-center group-hover:bg-[#00749c] group-hover:text-white transition-colors">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="mt-3 text-3xl font-semibold tracking-tight text-[#003b4f] font-mono tabular-nums">
-                {item.value}
-              </p>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#57626c]">
-                <span>{item.sub}</span>
-                <ArrowRight
-                  className="h-3.5 w-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-[#00749c] transition-all"
-                  aria-hidden="true"
-                />
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Pipeline & Operational Snapshot */}
+      {/* C. SEO & Search Visibility + D. Content & Blog Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {isAdmin ? (
-          <div className="lg:col-span-7 rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold text-[#003b4f]">
-                  Client Leads Pipeline
-                </h2>
-                <p className="text-xs text-[#57626c]">
-                  {snapshot.leads.length} enquiry {snapshot.leads.length === 1 ? 'record' : 'records'} stored in Admin Workspace
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelectTab('leads')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
-              >
-                <span>Open Leads CRM</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              {leadCounts.map(({ status, count, meta }) => {
-                const pct = snapshot.leads.length > 0 ? Math.round((count / totalLeads) * 100) : 0;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => onSelectTab('leads')}
-                    className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] hover:border-[#00749c] p-3 text-left transition-colors cursor-pointer"
-                  >
-                    <span
-                      className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
-                    >
-                      {meta.label}
-                    </span>
-                    <p className="mt-2 text-2xl font-semibold text-[#003b4f] font-mono tabular-nums">
-                      {count}
-                    </p>
-                    <div className="mt-2 h-1 w-full rounded-full bg-[#e1eaef] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#00749c]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Recent Enquiries */}
-            <div className="pt-2 border-t border-[#e9eff2] space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#57626c]">
-                Latest Enquiries
+        {/* C. SEO & Search Visibility */}
+        <section
+          aria-labelledby="overview-seo-heading"
+          className="lg:col-span-6 rounded-xl border border-[#dde6eb] bg-white p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 id="overview-seo-heading" className="text-sm font-semibold text-[#003b4f]">
+                SEO &amp; Search Visibility
+              </h3>
+              <p className="text-xs text-[#57626c]">
+                Real Search Console status, sitemap coverage, and AI discovery files.
               </p>
-              {recentLeads.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#ccd9e0] bg-[#f7f9fa] p-4 text-xs text-[#57626c] flex flex-wrap items-center justify-between gap-2">
-                  <span>No leads logged yet. Enquiries logged in Leads CRM appear here.</span>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('leads')}
-                    className="font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
-                  >
-                    Log first lead
-                  </button>
-                </div>
-              ) : (
-                <ul className="divide-y divide-[#e9eff2]">
-                  {recentLeads.map((lead) => {
-                    const meta = LEAD_STATUS_META[lead.status] || LEAD_STATUS_META.new;
-                    return (
-                      <li
-                        key={lead.id}
-                        className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#003b4f] truncate">
-                            {lead.clientName}
-                            {lead.company ? ` · ${lead.company}` : ''}
-                          </p>
-                          <p className="text-[#57626c] truncate">
-                            {lead.clientEmail} · {lead.serviceInterest || 'General scope'}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
-                          >
-                            {meta.label}
-                          </span>
-                          <span className="font-mono text-[#57626c] tabular-nums">
-                            {new Date(lead.updatedAt).toLocaleDateString('en-GB')}
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
             </div>
+            <button
+              type="button"
+              onClick={() => onSelectTab('seo')}
+              className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer shrink-0"
+            >
+              Open SEO
+            </button>
           </div>
-        ) : (
-          <div className="lg:col-span-7 rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
-            <h2 className="text-base font-semibold text-[#003b4f]">
-              Website Content Coverage
-            </h2>
-            <p className="text-xs text-[#57626c]">
-              Overview of active website sections editable by your Editor role.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[
-                { label: 'Services', total: snapshot.services.length, visible: snapshot.services.filter((s) => s.visible).length, tab: 'services' },
-                { label: 'Care Plans', total: snapshot.carePlans.length, visible: snapshot.carePlans.filter((p) => p.visible).length, tab: 'carePlans' },
-                { label: 'FAQs', total: snapshot.faqs.length, visible: snapshot.faqs.filter((f) => f.visible).length, tab: 'faqs' },
-                { label: 'Portfolio', total: snapshot.portfolio.length, visible: snapshot.portfolio.filter((p) => p.visible).length, tab: 'portfolio' },
-              ].map((row) => (
-                <button
-                  key={row.label}
-                  type="button"
-                  onClick={() => onSelectTab(row.tab)}
-                  className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] hover:border-[#00749c] p-4 text-left transition-colors cursor-pointer"
-                >
-                  <p className="text-xs font-semibold text-[#57626c]">{row.label}</p>
-                  <p className="mt-1 text-xl font-semibold text-[#003b4f] font-mono tabular-nums">
-                    {row.visible} / {row.total} visible
+
+          {overview ? (
+            <>
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+                  <p className="text-[11px] text-[#57626c]">Sitemap URLs</p>
+                  <p className="text-lg font-semibold text-[#003b4f] tabular-nums">
+                    {overview.seoVisibility.sitemapRoutesCount}
                   </p>
-                </button>
+                </div>
+                <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+                  <p className="text-[11px] text-[#57626c]">SEO Overrides</p>
+                  <p className="text-lg font-semibold text-[#003b4f] tabular-nums">
+                    {overview.seoVisibility.seoOverridesCount}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+                  <p className="text-[11px] text-[#57626c]">Meta Warnings</p>
+                  <p className="text-lg font-semibold text-[#003b4f] tabular-nums">
+                    {overview.seoVisibility.seoWarningsCount}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3.5 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[#003b4f]">Google Search Console</span>
+                  <span
+                    className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                      overview.seoVisibility.gscStatus === 'connected'
+                        ? 'text-[#0d653b] bg-[#ebf7f0] border-[#b7e2c8]'
+                        : overview.seoVisibility.gscStatus === 'error'
+                          ? 'text-[#991b1b] bg-[#fee2e2] border-[#f4b4b4]'
+                          : 'text-[#57626c] bg-white border-[#d7e1e7]'
+                    }`}
+                  >
+                    {overview.seoVisibility.gscStatus === 'connected'
+                      ? 'Connected'
+                      : overview.seoVisibility.gscStatus === 'error'
+                        ? 'Error'
+                        : 'Not configured'}
+                  </span>
+                </div>
+                <p className="text-[#57626c] leading-relaxed">
+                  {overview.seoVisibility.gscStatusMessage}
+                </p>
+
+                {overview.seoVisibility.gscTotals && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#dde6eb] tabular-nums">
+                    <div>
+                      <span className="text-[11px] text-[#57626c] block">Clicks</span>
+                      <strong className="text-sm text-[#003b4f]">
+                        {overview.seoVisibility.gscTotals.clicks.toLocaleString('en-GB')}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#57626c] block">Impressions</span>
+                      <strong className="text-sm text-[#003b4f]">
+                        {overview.seoVisibility.gscTotals.impressions.toLocaleString('en-GB')}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#57626c] block">CTR</span>
+                      <strong className="text-sm text-[#003b4f]">
+                        {overview.seoVisibility.gscTotals.ctr}%
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#57626c] block">Avg Position</span>
+                      <strong className="text-sm text-[#003b4f]">
+                        {overview.seoVisibility.gscTotals.position}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+
+                {overview.seoVisibility.topQueries.length > 0 && (
+                  <div className="pt-2 border-t border-[#dde6eb] space-y-1">
+                    <p className="text-[11px] font-semibold text-[#003b4f]">Top Recorded Queries</p>
+                    <ul className="divide-y divide-[#e6edf1]">
+                      {overview.seoVisibility.topQueries.map((q) => (
+                        <li
+                          key={q.query}
+                          className="py-1 flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <span className="text-[#2e2e2e] truncate">{q.query}</span>
+                          <span className="shrink-0 font-mono text-[#57626c] tabular-nums">
+                            {q.clicks} clicks · #{q.position}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-[#003b4f] inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                  <span>Discovery &amp; AIO/GEO Readiness Files</span>
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                  {[
+                    { name: 'sitemap.xml', ok: overview.seoVisibility.aioGeoAssets.hasSitemapXml },
+                    { name: 'rss.xml', ok: overview.seoVisibility.aioGeoAssets.hasRssXml },
+                    { name: 'robots.txt', ok: overview.seoVisibility.aioGeoAssets.hasRobotsTxt },
+                    { name: 'llms.txt', ok: overview.seoVisibility.aioGeoAssets.hasLlmsTxt },
+                    { name: 'llms-full.txt', ok: overview.seoVisibility.aioGeoAssets.hasLlmsFullTxt },
+                  ].map((f) => (
+                    <div
+                      key={f.name}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#e6edf1] px-2.5 py-1.5"
+                    >
+                      <span className="font-mono text-[#003b4f]">{f.name}</span>
+                      <span className={f.ok ? 'text-[#0d653b] font-semibold' : 'text-[#991b1b] font-semibold'}>
+                        {f.ok ? 'Present' : 'Missing'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-[#57626c]">
+              Search Console and discovery-file checks load when connected to the Express backend.
+            </p>
+          )}
+        </section>
+
+        {/* D. Content & Blog Overview */}
+        <section
+          aria-labelledby="overview-content-heading"
+          className="lg:col-span-6 rounded-xl border border-[#dde6eb] bg-white p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 id="overview-content-heading" className="text-sm font-semibold text-[#003b4f]">
+                Content &amp; Blog Overview
+              </h3>
+              <p className="text-xs text-[#57626c]">
+                Combined view of built-in Markdown guides and CMS-managed posts.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectTab('guides')}
+              className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer shrink-0"
+            >
+              Manage Blogs
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+              <p className="text-[11px] text-[#57626c]">Published</p>
+              <p className="text-lg font-semibold text-[#003b4f] tabular-nums">{publishedTotal}</p>
+            </div>
+            <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+              <p className="text-[11px] text-[#57626c]">Drafts</p>
+              <p className="text-lg font-semibold text-[#003b4f] tabular-nums">{draftsTotal}</p>
+            </div>
+            <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+              <p className="text-[11px] text-[#57626c]">Archived</p>
+              <p className="text-lg font-semibold text-[#003b4f] tabular-nums">{archivedTotal}</p>
+            </div>
+            <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3">
+              <p className="text-[11px] text-[#57626c]">Media Files</p>
+              <p className="text-lg font-semibold text-[#003b4f] tabular-nums">
+                {overview?.contentOverview.uploadedMediaCount ?? 0}
+              </p>
+            </div>
+          </div>
+
+          {overview && overview.contentOverview.needingAttention.length > 0 && (
+            <div className="rounded-lg border border-[#f5d08a] bg-[#fffbeb] p-3 space-y-1.5">
+              <p className="text-xs font-semibold text-[#92400e] flex items-center gap-1.5">
+                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Content needing attention ({overview.contentOverview.needingAttention.length})</span>
+              </p>
+              <ul className="space-y-1 text-[11px] text-[#78350f]">
+                {overview.contentOverview.needingAttention.slice(0, 4).map((item) => (
+                  <li key={`${item.id}-${item.issue}`} className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      <strong className="font-semibold">{item.title}:</strong> {item.issue}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab('guides')}
+                      className="shrink-0 font-semibold underline cursor-pointer"
+                    >
+                      Review
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#003b4f] flex items-center gap-1.5">
+              <FileEdit className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+              <span>Recently Updated Posts</span>
+            </p>
+            <ul className="divide-y divide-[#edf2f5] border border-[#e6edf1] rounded-lg">
+              {(overview?.contentOverview.recentlyUpdated ?? BLOG_POSTS.slice(0, 5).map((p) => ({
+                id: p.slug,
+                slug: p.slug,
+                title: p.title,
+                category: p.category,
+                status: 'published' as const,
+                source: 'built_in' as const,
+                author: p.author,
+                datePublished: p.datePublished,
+                dateModified: p.dateModified,
+                updatedAt: `${p.dateModified}T00:00:00.000Z`,
+              }))).slice(0, 5).map((post) => (
+                <li
+                  key={post.slug}
+                  className="px-3 py-2 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-[#003b4f] truncate">{post.title}</p>
+                    <p className="text-[11px] text-[#57626c] font-mono truncate">
+                      /blog/{post.slug}/ · {post.source === 'built_in' ? 'Built-in' : 'CMS'}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span
+                      className={`inline-block text-[11px] font-semibold capitalize ${
+                        post.status === 'published'
+                          ? 'text-[#0d653b]'
+                          : post.status === 'draft'
+                            ? 'text-[#92400e]'
+                            : 'text-[#57626c]'
+                      }`}
+                    >
+                      {post.status}
+                    </span>
+                    <span className="block text-[11px] text-[#57626c] tabular-nums">
+                      {post.dateModified}
+                    </span>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
-        )}
-
-        {/* System Snapshot */}
-        <div className="lg:col-span-5 rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#003b4f]">
-              Site &amp; System Snapshot
-            </h2>
-            <span className="text-[11px] font-mono text-[#57626c]">en-GB</span>
-          </div>
-          <div className="space-y-2.5 text-sm">
-            <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                <Bot className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                CareBot AI (UK)
-              </span>
-              <span
-                className={`text-xs font-mono font-semibold ${
-                  snapshot.carebotConfig?.enabled === false
-                    ? 'text-[#57626c]'
-                    : 'text-[#0d653b]'
-                }`}
-              >
-                {snapshot.carebotConfig?.enabled === false ? 'Hidden' : 'Active'}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                <Globe className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                Announcement Bar
-              </span>
-              <span
-                className={`text-xs font-mono font-semibold ${
-                  snapshot.siteSettings?.announcementEnabled
-                    ? 'text-[#0d653b]'
-                    : 'text-[#57626c]'
-                }`}
-              >
-                {snapshot.siteSettings?.announcementEnabled ? 'Live' : 'Off'}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                <BookOpen className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                UK Blog &amp; Guides
-              </span>
-              <button
-                type="button"
-                onClick={() => onSelectTab('guides')}
-                className="text-xs font-mono font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 tabular-nums cursor-pointer"
-              >
-                {publishedGuidesTotal} live{draftGuidesCount > 0 ? ` · ${draftGuidesCount} drafts` : ''}
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                <Search className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                SEO Route Overrides
-              </span>
-              <button
-                type="button"
-                onClick={() => onSelectTab('seo')}
-                className="text-xs font-mono font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 tabular-nums cursor-pointer"
-              >
-                {seoCustomisedCount}/{seoTotalRoutes} customised
-              </button>
-            </div>
-
-            {isAdmin && (
-              <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-                <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                  <Calendar className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                  Upcoming Appointments
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('appointments')}
-                  className="text-xs font-mono font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 tabular-nums cursor-pointer"
-                >
-                  {
-                    snapshot.appointments.filter(
-                      (a) =>
-                        (a.status === 'confirmed' || a.status === 'rescheduled') &&
-                        a.date >= todayIso
-                    ).length
-                  }{' '}
-                  active
-                </button>
-              </div>
-            )}
-
-            {isAdmin && (
-              <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-                <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                  <CalendarClock className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                  Lead Follow-ups Due
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('leads')}
-                  className={`text-xs font-mono font-semibold underline underline-offset-4 tabular-nums cursor-pointer ${
-                    dueLeadCount > 0 ? 'text-[#8a5300]' : 'text-[#00749c] hover:text-[#003b4f]'
-                  }`}
-                >
-                  {dueLeadCount} due
-                </button>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between py-2 border-b border-[#e9eff2]">
-              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                <ShieldCheck className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                Access Control
-              </span>
-              <span className="text-xs font-mono font-semibold text-[#0d653b]">
-                Password Only
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between py-2">
-              <span className="inline-flex items-center gap-2 text-[#2e2e2e]">
-                <Database className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-                Workspace Content State
-              </span>
-              <span className="text-xs font-semibold text-[#003b4f]">
-                {isUnseeded ? 'Unseeded (Using code defaults)' : 'Live overrides active'}
-              </span>
-            </div>
-
-            {isAdmin && !isUnseeded && (
-              <div className="pt-2 border-t border-[#e9eff2]">
-                <button
-                  type="button"
-                  disabled={seeding}
-                  onClick={onSeedDefaults}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] cursor-pointer disabled:opacity-60"
-                >
-                  {seeding ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>Re-sync / Seed Default Site Data</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        </section>
       </div>
 
-      {/* Recent Audit Activity */}
-      {isAdmin && (
-        <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-[#003b4f]">
-                Recent Admin Activity
-              </h2>
+      {/* E. Website Health & Operations + G. Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* E. Health & Operations */}
+        <section
+          aria-labelledby="overview-health-heading"
+          className="lg:col-span-7 rounded-xl border border-[#dde6eb] bg-white p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="overview-health-heading" className="text-sm font-semibold text-[#003b4f] flex items-center gap-1.5">
+                <Server className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+                <span>Website Health &amp; Operations</span>
+              </h3>
+              <p className="text-xs text-[#57626c]">
+                Real runtime checks for backend services, storage, providers, and configuration.
+              </p>
+            </div>
+            {overview && (
+              <span className="font-mono text-[11px] text-[#57626c] tabular-nums">
+                v{overview.healthOperations.appVersion} · {overview.healthOperations.environment}
+              </span>
+            )}
+          </div>
+
+          {overview ? (
+            <>
+              <div className="divide-y divide-[#edf2f5] border border-[#e6edf1] rounded-lg">
+                {overview.healthOperations.checks.map((chk) => {
+                  const st = statusLabelAndStyle(chk.status);
+                  return (
+                    <div
+                      key={chk.id}
+                      className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#003b4f]">{chk.label}</p>
+                        <p className="text-[11px] text-[#57626c] leading-snug">{chk.detail}</p>
+                      </div>
+                      <span
+                        className={`self-start sm:self-center shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold ${st.className}`}
+                      >
+                        {st.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {overview.healthOperations.missingConfig.length > 0 && (
+                <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3 space-y-1">
+                  <p className="text-[11px] font-semibold text-[#003b4f] flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                    <span>Optional Integrations Not Configured</span>
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[#57626c]">
+                    {overview.healthOperations.missingConfig.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="rounded-lg border border-dashed border-[#cfdbe2] p-5 text-xs text-[#57626c]">
+              Health diagnostics load from the Express backend (<code className="font-mono">/api/admin/overview</code>).
+            </div>
+          )}
+        </section>
+
+        {/* G. Recent Activity */}
+        <section
+          aria-labelledby="overview-activity-heading"
+          className="lg:col-span-5 rounded-xl border border-[#dde6eb] bg-white p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 id="overview-activity-heading" className="text-sm font-semibold text-[#003b4f] flex items-center gap-1.5">
+                <ClipboardList className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+                <span>Recent Activity</span>
+              </h3>
+              <p className="text-xs text-[#57626c]">
+                Chronological recorded admin and content events (PII redacted).
+              </p>
             </div>
             <button
               type="button"
               onClick={() => onSelectTab('audit')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
+              className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer shrink-0"
             >
-              <span>View Full Audit Log</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              Audit Log
             </button>
           </div>
-          {snapshot.auditLogs.length === 0 ? (
-            <p className="text-sm text-[#57626c]">
-              No admin edits recorded yet. Changes saved across Brand, Content, Leads, CareBot, or Team appear here automatically.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[#e9eff2]">
-              {snapshot.auditLogs.slice(0, 6).map((log) => (
-                <li
-                  key={log.id}
-                  className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
-                >
-                  <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="text-[11px] font-mono font-semibold uppercase text-[#00749c]">
-                      {log.action}
-                    </span>
-                    <span aria-hidden="true" className="text-[#ccd9e0]">·</span>
-                    <span className="text-xs font-mono text-[#57626c]">{log.entity}</span>
-                    <span className="text-[#2e2e2e]">{log.summary}</span>
+
+          {overview && overview.recentActivity.length > 0 ? (
+            <ol className="divide-y divide-[#edf2f5] border border-[#e6edf1] rounded-lg max-h-[340px] overflow-y-auto">
+              {overview.recentActivity.map((event) => (
+                <li key={event.id} className="px-3.5 py-2.5 flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs text-[#003b4f] font-medium leading-snug">
+                      {event.summary}
+                    </p>
+                    <p className="text-[11px] font-mono text-[#57626c]">
+                      {event.action} · {event.entity}
+                    </p>
                   </div>
-                  <span className="text-xs text-[#57626c] font-mono tabular-nums shrink-0">
-                    {log.actorEmail} ·{' '}
-                    {new Date(log.createdAt).toLocaleString('en-GB', {
-                      dateStyle: 'short',
-                      timeStyle: 'short',
-                    })}
+                  <span className="shrink-0 text-[11px] text-[#57626c] tabular-nums">
+                    {formatRelativeTime(event.createdAt)}
                   </span>
                 </li>
               ))}
-            </ul>
+            </ol>
+          ) : (
+            <div className="rounded-lg border border-dashed border-[#cfdbe2] bg-[#f7f9fa] p-6 text-center space-y-1">
+              <CheckCircle2 className="h-5 w-5 text-[#00749c] mx-auto" aria-hidden="true" />
+              <p className="text-xs font-medium text-[#003b4f]">No recorded events yet</p>
+              <p className="text-[11px] text-[#57626c]">
+                Creating, editing, publishing, or updating content will appear here automatically.
+              </p>
+            </div>
           )}
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   );
 }

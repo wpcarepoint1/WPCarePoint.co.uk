@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Layers } from 'lucide-react';
 import type { PortfolioShowcaseItem } from '../../data/homepageData';
 import { getImageAssetByUrl } from '../../data/imageSeoData';
 import { SpotlightCard } from './SpotlightCard';
-import { buildWebpSrcSet } from '../../utils/responsiveImage';
+import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
 
 interface PortfolioCardProps {
   item: PortfolioShowcaseItem;
@@ -34,6 +34,11 @@ export function PortfolioCard({ item }: PortfolioCardProps) {
             </div>
           ) : (
             <picture>
+              <source
+                type="image/avif"
+                srcSet={buildAvifSrcSet(item.imageUrl, asset.width)}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
               <source
                 type="image/webp"
                 srcSet={buildWebpSrcSet(item.imageUrl, asset.width)}

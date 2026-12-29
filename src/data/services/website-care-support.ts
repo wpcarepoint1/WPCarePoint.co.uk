@@ -4,16 +4,16 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'website-care-support',
   routePath: '/services/website-care-support/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/website-care-support/',
-  metaTitle: 'WordPress Maintenance Plans UK',
+  metaTitle: 'WordPress Maintenance & Care Plans UK | WPCarePoint',
   metaDescription:
-    'UK WordPress maintenance plans: staging-tested updates, daily off-site backups, security hardening and one-off Quick Fixes. Enquire for pricing.',
+    'UK WordPress maintenance and support plans: staging-tested updates, off-site backups, security hardening and one-off Quick Fixes. Enquire for pricing.',
   serviceSchemaName: 'Website Care & Technical Support',
   breadcrumbLabel: 'Website Care & Technical Support',
   hero: {
     eyebrow: '04 · Website Care & Technical Support',
-    headline: 'Proactive website care keeping WordPress updated and protected.',
+    headline: 'WordPress maintenance & care plans keeping UK sites secure and updated.',
     description:
-      'Staging-tested updates, encrypted off-site backups, malware cleanup, and standalone WordPress Quick Fixes.',
+      'Staging-tested updates, encrypted off-site backups, malware cleanup, and standalone WordPress Quick Fixes with zero lock-in.',
     primaryCtaLabel: 'Book a Care Consultation',
     secondaryCtaLabel: 'View Care Tiers',
     secondaryCtaTargetId: 'care-plan-tiers',
@@ -364,7 +364,7 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'WordPress Speed Optimisation',
         description:
           'One-off bottleneck audits, WebP media conversion, database cleanup, and Core Web Vitals tuning.',
-        ctaLabel: 'Explore Speed Optimisation',
+        ctaLabel: 'Diagnose slow WordPress load times',
         targetType: 'route',
         href: '/wordpress-speed-optimisation/',
       },
@@ -373,16 +373,16 @@ export const WEBSITE_CARE_SUPPORT_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'White-Label WordPress Support UK',
         description:
           'Confidential NDA maintenance, staging updates, and unbranded reports for UK agencies.',
-        ctaLabel: 'Explore Agency Partnerships',
+        ctaLabel: 'Explore white-label agency support',
         targetType: 'route',
         href: '/white-label-wordpress-support-uk/',
       },
       {
-        eyebrow: 'Technical Guide',
+        eyebrow: 'UK Technical Guide',
         title: 'UK WordPress Maintenance Checklist',
         description:
           'Step-by-step guide to off-site backups, staging clones, smoke tests, and hardening.',
-        ctaLabel: 'Read Maintenance Guide',
+        ctaLabel: 'Read the UK maintenance checklist',
         targetType: 'route',
         href: '/blog/wordpress-maintenance-checklist-uk/',
       },

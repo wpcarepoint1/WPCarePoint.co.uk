@@ -644,11 +644,28 @@ export function saveStaticBlogArticle(
   input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'>
 ): BlogArticleDoc {
   const state = readStaticState();
-  const docId = existingId || slugifyDocId(input.slug || input.title);
+  const cleanSlug = slugifyDocId(input.slug || input.title, 'uk-guide');
+  const docId = existingId || cleanSlug;
+  const duplicate = state.blogPosts.find(
+    (p) => p.slug === cleanSlug && (!existingId || p.id !== existingId)
+  );
+  if (duplicate) {
+    throw new Error(`Slug "/blog/${cleanSlug}/" is already used by "${duplicate.title}".`);
+  }
+  const now = new Date().toISOString();
+  const existing = existingId ? state.blogPosts.find((p) => p.id === existingId) : null;
   const record: BlogArticleDoc = {
     ...input,
     id: docId,
-    updatedAt: new Date().toISOString(),
+    slug: cleanSlug,
+    revision: (existing?.revision ?? 0) + 1,
+    createdAt: existing?.createdAt || now,
+    publishedAt:
+      input.status === 'published'
+        ? existing?.publishedAt || now
+        : existing?.publishedAt ?? null,
+    archivedAt: input.status === 'archived' ? existing?.archivedAt || now : null,
+    updatedAt: now,
     updatedBy: 'Static Browser Session',
   };
   const next = state.blogPosts.filter((p) => p.id !== docId);

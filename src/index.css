@@ -167,6 +167,37 @@
   background-size: 64px 64px;
 }
 
+.bg-service-dots {
+  background-image: radial-gradient(rgba(0, 116, 156, 0.14) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.bg-service-blueprint {
+  background-image:
+    linear-gradient(to right, rgba(0, 116, 156, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 116, 156, 0.065) 1px, transparent 1px),
+    radial-gradient(rgba(0, 59, 79, 0.1) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 48px 48px;
+}
+
+.bg-service-diagonal {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(0, 116, 156, 0.032) 0,
+    rgba(0, 116, 156, 0.032) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+.wpc-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.wpc-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Studio card elevation, border precision & subtle diagonal light sweep */
 .wpc-studio-card {
   position: relative;

@@ -1,6 +1,7 @@
 import { lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
+  BarChart3,
   BookOpen,
   Bot,
   Briefcase,
@@ -97,6 +98,7 @@ import {
   sendBriefToApprovalQueue,
   setupFirstRunPassword,
   syncSearchConsole,
+  updateBlogArticleStatus,
   toggleManualSlotBlock,
   transitionAdvisorProposalStatus,
   updateAdvisorAutomationConfig,
@@ -107,7 +109,9 @@ import {
   addLeadFollowUp,
   addLeadNote,
   downloadBusinessIntelligenceReportCsv,
+  downloadGrowthAnalyticsCsv,
   fetchBusinessIntelligenceReport,
+  fetchGrowthAnalytics,
   queueBusinessRecommendation,
   queueConversionRecommendation,
   updateLeadFollowUp,
@@ -130,6 +134,7 @@ import type {
 } from '../../types/aiAdvisor';
 import { AdminOverviewTab } from './AdminOverviewTab';
 import { AdminAiAdvisorPanel, type AdvisorSubTab } from './AdminAiAdvisorPanel';
+import { AdminBusinessIntelligenceTab } from './AdminBusinessIntelligenceTab';
 import { AdminBrandTab } from './AdminBrandTab';
 import {
   AdminCarePlansTab,
@@ -249,6 +254,7 @@ const INITIAL_ADVISOR_HEALTH: AdvisorClientHealthState = {
 
 type TabId =
   | 'overview'
+  | 'bi'
   | 'advisor'
   | 'care'
   | 'support'
@@ -389,6 +395,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
   }>({ tab: 'platform', key: 0 });
   const [pendingBlogDraft, setPendingBlogDraft] =
     useState<BlogOpportunityBrief | null>(null);
+  const [blogCreateSignal, setBlogCreateSignal] = useState(0);
 
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -761,7 +768,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
 
   useEffect(() => {
     if (
-      activeTab === 'advisor' &&
+      (activeTab === 'advisor' || activeTab === 'bi') &&
       authToken &&
       !isStaticAdminSession(authToken) &&
       !advisorBackendUnavailable &&
@@ -1165,6 +1172,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     badge?: number;
   }> = [
     { id: 'overview', label: 'Overview', group: 'Workspace', icon: LayoutDashboard },
+    { id: 'bi', label: 'Business Intelligence', group: 'Workspace', icon: BarChart3 },
     {
       id: 'advisor',
       label: 'AI Advisor',
@@ -1225,7 +1233,7 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       group: 'Website Content',
       icon: Activity,
     },
-    { id: 'guides', label: 'Blog & Guides', group: 'Website Content', icon: BookOpen },
+    { id: 'guides', label: 'Blog Management', group: 'Website Content', icon: BookOpen },
     { id: 'carebot', label: 'CareBot AI', group: 'Operations & Security', icon: Bot },
     { id: 'audit', label: 'Audit Log', group: 'Operations & Security', icon: ClipboardList },
     {
@@ -1886,6 +1894,11 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 seeding={seeding}
                 loadingData={loadingData}
                 lastRefreshedAt={lastRefreshedAt}
+                authToken={authToken}
+                onCreateBlogPost={() => {
+                  setBlogCreateSignal((n) => n + 1);
+                  setActiveTab('guides');
+                }}
                 onSeedDefaults={() => void handleSeedDefaults()}
                 advisorSnapshot={advisorSnapshot}
                 advisorRunningAudit={advisorRunningAudit}
@@ -2030,6 +2043,98 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                   setActiveTab(tab as TabId);
                 }}
               />
+            )
+          )}
+
+          {activeTab === 'bi' && (
+            authToken && isStaticAdminSession(authToken) ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+                Business Intelligence requires the live Express backend session. Static fallback sessions do not have access to server-side analytics stores.
+              </div>
+            ) : advisorSnapshot?.businessIntelligence ? (
+              <AdminBusinessIntelligenceTab
+                data={advisorSnapshot.businessIntelligence}
+                busy={advisorLoading}
+                onRefresh={() => {
+                  void refreshAdvisor({ silent: false });
+                }}
+                onFetchReport={async (params) =>
+                  runMutation((token) => fetchBusinessIntelligenceReport(token, params))
+                }
+                onExportReportCsv={async (params) => {
+                  const exported = await runMutation((token) =>
+                    downloadBusinessIntelligenceReportCsv(token, params)
+                  );
+                  showToast(`Exported ${exported.filename}`);
+                  return exported;
+                }}
+                onFetchGrowthAnalytics={async (params) =>
+                  runMutation((token) => fetchGrowthAnalytics(token, params))
+                }
+                onExportGrowthAnalyticsCsv={async (params) => {
+                  const exported = await runMutation((token) =>
+                    downloadGrowthAnalyticsCsv(token, params)
+                  );
+                  showToast(`Exported ${exported.filename}`);
+                  return exported;
+                }}
+                onQueueRecommendation={async (rec) => {
+                  setAdvisorError(null);
+                  try {
+                    const res = await runMutation((token) =>
+                      queueBusinessRecommendation(token, {
+                        recommendationId: rec.id,
+                        title: rec.title,
+                        businessArea: rec.businessArea,
+                        targetRouteOrModule: rec.targetRouteOrModule,
+                        suggestedAction: rec.implementationSteps.join(' '),
+                        priority: rec.priority,
+                        verifiedEvidence: rec.verifiedEvidence,
+                        aiInterpretation: rec.aiInterpretation,
+                        expectedBenefit: rec.expectedBenefit,
+                      })
+                    );
+                    setAdvisorSnapshot(res.snapshot);
+                    showToast('Queued BI recommendation for human approval.');
+                  } catch (err) {
+                    if (!(err instanceof AdminUnauthorizedError)) {
+                      setAdvisorError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Could not queue BI recommendation.'
+                      );
+                    }
+                  }
+                }}
+                onOpenQueueTab={() => {
+                  setAdvisorSubTabRequest((prev) => ({ tab: 'queue', key: prev.key + 1 }));
+                  setActiveTab('advisor');
+                }}
+                onOpenLeadsTab={() => setActiveTab('leads')}
+              />
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
+                {advisorLoading ? (
+                  <div className="flex items-center justify-center gap-2 text-sm text-[#6c757d]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#00749c]" />
+                    Loading Business Intelligence analytics…
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium text-[#2e2e2e]">
+                      {advisorError || 'Business Intelligence data is not loaded yet.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void refreshAdvisor({ silent: false })}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#00749c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#003b4f] cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Retry Loading BI
+                    </button>
+                  </div>
+                )}
+              </div>
             )
           )}
 
@@ -2784,6 +2889,16 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 showToast(`Exported ${exported.filename}`);
                 return exported;
               }}
+              onFetchGrowthAnalytics={async (params) =>
+                runMutation((token) => fetchGrowthAnalytics(token, params))
+              }
+              onExportGrowthAnalyticsCsv={async (params) => {
+                const exported = await runMutation((token) =>
+                  downloadGrowthAnalyticsCsv(token, params)
+                );
+                showToast(`Exported ${exported.filename}`);
+                return exported;
+              }}
               onQueueBiRecommendation={async (rec) => {
                 setAdvisorError(null);
                 try {
@@ -3271,7 +3386,29 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
             <AdminGuidesTab
               cmsArticles={snapshot.blogPosts}
               canDelete={true}
-              initialDraft={pendingBlogDraft}
+              authToken={authToken}
+              createSignal={blogCreateSignal}
+              initialDraft={
+                pendingBlogDraft
+                  ? {
+                      title: pendingBlogDraft.title,
+                      metaTitle: pendingBlogDraft.metaTitle || pendingBlogDraft.title,
+                      slug: pendingBlogDraft.slugSuggestion,
+                      description: pendingBlogDraft.description || pendingBlogDraft.whyDemandNow,
+                      summaryAnswer: pendingBlogDraft.summaryAnswer || '',
+                      category: pendingBlogDraft.category || 'Technical Guide',
+                      readingTime: pendingBlogDraft.readingTime || '6 min read',
+                      relatedServicePath: pendingBlogDraft.internalLinkTarget || '/services/',
+                      relatedServiceLabel:
+                        pendingBlogDraft.relatedServiceLabel || 'Explore Services',
+                      bodyMarkdown:
+                        pendingBlogDraft.bodyMarkdown ||
+                        pendingBlogDraft.recommendedH2s
+                          .map((h) => `## ${h}\n\nWrite guidance here.`)
+                          .join('\n\n'),
+                    }
+                  : null
+              }
               onConsumeInitialDraft={() => setPendingBlogDraft(null)}
               onSave={async (existingId, input) => {
                 const saved = await runMutation((token) =>
@@ -3288,7 +3425,30 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 showToast(
                   saved.status === 'published'
                     ? `Published guide "/blog/${saved.slug}/".`
-                    : `Saved draft "${saved.title}".`
+                    : saved.status === 'archived'
+                      ? `Archived "${saved.title}".`
+                      : `Saved draft "${saved.title}".`
+                );
+                return saved;
+              }}
+              onStatusChange={async (id, nextStatus, expectedUpdatedAt) => {
+                const updated = await runMutation((token) =>
+                  updateBlogArticleStatus(token, id, nextStatus, expectedUpdatedAt)
+                );
+                setSnapshot((prev) => {
+                  const next = [
+                    updated,
+                    ...prev.blogPosts.filter((b) => b.id !== updated.id),
+                  ].sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+                  applyBlogPostsOverride(next);
+                  return { ...prev, blogPosts: next };
+                });
+                showToast(
+                  nextStatus === 'published'
+                    ? `Published "/blog/${updated.slug}/".`
+                    : nextStatus === 'archived'
+                      ? `Archived "${updated.title}".`
+                      : `Reverted "${updated.title}" to draft.`
                 );
               }}
               onDelete={async (id, title) => {

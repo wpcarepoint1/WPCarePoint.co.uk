@@ -4,16 +4,16 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'wordpress-speed-optimisation',
   routePath: '/wordpress-speed-optimisation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/wordpress-speed-optimisation/',
-  metaTitle: 'WordPress Speed Optimisation UK — CWV',
+  metaTitle: 'WordPress Speed Optimisation & CWV UK | WPCarePoint',
   metaDescription:
-    'Staging-tested WordPress speed optimisation for UK sites. Improve Core Web Vitals (LCP, INP, CLS), caching, images and database hygiene. Enquire now.',
+    'Diagnostic WordPress speed optimisation for UK sites. Improve Core Web Vitals (LCP, INP, CLS), caching, media and database queries safely on staging.',
   serviceSchemaName: 'WordPress Speed Optimisation',
   breadcrumbLabel: 'WordPress Speed Optimisation',
   hero: {
     eyebrow: 'WordPress Performance Engineering · UK',
-    headline: 'WordPress speed optimisation driven by real diagnostics.',
+    headline: 'WordPress speed optimisation driven by real Core Web Vitals diagnostics.',
     description:
-      'Trace bottlenecks across themes, plugins, media, MySQL, and UK hosting—fixed safely on staging.',
+      'Trace real LCP, INP, CLS, and TTFB bottlenecks across themes, plugins, media, and MySQL—fixed safely on staging.',
     primaryCtaLabel: 'Book a Speed Consultation',
     secondaryCtaLabel: 'Why Speed Matters',
     secondaryCtaTargetId: 'why-speed-matters',
@@ -298,35 +298,35 @@ export const WP_SPEED_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = {
     ],
   },
   relatedSection: {
-    eyebrow: 'Connected WPCarePoint Services',
-    title: 'Pair speed with WooCommerce builds or ongoing care',
+    eyebrow: 'Connected Services & Diagnostics Guide',
+    title: 'Pair speed tuning with care plans, technical SEO, and TTFB analysis',
     items: [
-      {
-        eyebrow: 'Online Retail',
-        title: 'eCommerce & WooCommerce Development',
-        description:
-          'GBP (£), UK VAT, WooCommerce HPOS, and Stripe SCA stores built lean for mobile checkout.',
-        ctaLabel: 'Explore eCommerce Builds',
-        targetType: 'route',
-        href: '/services/ecommerce-development/',
-      },
       {
         eyebrow: 'Monthly Stewardship',
         title: 'Website Care & Technical Support',
         description:
           'Staging-tested updates, off-site backups, and recurring Core Web Vitals checks.',
-        ctaLabel: 'Explore Website Care',
+        ctaLabel: 'See staging-tested WordPress care',
         targetType: 'route',
         href: '/services/website-care-support/',
       },
       {
-        eyebrow: 'Technical Guide',
-        title: 'WooCommerce Core Web Vitals Guide UK',
+        eyebrow: 'Crawl & Structure',
+        title: 'Search Engine Optimisation (SEO)',
         description:
-          'Staging checklist for LCP, INP, CLS, and cache rules without breaking Stripe checkouts.',
-        ctaLabel: 'Read Speed Guide',
+          'Strengthen crawl hygiene, canonicals, and clean site structure alongside faster pages.',
+        ctaLabel: 'Strengthen crawl & technical SEO',
         targetType: 'route',
-        href: '/blog/woocommerce-core-web-vitals-guide-uk/',
+        href: '/services/search-engine-optimisation/',
+      },
+      {
+        eyebrow: 'UK Technical Guide',
+        title: 'WordPress Speed Audit: TTFB & Database UK',
+        description:
+          'Diagnose wp_options autoload bloat, PHP overhead, and slow UK hosting response times.',
+        ctaLabel: 'Read the TTFB & database speed guide',
+        targetType: 'route',
+        href: '/blog/wordpress-speed-audit-ttfb-database-uk/',
       },
     ],
   },

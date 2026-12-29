@@ -718,19 +718,317 @@ export async function deletePageSeo(
   );
 }
 
+export interface AdminOverviewResponse {
+  generatedAtIso: string;
+  period: string;
+  privacyNotice: string;
+  persistence: {
+    mode: 'supabase_postgres' | 'local_dev_cache' | 'unconfigured_production' | 'express_local_json';
+    label: string;
+    databaseConfigured: boolean;
+    mediaProvider: 'supabase_storage' | 'local_dev_disk' | 'none';
+    mediaDurable: boolean;
+    durableAcrossRedeploys: boolean;
+    writesAllowed: boolean;
+    scheduledPublishingSupported: boolean;
+    missingEnvVars: string[];
+    blockingReason: string | null;
+    backupCount: number;
+    lastBackupAt: string | null;
+    note: string;
+  };
+  performance: {
+    period: string;
+    dateWindowLabel: string;
+    websiteVisits: {
+      value: number | null;
+      status: 'recorded' | 'unavailable';
+      note: string;
+    };
+    publishedBlogPosts: number;
+    builtInBlogPosts: number;
+    customPublishedBlogPosts: number;
+    publishedServicePages: number;
+    uniqueEnquiries: number;
+    consultationBookings: number;
+    carebotEnquiries: number;
+    conversionRatePercent: number | null;
+    previousPeriodAvailable: boolean;
+  };
+  business: import('../types/aiAdvisor').BiGrowthAnalyticsPayload;
+  seoVisibility: {
+    gscStatus: import('../types/aiAdvisor').GoogleSearchConsoleState['status'];
+    gscStatusMessage: string;
+    gscPropertyUrl: string | null;
+    gscLastSyncedIso: string | null;
+    gscMetricsAvailable: boolean;
+    gscTotals: {
+      clicks: number;
+      impressions: number;
+      ctr: number;
+      position: number;
+      dateRangeStart: string | null;
+      dateRangeEnd: string | null;
+    } | null;
+    topQueries: Array<{
+      query: string;
+      clicks: number;
+      impressions: number;
+      ctr: number;
+      position: number;
+    }>;
+    canonicalRoutesCount: number;
+    sitemapRoutesCount: number;
+    seoOverridesCount: number;
+    seoWarningsCount: number;
+    aioGeoAssets: {
+      hasSitemapXml: boolean;
+      hasRssXml: boolean;
+      hasRobotsTxt: boolean;
+      hasLlmsTxt: boolean;
+      hasLlmsFullTxt: boolean;
+    };
+  };
+  contentOverview: {
+    totalPublished: number;
+    builtInGuides: number;
+    customPublished: number;
+    drafts: number;
+    archived: number;
+    builtInOverrides: number;
+    uploadedMediaCount: number;
+    recentlyUpdated: Array<{
+      id: string;
+      slug: string;
+      title: string;
+      category: string;
+      status: 'draft' | 'published' | 'archived';
+      source: 'cms' | 'built_in';
+      author: string;
+      datePublished: string;
+      dateModified: string;
+      updatedAt: string;
+    }>;
+    latestPublished: Array<{
+      id: string;
+      slug: string;
+      title: string;
+      category: string;
+      status: 'draft' | 'published' | 'archived';
+      source: 'cms' | 'built_in';
+      author: string;
+      datePublished: string;
+      dateModified: string;
+      updatedAt: string;
+    }>;
+    needingAttention: Array<{
+      id: string;
+      slug: string;
+      title: string;
+      status: 'draft' | 'published' | 'archived';
+      source: 'cms' | 'built_in';
+      issue: string;
+      severity: 'warning' | 'info';
+      updatedAt: string;
+    }>;
+  };
+  healthOperations: {
+    appVersion: string;
+    environment: string;
+    backendStatus: string;
+    authMode: string;
+    storageStatus: string;
+    aiProviderStatus: string;
+    aiProviderIssue: string | null;
+    gscStatus: string;
+    supabaseConfigured: boolean;
+    billingConfigured: boolean;
+    publicDirReady: boolean;
+    recentErrorsCount: number;
+    checks: Array<{
+      id: string;
+      label: string;
+      status: 'operational' | 'attention' | 'not_configured' | 'unavailable';
+      detail: string;
+    }>;
+    missingConfig: string[];
+  };
+  recentActivity: Array<{
+    id: string;
+    action: string;
+    entity: string;
+    summary: string;
+    createdAt: string;
+  }>;
+}
+
+export interface PaginatedBlogPostsResponse {
+  items: BlogArticleDoc[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  counts: {
+    all: number;
+    published: number;
+    draft: number;
+    archived: number;
+    builtInOverrides: number;
+  };
+  categories: string[];
+}
+
+export interface BlogMediaItem {
+  filename: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+export async function fetchAdminOverview(
+  token: string,
+  period: 'today' | '7d' | '30d' | '90d' | 'all' = '30d'
+): Promise<AdminOverviewResponse> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Consolidated server Overview metrics require the Express backend (/api/admin/overview).',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<AdminOverviewResponse>(
+    `/api/admin/overview?period=${encodeURIComponent(period)}`,
+    { method: 'GET', token }
+  );
+}
+
+export async function fetchAdminBlogPosts(
+  token: string,
+  params: {
+    status?: 'all' | 'draft' | 'published' | 'archived';
+    category?: string;
+    search?: string;
+    sort?: 'updated_desc' | 'published_desc' | 'title_asc';
+    page?: number;
+    pageSize?: number;
+  } = {}
+): Promise<PaginatedBlogPostsResponse> {
+  if (isStaticAdminSession(token)) {
+    const ws = loadStaticAdminWorkspace();
+    const status = params.status || 'all';
+    const search = (params.search || '').trim().toLowerCase();
+    const category = (params.category || '').trim().toLowerCase();
+    const pageSize = params.pageSize || 10;
+    let items = [...ws.blogPosts];
+    const counts = {
+      all: items.length,
+      published: items.filter((p) => p.status === 'published').length,
+      draft: items.filter((p) => p.status === 'draft').length,
+      archived: items.filter((p) => p.status === 'archived').length,
+      builtInOverrides: items.filter((p) => p.isBuiltInOverride).length,
+    };
+    const categories = Array.from(new Set(items.map((p) => p.category))).sort();
+    if (status !== 'all') items = items.filter((p) => p.status === status);
+    if (category && category !== 'all') {
+      items = items.filter((p) => p.category.toLowerCase() === category);
+    }
+    if (search) {
+      items = items.filter((p) =>
+        `${p.title} ${p.slug} ${p.description} ${p.category} ${(p.tags || []).join(' ')}`
+          .toLowerCase()
+          .includes(search)
+      );
+    }
+    const total = items.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(totalPages, Math.max(1, params.page || 1));
+    return {
+      items: items.slice((page - 1) * pageSize, page * pageSize),
+      total,
+      page,
+      pageSize,
+      totalPages,
+      counts,
+      categories,
+    };
+  }
+
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.category) query.set('category', params.category);
+  if (params.search) query.set('search', params.search);
+  if (params.sort) query.set('sort', params.sort);
+  if (params.page) query.set('page', String(params.page));
+  if (params.pageSize) query.set('pageSize', String(params.pageSize));
+  return requestAdminJson<PaginatedBlogPostsResponse>(
+    `/api/admin/blog-posts?${query.toString()}`,
+    { method: 'GET', token }
+  );
+}
+
+export async function fetchAdminBlogPost(
+  token: string,
+  id: string
+): Promise<BlogArticleDoc> {
+  if (isStaticAdminSession(token)) {
+    const found = loadStaticAdminWorkspace().blogPosts.find((p) => p.id === id || p.slug === id);
+    if (!found) {
+      throw new AdminRequestError('Blog post not found.', { code: 'unknown', statusCode: 404 });
+    }
+    return found;
+  }
+  return requestAdminJson<BlogArticleDoc>(
+    `/api/admin/blog-posts/${encodeURIComponent(id)}`,
+    { method: 'GET', token }
+  );
+}
+
 export async function saveBlogArticle(
   token: string,
   existingId: string | null,
-  input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'>
+  input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'> & {
+    expectedUpdatedAt?: string;
+  }
 ): Promise<BlogArticleDoc> {
   if (isStaticAdminSession(token)) {
-    return saveStaticBlogArticle(existingId, input);
+    const { expectedUpdatedAt: _ignored, ...rest } = input;
+    return saveStaticBlogArticle(existingId, rest);
   }
   return requestAdminJson<BlogArticleDoc>('/api/admin/blog-posts', {
     method: 'POST',
     token,
     body: { ...(existingId ? { existingId } : {}), ...input },
   });
+}
+
+export async function updateBlogArticleStatus(
+  token: string,
+  id: string,
+  status: 'draft' | 'published' | 'archived',
+  expectedUpdatedAt?: string
+): Promise<BlogArticleDoc> {
+  if (isStaticAdminSession(token)) {
+    const existing = loadStaticAdminWorkspace().blogPosts.find((p) => p.id === id || p.slug === id);
+    if (!existing) {
+      throw new AdminRequestError('Blog post not found.', { code: 'unknown', statusCode: 404 });
+    }
+    return saveStaticBlogArticle(existing.id, {
+      ...existing,
+      status,
+      dateModified: new Date().toISOString().slice(0, 10),
+    });
+  }
+  return requestAdminJson<BlogArticleDoc>(
+    `/api/admin/blog-posts/${encodeURIComponent(id)}/status`,
+    {
+      method: 'PATCH',
+      token,
+      body: {
+        status,
+        ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+      },
+    }
+  );
 }
 
 export async function deleteBlogArticle(
@@ -745,6 +1043,136 @@ export async function deleteBlogArticle(
     `/api/admin/blog-posts/${encodeURIComponent(id)}`,
     { method: 'DELETE', token }
   );
+}
+
+export async function fetchBlogMediaList(token: string): Promise<BlogMediaItem[]> {
+  if (isStaticAdminSession(token)) {
+    return [];
+  }
+  const res = await requestAdminJson<{ items: BlogMediaItem[] }>(
+    '/api/admin/blog-media',
+    { method: 'GET', token }
+  );
+  return Array.isArray(res.items) ? res.items : [];
+}
+
+export async function uploadBlogMedia(
+  token: string,
+  input: { dataUrl: string; mimeType?: string }
+): Promise<BlogMediaItem> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Image uploads require the Express backend (/api/admin/blog-media). Select a built-in site image or paste an HTTPS URL instead.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<BlogMediaItem>('/api/admin/blog-media', {
+    method: 'POST',
+    token,
+    body: input,
+    timeoutMs: 30_000,
+  });
+}
+
+export interface BlogStorageStatusResponse {
+  mode: 'supabase_postgres' | 'local_dev_cache' | 'unconfigured_production';
+  label: string;
+  databaseConfigured: boolean;
+  databaseProvider: 'supabase_postgres' | 'local_dev_json' | 'none';
+  mediaProvider: 'supabase_storage' | 'local_dev_disk' | 'none';
+  mediaBucket: string | null;
+  mediaDurable: boolean;
+  durableAcrossRedeploys: boolean;
+  writesAllowed: boolean;
+  isProduction: boolean;
+  ephemeralOverrideActive: boolean;
+  scheduledPublishingSupported: boolean;
+  missingEnvVars: string[];
+  blockingReason: string | null;
+  note: string;
+  backupCount: number;
+  lastBackupAt: string | null;
+}
+
+export interface BlogBackupManifestItem {
+  id: string;
+  schemaVersion: string;
+  sourceMode: string;
+  postCount: number;
+  mediaCount: number;
+  categoryCount: number;
+  tagCount: number;
+  sha256: string;
+  status: 'verified' | 'failed';
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface BlogMigrationPreviewResponse {
+  dryRun: boolean;
+  postsDiscovered: number;
+  postsImported: number;
+  postsSkippedIdempotent: number;
+  mediaDiscovered: number;
+  mediaImported: number;
+  mediaSkippedIdempotent: number;
+  conflicts: Array<{ type: 'post' | 'media'; identifier: string; reason: string }>;
+  errors: Array<{ type: 'post' | 'media'; identifier: string; message: string }>;
+  ranAt: string;
+}
+
+export async function fetchBlogStorageStatus(
+  token: string
+): Promise<BlogStorageStatusResponse> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Storage readiness diagnostics require the Express backend.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<BlogStorageStatusResponse>('/api/admin/blog-storage/status', {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function fetchBlogBackups(token: string): Promise<BlogBackupManifestItem[]> {
+  if (isStaticAdminSession(token)) return [];
+  const res = await requestAdminJson<{ items: BlogBackupManifestItem[] }>(
+    '/api/admin/blog-backups',
+    { method: 'GET', token }
+  );
+  return Array.isArray(res.items) ? res.items : [];
+}
+
+export async function createBlogBackup(
+  token: string
+): Promise<{ payload: Record<string, unknown>; manifest: BlogBackupManifestItem }> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Server-side CMS backups require the Express backend.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<{ payload: Record<string, unknown>; manifest: BlogBackupManifestItem }>(
+    '/api/admin/blog-backups',
+    { method: 'POST', token }
+  );
+}
+
+export async function previewBlogCacheMigration(
+  token: string
+): Promise<BlogMigrationPreviewResponse> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Migration preview requires the Express backend.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<BlogMigrationPreviewResponse>('/api/admin/blog-migration/preview', {
+    method: 'POST',
+    token,
+  });
 }
 
 export function buildWorkspaceBackupPayload(snapshot: AdminWorkspaceSnapshot) {
@@ -1744,4 +2172,87 @@ export async function queueBusinessRecommendation(
     token,
     body: input,
   });
+}
+
+export async function fetchGrowthAnalytics(
+  token: string,
+  params: {
+    period: import('../types/aiAdvisor').BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }
+): Promise<import('../types/aiAdvisor').BiGrowthAnalyticsPayload> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Growth & Conversion Analytics requires the full-stack Node.js server.'
+    );
+  }
+  const qs = new URLSearchParams({ period: params.period, format: 'json' });
+  if (params.period === 'custom') {
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+  }
+  return requestAdminJson<import('../types/aiAdvisor').BiGrowthAnalyticsPayload>(
+    `/api/admin/advisor/bi/growth?${qs.toString()}`,
+    { method: 'GET', token }
+  );
+}
+
+export async function downloadGrowthAnalyticsCsv(
+  token: string,
+  params: {
+    period: import('../types/aiAdvisor').BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }
+): Promise<{ filename: string }> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Growth Analytics CSV exports require the full-stack Node.js server.'
+    );
+  }
+  const qs = new URLSearchParams({ period: params.period, format: 'csv' });
+  if (params.period === 'custom') {
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+  }
+  let res: Response;
+  try {
+    res = await fetch(`/api/admin/advisor/bi/growth?${qs.toString()}`, {
+      method: 'GET',
+      headers: {
+        Accept: 'text/csv',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch {
+    throw new AdminBackendUnavailableError();
+  }
+  if (res.status === 401) {
+    throw new AdminUnauthorizedError();
+  }
+  if (!res.ok) {
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      const data = (await res.json()) as { error?: string };
+      throw new Error(data.error || `CSV export failed with HTTP ${res.status}.`);
+    }
+    throw new Error(`CSV export failed with HTTP ${res.status}.`);
+  }
+  const disp = res.headers.get('content-disposition') || '';
+  const match = disp.match(/filename="?([^";]+)"?/i);
+  const filename = match?.[1] || `wpcarepoint-growth-analytics-${params.period}.csv`;
+  const csvBlob = await res.blob();
+  const objectUrl = URL.createObjectURL(csvBlob);
+  try {
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return { filename };
 }

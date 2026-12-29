@@ -48,6 +48,10 @@ import {
   getServiceSecondaryVisualAsset,
   type ImageSeoAsset,
 } from './src/data/imageSeoData';
+import {
+  buildDedicatedServiceJsonLd,
+  buildServicesHubJsonLd,
+} from './src/utils/serviceSchema';
 
 const BLOG_INDEX_META = {
   routePath: '/blog/',
@@ -178,8 +182,10 @@ function renderPrerenderFigure(
   let mediaHtml = `<img src="${escapeHtml(asset.imageUrl)}" alt="${altText}" width="${asset.width}" height="${asset.height}" loading="${priority}" decoding="async"${fetchPriorityAttr} />`;
   if (asset.imageUrl.startsWith('/src/assets/images/') && asset.imageUrl.endsWith('.jpg')) {
     const base = escapeHtml(asset.imageUrl.slice(0, -4));
-    const srcSet = `${base}-420.webp 420w, ${base}-800.webp 800w, ${base}.webp ${asset.width}w`;
-    mediaHtml = `<picture><source type="image/webp" srcset="${srcSet}" sizes="${escapeHtml(sizes)}" />${mediaHtml}</picture>`;
+    const avifSrcSet = `${base}-420.avif 420w, ${base}-800.avif 800w, ${base}.avif ${asset.width}w`;
+    const webpSrcSet = `${base}-420.webp 420w, ${base}-800.webp 800w, ${base}.webp ${asset.width}w`;
+    const escapedSizes = escapeHtml(sizes);
+    mediaHtml = `<picture><source type="image/avif" srcset="${avifSrcSet}" sizes="${escapedSizes}" /><source type="image/webp" srcset="${webpSrcSet}" sizes="${escapedSizes}" />${mediaHtml}</picture>`;
   }
   return `<figure>${mediaHtml}<figcaption>${captionText}</figcaption></figure>`;
 }
@@ -215,7 +221,7 @@ function buildHomePrerenderBody(): string {
           <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
           <p>WPCarePoint delivers UK WordPress builds, WooCommerce stores, Core Web Vitals speed, AI workflow automation, staging-first website care, and AI search readiness—with 100% client code and hosting ownership.</p>
           <p>Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}), near Redhill, Gatwick &amp; Crawley · Serving London &amp; the UK · Email: ${escapeHtml(BRAND_INFO.email)}</p>
-          ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio, undefined, undefined, 'lazy', '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw')}
+          ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio, undefined, undefined, 'eager', '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw')}
         </section>
         <section class="min-h-screen">
           <h2>Core Services</h2>
@@ -260,74 +266,23 @@ function buildDedicatedServicePrerenderHtml(
   const heroAsset = getImageAssetByUrl(page.hero.imageUrl);
   const secondaryAsset = getServiceSecondaryVisualAsset(page.routePath);
 
-  const jsonLd = serializeSafeJsonLd({
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Service',
-        name: page.serviceSchemaName,
-        url: page.canonicalUrl,
-        description: page.metaDescription,
-        image: { '@id': `${page.canonicalUrl}#primaryimage` },
-        areaServed: { '@type': 'Country', name: 'United Kingdom' },
-        provider: {
-          '@type': 'Organization',
-          name: 'WPCarePoint',
-          url: 'https://wpcarepoint.co.uk/',
-          email: 'wpcarepoint@gmail.com',
-        },
-      },
-      buildImageObjectJsonLd(heroAsset, page.canonicalUrl, {
-        idSuffix: 'primaryimage',
-        representativeOfPage: true,
-        customAlt: page.hero.imageAlt || heroAsset.alt,
-        customCaption: page.hero.imageCaption || heroAsset.caption,
-      }),
-      buildImageObjectJsonLd(secondaryAsset, page.canonicalUrl, {
-        idSuffix: 'secondaryimage',
-        representativeOfPage: false,
-      }),
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: 'https://wpcarepoint.co.uk/',
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Services',
-            item: 'https://wpcarepoint.co.uk/services/',
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: page.breadcrumbLabel,
-            item: page.canonicalUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: page.faqSection.faqs.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
-      },
-    ],
-  });
+  const jsonLd = serializeSafeJsonLd(
+    buildDedicatedServiceJsonLd(page, heroAsset, secondaryAsset)
+  );
 
   const suitabilityHtml = page.suitabilitySection
     ? `<section><h2>${escapeHtml(page.suitabilitySection.title)}</h2><ul>${page.suitabilitySection.goodFit
         .map((g) => `<li><strong>${escapeHtml(g.title)}</strong>: ${escapeHtml(g.detail)}</li>`)
-        .join('')}</ul></section>`
+        .join('')}</ul>${
+        page.suitabilitySection.considerOther.length > 0
+          ? `<h3>${escapeHtml(page.suitabilitySection.considerOtherTitle)}</h3><ul>${page.suitabilitySection.considerOther
+              .map(
+                (alt) =>
+                  `<li><a href="${escapeHtml(alt.routePath)}">${escapeHtml(alt.label)}</a>: ${escapeHtml(alt.note)}</li>`
+              )
+              .join('')}</ul>`
+          : ''
+      }</section>`
     : '';
 
   const problemsHtml = page.problemsSection
@@ -351,13 +306,18 @@ function buildDedicatedServicePrerenderHtml(
         .join('')}</ul></section>`
     : '';
 
+  const heroSizes =
+    page.id === 'website-care-support' || page.id === 'ai-search-optimisation'
+      ? '(max-width: 1024px) 100vw, 1024px'
+      : '(max-width: 1024px) 100vw, 50vw';
+
   const prerenderBody = `<main>
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/services/">Services</a> / <span>${escapeHtml(page.breadcrumbLabel)}</span></nav>
         <article>
           <p>${escapeHtml(page.hero.eyebrow)}</p>
           <h1>${escapeHtml(page.hero.headline)}</h1>
           <p>${escapeHtml(page.hero.description)}</p>
-          ${renderPrerenderFigure(heroAsset, page.hero.imageAlt || heroAsset.alt, page.hero.imageCaption || heroAsset.caption, 'eager')}
+          ${renderPrerenderFigure(heroAsset, page.hero.imageAlt || heroAsset.alt, page.hero.imageCaption || heroAsset.caption, 'eager', heroSizes)}
           <section>
             <h2>${escapeHtml(page.introSection.title)}</h2>
             ${page.introSection.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
@@ -382,6 +342,16 @@ function buildDedicatedServicePrerenderHtml(
           <section>
             <h2>${escapeHtml(page.faqSection.title)}</h2>
             ${page.faqSection.faqs.map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`).join('')}
+          </section>
+          <section>
+            <h2>${escapeHtml(page.relatedSection.title)}</h2>
+            <ul>${page.relatedSection.items
+              .map(
+                (item) =>
+                  `<li><a href="${escapeHtml(item.targetType === 'route' ? item.href : `/${item.href}`)}">${escapeHtml(item.ctaLabel)}</a> — ${escapeHtml(item.title)}: ${escapeHtml(item.description)}</li>`
+              )
+              .join('')}</ul>
+            <p><a href="/services/">Browse all WPCarePoint UK services</a> · <a href="/book-appointment/">Book a consultation</a> · <a href="/contact/">Email WPCarePoint</a></p>
           </section>
         </article>
       </main>`;
@@ -431,7 +401,7 @@ function buildDedicatedServicePrerenderHtml(
       )
       .replace(
         '</head>',
-        `${buildWebpPreloadTag(page.hero.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+        `${buildWebpPreloadTag(page.hero.imageUrl, heroSizes, heroAsset.width)}\n  </head>`
       )
       .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
     heroAsset,
@@ -454,7 +424,7 @@ function buildContactPrerenderHtml(templateHtml: string): string {
           '@type': 'Organization',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
-          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
+          logo: 'https://wpcarepoint.co.uk/assets/brand/wpcarepoint-logo-512.png',
           email: 'wpcarepoint@gmail.com',
           address: {
             '@type': 'PostalAddress',
@@ -719,78 +689,29 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
 
 function buildServicesHubPrerenderHtml(templateHtml: string): string {
   const heroAsset = getImageAssetByUrl(SERVICES_HUB_DATA.heroImageUrl);
-  const jsonLd = serializeSafeJsonLd({
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'CollectionPage',
-        name: SERVICES_HUB_DATA.metaTitle,
-        url: SERVICES_HUB_DATA.canonicalUrl,
-        description: SERVICES_HUB_DATA.metaDescription,
-        inLanguage: 'en-GB',
-        primaryImageOfPage: { '@id': `${SERVICES_HUB_DATA.canonicalUrl}#primaryimage` },
-        isPartOf: {
-          '@type': 'WebSite',
-          name: 'WPCarePoint',
-          url: 'https://wpcarepoint.co.uk/',
-        },
-        mainEntity: {
-          '@type': 'ItemList',
-          itemListElement: [
-            ...SERVICES_HUB_DATA.coreTracksSection.tracks.map((track) => ({
-              name: track.title,
-              url: `https://wpcarepoint.co.uk${track.routePath}`,
-            })),
-            ...SERVICES_HUB_DATA.supportingExpertiseSection.items
-              .filter((item) => Boolean(item.href) && !item.href?.includes('#'))
-              .map((item) => ({
-                name: item.title,
-                url: `https://wpcarepoint.co.uk${item.href}`,
-              })),
-          ].map((entry, idx) => ({
-            '@type': 'ListItem',
-            position: idx + 1,
-            name: entry.name,
-            url: entry.url,
-          })),
-        },
-      },
-      buildImageObjectJsonLd(heroAsset, SERVICES_HUB_DATA.canonicalUrl, {
-        idSuffix: 'primaryimage',
-        representativeOfPage: true,
-        customAlt: SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt,
-        customCaption: SERVICES_HUB_DATA.heroImageCaption || heroAsset.caption,
-      }),
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: 'https://wpcarepoint.co.uk/',
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Services',
-            item: SERVICES_HUB_DATA.canonicalUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: SERVICES_HUB_DATA.faqs.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
+  const jsonLd = serializeSafeJsonLd(
+    buildServicesHubJsonLd({
+      metaTitle: SERVICES_HUB_DATA.metaTitle,
+      metaDescription: SERVICES_HUB_DATA.metaDescription,
+      canonicalUrl: SERVICES_HUB_DATA.canonicalUrl,
+      heroAsset,
+      heroImageAlt: SERVICES_HUB_DATA.heroImageAlt || heroAsset.alt,
+      heroImageCaption: SERVICES_HUB_DATA.heroImageCaption || heroAsset.caption,
+      listItems: [
+        ...SERVICES_HUB_DATA.coreTracksSection.tracks.map((track) => ({
+          name: track.title,
+          url: `https://wpcarepoint.co.uk${track.routePath}`,
         })),
-      },
-    ],
-  });
+        ...SERVICES_HUB_DATA.supportingExpertiseSection.items
+          .filter((item) => Boolean(item.href) && !item.href?.includes('#'))
+          .map((item) => ({
+            name: item.title,
+            url: `https://wpcarepoint.co.uk${item.href}`,
+          })),
+      ],
+      faqs: SERVICES_HUB_DATA.faqs,
+    })
+  );
 
   const prerenderBody = `<main>
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Services</span></nav>
@@ -1190,7 +1111,7 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
           '@type': 'ProfessionalService',
           name: BRAND_INFO.name,
           url: 'https://wpcarepoint.co.uk/',
-          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
+          logo: 'https://wpcarepoint.co.uk/assets/brand/wpcarepoint-logo-512.png',
           email: BRAND_INFO.email,
         },
         areaServed: {'@type': 'Country', name: 'United Kingdom'},
@@ -1356,7 +1277,7 @@ function buildBlogIndexPrerenderHtml(
           '@type': 'ProfessionalService',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
-          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
+          logo: 'https://wpcarepoint.co.uk/assets/brand/wpcarepoint-logo-512.png',
         },
         blogPost: posts.map((post) => ({
           '@type': 'BlogPosting',
@@ -1501,7 +1422,7 @@ function buildBlogPostPrerenderHtml(
           '@type': 'ProfessionalService',
           name: 'WPCarePoint',
           url: 'https://wpcarepoint.co.uk/',
-          logo: 'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png',
+          logo: 'https://wpcarepoint.co.uk/assets/brand/wpcarepoint-logo-512.png',
         },
         mainEntityOfPage: {
           '@type': 'WebPage',
@@ -1561,6 +1482,9 @@ function buildBlogPostPrerenderHtml(
         const thead = `<thead><tr>${block.headers.map((h) => `<th scope="col">${renderInlineMarkdownHtml(h)}</th>`).join('')}</tr></thead>`;
         const tbody = `<tbody>${block.rows.map((row) => `<tr>${row.map((cell) => `<td>${renderInlineMarkdownHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody>`;
         return `<div class="overflow-x-auto max-w-full"><table>${thead}${tbody}</table></div>`;
+      }
+      if (block.type === 'image') {
+        return `<figure><img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" loading="lazy" referrerpolicy="no-referrer" />${block.alt ? `<figcaption>${escapeHtml(block.alt)}</figcaption>` : ''}</figure>`;
       }
       return `<p>${renderInlineMarkdownHtml(block.text)}</p>`;
     })
@@ -1986,8 +1910,8 @@ function buildWebpPreloadTag(
 ): string {
   if (imageUrl.startsWith('/src/assets/images/') && imageUrl.endsWith('.jpg')) {
     const base = escapeHtml(imageUrl.slice(0, -4));
-    const srcSet = `${base}-420.webp 420w, ${base}-800.webp 800w, ${base}.webp ${fullWidth}w`;
-    return `    <link rel="preload" as="image" type="image/webp" imagesrcset="${srcSet}" imagesizes="${escapeHtml(sizes)}" fetchpriority="high" />`;
+    const avifSrcSet = `${base}-420.avif 420w, ${base}-800.avif 800w, ${base}.avif ${fullWidth}w`;
+    return `    <link rel="preload" as="image" type="image/avif" imagesrcset="${avifSrcSet}" imagesizes="${escapeHtml(sizes)}" fetchpriority="high" />`;
   }
   return `    <link rel="preload" as="image" href="${escapeHtml(imageUrl)}" fetchpriority="high" />`;
 }
@@ -2110,16 +2034,8 @@ export default defineConfig(({command}) => {
           }
           const distDir = path.resolve(__dirname, 'dist');
           const distAiStudioAttachments = path.join(distDir, 'assets', 'aistudio');
-          const retainedAiStudioAssets = new Set(['WPCarePoint_logo_aa1597be.png']);
           if (fs.existsSync(distAiStudioAttachments)) {
-            for (const entry of fs.readdirSync(distAiStudioAttachments)) {
-              if (!retainedAiStudioAssets.has(entry)) {
-                fs.rmSync(path.join(distAiStudioAttachments, entry), {
-                  recursive: true,
-                  force: true,
-                });
-              }
-            }
+            fs.rmSync(distAiStudioAttachments, {recursive: true, force: true});
           }
           const srcImages = path.resolve(__dirname, 'src/assets/images');
           const distImages = path.resolve(distDir, 'src/assets/images');
@@ -2147,11 +2063,19 @@ export default defineConfig(({command}) => {
             chunkByName.get('ui-shared') || '',
           ];
 
-          // 1. Pre-render semantic HTML inside dist/index.html (with homepage route chunk preloads; Tier 2 studio photo is lazy-loaded below the fold)
-          const homePreloaded = injectModulePreloads(rawTemplate, [
-            ...sharedPreloads,
-            chunkByName.get('HomePageView') || '',
-          ]);
+          // 1. Pre-render semantic HTML inside dist/index.html (with homepage route chunk & hero AVIF preloads)
+          const homeHeroPreload = buildWebpPreloadTag(
+            BRAND_INFO.heroImageUrl,
+            '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw',
+            1376
+          );
+          const homePreloaded = injectModulePreloads(
+            rawTemplate.replace('</head>', `${homeHeroPreload}\n  </head>`),
+            [
+              ...sharedPreloads,
+              chunkByName.get('HomePageView') || '',
+            ]
+          );
           const homeHtml = homePreloaded.replace(
             '<div id="root"></div>',
             `<div id="root">${buildHomePrerenderBody()}</div>`

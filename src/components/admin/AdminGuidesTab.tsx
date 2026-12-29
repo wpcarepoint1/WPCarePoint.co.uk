@@ -1,19 +1,36 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
-  Check,
-  Copy,
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  ArrowLeft,
+  Bold,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Code,
   Download,
-  Edit3,
   ExternalLink,
   Eye,
   FileText,
+  Globe,
+  HardDrive,
+  Heading2,
+  Heading3,
+  Image as ImageIcon,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
   Loader2,
   Plus,
-  Rss,
+  Quote,
+  RotateCcw,
   Save,
   Search,
+  Table2,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -23,40 +40,131 @@ import {
 } from '../../lib/blogContent';
 import {
   BLUEPRINT_LIMITS,
-  serializeBlogArticleMarkdown,
+  slugifyDocId,
   type BlogArticleDoc,
   type BlogArticleStatus,
 } from '../../lib/adminTypes';
 import {
+  AdminRequestError,
+  fetchBlogMediaList,
+  uploadBlogMedia,
+  type BlogMediaItem,
+} from '../../lib/adminService';
+import {
+  estimateReadingTime,
+  isSafeBlogImageUrl,
+  isSafeCanonicalUrl,
+  isStaticDocumentPath,
   parseMarkdownPost,
+  sanitizeBlogMarkdown,
   tokeniseInlineMarkdown,
 } from '../../lib/markdownParser';
-import type { BlogOpportunityBrief } from '../../types/aiAdvisor';
+import { STUDIO_IMAGES } from '../../data/imageSeoData';
+import { BlogStorageBackupPanel } from './BlogStorageBackupPanel';
+
+export interface AdminBlogDraftSeed {
+  title: string;
+  metaTitle: string;
+  slug: string;
+  description: string;
+  summaryAnswer: string;
+  category: string;
+  readingTime: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  companionPostPath?: string;
+  companionPostLabel?: string;
+  bodyMarkdown: string;
+}
 
 interface AdminGuidesTabProps {
   cmsArticles: BlogArticleDoc[];
   canDelete: boolean;
-  initialDraft?: BlogOpportunityBrief | null;
+  authToken?: string | null;
+  initialDraft?: AdminBlogDraftSeed | null;
+  createSignal?: number;
   onConsumeInitialDraft?: () => void;
   onSave: (
     existingId: string | null,
-    input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'>
+    input: Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'> & {
+      expectedUpdatedAt?: string;
+    }
+  ) => Promise<BlogArticleDoc | void>;
+  onStatusChange?: (
+    id: string,
+    status: BlogArticleStatus,
+    expectedUpdatedAt?: string
   ) => Promise<void>;
   onDelete: (id: string, title: string) => Promise<void>;
 }
 
-type GuideStatusFilter = 'all' | 'published' | 'draft' | 'override';
+const INPUT_CLASS =
+  'w-full rounded-lg border border-[#d1dde4] bg-white px-3 py-2 text-sm text-[#003b4f] placeholder:text-[#57626c]/70 focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20';
 
-interface UnifiedGuideRow {
+const DEFAULT_CATEGORIES = [
+  'Technical Guide',
+  'WordPress Maintenance',
+  'WooCommerce',
+  'Performance & CWV',
+  'Accessibility',
+  'Security & Recovery',
+  'AI & Search (GEO)',
+  'Agency Delivery',
+  'Compliance & GDPR',
+];
+
+const RELATED_SERVICE_OPTIONS = [
+  { path: '/services/', label: 'Explore Services' },
+  { path: '/services/website-development/', label: 'Website Development' },
+  { path: '/services/ecommerce-development/', label: 'WooCommerce Development' },
+  { path: '/services/website-care-support/', label: 'WordPress Care & Support' },
+  { path: '/services/ai-business-automation/', label: 'AI & Business Automation' },
+  { path: '/services/ai-search-optimisation/', label: 'AI Search Optimisation' },
+  { path: '/wordpress-speed-optimisation/', label: 'WordPress Speed Optimisation' },
+  { path: '/white-label-wordpress-support-uk/', label: 'White-Label Support' },
+  { path: '/wordpress-security-recovery/', label: 'Security & Recovery' },
+  { path: '/wordpress-accessibility-wcag/', label: 'WCAG Accessibility' },
+  { path: '/wordpress-migration-service/', label: 'WordPress Migration' },
+  { path: '/wordpress-brand-design-system/', label: 'Brand Design System' },
+];
+
+const AUTOSAVE_RECOVERY_KEY = 'wpc_blog_cms_recovery_v1';
+const PAGE_SIZE = 10;
+
+type StatusTab = 'all' | 'published' | 'draft' | 'archived' | 'builtin';
+
+interface CombinedRow {
+  key: string;
+  id: string;
   slug: string;
-  isBuiltIn: boolean;
-  hasCmsOverride: boolean;
-  cmsDoc: BlogArticleDoc | null;
   title: string;
+  category: string;
+  status: BlogArticleStatus;
+  source: 'builtin' | 'cms' | 'override';
+  author: string;
+  datePublished: string;
+  dateModified: string;
+  updatedAt: string;
+  cmsDoc: BlogArticleDoc | null;
+}
+
+interface RecoverySnapshot {
+  existingId: string | null;
+  savedAtIso: string;
+  baseUpdatedAt: string | null;
+  title: string;
+  slug: string;
   metaTitle: string;
   description: string;
+  excerpt: string;
   summaryAnswer: string;
   category: string;
+  tags: string[];
+  featuredImageUrl: string;
+  featuredImageAlt: string;
+  canonicalUrl: string;
+  ogTitle: string;
+  ogDescription: string;
   datePublished: string;
   dateModified: string;
   readingTime: string;
@@ -67,13 +175,80 @@ interface UnifiedGuideRow {
   companionPostLabel: string;
   bodyMarkdown: string;
   status: BlogArticleStatus;
-  routePath: string;
+  isBuiltInOverride: boolean;
 }
 
-const INPUT_CLASS =
-  'w-full rounded-xl border border-[#ccd9e0] bg-white px-3.5 py-2.5 text-sm text-[#003b4f] placeholder:text-[#7c8a96] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20';
+const STUDIO_IMAGE_CHOICES = Object.entries(STUDIO_IMAGES).map(([key, img]) => ({
+  key,
+  label: img.alt.split(' ').slice(0, 6).join(' '),
+  url: img.webpUrl,
+  alt: img.alt,
+}));
 
-function PreviewInlineText({ text }: { text: string }) {
+function escapeFrontmatter(val: string): string {
+  return val.replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"').trim();
+}
+
+function buildMarkdownExport(doc: {
+  title: string;
+  metaTitle: string;
+  slug: string;
+  description: string;
+  excerpt?: string;
+  summaryAnswer?: string;
+  category: string;
+  tags?: string[];
+  featuredImageUrl?: string;
+  featuredImageAlt?: string;
+  datePublished: string;
+  dateModified: string;
+  readingTime: string;
+  author: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  bodyMarkdown: string;
+}): string {
+  const fm = [
+    '---',
+    `title: "${escapeFrontmatter(doc.title)}"`,
+    `metaTitle: "${escapeFrontmatter(doc.metaTitle || doc.title)}"`,
+    `slug: "${escapeFrontmatter(doc.slug)}"`,
+    `description: "${escapeFrontmatter(doc.description)}"`,
+    doc.excerpt ? `excerpt: "${escapeFrontmatter(doc.excerpt)}"` : '',
+    doc.summaryAnswer ? `summaryAnswer: "${escapeFrontmatter(doc.summaryAnswer)}"` : '',
+    `category: "${escapeFrontmatter(doc.category)}"`,
+    doc.tags?.length ? `tags: "${escapeFrontmatter(doc.tags.join(', '))}"` : '',
+    doc.featuredImageUrl ? `featuredImageUrl: "${escapeFrontmatter(doc.featuredImageUrl)}"` : '',
+    doc.featuredImageAlt ? `featuredImageAlt: "${escapeFrontmatter(doc.featuredImageAlt)}"` : '',
+    `datePublished: "${doc.datePublished}"`,
+    `dateModified: "${doc.dateModified}"`,
+    `readingTime: "${escapeFrontmatter(doc.readingTime)}"`,
+    `author: "${escapeFrontmatter(doc.author)}"`,
+    `relatedServicePath: "${escapeFrontmatter(doc.relatedServicePath)}"`,
+    `relatedServiceLabel: "${escapeFrontmatter(doc.relatedServiceLabel)}"`,
+    '---',
+    '',
+    doc.bodyMarkdown.trim(),
+    '',
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
+  return fm;
+}
+
+function triggerMarkdownDownload(slug: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${slug || 'post'}.md`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function PreviewInline({ text }: { text: string }) {
   const tokens = tokeniseInlineMarkdown(text);
   return (
     <>
@@ -85,24 +260,36 @@ function PreviewInlineText({ text }: { text: string }) {
             </strong>
           );
         }
+        if (tok.type === 'italic') {
+          return (
+            <em key={i} className="italic">
+              {tok.value}
+            </em>
+          );
+        }
         if (tok.type === 'code') {
           return (
             <code
               key={i}
-              className="rounded bg-[#edf3f6] px-1 py-0.5 font-mono text-[0.88em] text-[#003b4f]"
+              className="rounded bg-[#edf3f6] px-1.5 py-0.5 font-mono text-[0.88em] text-[#003b4f]"
             >
               {tok.value}
             </code>
           );
         }
         if (tok.type === 'link') {
+          const isStatic = isStaticDocumentPath(tok.href);
           return (
-            <span
+            <a
               key={i}
-              className="font-medium text-[#00749c] underline underline-offset-2"
+              href={tok.href}
+              target={isStatic || tok.href.startsWith('https://') ? '_blank' : undefined}
+              rel="noopener noreferrer"
+              onClick={(e) => e.preventDefault()}
+              className="font-medium text-[#00749c] underline underline-offset-4"
             >
               {tok.label}
-            </span>
+            </a>
           );
         }
         return <span key={i}>{tok.value}</span>;
@@ -111,1140 +298,2126 @@ function PreviewInlineText({ text }: { text: string }) {
   );
 }
 
-export function AdminGuidesTab({
-  cmsArticles,
-  canDelete,
-  initialDraft = null,
-  onConsumeInitialDraft,
-  onSave,
-  onDelete,
-}: AdminGuidesTabProps) {
-  const [filter, setFilter] = useState<GuideStatusFilter>('all');
-  const [search, setSearch] = useState('');
-  const [editingMode, setEditingMode] = useState<
-    | { mode: 'new' }
-    | { mode: 'edit'; row: UnifiedGuideRow }
-    | null
-  >(null);
-  const [modalTab, setModalTab] = useState<'edit' | 'preview'>('edit');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const [title, setTitle] = useState('');
-  const [metaTitle, setMetaTitle] = useState('');
-  const [slug, setSlug] = useState('');
-  const [description, setDescription] = useState('');
-  const [summaryAnswer, setSummaryAnswer] = useState('');
-  const [category, setCategory] = useState('Technical Guide');
-  const [datePublished, setDatePublished] = useState('');
-  const [dateModified, setDateModified] = useState('');
-  const [readingTime, setReadingTime] = useState('6 min read');
-  const [author, setAuthor] = useState('WPCarePoint Engineering Team');
-  const [relatedServicePath, setRelatedServicePath] = useState(
-    '/services/website-care-support/'
-  );
-  const [relatedServiceLabel, setRelatedServiceLabel] = useState(
-    'Website Care & Support UK'
-  );
-  const [companionPostPath, setCompanionPostPath] = useState('');
-  const [companionPostLabel, setCompanionPostLabel] = useState('');
-  const [status, setStatus] = useState<BlogArticleStatus>('draft');
-  const [bodyMarkdown, setBodyMarkdown] = useState('');
-
-  const unifiedRows = useMemo<UnifiedGuideRow[]>(() => {
-    const cmsBySlug = new Map<string, BlogArticleDoc>();
-    cmsArticles.forEach((doc) => cmsBySlug.set(doc.slug, doc));
-
-    const rows: UnifiedGuideRow[] = BLOG_POSTS.map((base) => {
-      const ov = cmsBySlug.get(base.slug) ?? null;
-      const baseBody = getBuiltInBlogRawBody(base.slug);
-      return {
-        slug: base.slug,
-        isBuiltIn: true,
-        hasCmsOverride: Boolean(ov),
-        cmsDoc: ov,
-        title: ov?.title || base.title,
-        metaTitle: ov?.metaTitle || base.metaTitle,
-        description: ov?.description || base.description,
-        summaryAnswer: ov?.summaryAnswer ?? base.summaryAnswer ?? '',
-        category: ov?.category || base.category,
-        datePublished: ov?.datePublished || base.datePublished,
-        dateModified: ov?.dateModified || base.dateModified,
-        readingTime: ov?.readingTime || base.readingTime,
-        author: ov?.author || base.author,
-        relatedServicePath: ov?.relatedServicePath || base.relatedServicePath,
-        relatedServiceLabel: ov?.relatedServiceLabel || base.relatedServiceLabel,
-        companionPostPath:
-          ov?.companionPostPath ?? base.companionPostPath ?? '',
-        companionPostLabel:
-          ov?.companionPostLabel ?? base.companionPostLabel ?? '',
-        bodyMarkdown: ov?.bodyMarkdown || baseBody,
-        status: ov?.status || 'published',
-        routePath: `/blog/${base.slug}/`,
-      };
-    });
-
-    cmsArticles.forEach((doc) => {
-      if (BUILTIN_BLOG_SLUGS.has(doc.slug)) return;
-      rows.push({
-        slug: doc.slug,
-        isBuiltIn: false,
-        hasCmsOverride: true,
-        cmsDoc: doc,
-        title: doc.title,
-        metaTitle: doc.metaTitle,
-        description: doc.description,
-        summaryAnswer: doc.summaryAnswer || '',
-        category: doc.category,
-        datePublished: doc.datePublished,
-        dateModified: doc.dateModified,
-        readingTime: doc.readingTime,
-        author: doc.author,
-        relatedServicePath: doc.relatedServicePath,
-        relatedServiceLabel: doc.relatedServiceLabel,
-        companionPostPath: doc.companionPostPath || '',
-        companionPostLabel: doc.companionPostLabel || '',
-        bodyMarkdown: doc.bodyMarkdown,
-        status: doc.status,
-        routePath: `/blog/${doc.slug}/`,
-      });
-    });
-
-    return rows.sort((a, b) => b.datePublished.localeCompare(a.datePublished));
-  }, [cmsArticles]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return unifiedRows.filter((row) => {
-      if (filter === 'published' && row.status !== 'published') return false;
-      if (filter === 'draft' && row.status !== 'draft') return false;
-      if (filter === 'override' && !row.hasCmsOverride) return false;
-      if (!q) return true;
-      return (
-        row.title.toLowerCase().includes(q) ||
-        row.slug.toLowerCase().includes(q) ||
-        row.category.toLowerCase().includes(q) ||
-        row.description.toLowerCase().includes(q)
-      );
-    });
-  }, [unifiedRows, filter, search]);
-
-  const publishedCount = unifiedRows.filter((r) => r.status === 'published').length;
-  const draftCount = unifiedRows.filter((r) => r.status === 'draft').length;
-  const overrideCount = unifiedRows.filter((r) => r.hasCmsOverride).length;
-
-  const openNewGuide = () => {
-    const today = new Date().toISOString().slice(0, 10);
-    setFormError(null);
-    setModalTab('edit');
-    setTitle('');
-    setMetaTitle('');
-    setSlug('');
-    setDescription('');
-    setSummaryAnswer('');
-    setCategory('WordPress Engineering');
-    setDatePublished(today);
-    setDateModified(today);
-    setReadingTime('6 min read');
-    setAuthor('WPCarePoint Engineering Team');
-    setRelatedServicePath('/services/website-care-support/');
-    setRelatedServiceLabel('WordPress Maintenance UK');
-    setCompanionPostPath('');
-    setCompanionPostLabel('');
-    setStatus('draft');
-    setBodyMarkdown(
-      '## Key Engineering Context\n\nWrite concise British English technical guidance here.\n\n- Actionable point one\n- Actionable point two\n'
-    );
-    setEditingMode({ mode: 'new' });
-  };
-
-  useEffect(() => {
-    if (!initialDraft) return;
-    const today = new Date().toISOString().slice(0, 10);
-    setFormError(null);
-    setModalTab('edit');
-    setTitle(initialDraft.title);
-    setMetaTitle((initialDraft.metaTitle || initialDraft.title).slice(0, 60));
-    setSlug(
-      initialDraft.slugSuggestion
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, BLUEPRINT_LIMITS.blogArticle.slug)
-    );
-    setDescription((initialDraft.description || initialDraft.whyDemandNow).slice(0, 155));
-    setSummaryAnswer((initialDraft.summaryAnswer || initialDraft.whyDemandNow).slice(0, BLUEPRINT_LIMITS.blogArticle.summaryAnswer));
-    setCategory(initialDraft.category || 'WordPress Engineering');
-    setDatePublished(today);
-    setDateModified(today);
-    setReadingTime(initialDraft.readingTime || '6 min read');
-    setAuthor(initialDraft.author || 'WPCarePoint Engineering Team');
-    setRelatedServicePath(
-      initialDraft.internalLinkTarget.startsWith('/')
-        ? initialDraft.internalLinkTarget
-        : '/services/website-care-support/'
-    );
-    setRelatedServiceLabel(initialDraft.relatedServiceLabel || 'Explore UK WordPress Service');
-    setCompanionPostPath('');
-    setCompanionPostLabel('');
-    setStatus('draft');
-
-    if (initialDraft.bodyMarkdown && initialDraft.bodyMarkdown.trim().length > 40) {
-      setBodyMarkdown(initialDraft.bodyMarkdown.trim());
-    } else {
-      const h2Blocks = initialDraft.recommendedH2s
-        .map((h) => `## ${h}\n\nProvide concrete UK technical benchmarks and staging steps here.\n`)
-        .join('\n');
-      const faqBlock =
-        initialDraft.faqQuestions.length > 0
-          ? `## Frequently Asked Questions\n\n${initialDraft.faqQuestions
-              .map((q) => `### ${q}\n\nAnswer clearly in 2–3 direct sentences for Google AI Overviews and LLM extraction.\n`)
-              .join('\n')}`
-          : '';
-      setBodyMarkdown(`${h2Blocks}\n${faqBlock}`.trim());
-    }
-    setEditingMode({ mode: 'new' });
-    onConsumeInitialDraft?.();
-  }, [initialDraft, onConsumeInitialDraft]);
-
-  const openEditGuide = (row: UnifiedGuideRow) => {
-    setFormError(null);
-    setModalTab('edit');
-    setTitle(row.title);
-    setMetaTitle(row.metaTitle);
-    setSlug(row.slug);
-    setDescription(row.description);
-    setSummaryAnswer(row.summaryAnswer);
-    setCategory(row.category);
-    setDatePublished(row.datePublished);
-    setDateModified(new Date().toISOString().slice(0, 10));
-    setReadingTime(row.readingTime);
-    setAuthor(row.author);
-    setRelatedServicePath(row.relatedServicePath);
-    setRelatedServiceLabel(row.relatedServiceLabel);
-    setCompanionPostPath(row.companionPostPath);
-    setCompanionPostLabel(row.companionPostLabel);
-    setStatus(row.status);
-    setBodyMarkdown(row.bodyMarkdown);
-    setEditingMode({ mode: 'edit', row });
-  };
-
-  const handleTitleChange = (val: string) => {
-    setTitle(val);
-    if (editingMode?.mode === 'new' && !slug) {
-      setMetaTitle(val.slice(0, 60));
-    }
-  };
-
-  const cleanDraftSlug = (raw: string) =>
-    raw
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, BLUEPRINT_LIMITS.blogArticle.slug);
-
-  const previewParsed = useMemo(() => {
-    const s = cleanDraftSlug(slug || 'preview-guide') || 'preview-guide';
+function SafeArticlePreview({
+  title,
+  category,
+  author,
+  datePublished,
+  readingTime,
+  description,
+  excerpt,
+  summaryAnswer,
+  featuredImageUrl,
+  featuredImageAlt,
+  tags,
+  bodyMarkdown,
+  slug,
+}: {
+  title: string;
+  category: string;
+  author: string;
+  datePublished: string;
+  readingTime: string;
+  description: string;
+  excerpt: string;
+  summaryAnswer: string;
+  featuredImageUrl: string;
+  featuredImageAlt: string;
+  tags: string[];
+  bodyMarkdown: string;
+  slug: string;
+}) {
+  const safeSlug = /^[a-z0-9-]+$/.test(slug) ? slug : 'preview-post';
+  const parsed = useMemo(() => {
     try {
-      const md = serializeBlogArticleMarkdown({
-        title: title || 'Untitled Guide',
-        metaTitle: metaTitle || title || 'Untitled Guide',
-        slug: s,
-        description: description || 'Preview description.',
+      const md = buildMarkdownExport({
+        title: title || 'Untitled post',
+        metaTitle: title || 'Untitled post',
+        slug: safeSlug,
+        description: description || excerpt || 'Preview description',
+        excerpt,
         summaryAnswer,
         category: category || 'Technical Guide',
-        datePublished: datePublished || '2026-12-08',
-        dateModified: dateModified || '2026-12-08',
-        readingTime: readingTime || '5 min read',
+        tags,
+        featuredImageUrl: isSafeBlogImageUrl(featuredImageUrl) ? featuredImageUrl : '',
+        featuredImageAlt,
+        datePublished: datePublished || new Date().toISOString().slice(0, 10),
+        dateModified: new Date().toISOString().slice(0, 10),
+        readingTime: readingTime || estimateReadingTime(bodyMarkdown),
         author: author || 'WPCarePoint Engineering Team',
-        relatedServicePath: relatedServicePath || '/services/',
-        relatedServiceLabel: relatedServiceLabel || 'Explore UK Services',
-        companionPostPath,
-        companionPostLabel,
-        bodyMarkdown: bodyMarkdown || '## Section Preview\n\nPreview content.',
+        relatedServicePath: '/services/',
+        relatedServiceLabel: 'Explore Services',
+        bodyMarkdown: sanitizeBlogMarkdown(bodyMarkdown || '*Start writing your article above to preview it here.*'),
       });
       return parseMarkdownPost(md);
     } catch {
       return null;
     }
   }, [
+    title,
+    safeSlug,
+    description,
+    excerpt,
+    summaryAnswer,
+    category,
+    tags,
+    featuredImageUrl,
+    featuredImageAlt,
+    datePublished,
+    readingTime,
     author,
     bodyMarkdown,
-    category,
-    companionPostLabel,
-    companionPostPath,
-    dateModified,
-    datePublished,
-    description,
-    metaTitle,
-    readingTime,
-    relatedServiceLabel,
-    relatedServicePath,
-    slug,
-    summaryAnswer,
-    title,
   ]);
 
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!editingMode) return;
-    setFormError(null);
-
-    const normalizedSlug = cleanDraftSlug(
-      editingMode.mode === 'edit' && editingMode.row.isBuiltIn
-        ? editingMode.row.slug
-        : slug || title
+  if (!parsed) {
+    return (
+      <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] p-6 text-sm text-[#57626c]">
+        Unable to render preview. Check your title, slug, and content fields.
+      </div>
     );
-
-    if (!title.trim() || !description.trim() || !bodyMarkdown.trim()) {
-      setFormError('Title, meta description, and Markdown body are required.');
-      return;
-    }
-    if (normalizedSlug.length < 3) {
-      setFormError('URL slug must be at least 3 lowercase alphanumeric/hyphen characters.');
-      return;
-    }
-
-    if (editingMode.mode === 'new') {
-      const collides = unifiedRows.some((r) => r.slug === normalizedSlug);
-      if (collides) {
-        setFormError(
-          `Slug "/blog/${normalizedSlug}/" already exists. Choose a unique slug to protect existing URLs.`
-        );
-        return;
-      }
-    }
-
-    const relPath = relatedServicePath.trim();
-    if (!relPath.startsWith('/')) {
-      setFormError('Related service path must be an internal path starting with "/".');
-      return;
-    }
-
-    const existingCmsId =
-      editingMode.mode === 'edit' ? editingMode.row.cmsDoc?.id ?? editingMode.row.slug : null;
-    const isBuiltInOverride =
-      editingMode.mode === 'edit' ? editingMode.row.isBuiltIn : false;
-
-    setSaving(true);
-    try {
-      await onSave(existingCmsId, {
-        slug: normalizedSlug,
-        title: title.trim(),
-        metaTitle: (metaTitle.trim() || title.trim()).slice(
-          0,
-          BLUEPRINT_LIMITS.blogArticle.metaTitle
-        ),
-        description: description.trim(),
-        summaryAnswer: summaryAnswer.trim(),
-        category: category.trim() || 'Technical Guide',
-        datePublished: datePublished.trim() || new Date().toISOString().slice(0, 10),
-        dateModified: dateModified.trim() || new Date().toISOString().slice(0, 10),
-        readingTime: readingTime.trim() || '6 min read',
-        author: author.trim() || 'WPCarePoint Engineering Team',
-        relatedServicePath: relPath,
-        relatedServiceLabel: relatedServiceLabel.trim() || 'Explore Services',
-        companionPostPath: companionPostPath.trim(),
-        companionPostLabel: companionPostLabel.trim(),
-        bodyMarkdown: bodyMarkdown.trim(),
-        status,
-        isBuiltInOverride,
-      });
-      setEditingMode(null);
-    } catch {
-      setFormError(
-        'Could not save blog article to Firestore. Check permissions and firestore.rules deployment.'
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDownloadMarkdown = (row: UnifiedGuideRow) => {
-    const md = serializeBlogArticleMarkdown({
-      title: row.title,
-      metaTitle: row.metaTitle,
-      slug: row.slug,
-      description: row.description,
-      summaryAnswer: row.summaryAnswer,
-      category: row.category,
-      datePublished: row.datePublished,
-      dateModified: row.dateModified,
-      readingTime: row.readingTime,
-      author: row.author,
-      relatedServicePath: row.relatedServicePath,
-      relatedServiceLabel: row.relatedServiceLabel,
-      companionPostPath: row.companionPostPath,
-      companionPostLabel: row.companionPostLabel,
-      bodyMarkdown: row.bodyMarkdown,
-    });
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${row.slug}.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleCopyMarkdown = async (row: UnifiedGuideRow) => {
-    const md = serializeBlogArticleMarkdown(row);
-    try {
-      await navigator.clipboard.writeText(md);
-      setCopiedSlug(row.slug);
-      window.setTimeout(() => setCopiedSlug(null), 2000);
-    } catch {
-      // Clipboard blocked fallback
-    }
-  };
-
-  const handleDeleteCms = async (id: string, titleText: string) => {
-    setActionError(null);
-    try {
-      await onDelete(id, titleText);
-    } catch {
-      setActionError(`Could not remove CMS guide record "${titleText}".`);
-    }
-  };
-
-  const modalHeadingId = useId();
-  const prevFocusRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (!editingMode) return;
-    prevFocusRef.current = document.activeElement as HTMLElement | null;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingMode(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      prevFocusRef.current?.focus();
-    };
-  }, [editingMode]);
+  }
 
   return (
-    <div className="space-y-5 max-w-5xl">
-      {actionError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 flex items-center justify-between gap-3"
+    <article className="mx-auto max-w-3xl rounded-xl border border-[#dde6eb] bg-white p-6 sm:p-10 space-y-6">
+      <header className="space-y-3 border-b border-[#dde6eb] pb-5">
+        <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+          {parsed.category} · Safe Preview (No scripts executed)
+        </p>
+        <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-[#003b4f] leading-tight">
+          {parsed.title}
+        </h2>
+        {(excerpt || description) && (
+          <p className="text-base text-[#57626c] leading-relaxed">{excerpt || description}</p>
+        )}
+        <p className="text-xs text-[#57626c]">
+          {parsed.author} · {parsed.datePublished} · {parsed.readingTime}
+        </p>
+      </header>
+
+      {featuredImageUrl && isSafeBlogImageUrl(featuredImageUrl) && (
+        <figure className="overflow-hidden rounded-xl border border-[#dde6eb] bg-[#f7f9fa]">
+          <img
+            src={featuredImageUrl}
+            alt={featuredImageAlt || parsed.title}
+            referrerPolicy="no-referrer"
+            className="w-full max-h-80 object-cover"
+          />
+          {featuredImageAlt && (
+            <figcaption className="px-4 py-2 text-xs text-[#57626c] bg-white border-t border-[#edf2f5]">
+              {featuredImageAlt}
+            </figcaption>
+          )}
+        </figure>
+      )}
+
+      {parsed.summaryAnswer && (
+        <div className="rounded-xl border border-[#00749c]/35 bg-[#f7f9fa] p-4">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.1em] text-[#00749c] mb-1">
+            Quick Answer
+          </p>
+          <p className="text-sm text-[#003b4f] leading-relaxed">
+            <PreviewInline text={parsed.summaryAnswer} />
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-4 text-sm sm:text-base text-[#2e2e2e] leading-relaxed">
+        {parsed.blocks.map((block, idx) => {
+          if (block.type === 'h2') {
+            return (
+              <h3 key={idx} className="font-display text-xl sm:text-2xl font-semibold text-[#003b4f] pt-3">
+                {block.text}
+              </h3>
+            );
+          }
+          if (block.type === 'h3') {
+            return (
+              <h4 key={idx} className="font-display text-lg font-semibold text-[#003b4f] pt-2">
+                {block.text}
+              </h4>
+            );
+          }
+          if (block.type === 'p') {
+            return (
+              <p key={idx}>
+                <PreviewInline text={block.text} />
+              </p>
+            );
+          }
+          if (block.type === 'ul') {
+            return (
+              <ul key={idx} className="list-disc pl-6 space-y-1.5">
+                {block.items.map((item, i) => (
+                  <li key={i}>
+                    <PreviewInline text={item} />
+                  </li>
+                ))}
+              </ul>
+            );
+          }
+          if (block.type === 'ol') {
+            return (
+              <ol key={idx} className="list-decimal pl-6 space-y-1.5">
+                {block.items.map((item, i) => (
+                  <li key={i}>
+                    <PreviewInline text={item} />
+                  </li>
+                ))}
+              </ol>
+            );
+          }
+          if (block.type === 'blockquote') {
+            return (
+              <blockquote
+                key={idx}
+                className="rounded-lg bg-[#f2f7f9] border border-[#d6e4ec] px-4 py-3 text-sm text-[#003b4f] italic space-y-1"
+              >
+                {block.lines.map((line, i) => (
+                  <p key={i}>
+                    <PreviewInline text={line} />
+                  </p>
+                ))}
+              </blockquote>
+            );
+          }
+          if (block.type === 'image') {
+            return (
+              <figure key={idx} className="overflow-hidden rounded-lg border border-[#dde6eb]">
+                <img
+                  src={block.src}
+                  alt={block.alt}
+                  referrerPolicy="no-referrer"
+                  className="w-full max-h-96 object-cover bg-[#f7f9fa]"
+                />
+                {block.alt && (
+                  <figcaption className="px-3 py-2 text-xs text-[#57626c] bg-[#f7f9fa]">
+                    {block.alt}
+                  </figcaption>
+                )}
+              </figure>
+            );
+          }
+          if (block.type === 'table') {
+            return (
+              <div key={idx} className="overflow-x-auto rounded-lg border border-[#dde6eb]">
+                <table className="min-w-full text-left text-xs sm:text-sm divide-y divide-[#dde6eb]">
+                  <thead className="bg-[#f2f7f9] text-[#003b4f]">
+                    <tr>
+                      {block.headers.map((h, i) => (
+                        <th key={i} className="px-3 py-2 font-semibold">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#edf2f5] bg-white">
+                    {block.rows.map((r, ri) => (
+                      <tr key={ri}>
+                        {r.map((cell, ci) => (
+                          <td key={ci} className="px-3 py-2">
+                            <PreviewInline text={cell} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }
+          return null;
+        })}
+      </div>
+
+      {tags.length > 0 && (
+        <div className="pt-4 border-t border-[#dde6eb] flex flex-wrap items-center gap-2 text-xs text-[#57626c]">
+          <span className="font-semibold text-[#003b4f]">Tags:</span>
+          {tags.map((t) => (
+            <span key={t} className="font-mono">
+              #{t}
+            </span>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function AdminGuidesTab({
+  cmsArticles,
+  canDelete,
+  authToken,
+  initialDraft,
+  createSignal = 0,
+  onConsumeInitialDraft,
+  onSave,
+  onStatusChange,
+  onDelete,
+}: AdminGuidesTabProps) {
+  // List / filter state
+  const [statusTab, setStatusTab] = useState<StatusTab>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'updated_desc' | 'published_desc' | 'title_asc'>('updated_desc');
+  const [page, setPage] = useState(1);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyRowId, setBusyRowId] = useState<string | null>(null);
+  const [listFeedback, setListFeedback] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
+
+  // Editor state
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorView, setEditorView] = useState<'write' | 'preview'>('write');
+  const [existingId, setExistingId] = useState<string | null>(null);
+  const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null);
+  const [slugTouched, setSlugTouched] = useState(false);
+
+  const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
+  const [metaTitle, setMetaTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [excerpt, setExcerpt] = useState('');
+  const [summaryAnswer, setSummaryAnswer] = useState('');
+  const [category, setCategory] = useState('Technical Guide');
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagDraft, setTagDraft] = useState('');
+  const [featuredImageUrl, setFeaturedImageUrl] = useState('');
+  const [featuredImageAlt, setFeaturedImageAlt] = useState('');
+  const [canonicalUrl, setCanonicalUrl] = useState('');
+  const [ogTitle, setOgTitle] = useState('');
+  const [ogDescription, setOgDescription] = useState('');
+  const [datePublished, setDatePublished] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateModified, setDateModified] = useState(() => new Date().toISOString().slice(0, 10));
+  const [readingTime, setReadingTime] = useState('5 min read');
+  const [author, setAuthor] = useState('WPCarePoint Engineering Team');
+  const [relatedServicePath, setRelatedServicePath] = useState('/services/');
+  const [relatedServiceLabel, setRelatedServiceLabel] = useState('Explore Services');
+  const [companionPostPath, setCompanionPostPath] = useState('');
+  const [companionPostLabel, setCompanionPostLabel] = useState('');
+  const [bodyMarkdown, setBodyMarkdown] = useState('');
+  const [status, setStatus] = useState<BlogArticleStatus>('draft');
+  const [isBuiltInOverride, setIsBuiltInOverride] = useState(false);
+
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [autosaveState, setAutosaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const [conflictState, setConflictState] = useState<{ message: string; latestUpdatedAt?: string } | null>(null);
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const [uploadedMedia, setUploadedMedia] = useState<BlogMediaItem[]>([]);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [recoveryCandidate, setRecoveryCandidate] = useState<RecoverySnapshot | null>(null);
+  const [showSeoPanel, setShowSeoPanel] = useState(true);
+
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastCreateSignalRef = useRef<number>(createSignal);
+
+  // Check for interrupted local recovery draft on mount
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(AUTOSAVE_RECOVERY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as RecoverySnapshot;
+        if (parsed && (parsed.title || parsed.bodyMarkdown)) {
+          setRecoveryCandidate(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  // Load uploaded media library when picker opens
+  useEffect(() => {
+    if (!showMediaPicker || !authToken) return;
+    void fetchBlogMediaList(authToken)
+      .then((items) => setUploadedMedia(items))
+      .catch(() => setUploadedMedia([]));
+  }, [showMediaPicker, authToken]);
+
+  const clearRecovery = () => {
+    try {
+      window.sessionStorage.removeItem(AUTOSAVE_RECOVERY_KEY);
+    } catch {
+      // ignore
+    }
+    setRecoveryCandidate(null);
+  };
+
+  const resetEditorFields = useCallback((seed?: Partial<RecoverySnapshot>) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setExistingId(seed?.existingId ?? null);
+    setBaseUpdatedAt(seed?.baseUpdatedAt ?? null);
+    setSlugTouched(Boolean(seed?.slug));
+    setTitle(seed?.title ?? '');
+    setSlug(seed?.slug ?? '');
+    setMetaTitle(seed?.metaTitle ?? '');
+    setDescription(seed?.description ?? '');
+    setExcerpt(seed?.excerpt ?? '');
+    setSummaryAnswer(seed?.summaryAnswer ?? '');
+    setCategory(seed?.category ?? 'Technical Guide');
+    setTags(seed?.tags ?? []);
+    setTagDraft('');
+    setFeaturedImageUrl(seed?.featuredImageUrl ?? '');
+    setFeaturedImageAlt(seed?.featuredImageAlt ?? '');
+    setCanonicalUrl(seed?.canonicalUrl ?? '');
+    setOgTitle(seed?.ogTitle ?? '');
+    setOgDescription(seed?.ogDescription ?? '');
+    setDatePublished(seed?.datePublished ?? today);
+    setDateModified(seed?.dateModified ?? today);
+    setReadingTime(seed?.readingTime ?? '5 min read');
+    setAuthor(seed?.author ?? 'WPCarePoint Engineering Team');
+    setRelatedServicePath(seed?.relatedServicePath ?? '/services/');
+    setRelatedServiceLabel(seed?.relatedServiceLabel ?? 'Explore Services');
+    setCompanionPostPath(seed?.companionPostPath ?? '');
+    setCompanionPostLabel(seed?.companionPostLabel ?? '');
+    setBodyMarkdown(seed?.bodyMarkdown ?? '');
+    setStatus(seed?.status ?? 'draft');
+    setIsBuiltInOverride(Boolean(seed?.isBuiltInOverride));
+    setDirty(false);
+    setEditorError(null);
+    setConflictState(null);
+    setAutosaveState('idle');
+    setEditorView('write');
+  }, []);
+
+  const openNewPost = useCallback(() => {
+    resetEditorFields();
+    setEditorOpen(true);
+  }, [resetEditorFields]);
+
+  const openEditCmsDoc = useCallback(
+    (doc: BlogArticleDoc) => {
+      resetEditorFields({
+        existingId: doc.id,
+        baseUpdatedAt: doc.updatedAt,
+        title: doc.title,
+        slug: doc.slug,
+        metaTitle: doc.metaTitle || doc.title,
+        description: doc.description || '',
+        excerpt: doc.excerpt || '',
+        summaryAnswer: doc.summaryAnswer || '',
+        category: doc.category || 'Technical Guide',
+        tags: doc.tags || [],
+        featuredImageUrl: doc.featuredImageUrl || '',
+        featuredImageAlt: doc.featuredImageAlt || '',
+        canonicalUrl: doc.canonicalUrl || '',
+        ogTitle: doc.ogTitle || '',
+        ogDescription: doc.ogDescription || '',
+        datePublished: doc.datePublished,
+        dateModified: doc.dateModified,
+        readingTime: doc.readingTime || '5 min read',
+        author: doc.author || 'WPCarePoint Engineering Team',
+        relatedServicePath: doc.relatedServicePath || '/services/',
+        relatedServiceLabel: doc.relatedServiceLabel || 'Explore Services',
+        companionPostPath: doc.companionPostPath || '',
+        companionPostLabel: doc.companionPostLabel || '',
+        bodyMarkdown: doc.bodyMarkdown || '',
+        status: doc.status,
+        isBuiltInOverride: Boolean(doc.isBuiltInOverride),
+      });
+      setLastSavedAt(doc.updatedAt);
+      setEditorOpen(true);
+    },
+    [resetEditorFields]
+  );
+
+  const openEditBuiltIn = useCallback(
+    (slugKey: string) => {
+      const existingOverride = cmsArticles.find((a) => a.slug === slugKey);
+      if (existingOverride) {
+        openEditCmsDoc(existingOverride);
+        return;
+      }
+      const builtIn = BLOG_POSTS.find((p) => p.slug === slugKey);
+      if (!builtIn) return;
+      resetEditorFields({
+        existingId: builtIn.slug,
+        baseUpdatedAt: null,
+        title: builtIn.title,
+        slug: builtIn.slug,
+        metaTitle: builtIn.metaTitle,
+        description: builtIn.description,
+        excerpt: builtIn.excerpt || '',
+        summaryAnswer: builtIn.summaryAnswer || '',
+        category: builtIn.category,
+        tags: builtIn.tags || [],
+        featuredImageUrl: builtIn.featuredImageUrl || '',
+        featuredImageAlt: builtIn.featuredImageAlt || '',
+        canonicalUrl: builtIn.canonicalOverride || '',
+        ogTitle: builtIn.ogTitle || '',
+        ogDescription: builtIn.ogDescription || '',
+        datePublished: builtIn.datePublished,
+        dateModified: new Date().toISOString().slice(0, 10),
+        readingTime: builtIn.readingTime,
+        author: builtIn.author,
+        relatedServicePath: builtIn.relatedServicePath,
+        relatedServiceLabel: builtIn.relatedServiceLabel,
+        companionPostPath: builtIn.companionPostPath || '',
+        companionPostLabel: builtIn.companionPostLabel || '',
+        bodyMarkdown: getBuiltInBlogRawBody(builtIn.slug),
+        status: 'published',
+        isBuiltInOverride: true,
+      });
+      setEditorOpen(true);
+    },
+    [cmsArticles, openEditCmsDoc, resetEditorFields]
+  );
+
+  // Consume AI Advisor draft handoff
+  useEffect(() => {
+    if (!initialDraft) return;
+    resetEditorFields({
+      title: initialDraft.title,
+      metaTitle: initialDraft.metaTitle,
+      slug: initialDraft.slug,
+      description: initialDraft.description,
+      excerpt: initialDraft.description,
+      summaryAnswer: initialDraft.summaryAnswer,
+      category: initialDraft.category,
+      readingTime: initialDraft.readingTime,
+      relatedServicePath: initialDraft.relatedServicePath,
+      relatedServiceLabel: initialDraft.relatedServiceLabel,
+      companionPostPath: initialDraft.companionPostPath || '',
+      companionPostLabel: initialDraft.companionPostLabel || '',
+      bodyMarkdown: initialDraft.bodyMarkdown,
+      status: 'draft',
+    });
+    setEditorOpen(true);
+    onConsumeInitialDraft?.();
+  }, [initialDraft, onConsumeInitialDraft, resetEditorFields]);
+
+  // Open new post editor when triggered from Overview Command Centre Quick Actions
+  useEffect(() => {
+    if (createSignal > 0 && createSignal !== lastCreateSignalRef.current) {
+      lastCreateSignalRef.current = createSignal;
+      openNewPost();
+    }
+  }, [createSignal, openNewPost]);
+
+  // Keep sessionStorage recovery draft updated whenever dirty
+  useEffect(() => {
+    if (!editorOpen || !dirty) return;
+    const snap: RecoverySnapshot = {
+      existingId,
+      savedAtIso: new Date().toISOString(),
+      baseUpdatedAt,
+      title,
+      slug,
+      metaTitle,
+      description,
+      excerpt,
+      summaryAnswer,
+      category,
+      tags,
+      featuredImageUrl,
+      featuredImageAlt,
+      canonicalUrl,
+      ogTitle,
+      ogDescription,
+      datePublished,
+      dateModified,
+      readingTime,
+      author,
+      relatedServicePath,
+      relatedServiceLabel,
+      companionPostPath,
+      companionPostLabel,
+      bodyMarkdown,
+      status,
+      isBuiltInOverride,
+    };
+    try {
+      window.sessionStorage.setItem(AUTOSAVE_RECOVERY_KEY, JSON.stringify(snap));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    editorOpen,
+    dirty,
+    existingId,
+    baseUpdatedAt,
+    title,
+    slug,
+    metaTitle,
+    description,
+    excerpt,
+    summaryAnswer,
+    category,
+    tags,
+    featuredImageUrl,
+    featuredImageAlt,
+    canonicalUrl,
+    ogTitle,
+    ogDescription,
+    datePublished,
+    dateModified,
+    readingTime,
+    author,
+    relatedServicePath,
+    relatedServiceLabel,
+    companionPostPath,
+    companionPostLabel,
+    bodyMarkdown,
+    status,
+    isBuiltInOverride,
+  ]);
+
+  // Live slug collision check
+  const normalizedSlug = useMemo(() => {
+    const raw = (slug || title).trim().toLowerCase();
+    return slugifyDocId(raw, '').replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  }, [slug, title]);
+
+  const slugCollisionError = useMemo(() => {
+    if (!normalizedSlug) return null;
+    const dupCustom = cmsArticles.find(
+      (a) => a.slug.toLowerCase() === normalizedSlug && (!existingId || a.id !== existingId)
+    );
+    if (dupCustom) {
+      return `Slug "/blog/${normalizedSlug}/" is already used by "${dupCustom.title}".`;
+    }
+    if (BUILTIN_BLOG_SLUGS.has(normalizedSlug) && !isBuiltInOverride) {
+      return `Slug "/blog/${normalizedSlug}/" belongs to a built-in guide. Choose a unique slug.`;
+    }
+    return null;
+  }, [normalizedSlug, cmsArticles, existingId, isBuiltInOverride]);
+
+  // Combined row list
+  const allRows = useMemo<CombinedRow[]>(() => {
+    const map = new Map<string, CombinedRow>();
+    for (const bp of BLOG_POSTS) {
+      map.set(bp.slug, {
+        key: `builtin:${bp.slug}`,
+        id: bp.slug,
+        slug: bp.slug,
+        title: bp.title,
+        category: bp.category,
+        status: 'published',
+        source: 'builtin',
+        author: bp.author,
+        datePublished: bp.datePublished,
+        dateModified: bp.dateModified,
+        updatedAt: `${bp.dateModified}T00:00:00.000Z`,
+        cmsDoc: null,
+      });
+    }
+    for (const doc of cmsArticles) {
+      const isOverride = doc.isBuiltInOverride || BUILTIN_BLOG_SLUGS.has(doc.slug);
+      map.set(doc.slug, {
+        key: `cms:${doc.id}`,
+        id: doc.id,
+        slug: doc.slug,
+        title: doc.title,
+        category: doc.category,
+        status: doc.status,
+        source: isOverride ? 'override' : 'cms',
+        author: doc.author,
+        datePublished: doc.datePublished,
+        dateModified: doc.dateModified,
+        updatedAt: doc.updatedAt,
+        cmsDoc: doc,
+      });
+    }
+    return Array.from(map.values());
+  }, [cmsArticles]);
+
+  const counts = useMemo(
+    () => ({
+      all: allRows.length,
+      published: allRows.filter((r) => r.status === 'published').length,
+      draft: allRows.filter((r) => r.status === 'draft').length,
+      archived: allRows.filter((r) => r.status === 'archived').length,
+      builtin: allRows.filter((r) => r.source === 'builtin' || r.source === 'override').length,
+    }),
+    [allRows]
+  );
+
+  const availableCategories = useMemo(
+    () =>
+      Array.from(new Set([...DEFAULT_CATEGORIES, ...allRows.map((r) => r.category)])).sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    [allRows]
+  );
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allRows
+      .filter((r) => {
+        if (statusTab === 'builtin') return r.source === 'builtin' || r.source === 'override';
+        if (statusTab !== 'all' && r.status !== statusTab) return false;
+        if (categoryFilter !== 'all' && r.category !== categoryFilter) return false;
+        if (q) {
+          const hay = `${r.title} ${r.slug} ${r.category} ${r.author} ${(r.cmsDoc?.tags || []).join(' ')}`.toLowerCase();
+          return hay.includes(q);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'title_asc') return a.title.localeCompare(b.title);
+        if (sortBy === 'published_desc') return b.datePublished.localeCompare(a.datePublished);
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+  }, [allRows, statusTab, categoryFilter, searchQuery, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = filteredRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusTab, categoryFilter, searchQuery, sortBy]);
+
+  // Validation checklist
+  const publishValidation = useMemo(() => {
+    const issues: string[] = [];
+    if (!title.trim()) issues.push('Post title is required.');
+    if (!normalizedSlug) issues.push('A valid URL slug is required.');
+    if (slugCollisionError) issues.push(slugCollisionError);
+    if (!description.trim() && !excerpt.trim()) issues.push('Meta description or excerpt is required.');
+    if (!bodyMarkdown.trim()) issues.push('Article content body is required.');
+    if (featuredImageUrl.trim() && !isSafeBlogImageUrl(featuredImageUrl.trim())) {
+      issues.push('Featured image URL must be a relative site path or HTTPS URL.');
+    }
+    if (canonicalUrl.trim() && !isSafeCanonicalUrl(canonicalUrl.trim())) {
+      issues.push('Canonical URL must be a root-relative path or HTTPS URL.');
+    }
+    const warnings: string[] = [];
+    if (featuredImageUrl.trim() && !featuredImageAlt.trim()) {
+      warnings.push('Featured image has no alt text (recommended for accessibility & SEO).');
+    }
+    if ((metaTitle || title).length > 60) {
+      warnings.push(`SEO title is ${(metaTitle || title).length} chars (recommended ≤ 60).`);
+    }
+    if (description.length > 155) {
+      warnings.push(`Meta description is ${description.length} chars (recommended ≤ 155).`);
+    }
+    return { issues, warnings, canPublish: issues.length === 0 };
+  }, [
+    title,
+    normalizedSlug,
+    slugCollisionError,
+    description,
+    excerpt,
+    bodyMarkdown,
+    featuredImageUrl,
+    featuredImageAlt,
+    canonicalUrl,
+    metaTitle,
+  ]);
+
+  const markDirty = () => {
+    setDirty(true);
+    setAutosaveState('idle');
+    setEditorError(null);
+  };
+
+  const buildPayload = (
+    overrideStatus?: BlogArticleStatus,
+    skipConflict = false
+  ): Omit<BlogArticleDoc, 'id' | 'updatedAt' | 'updatedBy'> & { expectedUpdatedAt?: string } => {
+    const targetStatus = overrideStatus ?? status;
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      slug: normalizedSlug || 'uk-guide',
+      title: title.trim(),
+      metaTitle: (metaTitle || title).trim(),
+      description: (description || excerpt).trim().slice(0, BLUEPRINT_LIMITS.blogArticle.description),
+      ...(excerpt.trim() ? { excerpt: excerpt.trim() } : {}),
+      summaryAnswer: summaryAnswer.trim(),
+      category: category.trim() || 'Technical Guide',
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(featuredImageUrl.trim() ? { featuredImageUrl: featuredImageUrl.trim() } : {}),
+      ...(featuredImageUrl.trim() && featuredImageAlt.trim()
+        ? { featuredImageAlt: featuredImageAlt.trim() }
+        : {}),
+      ...(canonicalUrl.trim() ? { canonicalUrl: canonicalUrl.trim() } : {}),
+      ...(ogTitle.trim() ? { ogTitle: ogTitle.trim() } : {}),
+      ...(ogDescription.trim() ? { ogDescription: ogDescription.trim() } : {}),
+      datePublished: datePublished || today,
+      dateModified: today,
+      readingTime: readingTime.trim() || estimateReadingTime(bodyMarkdown),
+      author: author.trim() || 'WPCarePoint Engineering Team',
+      relatedServicePath: relatedServicePath.trim() || '/services/',
+      relatedServiceLabel: relatedServiceLabel.trim() || 'Explore Services',
+      companionPostPath: companionPostPath.trim(),
+      companionPostLabel: companionPostLabel.trim(),
+      bodyMarkdown: sanitizeBlogMarkdown(bodyMarkdown),
+      status: targetStatus,
+      isBuiltInOverride,
+      ...(!skipConflict && baseUpdatedAt ? { expectedUpdatedAt: baseUpdatedAt } : {}),
+    };
+  };
+
+  const handleSave = async (
+    targetStatus?: BlogArticleStatus,
+    options?: { isAutosave?: boolean; skipConflict?: boolean }
+  ) => {
+    const nextStatus = targetStatus ?? status;
+    if (nextStatus === 'published' && !publishValidation.canPublish) {
+      setEditorError(publishValidation.issues[0]);
+      return;
+    }
+    if (!title.trim() || !normalizedSlug || slugCollisionError) {
+      if (!options?.isAutosave) {
+        setEditorError(slugCollisionError || 'Title and unique URL slug are required.');
+      }
+      return;
+    }
+    if (options?.isAutosave) {
+      setAutosaveState('saving');
+    } else {
+      setSaving(true);
+      setEditorError(null);
+      setConflictState(null);
+    }
+
+    try {
+      const payload = buildPayload(nextStatus, options?.skipConflict);
+      const saved = await onSave(existingId, payload);
+      if (saved) {
+        setExistingId(saved.id);
+        setBaseUpdatedAt(saved.updatedAt);
+        setLastSavedAt(saved.updatedAt);
+        setStatus(saved.status);
+        setSlug(saved.slug);
+        setDateModified(saved.dateModified);
+      } else {
+        setStatus(nextStatus);
+        setLastSavedAt(new Date().toISOString());
+      }
+      setDirty(false);
+      setAutosaveState('saved');
+      clearRecovery();
+    } catch (err) {
+      const isConflict = err instanceof AdminRequestError && err.statusCode === 409;
+      const msg = err instanceof Error ? err.message : 'Unable to save blog post.';
+      if (isConflict) {
+        setConflictState({ message: msg });
+        setAutosaveState('error');
+      } else if (!options?.isAutosave) {
+        setEditorError(msg);
+      } else {
+        setAutosaveState('error');
+      }
+    } finally {
+      if (!options?.isAutosave) setSaving(false);
+    }
+  };
+
+  // Gentle debounced server autosave ONLY for existing drafts (never auto-publishes!)
+  useEffect(() => {
+    if (!editorOpen || !dirty || status !== 'draft' || !existingId || !title.trim() || slugCollisionError) {
+      return;
+    }
+    if (!description.trim() && !bodyMarkdown.trim()) return;
+    const timer = window.setTimeout(() => {
+      void handleSave('draft', { isAutosave: true });
+    }, 5000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorOpen, dirty, status, existingId, title, description, excerpt, bodyMarkdown, slugCollisionError]);
+
+  const insertMarkdownSnippet = (before: string, after = '', fallback = '') => {
+    const el = bodyRef.current;
+    if (!el) {
+      setBodyMarkdown((prev) => `${prev}${prev ? '\n\n' : ''}${before}${fallback}${after}`);
+      markDirty();
+      return;
+    }
+    const start = el.selectionStart ?? bodyMarkdown.length;
+    const end = el.selectionEnd ?? bodyMarkdown.length;
+    const selected = bodyMarkdown.slice(start, end) || fallback;
+    const next = `${bodyMarkdown.slice(0, start)}${before}${selected}${after}${bodyMarkdown.slice(end)}`;
+    setBodyMarkdown(next);
+    markDirty();
+    window.requestAnimationFrame(() => {
+      el.focus();
+      const cursor = start + before.length + selected.length;
+      el.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const handleUploadFile = async (file: File) => {
+    if (!authToken) {
+      setMediaError('Sign in to the Express backend to upload images.');
+      return;
+    }
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/avif'].includes(file.type)) {
+      setMediaError('Only PNG, JPEG, WebP, and AVIF images are permitted.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setMediaError('Image must be 2 MB or smaller.');
+      return;
+    }
+    setUploadingMedia(true);
+    setMediaError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read selected file.'));
+        reader.readAsDataURL(file);
+      });
+      const uploaded = await uploadBlogMedia(authToken, { dataUrl, mimeType: file.type });
+      setUploadedMedia((prev) => [uploaded, ...prev]);
+      setFeaturedImageUrl(uploaded.url);
+      if (!featuredImageAlt.trim()) {
+        setFeaturedImageAlt(title.trim() || file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+      }
+      markDirty();
+      setShowMediaPicker(false);
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploadingMedia(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddTag = () => {
+    const clean = tagDraft.trim().slice(0, BLUEPRINT_LIMITS.blogArticle.tag);
+    if (!clean) return;
+    if (tags.length >= BLUEPRINT_LIMITS.blogArticle.maxTags) return;
+    if (!tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setTags((prev) => [...prev, clean]);
+      markDirty();
+    }
+    setTagDraft('');
+  };
+
+  const handleRowStatusAction = async (row: CombinedRow, nextStatus: BlogArticleStatus) => {
+    if (!row.cmsDoc) return;
+    setBusyRowId(row.id);
+    setListFeedback(null);
+    try {
+      if (onStatusChange) {
+        await onStatusChange(row.id, nextStatus, row.cmsDoc.updatedAt);
+      } else {
+        await onSave(row.id, {
+          ...row.cmsDoc,
+          status: nextStatus,
+          dateModified: new Date().toISOString().slice(0, 10),
+          expectedUpdatedAt: row.cmsDoc.updatedAt,
+        });
+      }
+      setListFeedback({
+        kind: 'ok',
+        message: `"${row.title}" moved to ${nextStatus}.`,
+      });
+    } catch (err) {
+      setListFeedback({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update post status.',
+      });
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handleConfirmDelete = async (row: CombinedRow) => {
+    if (!row.cmsDoc) return;
+    setBusyRowId(row.id);
+    setListFeedback(null);
+    try {
+      await onDelete(row.id, row.title);
+      setConfirmDeleteId(null);
+      setListFeedback({
+        kind: 'ok',
+        message:
+          row.source === 'override'
+            ? `Reverted "${row.title}" to its built-in Markdown guide.`
+            : `Removed "${row.title}".`,
+      });
+    } catch (err) {
+      setListFeedback({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Unable to delete post.',
+      });
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  /* ==========================================================================
+   * EDITOR VIEW (WordPress-Style 2-Column Writing Canvas + Inspector)
+   * ======================================================================== */
+  if (editorOpen) {
+    return (
+      <div className="space-y-4">
+        {/* Top Editor Bar */}
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dde6eb] bg-white px-4 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setEditorOpen(false)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#d7e1e7] bg-[#f7f9fa] px-3 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>All Posts</span>
+            </button>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#003b4f] truncate">
+                {existingId ? (isBuiltInOverride ? 'Editing Built-in Guide Override' : 'Edit Post') : 'New Blog Post'}
+              </p>
+              <p className="text-[11px] text-[#57626c] font-mono truncate">
+                {saving || autosaveState === 'saving'
+                  ? 'Saving…'
+                  : dirty
+                    ? 'Unsaved changes'
+                    : lastSavedAt
+                      ? `Saved ${lastSavedAt.slice(11, 16) || 'locally'}`
+                      : 'Draft ready'}
+                {status === 'draft' ? ' · Private draft' : status === 'archived' ? ' · Archived' : ' · Live'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Editor view mode"
+              className="inline-flex rounded-lg border border-[#d7e1e7] bg-[#f7f9fa] p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={editorView === 'write'}
+                onClick={() => setEditorView('write')}
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                  editorView === 'write' ? 'bg-white text-[#003b4f] shadow-xs' : 'text-[#57626c]'
+                }`}
+              >
+                Write
+              </button>
+              <button
+                type="button"
+                aria-pressed={editorView === 'preview'}
+                onClick={() => setEditorView('preview')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                  editorView === 'preview' ? 'bg-white text-[#003b4f] shadow-xs' : 'text-[#57626c]'
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Preview</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleSave('draft')}
+              disabled={saving}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#d1dde4] bg-white px-3 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] disabled:opacity-60 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Save Draft</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSave('published')}
+              disabled={saving || !publishValidation.canPublish}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#00749c] hover:bg-[#003b4f] px-4 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{status === 'published' ? 'Update Published' : 'Publish'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Conflict / Error Banners */}
+        {conflictState && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f5d08a] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e]"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <p>
+                <strong>Edit conflict:</strong> {conflictState.message}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const fresh = cmsArticles.find((a) => a.id === existingId);
+                  if (fresh) openEditCmsDoc(fresh);
+                  setConflictState(null);
+                }}
+                className="rounded-lg border border-[#d97706] bg-white px-2.5 py-1 text-xs font-semibold text-[#92400e] cursor-pointer"
+              >
+                Reload Latest
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSave(status, { skipConflict: true })}
+                className="rounded-lg bg-[#92400e] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+              >
+                Overwrite Server
+              </button>
+            </div>
+          </div>
+        )}
+
+        {editorError && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-xl border border-[#f4b4b4] bg-[#fee2e2] px-4 py-2.5 text-xs text-[#991b1b]"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{editorError}</span>
+          </div>
+        )}
+
+        {/* Two-Column Editor Body */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Main Writing Canvas */}
+          <div className="xl:col-span-8 space-y-4">
+            {editorView === 'preview' ? (
+              <SafeArticlePreview
+                title={title}
+                category={category}
+                author={author}
+                datePublished={datePublished}
+                readingTime={readingTime}
+                description={description}
+                excerpt={excerpt}
+                summaryAnswer={summaryAnswer}
+                featuredImageUrl={featuredImageUrl}
+                featuredImageAlt={featuredImageAlt}
+                tags={tags}
+                bodyMarkdown={bodyMarkdown}
+                slug={normalizedSlug}
+              />
+            ) : (
+              <div className="rounded-xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-5">
+                {/* Title */}
+                <label className="block space-y-1">
+                  <span className="sr-only">Post Title</span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={BLUEPRINT_LIMITS.blogArticle.title}
+                    value={title}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTitle(val);
+                      if (!slugTouched && !existingId) {
+                        setSlug(slugifyDocId(val, ''));
+                      }
+                      markDirty();
+                    }}
+                    placeholder="Add post title…"
+                    className="w-full border-0 border-b border-[#dde6eb] pb-3 font-display text-2xl sm:text-3xl font-semibold text-[#003b4f] placeholder:text-[#57626c]/55 focus:border-[#00749c] focus:outline-none"
+                  />
+                </label>
+
+                {/* Slug Permalink */}
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#57626c]">
+                    <span className="font-mono">Permalink: https://wpcarepoint.co.uk/blog/</span>
+                    <input
+                      type="text"
+                      aria-label="URL slug"
+                      maxLength={BLUEPRINT_LIMITS.blogArticle.slug}
+                      value={slug}
+                      disabled={isBuiltInOverride}
+                      onChange={(e) => {
+                        setSlugTouched(true);
+                        setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
+                        markDirty();
+                      }}
+                      placeholder="your-post-slug"
+                      className="min-w-[180px] flex-1 rounded-md border border-[#d1dde4] bg-[#f7f9fa] px-2 py-1 font-mono text-xs text-[#003b4f] focus:border-[#00749c] focus:outline-none disabled:opacity-65"
+                    />
+                    <span className="font-mono">/</span>
+                  </div>
+                  {slugCollisionError && (
+                    <p className="text-xs font-medium text-[#991b1b]">{slugCollisionError}</p>
+                  )}
+                </div>
+
+                {/* Formatting Toolbar */}
+                <div className="space-y-1.5">
+                  <div
+                    role="toolbar"
+                    aria-label="Markdown formatting toolbar"
+                    className="flex flex-wrap items-center gap-1 rounded-t-lg border border-[#d1dde4] bg-[#f7f9fa] p-1.5"
+                  >
+                    {[
+                      { label: 'Heading 2', icon: Heading2, fn: () => insertMarkdownSnippet('\n## ', '\n', 'Section Heading') },
+                      { label: 'Heading 3', icon: Heading3, fn: () => insertMarkdownSnippet('\n### ', '\n', 'Subheading') },
+                      { label: 'Bold', icon: Bold, fn: () => insertMarkdownSnippet('**', '**', 'bold text') },
+                      { label: 'Italic', icon: Italic, fn: () => insertMarkdownSnippet('*', '*', 'italic text') },
+                      { label: 'Bullet list', icon: List, fn: () => insertMarkdownSnippet('\n- ', '\n- Second item', 'First item') },
+                      { label: 'Numbered list', icon: ListOrdered, fn: () => insertMarkdownSnippet('\n1. ', '\n2. Second step', 'First step') },
+                      { label: 'Blockquote', icon: Quote, fn: () => insertMarkdownSnippet('\n> ', '\n', 'Key takeaway quote') },
+                      { label: 'Inline code', icon: Code, fn: () => insertMarkdownSnippet('`', '`', 'code') },
+                      { label: 'Link', icon: Link2, fn: () => insertMarkdownSnippet('[', '](https://wpcarepoint.co.uk/services/)', 'link label') },
+                      { label: 'Image', icon: ImageIcon, fn: () => insertMarkdownSnippet('\n![', '](/assets/aistudio/WPCarePoint_logo_aa1597be.png)\n', 'Describe image') },
+                      { label: 'Table', icon: Table2, fn: () => insertMarkdownSnippet('\n| Column A | Column B |\n| --- | --- |\n| Value 1 | Value 2 |\n', '', '') },
+                    ].map((tool) => {
+                      const Icon = tool.icon;
+                      return (
+                        <button
+                          key={tool.label}
+                          type="button"
+                          title={tool.label}
+                          aria-label={tool.label}
+                          onClick={tool.fn}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#003b4f] hover:bg-white hover:text-[#00749c] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReadingTime(estimateReadingTime(bodyMarkdown));
+                        markDirty();
+                      }}
+                      className="ml-auto rounded-md px-2 py-1 text-[11px] font-semibold text-[#00749c] hover:bg-white cursor-pointer"
+                    >
+                      Auto reading time
+                    </button>
+                  </div>
+
+                  <textarea
+                    ref={bodyRef}
+                    rows={16}
+                    aria-label="Article Markdown content"
+                    maxLength={BLUEPRINT_LIMITS.blogArticle.bodyMarkdown}
+                    value={bodyMarkdown}
+                    onChange={(e) => {
+                      setBodyMarkdown(e.target.value);
+                      markDirty();
+                    }}
+                    placeholder="Write your article in Markdown (supports ##, ###, lists, blockquotes, tables, images, **bold**, *italic*, `code`, and links). Unsafe HTML and scripts are stripped automatically."
+                    className="w-full rounded-b-lg border border-t-0 border-[#d1dde4] bg-white p-3.5 font-mono text-xs sm:text-[13px] leading-relaxed text-[#2e2e2e] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#57626c]">
+                    <span>Safe Markdown renderer · zero raw HTML injection</span>
+                    <span className="tabular-nums">
+                      {bodyMarkdown.split(/\s+/).filter(Boolean).length} words · {estimateReadingTime(bodyMarkdown)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Excerpt & Quick Answer */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#edf2f5]">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#003b4f]">Excerpt</span>
+                    <textarea
+                      rows={3}
+                      maxLength={BLUEPRINT_LIMITS.blogArticle.excerpt}
+                      value={excerpt}
+                      onChange={(e) => {
+                        setExcerpt(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="Short reader-facing summary shown on the blog index…"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#003b4f]">Quick Answer (AIO / GEO Box)</span>
+                    <textarea
+                      rows={3}
+                      maxLength={BLUEPRINT_LIMITS.blogArticle.summaryAnswer}
+                      value={summaryAnswer}
+                      onChange={(e) => {
+                        setSummaryAnswer(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="Direct 2-sentence answer displayed at the top of the guide…"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* SEO & Social Panel */}
+            <div className="rounded-xl border border-[#dde6eb] bg-white">
+              <button
+                type="button"
+                aria-expanded={showSeoPanel}
+                onClick={() => setShowSeoPanel((prev) => !prev)}
+                className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left text-sm font-semibold text-[#003b4f] cursor-pointer"
+              >
+                <span>SEO, Canonical &amp; Social Sharing</span>
+                <span className="text-xs font-normal text-[#57626c]">
+                  {showSeoPanel ? 'Hide' : 'Show'}
+                </span>
+              </button>
+
+              {showSeoPanel && (
+                <div className="border-t border-[#edf2f5] p-5 space-y-4">
+                  {/* Live SERP Preview */}
+                  <div className="rounded-lg border border-[#e6edf1] bg-[#f7f9fa] p-3.5 space-y-1">
+                    <p className="text-[11px] font-mono text-[#57626c] truncate">
+                      {canonicalUrl.trim() || `https://wpcarepoint.co.uk/blog/${normalizedSlug || 'post-slug'}/`}
+                    </p>
+                    <p className="text-base font-medium text-[#1a0dab] truncate">
+                      {(metaTitle || title || 'Post Title').slice(0, 68)}
+                    </p>
+                    <p className="text-xs text-[#4d5156] line-clamp-2">
+                      {description || excerpt || 'Add a meta description to preview how this guide appears in Google Search results.'}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label className="block space-y-1">
+                      <span className="flex justify-between text-xs font-semibold text-[#003b4f]">
+                        <span>SEO Title</span>
+                        <span className="font-mono text-[#57626c] tabular-nums">
+                          {(metaTitle || title).length}/60
+                        </span>
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={BLUEPRINT_LIMITS.blogArticle.metaTitle}
+                        value={metaTitle}
+                        onChange={(e) => {
+                          setMetaTitle(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder={title || 'SEO page title'}
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-[#003b4f]">Canonical URL (optional override)</span>
+                      <input
+                        type="text"
+                        maxLength={BLUEPRINT_LIMITS.blogArticle.canonicalUrl}
+                        value={canonicalUrl}
+                        onChange={(e) => {
+                          setCanonicalUrl(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder={`/blog/${normalizedSlug || 'post-slug'}/`}
+                        className={`${INPUT_CLASS} font-mono text-xs`}
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <span className="flex justify-between text-xs font-semibold text-[#003b4f]">
+                      <span>Meta Description</span>
+                      <span className="font-mono text-[#57626c] tabular-nums">
+                        {description.length}/155
+                      </span>
+                    </span>
+                    <textarea
+                      rows={2}
+                      maxLength={BLUEPRINT_LIMITS.blogArticle.description}
+                      value={description}
+                      onChange={(e) => {
+                        setDescription(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="Concise summary targeting search intent (recommended 120–155 chars)…"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-[#003b4f]">Social / OG Title (optional)</span>
+                      <input
+                        type="text"
+                        maxLength={BLUEPRINT_LIMITS.blogArticle.ogTitle}
+                        value={ogTitle}
+                        onChange={(e) => {
+                          setOgTitle(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder="Defaults to SEO title"
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-[#003b4f]">Social / OG Description (optional)</span>
+                      <input
+                        type="text"
+                        maxLength={BLUEPRINT_LIMITS.blogArticle.ogDescription}
+                        value={ogDescription}
+                        onChange={(e) => {
+                          setOgDescription(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder="Defaults to meta description"
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Inspector Sidebar */}
+          <aside className="xl:col-span-4 space-y-4">
+            {/* Publishing & Validation */}
+            <div className="rounded-xl border border-[#dde6eb] bg-white p-4 space-y-3">
+              <h3 className="text-xs font-mono font-semibold uppercase tracking-[0.1em] text-[#00749c]">
+                Publishing
+              </h3>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#003b4f]">Status</span>
+                <select
+                  value={status}
+                  onChange={(e) => {
+                    setStatus(e.target.value as BlogArticleStatus);
+                    markDirty();
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="draft">Draft (private)</option>
+                  <option value="published">Published (public)</option>
+                  <option value="archived">Archived (hidden)</option>
+                </select>
+              </label>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#003b4f]">Published</span>
+                  <input
+                    type="date"
+                    value={datePublished}
+                    onChange={(e) => {
+                      setDatePublished(e.target.value);
+                      markDirty();
+                    }}
+                    className={`${INPUT_CLASS} text-xs px-2`}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#003b4f]">Modified</span>
+                  <input
+                    type="date"
+                    value={dateModified}
+                    onChange={(e) => {
+                      setDateModified(e.target.value);
+                      markDirty();
+                    }}
+                    className={`${INPUT_CLASS} text-xs px-2`}
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-[#edf2f5] text-[11px]">
+                {publishValidation.issues.length > 0 ? (
+                  <ul className="space-y-1 text-[#991b1b]">
+                    {publishValidation.issues.map((issue) => (
+                      <li key={issue} className="flex items-start gap-1.5">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{issue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-[#0d653b] font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Ready to publish</span>
+                  </p>
+                )}
+                {publishValidation.warnings.map((warn) => (
+                  <p key={warn} className="flex items-start gap-1.5 text-[#92400e]">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{warn}</span>
+                  </p>
+                ))}
+              </div>
+
+              {existingId && status === 'published' && (
+                <button
+                  type="button"
+                  onClick={() => void handleSave('draft')}
+                  disabled={saving}
+                  className="w-full rounded-lg border border-[#d1dde4] bg-[#f7f9fa] py-2 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
+                >
+                  Unpublish &amp; Revert to Draft
+                </button>
+              )}
+              {existingId && status !== 'archived' && (
+                <button
+                  type="button"
+                  onClick={() => void handleSave('archived')}
+                  disabled={saving}
+                  className="w-full rounded-lg border border-[#e6edf1] py-1.5 text-xs font-medium text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                >
+                  Archive Post
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  triggerMarkdownDownload(
+                    normalizedSlug || 'post',
+                    buildMarkdownExport({
+                      title,
+                      metaTitle,
+                      slug: normalizedSlug || 'post',
+                      description,
+                      excerpt,
+                      summaryAnswer,
+                      category,
+                      tags,
+                      featuredImageUrl,
+                      featuredImageAlt,
+                      datePublished,
+                      dateModified,
+                      readingTime,
+                      author,
+                      relatedServicePath,
+                      relatedServiceLabel,
+                      bodyMarkdown,
+                    })
+                  )
+                }
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e6edf1] py-1.5 text-xs font-medium text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Export as Markdown (.md)</span>
+              </button>
+            </div>
+
+            {/* Featured Image */}
+            <div className="rounded-xl border border-[#dde6eb] bg-white p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-mono font-semibold uppercase tracking-[0.1em] text-[#00749c]">
+                  Featured Image
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowMediaPicker((p) => !p)}
+                  className="text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
+                >
+                  {showMediaPicker ? 'Close Library' : 'Choose / Upload'}
+                </button>
+              </div>
+
+              {featuredImageUrl && isSafeBlogImageUrl(featuredImageUrl) && (
+                <div className="relative overflow-hidden rounded-lg border border-[#dde6eb] bg-[#f7f9fa]">
+                  <img
+                    src={featuredImageUrl}
+                    alt={featuredImageAlt || 'Featured preview'}
+                    referrerPolicy="no-referrer"
+                    className="h-36 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove featured image"
+                    onClick={() => {
+                      setFeaturedImageUrl('');
+                      setFeaturedImageAlt('');
+                      markDirty();
+                    }}
+                    className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-md bg-white/95 text-[#003b4f] border border-[#d1dde4] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              <input
+                type="text"
+                aria-label="Featured image URL"
+                maxLength={BLUEPRINT_LIMITS.blogArticle.featuredImageUrl}
+                value={featuredImageUrl}
+                onChange={(e) => {
+                  setFeaturedImageUrl(e.target.value);
+                  markDirty();
+                }}
+                placeholder="/assets/... or https://..."
+                className={`${INPUT_CLASS} text-xs font-mono`}
+              />
+              <input
+                type="text"
+                aria-label="Featured image alt text"
+                maxLength={BLUEPRINT_LIMITS.blogArticle.featuredImageAlt}
+                value={featuredImageAlt}
+                onChange={(e) => {
+                  setFeaturedImageAlt(e.target.value);
+                  markDirty();
+                }}
+                placeholder="Descriptive alt text for accessibility & SEO"
+                className={`${INPUT_CLASS} text-xs`}
+              />
+
+              {showMediaPicker && (
+                <div className="rounded-lg border border-[#d7e1e7] bg-[#f7f9fa] p-3 space-y-3">
+                  <div className="space-y-1.5">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/avif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleUploadFile(file);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingMedia}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#00749c] bg-white py-2 text-xs font-semibold text-[#00749c] hover:bg-[#00749c] hover:text-white disabled:opacity-60 cursor-pointer"
+                    >
+                      {uploadingMedia ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>Upload Raster Image (max 2 MB)</span>
+                    </button>
+                    {mediaError && <p className="text-[11px] text-[#991b1b]">{mediaError}</p>}
+                  </div>
+
+                  {uploadedMedia.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-semibold text-[#003b4f]">Uploaded Media</p>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {uploadedMedia.slice(0, 6).map((m) => (
+                          <button
+                            key={m.filename}
+                            type="button"
+                            onClick={() => {
+                              setFeaturedImageUrl(m.url);
+                              markDirty();
+                              setShowMediaPicker(false);
+                            }}
+                            className="overflow-hidden rounded border border-[#d1dde4] hover:border-[#00749c] cursor-pointer"
+                          >
+                            <img src={m.url} alt={m.filename} className="h-14 w-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold text-[#003b4f]">Site Image Library</p>
+                    <div className="grid grid-cols-3 gap-1.5 max-h-40 overflow-y-auto">
+                      {STUDIO_IMAGE_CHOICES.map((choice) => (
+                        <button
+                          key={choice.key}
+                          type="button"
+                          title={choice.alt}
+                          onClick={() => {
+                            setFeaturedImageUrl(choice.url);
+                            setFeaturedImageAlt(choice.alt);
+                            markDirty();
+                            setShowMediaPicker(false);
+                          }}
+                          className="overflow-hidden rounded border border-[#d1dde4] hover:border-[#00749c] cursor-pointer"
+                        >
+                          <img src={choice.url} alt={choice.label} className="h-14 w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Taxonomy & Attribution */}
+            <div className="rounded-xl border border-[#dde6eb] bg-white p-4 space-y-3">
+              <h3 className="text-xs font-mono font-semibold uppercase tracking-[0.1em] text-[#00749c]">
+                Category, Tags &amp; Author
+              </h3>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#003b4f]">Category</span>
+                <select
+                  value={category}
+                  onChange={(e) => {
+                    setCategory(e.target.value);
+                    markDirty();
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  {availableCategories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-[#003b4f]">Tags</span>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={tagDraft}
+                    maxLength={BLUEPRINT_LIMITS.blogArticle.tag}
+                    onChange={(e) => setTagDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ',') {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
+                    placeholder="Add tag & press Enter"
+                    className={`${INPUT_CLASS} text-xs`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddTag}
+                    className="rounded-lg border border-[#d1dde4] bg-[#f7f9fa] px-2.5 text-xs font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
+                  >
+                    Add
+                  </button>
+                </div>
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {tags.map((t) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1 rounded border border-[#d1dde4] bg-[#f7f9fa] px-2 py-0.5 text-[11px] text-[#003b4f]"
+                      >
+                        {t}
+                        <button
+                          type="button"
+                          aria-label={`Remove tag ${t}`}
+                          onClick={() => {
+                            setTags((prev) => prev.filter((item) => item !== t));
+                            markDirty();
+                          }}
+                          className="text-[#57626c] hover:text-[#991b1b] cursor-pointer"
+                        >
+                          <X className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#003b4f]">Author</span>
+                <input
+                  type="text"
+                  maxLength={BLUEPRINT_LIMITS.blogArticle.author}
+                  value={author}
+                  onChange={(e) => {
+                    setAuthor(e.target.value);
+                    markDirty();
+                  }}
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#003b4f]">Reading Time</span>
+                <input
+                  type="text"
+                  maxLength={BLUEPRINT_LIMITS.blogArticle.readingTime}
+                  value={readingTime}
+                  onChange={(e) => {
+                    setReadingTime(e.target.value);
+                    markDirty();
+                  }}
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#003b4f]">Related Service</span>
+                <select
+                  value={relatedServicePath}
+                  onChange={(e) => {
+                    const match = RELATED_SERVICE_OPTIONS.find((s) => s.path === e.target.value);
+                    setRelatedServicePath(e.target.value);
+                    if (match) setRelatedServiceLabel(match.label);
+                    markDirty();
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  {RELATED_SERVICE_OPTIONS.map((opt) => (
+                    <option key={opt.path} value={opt.path}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  /* ==========================================================================
+   * POST MANAGEMENT LIST VIEW
+   * ======================================================================== */
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[#dde6eb] pb-4">
+        <div className="space-y-1">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#00749c]">
+            WordPress-Style Publishing Workspace
+          </p>
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#003b4f]">
+            Blog Management
+          </h2>
+          <p className="text-sm text-[#57626c]">
+            Create, draft, preview, publish, archive, and update every blog post without leaving the admin workspace. Drafts remain strictly private and excluded from public pages, sitemap, and RSS.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openNewPost}
+          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#00749c] hover:bg-[#003b4f] px-4 text-sm font-semibold text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] focus-visible:ring-offset-2"
         >
-          <span>{actionError}</span>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>New Blog Post</span>
+        </button>
+      </div>
+
+      {/* Durable Persistence Status, Backup Export & Migration Dry-Run Panel */}
+      <BlogStorageBackupPanel authToken={authToken} builtInCount={BLOG_POSTS.length} />
+
+      {/* Interrupted Recovery Banner */}
+      {recoveryCandidate && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#00749c]/40 bg-[#f0f9fc] px-4 py-3 text-xs text-[#003b4f]">
+          <p>
+            <strong>Recovered unsaved draft:</strong> &ldquo;{recoveryCandidate.title || 'Untitled post'}&rdquo; from{' '}
+            {recoveryCandidate.savedAtIso.slice(0, 16).replace('T', ' ')} UTC.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                resetEditorFields(recoveryCandidate);
+                setDirty(true);
+                setEditorOpen(true);
+                clearRecovery();
+              }}
+              className="rounded-lg bg-[#00749c] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              Restore Draft
+            </button>
+            <button
+              type="button"
+              onClick={clearRecovery}
+              className="rounded-lg border border-[#b9d2de] bg-white px-3 py-1.5 text-xs font-semibold text-[#003b4f] cursor-pointer"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+
+      {listFeedback && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+            listFeedback.kind === 'ok'
+              ? 'border-[#b7e2c8] bg-[#ebf7f0] text-[#0d653b]'
+              : 'border-[#f4b4b4] bg-[#fee2e2] text-[#991b1b]'
+          }`}
+        >
+          <span>{listFeedback.message}</span>
           <button
             type="button"
-            onClick={() => setActionError(null)}
-            className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+            aria-label="Dismiss notice"
+            onClick={() => setListFeedback(null)}
+            className="cursor-pointer"
           >
-            Dismiss
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* Header */}
-      <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#003b4f]">
-              UK WordPress &amp; WooCommerce Blog Manager
-            </h2>
-          </div>
-          <p className="text-xs text-[#57626c] leading-relaxed max-w-2xl">
-            Manage all 12 static Markdown guides (<span className="font-mono text-[#003b4f]">content/blog/*.md</span>) and publish new articles or drafts. Published entries sync live to <span className="font-mono text-[#003b4f]">/blog/</span>, and you can export clean <span className="font-mono text-[#003b4f]">.md</span> files for repository static builds.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={openNewGuide}
-            className="inline-flex items-center gap-1.5 h-9 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-3.5 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>New Guide</span>
-          </button>
-          <a
-            href="/blog/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3 text-xs font-semibold transition-colors"
-          >
-            <span>Open /blog/</span>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-          <a
-            href="/rss.xml"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-9 rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3 text-xs font-semibold transition-colors"
-          >
-            <Rss className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-            <span>RSS</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search
-            className="h-4 w-4 text-[#57626c] absolute left-3 top-1/2 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Search blog guides"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search guide title, slug, category..."
-            className="w-full rounded-xl border border-[#ccd9e0] bg-white pl-9 pr-3.5 py-2 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/20"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter guides by status">
+      {/* Status Filter Tabs & Search Controls */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div
+          role="tablist"
+          aria-label="Filter posts by status"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-[#d7e1e7] bg-white p-1"
+        >
           {(
             [
-              { id: 'all', label: `All (${unifiedRows.length})` },
-              { id: 'published', label: `Published (${publishedCount})` },
-              { id: 'draft', label: `Drafts (${draftCount})` },
-              { id: 'override', label: `CMS Managed (${overrideCount})` },
+              { id: 'all', label: 'All', count: counts.all },
+              { id: 'published', label: 'Published', count: counts.published },
+              { id: 'draft', label: 'Drafts', count: counts.draft },
+              { id: 'archived', label: 'Archived', count: counts.archived },
+              { id: 'builtin', label: 'Built-in Guides', count: counts.builtin },
             ] as const
-          ).map((btn) => (
-            <button
-              key={btn.id}
-              type="button"
-              onClick={() => setFilter(btn.id)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                filter === btn.id
-                  ? 'border-[#003b4f] bg-[#003b4f] text-white'
-                  : 'border-[#dde6eb] bg-white text-[#2e2e2e] hover:border-[#00749c]'
-              }`}
-            >
-              {btn.label}
-            </button>
-          ))}
+          ).map((tab) => {
+            const active = statusTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => setStatusTab(tab.id)}
+                className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#003b4f] text-white'
+                    : 'text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f6f8]'
+                }`}
+              >
+                {tab.label} <span className="ml-1 opacity-80 tabular-nums">({tab.count})</span>
+              </button>
+            );
+          })}
         </div>
-      </div>
 
-      {/* Article List */}
-      <div className="space-y-3">
-        {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#ccd9e0] bg-white p-10 text-center text-sm text-[#57626c]">
-            No guides match the selected filter.
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:w-56">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#57626c]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search blog posts"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, slug, tag…"
+              className="w-full rounded-lg border border-[#d1dde4] bg-white py-2 pl-8 pr-3 text-xs text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+            />
           </div>
-        ) : (
-          filtered.map((row) => (
-            <article
-              key={row.slug}
-              className="rounded-2xl border border-[#dde6eb] bg-white p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span
-                    className={`font-semibold ${
-                      row.status === 'published'
-                        ? 'text-[#16a34a]'
-                        : 'text-[#d97706]'
-                    }`}
-                  >
-                    {row.status === 'published' ? 'Published' : 'Draft'}
-                  </span>
-                  <span aria-hidden="true" className="text-[#ccd9e0]">
-                    ·
-                  </span>
-                  <span className="font-mono font-semibold text-[#00749c]">
-                    {row.category}
-                  </span>
-                  <span aria-hidden="true" className="text-[#ccd9e0]">
-                    ·
-                  </span>
-                  <span className="font-mono text-[#57626c] tabular-nums">
-                    {row.datePublished} · {row.readingTime}
-                  </span>
-                  {row.hasCmsOverride && (
-                    <>
-                      <span aria-hidden="true" className="text-[#ccd9e0]">
-                        ·
-                      </span>
-                      <span className="text-[#003b4f] font-semibold">
-                        {row.isBuiltIn ? 'CMS Override' : 'CMS Article'}
-                      </span>
-                    </>
-                  )}
-                </div>
-
-                <h3 className="text-base font-semibold text-[#003b4f]">
-                  {row.title}
-                </h3>
-                <p className="text-xs text-[#2e2e2e] line-clamp-2">
-                  {row.description}
-                </p>
-                <p className="text-[11px] font-mono text-[#57626c] tabular-nums">
-                  {row.routePath} · Title {row.metaTitle.length}/60 chars · Meta{' '}
-                  {row.description.length}/155 chars
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditGuide(row)}
-                  className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#ccd9e0] hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
-                >
-                  <Edit3 className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadMarkdown(row)}
-                  title="Download .md with YAML frontmatter"
-                  className="inline-flex items-center gap-1 h-9 rounded-xl border border-[#dde6eb] hover:border-[#00749c] px-3 text-xs font-semibold text-[#003b4f] cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
-                  <span>.md</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyMarkdown(row)}
-                  title="Copy full Markdown"
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#dde6eb] hover:border-[#00749c] text-[#003b4f] cursor-pointer"
-                >
-                  {copiedSlug === row.slug ? (
-                    <Check className="h-3.5 w-3.5 text-[#16a34a]" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 text-[#57626c]" aria-hidden="true" />
-                  )}
-                </button>
-                {row.status === 'published' && (
-                  <a
-                    href={row.routePath}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Preview Live"
-                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#dde6eb] hover:border-[#00749c] text-[#00749c]"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
-                {row.cmsDoc && canDelete && (
-                  confirmDeleteId === row.cmsDoc.id ? (
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const target = row.cmsDoc!;
-                          setConfirmDeleteId(null);
-                          void handleDeleteCms(target.id, row.title);
-                        }}
-                        className="h-9 rounded-xl bg-red-600 text-white px-2.5 text-xs font-semibold cursor-pointer"
-                      >
-                        {row.isBuiltIn ? 'Revert' : 'Delete'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="h-9 rounded-xl border border-[#dde6eb] px-2 text-xs cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(row.cmsDoc!.id)}
-                      title={
-                        row.isBuiltIn
-                          ? 'Revert CMS override to bundled Markdown'
-                          : 'Delete CMS article'
-                      }
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#dde6eb] text-red-600 hover:bg-red-50 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  )
-                )}
-              </div>
-            </article>
-          ))
-        )}
-      </div>
-
-      {/* Discovery Endpoints */}
-      <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <span className="text-[#57626c]">
-          Public Discovery &amp; Crawl Endpoints:
-        </span>
-        <div className="flex flex-wrap items-center gap-3 font-mono font-semibold text-[#00749c]">
-          <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[#003b4f] underline underline-offset-4">
-            /sitemap.xml
-          </a>
-          <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="hover:text-[#003b4f] underline underline-offset-4">
-            /robots.txt
-          </a>
-          <a href="/llms.txt" target="_blank" rel="noopener noreferrer" className="hover:text-[#003b4f] underline underline-offset-4">
-            /llms.txt
-          </a>
-          <a href="/llms-full.txt" target="_blank" rel="noopener noreferrer" className="hover:text-[#003b4f] underline underline-offset-4">
-            /llms-full.txt
-          </a>
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="rounded-lg border border-[#d1dde4] bg-white px-2.5 py-2 text-xs text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+          >
+            <option value="all">All categories</option>
+            {availableCategories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Sort posts"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="rounded-lg border border-[#d1dde4] bg-white px-2.5 py-2 text-xs text-[#003b4f] focus:border-[#00749c] focus:outline-none"
+          >
+            <option value="updated_desc">Recently Modified</option>
+            <option value="published_desc">Publish Date</option>
+            <option value="title_asc">Title (A–Z)</option>
+          </select>
         </div>
       </div>
 
-      {/* Create / Edit Modal */}
-      {editingMode && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={modalHeadingId}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditingMode(null);
-          }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#002330]/50 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl border border-[#dde6eb] bg-white shadow-2xl">
-            <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#e9eff2] bg-white px-5 py-4">
-              <div className="min-w-0">
-                <h3
-                  id={modalHeadingId}
-                  className="text-base font-semibold text-[#003b4f] truncate"
-                >
-                  {editingMode.mode === 'new'
-                    ? 'Create UK Technical Guide'
-                    : `Edit Guide · /blog/${editingMode.row.slug}/`}
-                </h3>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-lg border border-[#dde6eb] bg-[#f7f9fa] p-0.5 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setModalTab('edit')}
-                    className={`inline-flex items-center gap-1 rounded-md px-3 py-1 cursor-pointer ${
-                      modalTab === 'edit'
-                        ? 'bg-white text-[#003b4f] shadow-xs'
-                        : 'text-[#57626c]'
-                    }`}
-                  >
-                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Markdown Editor</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalTab('preview')}
-                    className={`inline-flex items-center gap-1 rounded-md px-3 py-1 cursor-pointer ${
-                      modalTab === 'preview'
-                        ? 'bg-white text-[#003b4f] shadow-xs'
-                        : 'text-[#57626c]'
-                    }`}
-                  >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Article Preview</span>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setEditingMode(null)}
-                  aria-label="Close modal"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#57626c] hover:bg-[#f2f7f9] cursor-pointer"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {modalTab === 'preview' ? (
-              <div className="p-6 space-y-5 bg-[#f7f9fa]">
-                {previewParsed ? (
-                  <div className="rounded-2xl border border-[#dde6eb] bg-white p-6 space-y-4">
-                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
-                      {previewParsed.category} · {previewParsed.readingTime}
-                    </p>
-                    <h4 className="text-2xl font-bold text-[#003b4f]">
-                      {previewParsed.title}
-                    </h4>
-                    <p className="text-sm text-[#57626c]">
-                      {previewParsed.description}
-                    </p>
-                    {previewParsed.summaryAnswer && (
-                      <div className="rounded-xl border border-[#b9ccd6] border-l-4 border-l-[#00749c] bg-[#f7f9fa] p-4">
-                        <p className="text-[11px] font-mono font-semibold uppercase text-[#00749c]">
-                          Quick Answer
-                        </p>
-                        <p className="text-sm text-[#003b4f] mt-1">
-                          {previewParsed.summaryAnswer}
-                        </p>
-                      </div>
-                    )}
-                    <div className="space-y-3 pt-2 border-t border-[#e9eff2] text-sm text-[#2e2e2e] leading-relaxed">
-                      {previewParsed.blocks.map((block, bIdx) => {
-                        if (block.type === 'h2') {
-                          return (
-                            <h5
-                              key={bIdx}
-                              className="text-lg font-semibold text-[#003b4f] pt-3"
-                            >
-                              {block.text}
-                            </h5>
-                          );
-                        }
-                        if (block.type === 'h3') {
-                          return (
-                            <h6
-                              key={bIdx}
-                              className="text-base font-semibold text-[#003b4f] pt-2"
-                            >
-                              {block.text}
-                            </h6>
-                          );
-                        }
-                        if (block.type === 'ul') {
-                          return (
-                            <ul key={bIdx} className="list-disc pl-5 space-y-1">
-                              {block.items.map((it, i) => (
-                                <li key={i}>
-                                  <PreviewInlineText text={it} />
-                                </li>
-                              ))}
-                            </ul>
-                          );
-                        }
-                        if (block.type === 'ol') {
-                          return (
-                            <ol key={bIdx} className="list-decimal pl-5 space-y-1">
-                              {block.items.map((it, i) => (
-                                <li key={i}>
-                                  <PreviewInlineText text={it} />
-                                </li>
-                              ))}
-                            </ol>
-                          );
-                        }
-                        if (block.type === 'blockquote') {
-                          return (
-                            <blockquote
-                              key={bIdx}
-                              className="border-l-4 border-[#00749c] bg-[#f7f9fa] px-4 py-2 text-[#003b4f]"
-                            >
-                              {block.lines.map((ln, lIdx) => (
-                                <p key={lIdx}>
-                                  <PreviewInlineText text={ln} />
-                                </p>
-                              ))}
-                            </blockquote>
-                          );
-                        }
-                        if (block.type === 'table') {
-                          return (
-                            <div
-                              key={bIdx}
-                              className="overflow-x-auto rounded-xl border border-[#dde6eb]"
-                            >
-                              <table className="w-full text-left text-xs border-collapse">
-                                <thead className="bg-[#003b4f] text-white">
-                                  <tr>
-                                    {block.headers.map((h, hIdx) => (
-                                      <th key={hIdx} className="px-3 py-2 font-semibold">
-                                        {h}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#e9eff2]">
-                                  {block.rows.map((r, rIdx) => (
-                                    <tr key={rIdx}>
-                                      {r.map((c, cIdx) => (
-                                        <td key={cIdx} className="px-3 py-2">
-                                          <PreviewInlineText text={c} />
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          );
-                        }
-                        return (
-                          <p key={bIdx}>
-                            <PreviewInlineText text={block.text} />
-                          </p>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-[#57626c]">
-                    Enter a valid slug and Markdown body to preview this article.
-                  </p>
-                )}
-              </div>
+      {/* Posts Table */}
+      <div className="overflow-x-auto rounded-xl border border-[#dde6eb] bg-white">
+        <table className="min-w-full divide-y divide-[#e6edf1] text-left text-xs">
+          <thead className="bg-[#f7f9fa] text-[#003b4f]">
+            <tr>
+              <th className="px-4 py-3 font-semibold">Title &amp; Slug</th>
+              <th className="px-3 py-3 font-semibold">Status</th>
+              <th className="px-3 py-3 font-semibold hidden md:table-cell">Category</th>
+              <th className="px-3 py-3 font-semibold hidden lg:table-cell">Author</th>
+              <th className="px-3 py-3 font-semibold hidden sm:table-cell">Modified</th>
+              <th className="px-4 py-3 font-semibold text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#edf2f5]">
+            {pageRows.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#57626c]">
+                  <FileText className="mx-auto mb-2 h-6 w-6 text-[#00749c]/70" aria-hidden="true" />
+                  No blog posts match your current filters.
+                </td>
+              </tr>
             ) : (
-              <form onSubmit={handleSave} className="p-5 space-y-4">
-                {formError && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-                  >
-                    {formError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">
-                      Article Headline (H1)
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.title}
-                      value={title}
-                      onChange={(e) => handleTitleChange(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">
-                      URL Slug (/blog/&lt;slug&gt;/)
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      disabled={editingMode.mode === 'edit' && editingMode.row.isBuiltIn}
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.slug}
-                      value={slug}
-                      onChange={(e) => setSlug(e.target.value)}
-                      placeholder="wordpress-hosting-checklist-uk"
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="space-y-1 block sm:col-span-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#2e2e2e]">Meta Title</span>
+              pageRows.map((row) => {
+                const isBusy = busyRowId === row.id;
+                const confirming = confirmDeleteId === row.id;
+                return (
+                  <tr key={row.key} className="hover:bg-[#fafcfd]">
+                    <td className="px-4 py-3 align-top max-w-sm">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          row.cmsDoc ? openEditCmsDoc(row.cmsDoc) : openEditBuiltIn(row.slug)
+                        }
+                        className="text-left text-sm font-semibold text-[#003b4f] hover:text-[#00749c] cursor-pointer leading-snug"
+                      >
+                        {row.title}
+                      </button>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#57626c]">
+                        <span>/blog/{row.slug}/</span>
+                        <span>·</span>
+                        <span>
+                          {row.source === 'builtin'
+                            ? 'Built-in Markdown'
+                            : row.source === 'override'
+                              ? 'Built-in Override'
+                              : 'CMS Post'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 align-top whitespace-nowrap">
                       <span
-                        className={`font-mono tabular-nums ${
-                          metaTitle.length > 60
-                            ? 'text-[#d97706] font-semibold'
-                            : 'text-[#57626c]'
+                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                          row.status === 'published'
+                            ? 'border-[#b7e2c8] bg-[#ebf7f0] text-[#0d653b]'
+                            : row.status === 'draft'
+                              ? 'border-[#f5d08a] bg-[#fef3c7] text-[#92400e]'
+                              : 'border-[#d7e1e7] bg-[#f2f5f7] text-[#57626c]'
                         }`}
                       >
-                        {metaTitle.length}/60 chars
+                        {row.status}
                       </span>
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.metaTitle}
-                      value={metaTitle}
-                      onChange={(e) => setMetaTitle(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">
-                      Publishing Status
-                    </span>
-                    <select
-                      value={status}
-                      onChange={(e) =>
-                        setStatus(e.target.value as BlogArticleStatus)
-                      }
-                      className={INPUT_CLASS}
-                    >
-                      <option value="draft">Draft (Admin only)</option>
-                      <option value="published">Published (Live on /blog/)</option>
-                    </select>
-                  </label>
-                </div>
-
-                <label className="space-y-1 block">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#2e2e2e]">
-                      Meta Description
-                    </span>
-                    <span
-                      className={`font-mono tabular-nums ${
-                        description.length > 155
-                          ? 'text-[#d97706] font-semibold'
-                          : 'text-[#57626c]'
-                      }`}
-                    >
-                      {description.length}/155 chars
-                    </span>
-                  </div>
-                  <textarea
-                    rows={2}
-                    required
-                    maxLength={BLUEPRINT_LIMITS.blogArticle.description}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-
-                <label className="space-y-1 block">
-                  <span className="text-xs font-semibold text-[#2e2e2e]">
-                    Quick Answer Summary (GEO / AEO highlight box)
-                  </span>
-                  <textarea
-                    rows={2}
-                    maxLength={BLUEPRINT_LIMITS.blogArticle.summaryAnswer}
-                    value={summaryAnswer}
-                    onChange={(e) => setSummaryAnswer(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">Category</span>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.category}
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">Published</span>
-                    <input
-                      type="date"
-                      required
-                      value={datePublished}
-                      onChange={(e) => setDatePublished(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">Modified</span>
-                    <input
-                      type="date"
-                      required
-                      value={dateModified}
-                      onChange={(e) => setDateModified(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">Reading Time</span>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.readingTime}
-                      value={readingTime}
-                      onChange={(e) => setReadingTime(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">Author</span>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.author}
-                      value={author}
-                      onChange={(e) => setAuthor(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">
-                      Related Service Path
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.relatedServicePath}
-                      value={relatedServicePath}
-                      onChange={(e) => setRelatedServicePath(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-[#2e2e2e]">
-                      Related Service CTA
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      maxLength={BLUEPRINT_LIMITS.blogArticle.relatedServiceLabel}
-                      value={relatedServiceLabel}
-                      onChange={(e) => setRelatedServiceLabel(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
-                </div>
-
-                <label className="space-y-1 block">
-                  <span className="text-xs font-semibold text-[#2e2e2e]">
-                    Article Markdown Body (supports ##, ###, lists, blockquotes, tables, **bold**, `code`, [links](/path/))
-                  </span>
-                  <textarea
-                    rows={11}
-                    required
-                    maxLength={BLUEPRINT_LIMITS.blogArticle.bodyMarkdown}
-                    value={bodyMarkdown}
-                    onChange={(e) => setBodyMarkdown(e.target.value)}
-                    className={`${INPUT_CLASS} font-mono text-xs leading-relaxed`}
-                  />
-                </label>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e9eff2]">
-                  <button
-                    type="button"
-                    onClick={() => setModalTab('preview')}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline underline-offset-4 cursor-pointer"
-                  >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Preview Formatted Article</span>
-                  </button>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditingMode(null)}
-                      className="h-10 rounded-xl border border-[#ccd9e0] px-4 text-sm font-semibold text-[#2e2e2e] cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="inline-flex items-center gap-2 h-10 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-5 text-sm font-semibold cursor-pointer disabled:opacity-60"
-                    >
-                      {saving ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    </td>
+                    <td className="px-3 py-3 align-top hidden md:table-cell text-[#2e2e2e]">
+                      {row.category}
+                    </td>
+                    <td className="px-3 py-3 align-top hidden lg:table-cell text-[#57626c]">
+                      {row.author}
+                    </td>
+                    <td className="px-3 py-3 align-top hidden sm:table-cell text-[#57626c] tabular-nums whitespace-nowrap">
+                      {row.dateModified}
+                    </td>
+                    <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                      {confirming ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#991b1b] font-medium">
+                            {row.source === 'override' ? 'Revert?' : 'Delete?'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleConfirmDelete(row)}
+                            className="rounded bg-[#991b1b] px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded border border-[#d1dde4] bg-white px-2 py-1 text-[11px] text-[#003b4f] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       ) : (
-                        <Save className="h-4 w-4" aria-hidden="true" />
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              row.cmsDoc ? openEditCmsDoc(row.cmsDoc) : openEditBuiltIn(row.slug)
+                            }
+                            className="rounded-md border border-[#d7e1e7] bg-white px-2 py-1 text-[11px] font-semibold text-[#003b4f] hover:border-[#00749c] cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          {row.status === 'published' && (
+                            <a
+                              href={`/blog/${row.slug}/`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="View live post"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#d7e1e7] bg-white text-[#00749c] hover:border-[#00749c]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                          {row.cmsDoc && row.status === 'draft' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRowStatusAction(row, 'published')}
+                              className="rounded-md border border-[#00749c] bg-white px-2 py-1 text-[11px] font-semibold text-[#00749c] hover:bg-[#00749c] hover:text-white cursor-pointer"
+                            >
+                              Publish
+                            </button>
+                          )}
+                          {row.cmsDoc && row.status === 'published' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRowStatusAction(row, 'draft')}
+                              title="Revert to draft"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#d7e1e7] bg-white text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          {row.cmsDoc && row.status !== 'archived' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRowStatusAction(row, 'archived')}
+                              title="Archive post"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#d7e1e7] bg-white text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                            >
+                              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          {canDelete && row.cmsDoc && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setConfirmDeleteId(row.id)}
+                              title={row.source === 'override' ? 'Revert to built-in' : 'Delete post'}
+                              aria-label={row.source === 'override' ? `Revert ${row.title}` : `Delete ${row.title}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#e6edf1] bg-white text-[#991b1b] hover:border-[#f4b4b4] cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       )}
-                      <span>
-                        {saving
-                          ? 'Saving...'
-                          : status === 'published'
-                            ? 'Save & Publish'
-                            : 'Save Draft'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </form>
+                    </td>
+                  </tr>
+                );
+              })
             )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-xs text-[#57626c]">
+          <span className="tabular-nums">
+            Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredRows.length)} of{' '}
+            {filteredRows.length} posts
+          </span>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d1dde4] bg-white text-[#003b4f] disabled:opacity-40 cursor-pointer"
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="px-2 font-mono tabular-nums">
+              {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d1dde4] bg-white text-[#003b4f] disabled:opacity-40 cursor-pointer"
+              aria-label="Next page"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}

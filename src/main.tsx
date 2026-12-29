@@ -26,7 +26,8 @@ function renderBootstrapFallback(rootEl: HTMLElement) {
   );
 
   const logoImg = document.createElement('img');
-  logoImg.src = '/assets/aistudio/WPCarePoint_logo_aa1597be.png';
+  logoImg.src = '/assets/brand/wpcarepoint-logo-96.png';
+  logoImg.srcset = '/assets/brand/wpcarepoint-logo-96.png 1x, /assets/brand/wpcarepoint-logo-192.png 2x';
   logoImg.alt = '';
   logoImg.width = 36;
   logoImg.height = 36;

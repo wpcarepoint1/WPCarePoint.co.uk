@@ -100,10 +100,14 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
 
           {/* Group 2: Core Services */}
           <StaggerItem index={1} className="lg:col-span-3 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]">
-              Services
-            </p>
-            <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
+            <nav aria-labelledby="footer-services-heading" className="space-y-3">
+              <h2
+                id="footer-services-heading"
+                className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]"
+              >
+                Services
+              </h2>
+              <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
               <li>
                 <a
                   href="/services/"
@@ -209,15 +213,20 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   SEO &amp; AI Search Optimisation
                 </a>
               </li>
-            </ul>
+              </ul>
+            </nav>
           </StaggerItem>
 
           {/* Group 3: Care & Delivery */}
           <StaggerItem index={2} className="lg:col-span-3 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]">
-              Agency &amp; Care
-            </p>
-            <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
+            <nav aria-labelledby="footer-agency-heading" className="space-y-3">
+              <h2
+                id="footer-agency-heading"
+                className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]"
+              >
+                Agency &amp; Care
+              </h2>
+              <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
               <li>
                 <a
                   href="/about/"
@@ -323,15 +332,20 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   Client Reviews
                 </a>
               </li>
-            </ul>
+              </ul>
+            </nav>
           </StaggerItem>
 
           {/* Group 4: Support & Standards */}
           <StaggerItem index={3} className="lg:col-span-2 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]">
-              Standards
-            </p>
-            <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
+            <nav aria-labelledby="footer-standards-heading" className="space-y-3">
+              <h2
+                id="footer-standards-heading"
+                className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#5ce1f7]"
+              >
+                Standards
+              </h2>
+              <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
               <li>
                 <a
                   href="/#faq"
@@ -391,7 +405,8 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
               </li>
               <li className="text-xs text-white/80 pt-2">UK GDPR &amp; PECR Ready</li>
               <li className="text-xs text-white/80">WCAG 2.2 AA Focus</li>
-            </ul>
+              </ul>
+            </nav>
           </StaggerItem>
         </FadeInUpOnScroll>
 
@@ -410,7 +425,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
             <button
               type="button"
               onClick={handleBackToTop}
-              className="group inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] hover:bg-white/10 hover:border-[#00b2d4] px-3.5 py-1.5 text-xs font-semibold text-white transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] cursor-pointer"
+              className="group inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] hover:bg-white/10 hover:border-[#00b2d4] px-3.5 py-1.5 text-xs font-semibold text-white transition-[background-color,border-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] cursor-pointer"
             >
               <span>Back to top</span>
               <span

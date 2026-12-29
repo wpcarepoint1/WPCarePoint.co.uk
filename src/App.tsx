@@ -98,6 +98,23 @@ function AppShell({ initialRoute }: AppProps) {
   const [enableDesktopCursor, setEnableDesktopCursor] = useState(false);
   const navigationSeqRef = useRef(0);
   const pendingHashRef = useRef<string | null>(null);
+  const hasMountedRouteRef = useRef(false);
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
+
+  // Announce SPA client-side route transitions to screen readers (skip initial mount).
+  useEffect(() => {
+    if (!hasMountedRouteRef.current) {
+      hasMountedRouteRef.current = true;
+      return;
+    }
+    const timerId = window.setTimeout(() => {
+      const nextTitle = document.title?.trim();
+      if (nextTitle) {
+        setRouteAnnouncement(`Navigated to ${nextTitle}`);
+      }
+    }, 60);
+    return () => window.clearTimeout(timerId);
+  }, [currentPath, routeState.kind, routeError]);
 
   useVisitorTelemetry(
     currentPath,
@@ -443,6 +460,7 @@ function AppShell({ initialRoute }: AppProps) {
     if (routeError) {
       return (
         <section
+          role="alert"
           aria-labelledby="wpc-route-load-error-heading"
           className="py-20 lg:py-28 bg-[#f7f9fa] border-b border-[#dde6eb]"
         >
@@ -654,7 +672,11 @@ function AppShell({ initialRoute }: AppProps) {
         >
           <Suspense
             fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
+              <div
+                role="status"
+                aria-live="polite"
+                className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]"
+              >
                 Loading WPCarePoint Admin...
               </div>
             }
@@ -675,7 +697,11 @@ function AppShell({ initialRoute }: AppProps) {
         >
           <Suspense
             fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
+              <div
+                role="status"
+                aria-live="polite"
+                className="min-h-screen flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]"
+              >
                 Loading Customer Account Portal...
               </div>
             }
@@ -694,8 +720,19 @@ function AppShell({ initialRoute }: AppProps) {
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[#f7f9fa] text-[#2e2e2e]">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {routeAnnouncement}
+      </div>
+
       <a
         href="#main-content"
+        inert={mobileNavOpen || adminOpen || undefined}
+        aria-hidden={mobileNavOpen || adminOpen || undefined}
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#00749c] focus:text-white focus:rounded-lg focus:text-sm focus:font-semibold"
       >
         Skip to main content
@@ -704,7 +741,13 @@ function AppShell({ initialRoute }: AppProps) {
       <ScrollProgressBar />
 
       {brand.announcementEnabled && brand.announcementText && (
-        <div className="bg-[#003b4f] text-white border-b border-white/10 px-4 py-2 text-center text-xs sm:text-sm">
+        <div
+          role="region"
+          aria-label="Announcement"
+          inert={mobileNavOpen || adminOpen || undefined}
+          aria-hidden={mobileNavOpen || adminOpen || undefined}
+          className="bg-[#003b4f] text-white border-b border-white/10 px-4 py-2 text-center text-xs sm:text-sm"
+        >
           {brand.announcementHref ? (
             <a
               href={brand.announcementHref}
@@ -771,7 +814,8 @@ function AppShell({ initialRoute }: AppProps) {
 
       <main
         id="main-content"
-        className="flex-1"
+        tabIndex={-1}
+        className="flex-1 focus:outline-none"
         inert={mobileNavOpen || adminOpen || undefined}
         aria-hidden={mobileNavOpen || adminOpen || undefined}
       >
@@ -815,7 +859,11 @@ function AppShell({ initialRoute }: AppProps) {
         >
           <Suspense
             fallback={
-              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]">
+              <div
+                role="status"
+                aria-live="polite"
+                className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f9fa] text-sm font-medium text-[#003b4f]"
+              >
                 Loading WPCarePoint Admin...
               </div>
             }

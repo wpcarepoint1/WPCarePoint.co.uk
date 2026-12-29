@@ -4,16 +4,16 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'digital-marketing-online-growth',
   routePath: '/services/digital-marketing-online-growth/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/digital-marketing-online-growth/',
-  metaTitle: 'Digital Marketing & Conversion Support UK',
+  metaTitle: 'Digital Growth & Conversion Support UK | WPCarePoint',
   metaDescription:
-    'Conversion-focused UK service pages, SEO coordination and PECR-safe growth support aligned cleanly with web engineering. Discuss your goals.',
+    'Align UK service pages, technical SEO and PECR-safe analytics to turn qualified traffic into clearer enquiries and bookings. Discuss your goals.',
   serviceSchemaName: 'Digital Marketing & Online Growth',
   breadcrumbLabel: 'Digital Marketing & Online Growth',
   hero: {
     eyebrow: 'Supporting Service · Digital Growth & Conversion Support (UK)',
-    headline: 'Digital growth built on clear websites and honest measurement.',
+    headline: 'Digital growth & conversion support grounded in clear UK websites.',
     description:
-      'Align Technical SEO, fast UK landing pages, and PECR-safe tracking—zero inflated ROI claims.',
+      'Align service-page structure, technical SEO, and PECR-safe analytics so qualified UK traffic turns into clearer enquiries and bookings.',
     primaryCtaLabel: 'Discuss Growth Support',
     secondaryCtaLabel: 'Challenges Addressed',
     secondaryCtaTargetId: 'growth-problems',
@@ -340,14 +340,14 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
   },
   relatedSection: {
     eyebrow: 'Reinforcing Growth Foundations',
-    title: 'Connect landing conversion with search, branding, and engineering',
+    title: 'Connect landing conversion with search, branding, and ongoing care',
     items: [
       {
         eyebrow: 'Search Foundations',
         title: 'Search Engine Optimisation (SEO)',
         description:
           'Technical crawl hygiene, heading structure, and SXO bringing relevant UK searchers.',
-        ctaLabel: 'Explore SEO Service',
+        ctaLabel: 'Fix crawl & technical SEO first',
         targetType: 'route',
         href: '/services/search-engine-optimisation/',
       },
@@ -356,18 +356,18 @@ export const DIGITAL_MARKETING_GROWTH_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Branding & Brand Identity',
         description:
           'WCAG-checked colour palettes, crisp typography, and cohesive UI styling.',
-        ctaLabel: 'Explore Brand Identity',
+        ctaLabel: 'Sharpen visual trust & UI identity',
         targetType: 'route',
         href: '/services/branding-brand-identity/',
       },
       {
-        eyebrow: 'AI Visibility',
-        title: 'SEO & AI Search Optimisation',
+        eyebrow: 'Ongoing Dependability',
+        title: 'Website Care & Technical Support',
         description:
-          'Structure entity clarity so Google UK and AI assistants cite your brand accurately.',
-        ctaLabel: 'Explore AI Search',
+          'Staging-tested updates, backups, and security hardening protecting campaign pages.',
+        ctaLabel: 'Keep key landing pages dependable',
         targetType: 'route',
-        href: '/services/ai-search-optimisation/',
+        href: '/services/website-care-support/',
       },
     ],
   },

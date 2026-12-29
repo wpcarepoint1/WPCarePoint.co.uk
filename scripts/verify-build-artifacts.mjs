@@ -279,19 +279,31 @@ if (!fs.existsSync(DIST_DIR)) {
   if (fs.existsSync(path.join(DIST_DIR, 'src', 'assets', 'fonts'))) {
     fail('dist/src/assets/fonts should not exist alongside bundled dist/assets/*.woff2 fonts.');
   }
-  const distAiStudioDir = path.join(DIST_DIR, 'assets', 'aistudio');
-  const requiredBrandLogo = 'WPCarePoint_logo_aa1597be.png';
-  if (!fs.existsSync(path.join(distAiStudioDir, requiredBrandLogo))) {
-    fail(`Missing required brand logo: dist/assets/aistudio/${requiredBrandLogo}`);
+  if (fs.existsSync(path.join(DIST_DIR, 'assets', 'aistudio'))) {
+    fail('dist/assets/aistudio/ should not exist in production builds (high-res source & unreferenced prompt attachments excluded; optimised logo variants ship in dist/assets/brand/).');
   }
-  if (fs.existsSync(distAiStudioDir)) {
-    const extraAttachments = fs
-      .readdirSync(distAiStudioDir)
-      .filter((entry) => entry !== requiredBrandLogo);
-    if (extraAttachments.length > 0) {
-      fail(
-        `dist/assets/aistudio/ contains unexpected unreferenced prompt attachment(s): ${extraAttachments.join(', ')}`
-      );
+  const distBrandDir = path.join(DIST_DIR, 'assets', 'brand');
+  const expectedBrandAssets = [
+    'apple-touch-icon.png',
+    'favicon-32x32.png',
+    'favicon-64x64.png',
+    'wpcarepoint-logo-96.png',
+    'wpcarepoint-logo-96.webp',
+    'wpcarepoint-logo-192.png',
+    'wpcarepoint-logo-192.webp',
+    'wpcarepoint-logo-512.png',
+  ];
+  for (const brandFile of expectedBrandAssets) {
+    if (!fs.existsSync(path.join(distBrandDir, brandFile))) {
+      fail(`Missing optimised brand asset: dist/assets/brand/${brandFile}`);
+    }
+  }
+  if (fs.existsSync(distBrandDir)) {
+    const extraBrandFiles = fs
+      .readdirSync(distBrandDir)
+      .filter((entry) => !expectedBrandAssets.includes(entry));
+    if (extraBrandFiles.length > 0) {
+      fail(`dist/assets/brand/ contains unexpected unreferenced file(s): ${extraBrandFiles.join(', ')}`);
     }
   }
   const brokenRestListRe = /\/(?:services|carePlans|faqs|portfolio|seoPages)\?pageSize=/;
@@ -335,7 +347,15 @@ if (!fs.existsSync(DIST_DIR)) {
       }
       const relJpg = imgLoc.replace('https://wpcarepoint.co.uk/', '');
       const baseNoExt = relJpg.slice(0, -4);
-      for (const variantRel of [relJpg, `${baseNoExt}.webp`, `${baseNoExt}-800.webp`, `${baseNoExt}-420.webp`]) {
+      for (const variantRel of [
+        relJpg,
+        `${baseNoExt}.webp`,
+        `${baseNoExt}-800.webp`,
+        `${baseNoExt}-420.webp`,
+        `${baseNoExt}.avif`,
+        `${baseNoExt}-800.avif`,
+        `${baseNoExt}-420.avif`,
+      ]) {
         if (!fs.existsSync(path.join(DIST_DIR, variantRel))) {
           fail(`dist/sitemap.xml references missing image file dist/${variantRel}`);
         }

@@ -103,7 +103,7 @@ export function HomePageView({
                     aspectClass="aspect-[16/9]"
                     sizes="(max-width: 768px) 100vw, 50vw"
                     figureClassName="mb-6 group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                   />
                 </a>
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
@@ -150,7 +150,7 @@ export function HomePageView({
                     aspectClass="aspect-[16/9]"
                     sizes="(max-width: 768px) 100vw, 50vw"
                     figureClassName="mb-6 group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                    captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                   />
                 </a>
                 <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">

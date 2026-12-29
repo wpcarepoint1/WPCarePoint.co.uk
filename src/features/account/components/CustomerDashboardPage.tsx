@@ -239,7 +239,7 @@ export function CustomerDashboardPage({ onNavigate }: CustomerDashboardPageProps
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => selectSection(tab.id)}
-              className={`inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                 active
                   ? 'bg-[#003b4f] text-white'
                   : 'text-[#57626c] hover:text-[#003b4f] hover:bg-[#f7f9fa]'

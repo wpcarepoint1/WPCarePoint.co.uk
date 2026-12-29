@@ -6,6 +6,7 @@ import {
 } from '../../data/imageSeoData';
 import {
   formatUkDate,
+  isSafeBlogImageUrl,
   isStaticDocumentPath,
   tokeniseInlineMarkdown,
   type ParsedBlogPost,
@@ -52,6 +53,13 @@ function InlineText({
             <strong key={idx} className="font-semibold text-[#003b4f]">
               {tok.value}
             </strong>
+          );
+        }
+        if (tok.type === 'italic') {
+          return (
+            <em key={idx} className="italic">
+              {tok.value}
+            </em>
           );
         }
         if (tok.type === 'code') {
@@ -129,6 +137,8 @@ export function BlogPostView({
       title: post.metaTitle,
       description: post.description,
       canonicalUrl: post.canonicalUrl,
+      ogTitle: post.ogTitle || post.metaTitle,
+      ogDescription: post.ogDescription || post.description,
       image: postAsset,
       jsonLd: {
         '@context': 'https://schema.org',
@@ -142,6 +152,7 @@ export function BlogPostView({
             datePublished: post.datePublished,
             dateModified: post.dateModified,
             articleSection: post.category,
+            ...(post.tags && post.tags.length > 0 ? { keywords: post.tags.join(', ') } : {}),
             image: {
               '@id': `${post.canonicalUrl}#primaryimage`,
             },
@@ -223,7 +234,7 @@ export function BlogPostView({
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="hover:text-[#00749c] transition-colors rounded"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[#00749c] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               Home
             </a>
@@ -234,7 +245,7 @@ export function BlogPostView({
                 e.preventDefault();
                 onNavigatePath('/blog/');
               }}
-              className="hover:text-[#00749c] transition-colors rounded"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[#00749c] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               Blog
             </a>
@@ -271,7 +282,8 @@ export function BlogPostView({
             <button
               type="button"
               onClick={() => void handleCopyArticleUrl()}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#dde6eb] bg-[#f7f9fa] hover:border-[#00749c] px-2.5 py-1 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer"
+              aria-live="polite"
+              className="ml-auto inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 rounded-lg border border-[#dde6eb] bg-[#f7f9fa] hover:border-[#00749c] px-2.5 py-1 text-xs font-semibold text-[#003b4f] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               {copiedLink ? (
                 <>
@@ -291,15 +303,31 @@ export function BlogPostView({
 
       <section className="bg-[#f7f9fa] py-14 lg:py-20 border-b border-[#dde6eb]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-10">
-          <ResponsivePicture
-            asset={postAsset}
-            priority="eager"
-            aspectClass="aspect-[16/9]"
-            sizes="(max-width: 896px) 100vw, 896px"
-            caption={`${post.title} — ${postAsset.caption}`}
-            figureClassName="group rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]"
-            captionClassName="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
-          />
+          {post.featuredImageUrl && isSafeBlogImageUrl(post.featuredImageUrl) ? (
+            <figure className="overflow-hidden rounded-3xl border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]">
+              <img
+                src={post.featuredImageUrl}
+                alt={post.featuredImageAlt || post.title}
+                referrerPolicy="no-referrer"
+                className="aspect-[16/9] w-full object-cover"
+              />
+              {post.featuredImageAlt && (
+                <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]">
+                  {post.featuredImageAlt}
+                </figcaption>
+              )}
+            </figure>
+          ) : (
+            <ResponsivePicture
+              asset={postAsset}
+              priority="eager"
+              aspectClass="aspect-[16/9]"
+              sizes="(max-width: 896px) 100vw, 896px"
+              caption={`${post.title} — ${postAsset.caption}`}
+              figureClassName="group rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_18px_40px_-24px_rgba(0,59,79,0.2)]"
+              captionClassName="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
+            />
+          )}
 
           {post.summaryAnswer && (
             <div
@@ -409,7 +437,10 @@ export function BlogPostView({
                 return (
                   <div
                     key={idx}
-                    className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#dde6eb]"
+                    tabIndex={0}
+                    role="region"
+                    aria-label={block.headers.join(', ') || 'Guide reference table'}
+                    className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#dde6eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                   >
                     <table className="w-full text-left border-collapse text-sm">
                       <thead className="bg-[#003b4f] text-white">
@@ -443,12 +474,43 @@ export function BlogPostView({
                   </div>
                 );
               }
+              if (block.type === 'image') {
+                return (
+                  <figure
+                    key={idx}
+                    className="overflow-hidden rounded-2xl border border-[#dde6eb] bg-[#f7f9fa]"
+                  >
+                    <img
+                      src={block.src}
+                      alt={block.alt}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="w-full max-h-[520px] object-cover"
+                    />
+                    {block.alt && (
+                      <figcaption className="px-4 py-2.5 text-xs text-[#57626c] bg-white border-t border-[#e9eff2]">
+                        {block.alt}
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              }
               return (
                 <p key={idx} className="text-sm sm:text-base leading-relaxed">
                   <InlineText text={block.text} onNavigatePath={onNavigatePath} />
                 </p>
               );
             })}
+            {post.tags && post.tags.length > 0 && (
+              <div className="pt-5 mt-6 border-t border-[#e9eff2] flex flex-wrap items-center gap-2 text-xs text-[#57626c]">
+                <span className="font-semibold text-[#003b4f]">Topics:</span>
+                {post.tags.map((tag) => (
+                  <span key={tag} className="font-mono text-[#00749c]">
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </article>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">

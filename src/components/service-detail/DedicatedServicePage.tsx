@@ -4,12 +4,11 @@ import type {
   DedicatedServiceSectionKey,
 } from '../../data/servicePageTypes';
 import {
-  buildImageObjectJsonLd,
   getImageAssetByUrl,
   getServiceSecondaryVisualAsset,
 } from '../../data/imageSeoData';
 import { applyRouteSeo } from '../../utils/routeSeo';
-import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
+import { buildDedicatedServiceJsonLd } from '../../utils/serviceSchema';
 import { CtaSection } from '../ui/CtaSection';
 import { ServicePageHero } from './ServicePageHero';
 import {
@@ -73,70 +72,7 @@ export function DedicatedServicePage({
       description: page.metaDescription,
       canonicalUrl: page.canonicalUrl,
       image: heroAsset,
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@graph': [
-          {
-            '@type': 'Service',
-            name: page.serviceSchemaName,
-            url: page.canonicalUrl,
-            description: page.metaDescription,
-            image: {
-              '@id': `${page.canonicalUrl}#primaryimage`,
-            },
-            areaServed: { '@type': 'Country', name: 'United Kingdom' },
-            provider: {
-              '@type': 'Organization',
-              name: 'WPCarePoint',
-              url: 'https://wpcarepoint.co.uk/',
-              logo: BRAND_LOGO_ABSOLUTE_URL,
-              email: 'wpcarepoint@gmail.com',
-            },
-          },
-          buildImageObjectJsonLd(heroAsset, page.canonicalUrl, {
-            customAlt: page.hero.imageAlt,
-            customCaption: page.hero.imageCaption,
-          }),
-          buildImageObjectJsonLd(secondaryAsset, page.canonicalUrl, {
-            idSuffix: 'secondaryimage',
-            representativeOfPage: false,
-          }),
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              {
-                '@type': 'ListItem',
-                position: 1,
-                name: 'Home',
-                item: 'https://wpcarepoint.co.uk/',
-              },
-              {
-                '@type': 'ListItem',
-                position: 2,
-                name: 'Services',
-                item: 'https://wpcarepoint.co.uk/services/',
-              },
-              {
-                '@type': 'ListItem',
-                position: 3,
-                name: page.breadcrumbLabel,
-                item: page.canonicalUrl,
-              },
-            ],
-          },
-          {
-            '@type': 'FAQPage',
-            mainEntity: page.faqSection.faqs.map((faq) => ({
-              '@type': 'Question',
-              name: faq.question,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: faq.answer,
-              },
-            })),
-          },
-        ],
-      },
+      jsonLd: buildDedicatedServiceJsonLd(page, heroAsset, secondaryAsset),
     });
   }, [page, heroAsset, secondaryAsset]);
 
@@ -178,7 +114,12 @@ export function DedicatedServicePage({
         onJumpToSection={jumpToSection}
       />
 
-      <ServiceJumpNav links={page.jumpLinks} onJumpToSection={jumpToSection} />
+      <ServiceJumpNav
+        links={page.jumpLinks}
+        routePath={page.routePath}
+        onJumpToSection={jumpToSection}
+        onNavigatePath={onNavigatePath}
+      />
 
       {activeLightKeys.map((key) => {
         const surface = surfaceByKey[key] || 'white';
@@ -230,6 +171,7 @@ export function DedicatedServicePage({
               <ServiceTechnicalGridSection
                 key="technical"
                 technical={page.technicalSection}
+                serviceId={page.id}
                 surface={surface}
               />
             );

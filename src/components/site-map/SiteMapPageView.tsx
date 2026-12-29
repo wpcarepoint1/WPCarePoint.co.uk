@@ -228,7 +228,7 @@ export function SiteMapPageView({
                 aspectClass="aspect-[16/9]"
                 sizes="(max-width: 1024px) 100vw, 33vw"
                 figureClassName="group rounded-xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                captionClassName="px-4 py-2.5 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
               />
               <div className="flex items-center gap-2.5 text-[#003b4f]">
                 <FolderTree className="h-4 w-4 text-[#00749c] shrink-0" aria-hidden="true" />
@@ -274,7 +274,7 @@ export function SiteMapPageView({
                 style={{ '--wpc-hero-delay': `${140 + idx * 45}ms` } as CSSProperties}
                 className="wpc-hero-stagger wpc-ledger-row space-y-1.5 pb-3.5 border-b border-[#e9eff2] transition-colors"
               >
-                <p className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#5a6570]">
+                <p className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#57626c]">
                   {std.label}
                 </p>
                 <p className="text-sm sm:text-[15px] font-semibold text-[#003b4f] break-words">
@@ -289,7 +289,7 @@ export function SiteMapPageView({
       {/* Interactive Directory Group Filter Strip */}
       <nav
         aria-label="Filter site directory by group"
-        className="bg-white/95 backdrop-blur-sm border-b border-[#dde6eb]"
+        className="bg-white border-b border-[#dde6eb]"
       >
         <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
@@ -300,7 +300,7 @@ export function SiteMapPageView({
               type="button"
               onClick={() => setActiveCategoryId('all')}
               aria-pressed={activeCategoryId === 'all'}
-              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                 activeCategoryId === 'all'
                   ? 'bg-[#003b4f] text-white shadow-xs'
                   : 'text-[#003b4f] hover:bg-white hover:text-[#00749c]'
@@ -316,7 +316,7 @@ export function SiteMapPageView({
                   type="button"
                   onClick={() => setActiveCategoryId(cat.id)}
                   aria-pressed={isActive}
-                  className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                  className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                     isActive
                       ? 'bg-[#003b4f] text-white shadow-xs'
                       : 'text-[#003b4f] hover:bg-white hover:text-[#00749c]'
@@ -361,7 +361,7 @@ export function SiteMapPageView({
                           <span className="font-mono text-xs font-semibold text-[#00749c] tabular-nums">
                             {entry.index}
                           </span>
-                          <span className="text-[11px] font-mono uppercase tracking-wider text-[#5a6570]">
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-[#57626c]">
                             {entry.badgeLabel}
                           </span>
                         </div>
@@ -386,7 +386,7 @@ export function SiteMapPageView({
                       </div>
 
                       <div className="mt-6 pt-4 border-t border-[#dde6eb] flex items-center justify-between gap-3">
-                        <code className="text-xs font-mono text-[#5a6570] truncate">
+                        <code className="text-xs font-mono text-[#57626c] truncate">
                           {entry.routePath}
                         </code>
 
@@ -406,7 +406,7 @@ export function SiteMapPageView({
                           <span>{entry.isCurrentPage ? 'Top of Directory' : 'View Page'}</span>
                           <span
                             aria-hidden="true"
-                            className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                            className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
                           >
                             <ArrowRight className="h-3.5 w-3.5" />
                           </span>

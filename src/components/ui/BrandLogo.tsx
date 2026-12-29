@@ -1,6 +1,10 @@
-export const BRAND_LOGO_SRC = '/assets/aistudio/WPCarePoint_logo_aa1597be.png';
+export const BRAND_LOGO_WEBP_96 = '/assets/brand/wpcarepoint-logo-96.webp';
+export const BRAND_LOGO_WEBP_192 = '/assets/brand/wpcarepoint-logo-192.webp';
+export const BRAND_LOGO_PNG_96 = '/assets/brand/wpcarepoint-logo-96.png';
+export const BRAND_LOGO_PNG_192 = '/assets/brand/wpcarepoint-logo-192.png';
+export const BRAND_LOGO_SRC = BRAND_LOGO_PNG_96;
 export const BRAND_LOGO_ABSOLUTE_URL =
-  'https://wpcarepoint.co.uk/assets/aistudio/WPCarePoint_logo_aa1597be.png';
+  'https://wpcarepoint.co.uk/assets/brand/wpcarepoint-logo-512.png';
 
 export interface BrandLogoProps {
   size?: number;
@@ -32,15 +36,22 @@ export function BrandLogo({
       style={{ width: size, height: size }}
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden ${surfaceClasses} ${className}`.trim()}
     >
-      <img
-        src={BRAND_LOGO_SRC}
-        alt={decorative ? '' : alt}
-        width={size}
-        height={size}
-        loading={loading}
-        decoding="async"
-        className={`h-full w-full object-contain select-none ${imgClassName}`.trim()}
-      />
+      <picture className="block h-full w-full">
+        <source
+          type="image/webp"
+          srcSet={`${BRAND_LOGO_WEBP_96} 1x, ${BRAND_LOGO_WEBP_192} 2x`}
+        />
+        <img
+          src={BRAND_LOGO_PNG_96}
+          srcSet={`${BRAND_LOGO_PNG_96} 1x, ${BRAND_LOGO_PNG_192} 2x`}
+          alt={decorative ? '' : alt}
+          width={size}
+          height={size}
+          loading={loading}
+          decoding="async"
+          className={`h-full w-full object-contain select-none ${imgClassName}`.trim()}
+        />
+      </picture>
     </span>
   );
 }

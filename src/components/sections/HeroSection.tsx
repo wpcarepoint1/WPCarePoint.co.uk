@@ -10,7 +10,7 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { Button } from '../ui/Button';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SpotlightCard } from '../ui/SpotlightCard';
-import { buildWebpSrcSet } from '../../utils/responsiveImage';
+import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
 
 interface HeroSectionProps {
   onJumpToSection: (hash: string) => void;
@@ -200,6 +200,11 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
               ) : (
                 <picture>
                   <source
+                    type="image/avif"
+                    srcSet={buildAvifSrcSet(BRAND_INFO.heroImageUrl, 1376)}
+                    sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw"
+                  />
+                  <source
                     type="image/webp"
                     srcSet={buildWebpSrcSet(BRAND_INFO.heroImageUrl, 1376)}
                     sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw"
@@ -210,7 +215,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     width={1376}
                     height={768}
                     loading="eager"
-                    decoding="async"
+                    decoding="sync"
                     fetchPriority="high"
                     onError={() => setImgFailed(true)}
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
@@ -258,6 +263,11 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 ) : (
                   <picture>
                     <source
+                      type="image/avif"
+                      srcSet={buildAvifSrcSet(BRAND_INFO.architectureImageUrl, 1200)}
+                      sizes="(max-width: 640px) 140px, 220px"
+                    />
+                    <source
                       type="image/webp"
                       srcSet={buildWebpSrcSet(BRAND_INFO.architectureImageUrl, 1200)}
                       sizes="(max-width: 640px) 140px, 220px"
@@ -282,7 +292,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </span>
                   <span
                     aria-hidden="true"
-                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#57626c] transition-all duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
+                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#57626c] transition-[background-color,border-color,color,transform] duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>
@@ -313,6 +323,11 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                 ) : (
                   <picture>
                     <source
+                      type="image/avif"
+                      srcSet={buildAvifSrcSet(BRAND_INFO.portfolioImageUrl, 1200)}
+                      sizes="(max-width: 640px) 140px, 220px"
+                    />
+                    <source
                       type="image/webp"
                       srcSet={buildWebpSrcSet(BRAND_INFO.portfolioImageUrl, 1200)}
                       sizes="(max-width: 640px) 140px, 220px"
@@ -337,7 +352,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                   </span>
                   <span
                     aria-hidden="true"
-                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#57626c] transition-all duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
+                    className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#e9eff2] inline-flex items-center justify-center text-[#57626c] transition-[background-color,border-color,color,transform] duration-200 group-hover:border-[#00749c] group-hover:bg-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:border-[#00749c] group-focus-visible:bg-[#00749c] group-focus-visible:text-white"
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>

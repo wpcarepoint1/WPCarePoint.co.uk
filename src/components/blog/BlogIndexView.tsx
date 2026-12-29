@@ -7,7 +7,7 @@ import {
   getBlogPostImageAsset,
 } from '../../data/imageSeoData';
 import { useSiteContent } from '../../context/SiteContentContext';
-import { formatUkDate } from '../../lib/markdownParser';
+import { formatUkDate, isSafeBlogImageUrl } from '../../lib/markdownParser';
 import { applyRouteSeo } from '../../utils/routeSeo';
 import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
 import { CtaSection } from '../ui/CtaSection';
@@ -145,7 +145,7 @@ export function BlogIndexView({
                 </span>
                 <a
                   href="/rss.xml"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f2f7f9] border border-[#dde6eb] text-[#00749c] hover:border-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f2f7f9] border border-[#dde6eb] text-[#00749c] hover:border-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                 >
                   <Rss className="h-3.5 w-3.5" aria-hidden="true" />
                   RSS Feed (/rss.xml)
@@ -160,7 +160,7 @@ export function BlogIndexView({
                 aspectClass="aspect-[16/10]"
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 figureClassName="group relative rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.22)]"
-                captionClassName="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]"
+                captionClassName="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]"
                 withTilt
                 withBeam
               />
@@ -200,6 +200,10 @@ export function BlogIndexView({
             })}
           </div>
 
+          <p role="status" aria-live="polite" className="sr-only">
+            Showing {visiblePosts.length} {visiblePosts.length === 1 ? 'guide' : 'guides'} in {selectedCategory}
+          </p>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {visiblePosts.map((post) => {
               const postAsset = getBlogPostImageAsset(post.slug, post.category);
@@ -219,14 +223,26 @@ export function BlogIndexView({
                     }}
                     className="block rounded-2xl focus-visible:outline-none"
                   >
-                    <ResponsivePicture
-                      asset={postAsset}
-                      priority="lazy"
-                      aspectClass="aspect-[16/10]"
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                      caption={false}
-                      figureClassName="mb-2 group/img rounded-2xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
-                    />
+                    {post.featuredImageUrl && isSafeBlogImageUrl(post.featuredImageUrl) ? (
+                      <figure className="mb-2 aspect-[16/10] overflow-hidden rounded-2xl border border-[#e9eff2] bg-[#eef3f6]">
+                        <img
+                          src={post.featuredImageUrl}
+                          alt={post.featuredImageAlt || post.title}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      </figure>
+                    ) : (
+                      <ResponsivePicture
+                        asset={postAsset}
+                        priority="lazy"
+                        aspectClass="aspect-[16/10]"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        caption={false}
+                        figureClassName="mb-2 group/img rounded-2xl overflow-hidden border border-[#e9eff2] bg-[#eef3f6]"
+                      />
+                    )}
                   </a>
                   <div className="flex flex-wrap items-center gap-3 text-xs font-mono uppercase tracking-[0.08em] text-[#57626c]">
                     <span className="font-semibold text-[#00749c]">
@@ -260,7 +276,7 @@ export function BlogIndexView({
                   </h2>
 
                   <p className="text-sm sm:text-base text-[#2e2e2e] leading-relaxed">
-                    {post.description}
+                    {post.excerpt || post.description}
                   </p>
                 </div>
 
@@ -273,7 +289,7 @@ export function BlogIndexView({
                       e.preventDefault();
                       onNavigatePath(post.routePath);
                     }}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded"
                   >
                     <span>Read guide</span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

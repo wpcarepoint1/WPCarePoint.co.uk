@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Layers } from 'lucide-react';
 import type { ImageSeoAsset } from '../../data/imageSeoData';
-import { buildWebpSrcSet } from '../../utils/responsiveImage';
+import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
 import { BorderBeam } from './BorderBeam';
 import { InteractiveTiltFrame } from './InteractiveTiltFrame';
 
@@ -28,7 +28,7 @@ export function ResponsivePicture({
   priority = 'lazy',
   aspectClass = 'aspect-[16/10]',
   figureClassName = 'group relative rounded-2xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6]',
-  captionClassName = 'px-5 py-3.5 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed',
+  captionClassName = 'px-5 py-3.5 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c] leading-relaxed',
   imgClassName = 'w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]',
   withTilt = false,
   withBeam = false,
@@ -53,6 +53,11 @@ export function ResponsivePicture({
         ) : (
           <picture>
             <source
+              type="image/avif"
+              srcSet={buildAvifSrcSet(asset.imageUrl, asset.width)}
+              sizes={sizes}
+            />
+            <source
               type="image/webp"
               srcSet={buildWebpSrcSet(asset.imageUrl, asset.width)}
               sizes={sizes}
@@ -63,7 +68,7 @@ export function ResponsivePicture({
               width={asset.width}
               height={asset.height}
               loading={isEager ? 'eager' : 'lazy'}
-              decoding="async"
+              decoding={isEager ? 'sync' : 'async'}
               fetchPriority={isEager ? 'high' : 'auto'}
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}

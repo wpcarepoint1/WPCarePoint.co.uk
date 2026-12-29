@@ -26,13 +26,13 @@ export interface ServicesHubPrinciple {
 export const SERVICES_HUB_DATA = {
   routePath: '/services/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/',
-  metaTitle: 'WordPress, WooCommerce & AI Services UK',
+  metaTitle: 'WordPress & Web Development Services UK | WPCarePoint',
   metaDescription:
-    'Explore 11 UK web services: WordPress development, WooCommerce stores, speed tuning, Website Care Plans, AI automation and SEO. View full scope.',
+    'Compare 11 UK web services: WordPress builds, WooCommerce stores, speed tuning, Website Care Plans, AI workflows and SEO. Choose the right track.',
   eyebrow: 'Services Hub · WPCarePoint UK',
-  headline: 'Web engineering, WooCommerce, automation & care—under one roof.',
+  headline: 'WordPress, WooCommerce, care & AI services for UK businesses.',
   description:
-    'Five core tracks in WordPress, WooCommerce, React & Next.js—built for UK teams.',
+    'Explore five core disciplines and specialist tracks across WordPress, WooCommerce, React, speed, care plans, SEO, and AI—scoped directly by UK engineers.',
   heroImageUrl: '/src/assets/images/hero_wp_studio_1795994143557.jpg',
   heroImageAlt:
     'WPCarePoint Surrey workspace showing agency web UI design and clean code editor side by side',
@@ -48,7 +48,7 @@ export const SERVICES_HUB_DATA = {
     eyebrow: 'Unified Technical Delivery',
     title: 'Clear architecture from initial build through ongoing care and search.',
     paragraphs: [
-      'WPCarePoint unites builds, WooCommerce retail, automation, ongoing care, and Technical SEO in one UK team—with full code ownership.',
+      'WPCarePoint brings custom WordPress and React builds, WooCommerce stores, workflow automation, Website Care Plans, Technical SEO, and AI search readiness into one UK engineering team—with 100% client code ownership.',
     ],
   },
   coreTracksSection: {
@@ -70,7 +70,7 @@ export const SERVICES_HUB_DATA = {
         title: 'WordPress Speed Optimisation',
         summary: 'Core Web Vitals tuning for TTFB, scripts, WebP media, and SQL autoloads.',
         href: '/wordpress-speed-optimisation/',
-        ctaLabel: 'Explore WordPress Speed Optimisation',
+        ctaLabel: 'Review WordPress Speed Tuning',
       },
       {
         index: '02.',
@@ -78,7 +78,7 @@ export const SERVICES_HUB_DATA = {
         title: 'Search Engine Optimisation (SEO)',
         summary: 'Crawl hygiene, semantic headings, single-hop 301s, Schema.org, and SXO.',
         href: '/services/search-engine-optimisation/',
-        ctaLabel: 'Explore SEO Service',
+        ctaLabel: 'View Technical SEO Scope',
       },
       {
         index: '03.',
@@ -86,7 +86,7 @@ export const SERVICES_HUB_DATA = {
         title: 'Custom Web Solutions & Integrations',
         summary: 'Custom WordPress blocks, React UI, and signed REST/webhook API bridges.',
         href: '/services/custom-web-solutions-integrations/',
-        ctaLabel: 'Explore Custom Solutions',
+        ctaLabel: 'Inspect API & Custom Builds',
       },
       {
         index: '04.',
@@ -94,7 +94,7 @@ export const SERVICES_HUB_DATA = {
         title: 'AI-Powered Website Development',
         summary: 'Grounded AI site search and brief helpers under UK GDPR guardrails.',
         href: '/services/ai-powered-website-development/',
-        ctaLabel: 'Explore AI Web Development',
+        ctaLabel: 'See On-Site AI Features',
       },
       {
         index: '05.',
@@ -102,7 +102,7 @@ export const SERVICES_HUB_DATA = {
         title: 'Branding & Brand Identity',
         summary: 'WCAG 2.2 AA colour tokens, fluid type scales, and consistent web UI.',
         href: '/services/branding-brand-identity/',
-        ctaLabel: 'Explore Brand Identity',
+        ctaLabel: 'Explore UI & Brand Systems',
       },
       {
         index: '06.',
@@ -110,7 +110,7 @@ export const SERVICES_HUB_DATA = {
         title: 'Digital Marketing & Online Growth',
         summary: 'Conversion landing pages, SEO alignment, and PECR-safe analytics.',
         href: '/services/digital-marketing-online-growth/',
-        ctaLabel: 'Explore Online Growth',
+        ctaLabel: 'Review Conversion & Growth',
       },
       {
         index: '07.',
@@ -118,7 +118,7 @@ export const SERVICES_HUB_DATA = {
         title: 'WordPress Bug Fixes & Recovery',
         summary: 'Standalone fixes for plugin clashes, fatal PHP errors, SSL, and malware.',
         href: '/services/website-care-support/#one-off-fixes',
-        ctaLabel: 'View Quick Fix Pathway',
+        ctaLabel: 'View One-Off Quick Fixes',
       },
     ] as SupportingExpertiseItem[],
   },

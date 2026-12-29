@@ -4,16 +4,16 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'branding-brand-identity',
   routePath: '/services/branding-brand-identity/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/branding-brand-identity/',
-  metaTitle: 'Web Branding & Visual Identity UK',
+  metaTitle: 'Web Branding & UI Design Systems UK | WPCarePoint',
   metaDescription:
-    'Coherent web branding and visual identity systems for UK companies. WCAG 2.2 AA colour palettes, typography scales and UI tokens. See our approach.',
+    'Coherent web branding and visual identity systems for UK companies. WCAG 2.2 AA colour palettes, typography scales and reusable Gutenberg UI tokens.',
   serviceSchemaName: 'Branding & Brand Identity',
   breadcrumbLabel: 'Branding & Brand Identity',
   hero: {
     eyebrow: 'Supporting Service · Digital Visual Systems (UK)',
-    headline: 'Web brand identity built for legibility, trust, and consistent UI.',
+    headline: 'Web branding & visual identity systems built for accessible UI.',
     description:
-      'WCAG-checked colour palettes, readable typography, and reusable UI tokens built for web and WooCommerce.',
+      'WCAG 2.2 AA colour palettes, readable typography scales, and reusable Gutenberg UI tokens engineered for modern websites and WooCommerce stores.',
     primaryCtaLabel: 'Discuss Visual Direction',
     secondaryCtaLabel: 'Explore Visual Pillars',
     secondaryCtaTargetId: 'brand-capabilities',
@@ -335,35 +335,35 @@ export const BRANDING_IDENTITY_PAGE_DATA: DedicatedServicePageConfig = {
     ],
   },
   relatedSection: {
-    eyebrow: 'Connected Design & Build Tracks',
-    title: 'Turn coherent brand identity into a fast website or online store',
+    eyebrow: 'Connected Design Tracks & Accessibility Guide',
+    title: 'Turn coherent brand tokens into accessible, fast web experiences',
     items: [
       {
         eyebrow: 'Core Web Builds',
         title: 'Website Design & Development',
         description:
           'Custom WordPress blocks and React/Next.js builds around your agreed tokens.',
-        ctaLabel: 'Explore Web Development',
+        ctaLabel: 'Build with accessible design tokens',
         targetType: 'route',
         href: '/services/website-development/',
-      },
-      {
-        eyebrow: 'Online Storefronts',
-        title: 'eCommerce & WooCommerce Development',
-        description:
-          'Cohesive product cards, category UX, and high-trust UK checkout styling.',
-        ctaLabel: 'Explore eCommerce Builds',
-        targetType: 'route',
-        href: '/services/ecommerce-development/',
       },
       {
         eyebrow: 'Conversion Clarity',
         title: 'Digital Marketing & Online Growth',
         description:
           'Combine visual trust with search visibility and structured enquiry funnels.',
-        ctaLabel: 'Explore Online Growth',
+        ctaLabel: 'Improve landing-page clarity',
         targetType: 'route',
         href: '/services/digital-marketing-online-growth/',
+      },
+      {
+        eyebrow: 'UK Technical Guide',
+        title: 'WordPress WCAG 2.2 AA Accessibility Guide UK',
+        description:
+          'Practical contrast, keyboard focus, typography, and touch-target checklist for UK sites.',
+        ctaLabel: 'Read the WCAG 2.2 AA UK guide',
+        targetType: 'route',
+        href: '/blog/wordpress-wcag-22-aa-accessibility-uk/',
       },
     ],
   },

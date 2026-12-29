@@ -4,16 +4,16 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
   id: 'search-engine-optimisation',
   routePath: '/services/search-engine-optimisation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/search-engine-optimisation/',
-  metaTitle: 'Technical & On-Page SEO Services UK',
+  metaTitle: 'Technical & On-Page SEO Services UK | WPCarePoint',
   metaDescription:
-    'Honest technical SEO for UK businesses. Crawl hygiene, semantic structure, Schema.org markup and safe 301 migrations without hype. Get in touch.',
+    'Technical SEO for UK websites: crawl hygiene, canonicals, safe 301 migrations, site architecture and Schema.org markup without ranking gimmicks.',
   serviceSchemaName: 'Search Engine Optimisation (SEO)',
   breadcrumbLabel: 'Search Engine Optimisation',
   hero: {
-    eyebrow: 'Supporting Service · Search Engine Optimisation (UK)',
-    headline: 'Search Engine Optimisation rooted in clean technical foundations.',
+    eyebrow: 'Supporting Service · Technical & On-Page SEO (UK)',
+    headline: 'Technical & on-page SEO rooted in clean WordPress site structure.',
     description:
-      'Crawlable URLs, semantic headings, fast mobile delivery, and crisp UK copy—zero fake ranking claims.',
+      'Crawl hygiene, canonicals, safe 301 migrations, semantic headings, and Schema.org markup—built honestly with zero ranking gimmicks.',
     primaryCtaLabel: 'Request SEO Review',
     secondaryCtaLabel: 'Who This Suits',
     secondaryCtaTargetId: 'seo-suitability',
@@ -343,35 +343,35 @@ export const SEARCH_ENGINE_OPTIMISATION_PAGE_DATA: DedicatedServicePageConfig = 
     ],
   },
   relatedSection: {
-    eyebrow: 'Related Services & Next Steps',
-    title: 'Connect search visibility with AI discovery, speed, and growth',
+    eyebrow: 'Related Services & Migration Guide',
+    title: 'Connect technical SEO with AI search, conversion pages, and 301 safety',
     items: [
       {
         eyebrow: 'AI Visibility Track',
-        title: 'SEO & AI Search Optimisation',
+        title: 'AI Search Optimisation (AIO & GEO)',
         description:
-          'AIO & GEO entity optimisation helping ChatGPT, Gemini, and Claude interpret your brand accurately.',
-        ctaLabel: 'Explore AI Search Readiness',
+          'Entity clarity and generative answer formatting for ChatGPT, Gemini, and Claude.',
+        ctaLabel: 'Prepare for AI search (AIO & GEO)',
         targetType: 'route',
         href: '/services/ai-search-optimisation/',
-      },
-      {
-        eyebrow: 'Core Web Vitals',
-        title: 'WordPress Speed Optimisation',
-        description:
-          'Fix slow TTFB, script bloat, and uncropped images supporting Google page experience.',
-        ctaLabel: 'Explore Speed Optimisation',
-        targetType: 'route',
-        href: '/wordpress-speed-optimisation/',
       },
       {
         eyebrow: 'Broader Growth',
         title: 'Digital Marketing & Online Growth',
         description:
           'Align organic search visibility with conversion-focused UK landing pages.',
-        ctaLabel: 'Explore Online Growth',
+        ctaLabel: 'Align SEO with conversion pages',
         targetType: 'route',
         href: '/services/digital-marketing-online-growth/',
+      },
+      {
+        eyebrow: 'UK Technical Guide',
+        title: 'WordPress 301 Redirect Migration Guide UK',
+        description:
+          'Checklist for single-hop redirects, canonical alignment, and post-launch crawl checks.',
+        ctaLabel: 'Read the 301 migration checklist',
+        targetType: 'route',
+        href: '/blog/wordpress-301-redirect-migration-guide-uk/',
       },
     ],
   },

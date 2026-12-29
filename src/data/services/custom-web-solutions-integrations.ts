@@ -4,16 +4,16 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'custom-web-solutions-integrations',
   routePath: '/services/custom-web-solutions-integrations/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/custom-web-solutions-integrations/',
-  metaTitle: 'Custom WordPress & API Integrations UK',
+  metaTitle: 'Custom Web Solutions & API Integrations | WPCarePoint',
   metaDescription:
-    'Bespoke WordPress modules, React interfaces and server-side REST or webhook integrations for UK organisations with full ownership. Scope a project.',
+    'Bespoke WordPress blocks, React web interfaces and reliable REST or webhook API integrations for UK teams needing clean, maintainable code.',
   serviceSchemaName: 'Custom Web Solutions & Integrations',
   breadcrumbLabel: 'Custom Web Solutions & Integrations',
   hero: {
     eyebrow: 'Supporting Service · Bespoke Functionality & Systems Connectivity',
-    headline: 'Custom web solutions and APIs built around how your team works.',
+    headline: 'Custom web solutions & API integrations built around your workflow.',
     description:
-      'Replace fragile plugin glue with bespoke WordPress modules, React UI, and server-side REST/webhooks.',
+      'Replace fragile plugin glue with bespoke WordPress blocks, React web interfaces, and server-side REST or webhook API bridges.',
     primaryCtaLabel: 'Discuss Custom Scope',
     secondaryCtaLabel: 'See Integration Guardrails',
     secondaryCtaTargetId: 'integration-guardrails',
@@ -346,7 +346,7 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'AI & Business Automation',
         description:
           'Operational workflows, enquiry triage, and human-approved process automation.',
-        ctaLabel: 'Explore Business Automation',
+        ctaLabel: 'Explore CRM & workflow automation',
         targetType: 'route',
         href: '/services/ai-business-automation/',
       },
@@ -355,7 +355,7 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'Website Design & Development',
         description:
           'Custom WordPress Gutenberg and React/Next.js builds for bespoke web tools.',
-        ctaLabel: 'Explore Web Development',
+        ctaLabel: 'Review WordPress & React web builds',
         targetType: 'route',
         href: '/services/website-development/',
       },
@@ -364,7 +364,7 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
         title: 'eCommerce & WooCommerce Development',
         description:
           'UK stores with clean stock rules, Stripe 3D Secure checkouts, and delivery APIs.',
-        ctaLabel: 'Explore eCommerce Builds',
+        ctaLabel: 'Connect WooCommerce order systems',
         targetType: 'route',
         href: '/services/ecommerce-development/',
       },

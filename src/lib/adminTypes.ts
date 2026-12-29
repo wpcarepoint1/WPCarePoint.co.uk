@@ -255,7 +255,7 @@ export interface ClientLeadDoc {
   ownerUid: string;
 }
 
-export type BlogArticleStatus = 'draft' | 'published';
+export type BlogArticleStatus = 'draft' | 'published' | 'archived';
 
 export interface PageSeoDoc {
   id: string;
@@ -281,8 +281,15 @@ export interface BlogArticleDoc {
   title: string;
   metaTitle: string;
   description: string;
+  excerpt?: string;
   summaryAnswer: string;
   category: string;
+  tags?: string[];
+  featuredImageUrl?: string;
+  featuredImageAlt?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
   datePublished: string;
   dateModified: string;
   readingTime: string;
@@ -294,6 +301,10 @@ export interface BlogArticleDoc {
   bodyMarkdown: string;
   status: BlogArticleStatus;
   isBuiltInOverride: boolean;
+  revision?: number;
+  createdAt?: string;
+  publishedAt?: string | null;
+  archivedAt?: string | null;
   updatedAt: string;
   updatedBy: string;
 }
@@ -450,8 +461,16 @@ export const BLUEPRINT_LIMITS = {
     title: 160,
     metaTitle: 120,
     description: 260,
+    excerpt: 360,
     summaryAnswer: 600,
     category: 80,
+    maxTags: 12,
+    tag: 40,
+    featuredImageUrl: 500,
+    featuredImageAlt: 220,
+    canonicalUrl: 300,
+    ogTitle: 120,
+    ogDescription: 260,
     date: 20,
     readingTime: 40,
     author: 100,

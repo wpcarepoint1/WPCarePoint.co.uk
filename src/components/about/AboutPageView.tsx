@@ -8,7 +8,7 @@ import {
   getImageAssetByUrl,
 } from '../../data/imageSeoData';
 import { applyRouteSeo } from '../../utils/routeSeo';
-import { buildWebpSrcSet } from '../../utils/responsiveImage';
+import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
 import { FadeInUpOnScroll, Reveal, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
 import { BRAND_LOGO_ABSOLUTE_URL } from '../ui/BrandLogo';
@@ -237,6 +237,11 @@ export function AboutPageView({
                   ) : (
                     <picture>
                       <source
+                        type="image/avif"
+                        srcSet={buildAvifSrcSet(ABOUT_PAGE_DATA.heroImageUrl, heroAsset.width)}
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                      />
+                      <source
                         type="image/webp"
                         srcSet={buildWebpSrcSet(ABOUT_PAGE_DATA.heroImageUrl, heroAsset.width)}
                         sizes="(max-width: 1024px) 100vw, 50vw"
@@ -247,7 +252,7 @@ export function AboutPageView({
                         width={heroAsset.width}
                         height={heroAsset.height}
                         loading="eager"
-                        decoding="async"
+                        decoding="sync"
                         fetchPriority="high"
                         referrerPolicy="no-referrer"
                         onError={() => setImgFailed(true)}
@@ -256,7 +261,7 @@ export function AboutPageView({
                     </picture>
                   )}
                 </div>
-                <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
+                <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]">
                   {ABOUT_PAGE_DATA.heroImageCaption}
                 </figcaption>
               </InteractiveTiltFrame>
@@ -420,7 +425,7 @@ export function AboutPageView({
                     <span>Explore {track.title}</span>
                     <span
                       aria-hidden="true"
-                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>
@@ -616,10 +621,10 @@ export function AboutPageView({
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[240px] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-[border-color,background-color,box-shadow,transform] duration-200 flex min-h-[240px] ${
                       isSelected
-                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
-                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                        ? 'border-[#00b2d4]/80 bg-[#0d4d63] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-[#064357] hover:bg-[#0b4a60] hover:border-[#00b2d4]/65 hover:-translate-y-1'
                     }`}
                   >
                     <span
@@ -651,7 +656,7 @@ export function AboutPageView({
                           Stage
                         </span>
                         <span
-                          className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                          className={`font-display text-3xl font-semibold origin-bottom-right transition-[color,transform] duration-200 tabular-nums leading-none ${
                             isSelected
                               ? 'text-[#5ce1f7] scale-105'
                               : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
@@ -702,7 +707,7 @@ export function AboutPageView({
                     <span>View Fiverr Portfolio</span>
                     <span
                       aria-hidden="true"
-                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     >
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
@@ -716,7 +721,7 @@ export function AboutPageView({
                     <span>Read Client Reviews</span>
                     <span
                       aria-hidden="true"
-                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     >
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
@@ -731,7 +736,7 @@ export function AboutPageView({
               <StaggerItem key={pt.index} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-[#f7f9fa]/75 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-[color,transform] duration-200 tabular-nums">
                       {pt.index}
                     </span>
                   </div>

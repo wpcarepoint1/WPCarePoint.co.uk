@@ -51,6 +51,14 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
     };
     syncReduced();
 
+    const nav = navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    };
+    const isConstrainedNetwork =
+      Boolean(nav.connection?.saveData) ||
+      nav.connection?.effectiveType === '2g' ||
+      nav.connection?.effectiveType === 'slow-2g';
+
     const enable3D = () => {
       if (!hasBrowserWebGLSupport()) {
         setWebglReady(false);
@@ -58,13 +66,41 @@ export function HeroMascot3D({ className = '' }: HeroMascot3DProps) {
       }
       setMountCanvas(true);
     };
-    window.addEventListener('pointermove', enable3D, { once: true, passive: true });
-    window.addEventListener('pointerdown', enable3D, { once: true, passive: true });
-    window.addEventListener('touchstart', enable3D, { once: true, passive: true });
-    window.addEventListener('keydown', enable3D, { once: true, passive: true });
-    window.addEventListener('scroll', enable3D, { once: true, passive: true });
+
+    let idleId: number | undefined;
+    let pointerTimerId: number | undefined;
+    let pointerMoveAttached = false;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const attachPointerMove = () => {
+      if (pointerMoveAttached || isConstrainedNetwork) return;
+      pointerMoveAttached = true;
+      window.addEventListener('pointermove', enable3D, { once: true, passive: true });
+    };
+
+    if (!isConstrainedNetwork) {
+      window.addEventListener('pointerdown', enable3D, { once: true, passive: true });
+      window.addEventListener('touchstart', enable3D, { once: true, passive: true });
+      window.addEventListener('keydown', enable3D, { once: true, passive: true });
+      window.addEventListener('scroll', enable3D, { once: true, passive: true });
+      // Defer passive mouse-move trigger so initial LCP image/font/JS download is never starved by Three.js
+      if (typeof w.requestIdleCallback === 'function') {
+        idleId = w.requestIdleCallback(attachPointerMove, { timeout: 2200 });
+      } else {
+        pointerTimerId = window.setTimeout(attachPointerMove, 1600);
+      }
+    }
 
     const cleanupListeners = () => {
+      if (idleId !== undefined && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId);
+      }
+      if (pointerTimerId !== undefined) {
+        window.clearTimeout(pointerTimerId);
+      }
       window.removeEventListener('pointermove', enable3D);
       window.removeEventListener('pointerdown', enable3D);
       window.removeEventListener('touchstart', enable3D);

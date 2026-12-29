@@ -255,7 +255,7 @@ export function verifyStoredBlogChange(
   expected: {
     slug: string;
     title: string;
-    status: 'published' | 'draft';
+    status: 'published' | 'draft' | 'archived';
     metaTitle?: string;
     description?: string;
   } | null,

@@ -360,7 +360,7 @@ export function SiteHeader({
                       style={{ '--wpc-nav-index': idx + 1 } as CSSProperties}
                       className="wpc-header-nav-item relative flex items-center gap-0.5"
                       onMouseEnter={() => {
-                        prefetchServiceShell();
+                        prefetchServiceShell('hub');
                         setServicesOpen((prev) => {
                           if (!prev) {
                             openedViaHoverRef.current = true;
@@ -387,11 +387,11 @@ export function SiteHeader({
                         }
                         data-active={isServiceSectionActive ? 'true' : 'false'}
                         onMouseEnter={() => {
-                          prefetchServiceShell();
+                          prefetchServiceShell('hub');
                           prefetchRoute(item.routePath || '/services/');
                         }}
                         onFocus={() => {
-                          prefetchServiceShell();
+                          prefetchServiceShell('hub');
                           prefetchRoute(item.routePath || '/services/');
                         }}
                         onPointerDown={() => {
@@ -414,11 +414,10 @@ export function SiteHeader({
                         type="button"
                         aria-expanded={servicesOpen}
                         aria-controls="desktop-services-menu"
-                        aria-haspopup="true"
                         aria-label="Toggle Services menu"
-                        onFocus={() => prefetchServiceShell()}
+                        onFocus={() => prefetchServiceShell('hub')}
                         onClick={() => {
-                          prefetchServiceShell();
+                          prefetchServiceShell('hub');
                           setServicesOpen((prev) => {
                             if (prev && openedViaHoverRef.current) {
                               openedViaHoverRef.current = false;
@@ -502,7 +501,7 @@ export function SiteHeader({
                                       e.preventDefault();
                                       handleDropdownItemClick(svc);
                                     }}
-                                    className={`block rounded-xl px-3.5 py-2.5 transition-all duration-150 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                                    className={`block rounded-xl px-3.5 py-2.5 transition-[background-color,transform] duration-150 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                                       activeSvc
                                         ? 'bg-[#f2f7f9] ring-1 ring-[#00749c]/30'
                                         : 'hover:bg-[#f7f9fa] hover:translate-x-0.5'
@@ -519,7 +518,7 @@ export function SiteHeader({
                                         {svc.label}
                                       </p>
                                       <ArrowRight
-                                        className="h-3.5 w-3.5 text-[#00749c] opacity-0 -translate-x-1 transition-all duration-150 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 shrink-0"
+                                        className="h-3.5 w-3.5 text-[#00749c] opacity-0 -translate-x-1 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 shrink-0"
                                         aria-hidden="true"
                                       />
                                     </div>
@@ -629,22 +628,22 @@ export function SiteHeader({
                   if (mobileOpen) {
                     closeMobileDrawer({ restoreFocus: false });
                   } else {
-                    prefetchServiceShell();
+                    prefetchServiceShell('hub');
                     onMobileMenuOpenChange?.(true);
                     setMobileServicesOpen(false);
                     setMobileOpen(true);
                   }
                 }}
-                className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] transition-all duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c] transition-[border-color,color,transform] duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
               >
                 <span aria-hidden="true" className="relative flex h-5 w-5 items-center justify-center">
                   <Menu
-                    className={`absolute h-5 w-5 transition-all duration-200 ease-out ${
+                    className={`absolute h-5 w-5 transition-[opacity,transform] duration-200 ease-out ${
                       mobileOpen ? 'opacity-0 rotate-90 scale-75' : 'opacity-100 rotate-0 scale-100'
                     }`}
                   />
                   <X
-                    className={`absolute h-5 w-5 transition-all duration-200 ease-out ${
+                    className={`absolute h-5 w-5 transition-[opacity,transform] duration-200 ease-out ${
                       mobileOpen ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75'
                     }`}
                   />
@@ -658,7 +657,7 @@ export function SiteHeader({
             id="mobile-navigation-drawer"
             hidden={!mobileOpen}
             inert={!mobileOpen}
-            className="wpc-drawer-panel lg:hidden absolute inset-x-0 top-full mt-2 z-50 rounded-2xl bg-white/98 backdrop-blur-xl border border-[#dde6eb] shadow-[0_24px_54px_-18px_rgba(0,59,79,0.28)] px-4 sm:px-5 py-4 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain space-y-3"
+            className="wpc-drawer-panel lg:hidden absolute inset-x-0 top-full mt-2 z-50 rounded-2xl bg-white/98 backdrop-blur-xl border border-[#dde6eb] shadow-[0_24px_54px_-18px_rgba(0,59,79,0.28)] px-4 sm:px-5 py-4 max-h-[calc(100dvh-6.5rem)] overflow-y-auto overscroll-contain space-y-3"
           >
             <nav aria-label="Mobile Navigation" className="space-y-1.5">
               <a
@@ -698,7 +697,7 @@ export function SiteHeader({
                   aria-controls="mobile-services-submenu"
                   data-active={isServiceSectionActive ? 'true' : 'false'}
                   onClick={() => {
-                    prefetchServiceShell();
+                    prefetchServiceShell('hub');
                     prefetchRoute('/services/');
                     setMobileServicesOpen((prev) => !prev);
                   }}
@@ -729,6 +728,7 @@ export function SiteHeader({
                   id="mobile-services-submenu"
                   data-open={mobileServicesOpen ? 'true' : 'false'}
                   aria-hidden={!mobileServicesOpen}
+                  inert={!mobileServicesOpen}
                   className="wpc-mobile-submenu"
                 >
                   <div className="wpc-mobile-submenu-inner">
@@ -781,7 +781,7 @@ export function SiteHeader({
                             <span>{svc.label}</span>
                             <ArrowRight
                               className={`h-3.5 w-3.5 shrink-0 ${
-                                activeSvc ? 'text-[#00749c]' : 'opacity-50'
+                                activeSvc ? 'text-[#00749c]' : 'opacity-75'
                               }`}
                               aria-hidden="true"
                             />

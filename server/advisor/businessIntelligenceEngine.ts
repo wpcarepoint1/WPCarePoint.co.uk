@@ -40,6 +40,7 @@ const PRIVACY_NOTICE =
 
 export const BI_REPORT_CATEGORIES: Record<BiReportCategory, string> = {
   executive: 'Executive Performance Report',
+  growth_analytics: 'Growth, Attribution & Conversion Report',
   seo_activity: 'SEO Activity Report',
   content_strategy: 'Content Strategy Report',
   conversion_intelligence: 'Conversion Intelligence Report',
@@ -1091,7 +1092,14 @@ export function resolveBiDateWindow(options: {
     };
   }
 
-  const days = options.period === '7d' ? 7 : options.period === '90d' ? 90 : 30;
+  const days =
+    options.period === 'today'
+      ? 1
+      : options.period === '7d'
+        ? 7
+        : options.period === '90d'
+          ? 90
+          : 30;
   const startMs = todayEndMs - days * dayMs + 1;
   const endMs = todayEndMs;
   const prevEndMs = startMs - 1;
@@ -1099,7 +1107,7 @@ export function resolveBiDateWindow(options: {
 
   return {
     periodPreset: options.period,
-    periodLabel: `Last ${days} Days`,
+    periodLabel: options.period === 'today' ? 'Today (UTC)' : `Last ${days} Days`,
     startDateIso: new Date(startMs).toISOString(),
     endDateIso: new Date(endMs).toISOString(),
     startMs,
@@ -1109,7 +1117,10 @@ export function resolveBiDateWindow(options: {
     prevStartMs,
     prevEndMs,
     comparisonAvailable: true,
-    comparisonReason: `Compared against previous ${days}-day window (${new Date(prevStartMs).toISOString().slice(0, 10)} to ${new Date(prevEndMs).toISOString().slice(0, 10)}).`,
+    comparisonReason:
+      options.period === 'today'
+        ? `Compared against yesterday (${new Date(prevStartMs).toISOString().slice(0, 10)}).`
+        : `Compared against previous ${days}-day window (${new Date(prevStartMs).toISOString().slice(0, 10)} to ${new Date(prevEndMs).toISOString().slice(0, 10)}).`,
   };
 }
 
@@ -1255,6 +1266,28 @@ export function generateBiReport(
     for (const rec of bi.recommendations.slice(0, 4)) {
       recommendedNextSteps.push(`[${rec.priority.toUpperCase()}] ${rec.title} (${rec.targetRouteOrModule})`);
     }
+  } else if (category === 'growth_analytics') {
+    metrics.push(
+      computeSafeComparisonMetric('leads', 'CRM Leads Recorded', leadCurr.count, leadPrev.count, 'verified', effectiveComparison),
+      computeSafeComparisonMetric('appointments', 'Consultation Bookings', aptCurr.count, aptPrev.count, 'verified', effectiveComparison)
+    );
+    const cl = bi.conversionLeadOverview;
+    rows.push(
+      { label: 'Total CRM Leads (All Time)', value: String(cl.totalLeads), dataKind: 'verified' },
+      { label: 'Consultation Bookings in Period', value: String(aptCurr.count), dataKind: 'verified' },
+      { label: 'New Leads in Period', value: String(leadCurr.count), dataKind: 'verified' },
+      { label: 'Customer Account Registrations (Supabase)', value: 'Unavailable', dataKind: 'unavailable', note: 'Server-side Supabase credentials not configured' },
+      { label: 'Verified Revenue (GBP)', value: 'Unavailable', dataKind: 'unavailable', note: 'No billing/invoice feed connected' }
+    );
+    for (const src of cl.bySource) {
+      rows.push({
+        label: `Source: ${src.label}`,
+        value: `${src.count} (${src.percentage}%)`,
+        dataKind: src.verified ? 'verified' : 'unavailable',
+      });
+    }
+    findings.push('For deduplicated CareBot + consultation + UTM breakdowns and funnel conversion rates, use the Growth & Conversion CSV export.');
+    dataLimitations.push('Personal contact details are excluded from all BI reports and exports.');
   } else if (category === 'seo_activity') {
     metrics.push(
       computeSafeComparisonMetric('seo_proposals', 'Proposals Created', propCurr.count, propPrev.count, 'local_activity', effectiveComparison),

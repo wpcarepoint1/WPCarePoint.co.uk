@@ -1168,6 +1168,7 @@ export type BusinessHealthStatus =
 
 export type BiReportCategory =
   | 'executive'
+  | 'growth_analytics'
   | 'seo_activity'
   | 'content_strategy'
   | 'conversion_intelligence'
@@ -1175,9 +1176,179 @@ export type BiReportCategory =
   | 'automation_operational'
   | 'approval_execution';
 
-export type BiPeriodPreset = '7d' | '30d' | '90d' | 'all' | 'custom';
+export type BiPeriodPreset = 'today' | '7d' | '30d' | '90d' | 'all' | 'custom';
 
 export type BiDataKind = 'verified' | 'local_activity' | 'ai_interpretation' | 'unavailable';
+
+export type BiGrowthChannelCategory =
+  | 'organic_search'
+  | 'direct'
+  | 'referral'
+  | 'paid_campaign'
+  | 'social_media'
+  | 'email_campaign'
+  | 'contact_form'
+  | 'consultation'
+  | 'other'
+  | 'unknown';
+
+export interface BiGrowthKpi {
+  id: string;
+  title: string;
+  value: number | null;
+  displayValue: string;
+  formula: string;
+  dataSource: string;
+  dataKind: BiDataKind;
+  comparisonAvailable: boolean;
+  previousValue: number | null;
+  absoluteDelta: number | null;
+  percentageDelta: number | null;
+  comparisonNote: string;
+  note?: string;
+}
+
+export interface BiAcquisitionSourceRow {
+  category: BiGrowthChannelCategory;
+  label: string;
+  enquiries: number;
+  leads: number;
+  consultations: number;
+  carebotEnquiries: number;
+  wonLeads: number;
+  sharePct: number;
+  verified: boolean;
+}
+
+export interface BiUtmCampaignRow {
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  enquiries: number;
+  leads: number;
+  consultations: number;
+  carebotEnquiries: number;
+  wonLeads: number;
+}
+
+export interface BiServicePerformanceRow {
+  serviceKey: string;
+  serviceLabel: string;
+  totalEnquiries: number;
+  crmLeads: number;
+  consultations: number;
+  completedConsultations: number;
+  carebotEnquiries: number;
+  wonLeads: number;
+  bookingRatePct: number | null;
+}
+
+export interface BiConsultationBreakdown {
+  totalInPeriod: number;
+  confirmed: number;
+  rescheduled: number;
+  completed: number;
+  cancelled: number;
+  linkedToLead: number;
+  unlinkedCount: number;
+  statusNote: string;
+  byChannel: Array<{ channel: string; count: number }>;
+  bySource: Array<{ category: BiGrowthChannelCategory; label: string; count: number }>;
+  byService: Array<{ serviceLabel: string; count: number }>;
+}
+
+export interface BiCareBotAnalytics {
+  totalInPeriod: number;
+  totalRetainedRecords: number;
+  retentionCapNote: string;
+  byService: Array<{ serviceLabel: string; count: number }>;
+  bySource: Array<{ category: BiGrowthChannelCategory; label: string; count: number }>;
+  linkedConsultations: number;
+  followUpStatusNote: string;
+  topChatTopicsCumulative: Array<{ topic: string; count: number }>;
+}
+
+export interface BiCustomerConversionSummary {
+  supabaseProfilesStatus: 'not_configured_server' | 'connected';
+  newCustomerRegistrations: number | null;
+  convertedCrmWonLeads: number;
+  verifiedRevenueGbp: number | null;
+  qualifiedLeads: number;
+  proposalLeads: number;
+  customersFromConsultationLink: number;
+  customersFromCareBotSource: number;
+  linkingMethodologyNote: string;
+}
+
+export interface BiFunnelStage {
+  id: string;
+  label: string;
+  value: number | null;
+  available: boolean;
+  dataScope: 'date_filtered' | 'cumulative_telemetry' | 'unavailable';
+  denominatorLabel: string;
+  denominatorValue: number | null;
+  ratePct: number | null;
+  note: string;
+}
+
+export interface BiTrendBucket {
+  dateKey: string;
+  label: string;
+  uniqueEnquiries: number;
+  crmLeads: number;
+  consultations: number;
+  carebotEnquiries: number;
+  completedConsultations: number;
+  wonLeads: number;
+}
+
+export interface BiGrowthInsight {
+  id: string;
+  title: string;
+  severity: 'info' | 'attention' | 'positive';
+  observedFact: string;
+  interpretation: string;
+  recommendedAction: string;
+  supportingMetric: string;
+  dateRangeLabel: string;
+  dataKind: BiDataKind;
+}
+
+export interface BiProviderStatusItem {
+  id: 'search_console' | 'supabase_profiles' | 'verified_revenue' | 'visitor_telemetry';
+  label: string;
+  status: 'connected' | 'local_only' | 'not_configured';
+  detail: string;
+}
+
+export interface BiGrowthAnalyticsPayload {
+  generatedAtIso: string;
+  periodPreset: BiPeriodPreset;
+  periodLabel: string;
+  startDateIso: string | null;
+  endDateIso: string | null;
+  comparisonAvailable: boolean;
+  comparisonReason: string;
+  previousStartDateIso: string | null;
+  previousEndDateIso: string | null;
+  granularity: 'daily' | 'weekly';
+  deduplicationNote: string;
+  privacyNotice: string;
+  kpis: BiGrowthKpi[];
+  trend: BiTrendBucket[];
+  acquisitionSources: BiAcquisitionSourceRow[];
+  utmCampaigns: BiUtmCampaignRow[];
+  servicePerformance: BiServicePerformanceRow[];
+  consultations: BiConsultationBreakdown;
+  carebot: BiCareBotAnalytics;
+  customerConversion: BiCustomerConversionSummary;
+  funnel: BiFunnelStage[];
+  insights: BiGrowthInsight[];
+  providerStatuses: BiProviderStatusItem[];
+  dataLimitations: string[];
+  undatedRecordsExcluded: number;
+}
 
 export interface BiKpiItem {
   id: string;

@@ -72,9 +72,12 @@ export default function CareBotChat({
     el.scrollTop = el.scrollHeight;
   }, [messages, loading, open, minimised]);
 
-  // Escape closes the dialog cleanly
+  // Focus the chat input cleanly on open and allow Escape to close the dialog
   useEffect(() => {
     if (!open || minimised) return;
+    const rafId = window.requestAnimationFrame(() => {
+      document.getElementById('carebot-message-input')?.focus();
+    });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -82,7 +85,10 @@ export default function CareBotChat({
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, minimised, onClose]);
 
   if (!open || minimised) {
@@ -230,6 +236,9 @@ export default function CareBotChat({
 
       <div
         ref={scrollRegionRef}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
         className="flex-1 overflow-y-auto px-4 py-3.5 flex flex-col gap-3"
       >
         {messages.map((msg) => (

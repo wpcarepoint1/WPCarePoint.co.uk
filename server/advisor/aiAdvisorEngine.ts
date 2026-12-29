@@ -112,6 +112,12 @@ import {
 import { getTelemetrySnapshot } from './telemetryStore.ts';
 import { getCareBiAggregateMetrics } from '../care/careOperationsStore.ts';
 import { getSupportBiAggregateMetrics } from '../support/supportDeskStore.ts';
+import { getCareBotLeadsForBi } from '../carebot/knowledgeSync.ts';
+import {
+  buildGrowthAnalytics,
+  serializeGrowthAnalyticsToCsv,
+} from './growthAnalyticsEngine.ts';
+import type { BiGrowthAnalyticsPayload } from '../../src/types/aiAdvisor.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -5560,6 +5566,36 @@ export function exportBusinessIntelligenceReportCsv(options: {
 }): { filename: string; csv: string; report: BiReportPayload } {
   const report = generateBusinessIntelligenceReport(options);
   const { filename, csv } = serializeBiReportToCsv(report);
+  return { filename, csv, report };
+}
+
+export function getGrowthAnalyticsReport(options: {
+  period: BiPeriodPreset;
+  startDate?: string;
+  endDate?: string;
+}): BiGrowthAnalyticsPayload {
+  const ws = getAdminWorkspaceSnapshot();
+  const telemetry = getTelemetrySnapshot();
+  const searchConsole = getSearchConsoleState();
+  return buildGrowthAnalytics(
+    {
+      leads: ws.leads,
+      appointments: ws.appointments,
+      carebotLeads: getCareBotLeadsForBi(),
+      telemetry,
+      searchConsole,
+    },
+    options
+  );
+}
+
+export function exportGrowthAnalyticsCsv(options: {
+  period: BiPeriodPreset;
+  startDate?: string;
+  endDate?: string;
+}): { filename: string; csv: string; report: BiGrowthAnalyticsPayload } {
+  const report = getGrowthAnalyticsReport(options);
+  const { filename, csv } = serializeGrowthAnalyticsToCsv(report);
   return { filename, csv, report };
 }
 

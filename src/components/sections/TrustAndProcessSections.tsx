@@ -63,7 +63,7 @@ export function TrustAndProcessSections({
                 aspectClass="aspect-[4/3] lg:aspect-auto lg:flex-1 lg:min-h-[320px]"
                 sizes="(max-width: 1024px) 100vw, 40vw"
                 figureClassName="group relative w-full h-full flex flex-col rounded-3xl overflow-hidden border border-[#d6e2e8] bg-[#eef3f6] shadow-[0_16px_38px_-24px_rgba(0,59,79,0.16)]"
-                captionClassName="px-5 py-4 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#5a6570] leading-relaxed"
+                captionClassName="px-5 py-4 bg-[#f7f9fa] border-t border-[#e9eff2] text-xs font-medium text-[#57626c] leading-relaxed"
               />
             </ScrollReveal>
 
@@ -75,7 +75,7 @@ export function TrustAndProcessSections({
                 const Icon = WHY_ICONS[idx % WHY_ICONS.length];
                 return (
                   <StaggerItem key={point.index} index={idx} className="flex">
-                    <article className="group w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c]/55 p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-22px_rgba(0,59,79,0.25)]">
+                    <article className="group w-full rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] hover:bg-white hover:border-[#00749c]/55 p-5 sm:p-6 flex flex-col justify-between gap-4 transition-[background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-22px_rgba(0,59,79,0.25)]">
                       <div className="space-y-3.5">
                         <div className="flex items-center justify-between gap-3">
                           <span className="wpc-icon-tile h-10 w-10 rounded-xl bg-[#003b4f] text-[#5ce1f7] inline-flex items-center justify-center shrink-0">
@@ -181,10 +181,10 @@ export function TrustAndProcessSections({
                     tone="dark"
                     key={item.step}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden w-full rounded-2xl border transition-all duration-200 backdrop-blur-xs flex ${
+                    className={`wpc-stagger-child group relative overflow-hidden w-full rounded-2xl border transition-[border-color,background-color,box-shadow,transform] duration-200 flex ${
                       isSelected
-                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
-                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                        ? 'border-[#00b2d4]/80 bg-[#0d4d63] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-[#064357] hover:bg-[#0b4a60] hover:border-[#00b2d4]/65 hover:-translate-y-1'
                     }`}
                   >
                     <span
@@ -217,7 +217,7 @@ export function TrustAndProcessSections({
                           Stage
                         </span>
                         <span
-                          className={`font-display text-3xl font-semibold transition-all duration-200 origin-bottom-right tabular-nums leading-none ${
+                          className={`font-display text-3xl font-semibold transition-[color,transform] duration-200 origin-bottom-right tabular-nums leading-none ${
                             isSelected
                               ? 'text-[#5ce1f7] scale-105'
                               : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
@@ -344,7 +344,7 @@ export function TrustAndProcessSections({
                         onNavigatePath('/contact/');
                       }
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                   >
                     <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Or email WPCarePoint directly</span>

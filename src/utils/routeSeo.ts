@@ -15,6 +15,8 @@ export interface RouteSeoConfig {
   canonicalUrl: string;
   jsonLd: Record<string, unknown>;
   image?: ImageSeoAsset;
+  ogTitle?: string;
+  ogDescription?: string;
 }
 
 const seoOverrideByPath = new Map<string, PageSeoDoc>();
@@ -208,8 +210,10 @@ export function applyRouteSeo(config: RouteSeoConfig): void {
 
   const effectiveTitle = override?.metaTitle?.trim() || config.title;
   const effectiveDescription = override?.metaDescription?.trim() || config.description;
-  const effectiveOgTitle = override?.ogTitle?.trim() || effectiveTitle;
-  const effectiveOgDescription = override?.ogDescription?.trim() || effectiveDescription;
+  const effectiveOgTitle =
+    override?.ogTitle?.trim() || config.ogTitle?.trim() || effectiveTitle;
+  const effectiveOgDescription =
+    override?.ogDescription?.trim() || config.ogDescription?.trim() || effectiveDescription;
   const isProtectedCore = CORE_PROTECTED_ROUTE_SET.has(normPath);
   const effectiveRobots =
     !isProtectedCore && override && override.robotsIndex === false

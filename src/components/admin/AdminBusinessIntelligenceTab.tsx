@@ -20,14 +20,17 @@ import {
 import type {
   BiBusinessRecommendation,
   BiDataKind,
+  BiGrowthAnalyticsPayload,
   BiPeriodPreset,
   BiReportCategory,
   BiReportPayload,
   BusinessHealthStatus,
   BusinessIntelligenceSnapshot,
 } from '../../types/aiAdvisor';
+import { AdminGrowthAnalyticsView } from './AdminGrowthAnalyticsView';
 
 type BiSectionId =
+  | 'growth'
   | 'overview'
   | 'reports'
   | 'seo_content'
@@ -36,6 +39,7 @@ type BiSectionId =
   | 'recommendations';
 
 const REPORT_CATEGORY_OPTIONS: Array<{ id: BiReportCategory; label: string }> = [
+  { id: 'growth_analytics', label: 'Growth, Attribution & Conversion Report' },
   { id: 'executive', label: 'Executive Performance Report' },
   { id: 'seo_activity', label: 'SEO Activity Report' },
   { id: 'content_strategy', label: 'Content Strategy Report' },
@@ -46,6 +50,7 @@ const REPORT_CATEGORY_OPTIONS: Array<{ id: BiReportCategory; label: string }> = 
 ];
 
 const PERIOD_OPTIONS: Array<{ id: BiPeriodPreset; label: string }> = [
+  { id: 'today', label: 'Today (UTC)' },
   { id: '7d', label: 'Last 7 Days' },
   { id: '30d', label: 'Last 30 Days' },
   { id: '90d', label: 'Last 90 Days' },
@@ -119,6 +124,16 @@ interface AdminBusinessIntelligenceTabProps {
   onQueueRecommendation: (rec: BiBusinessRecommendation) => Promise<void>;
   onOpenQueueTab: () => void;
   onOpenLeadsTab: () => void;
+  onFetchGrowthAnalytics?: (params: {
+    period: BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }) => Promise<BiGrowthAnalyticsPayload>;
+  onExportGrowthAnalyticsCsv?: (params: {
+    period: BiPeriodPreset;
+    startDate?: string;
+    endDate?: string;
+  }) => Promise<{ filename: string }>;
 }
 
 export function AdminBusinessIntelligenceTab({
@@ -130,8 +145,12 @@ export function AdminBusinessIntelligenceTab({
   onQueueRecommendation,
   onOpenQueueTab,
   onOpenLeadsTab,
+  onFetchGrowthAnalytics,
+  onExportGrowthAnalyticsCsv,
 }: AdminBusinessIntelligenceTabProps) {
-  const [section, setSection] = useState<BiSectionId>('overview');
+  const [section, setSection] = useState<BiSectionId>(
+    onFetchGrowthAnalytics ? 'growth' : 'overview'
+  );
   const [reportCategory, setReportCategory] = useState<BiReportCategory>('executive');
   const [reportPeriod, setReportPeriod] = useState<BiPeriodPreset>('30d');
   const [customStartDate, setCustomStartDate] = useState('');
@@ -206,6 +225,9 @@ export function AdminBusinessIntelligenceTab({
   };
 
   const navItems: Array<{ id: BiSectionId; label: string; icon: typeof BarChart3; badge?: number }> = [
+    ...(onFetchGrowthAnalytics
+      ? [{ id: 'growth' as BiSectionId, label: 'Growth & Conversion', icon: TrendingUp }]
+      : []),
     { id: 'overview', label: 'Executive Overview', icon: BarChart3 },
     { id: 'reports', label: 'Performance Reports', icon: FileBarChart2 },
     { id: 'seo_content', label: 'SEO & Content', icon: TrendingUp },
@@ -302,6 +324,19 @@ export function AdminBusinessIntelligenceTab({
           );
         })}
       </div>
+
+      {/* 0. GROWTH & CONVERSION ANALYTICS (WPCP-P2.72-V01) */}
+      {section === 'growth' && onFetchGrowthAnalytics && (
+        <AdminGrowthAnalyticsView
+          onFetchGrowth={onFetchGrowthAnalytics}
+          onExportGrowthCsv={
+            onExportGrowthAnalyticsCsv ??
+            (async () => {
+              throw new Error('Growth analytics CSV export is unavailable.');
+            })
+          }
+        />
+      )}
 
       {/* 1. EXECUTIVE OVERVIEW */}
       {section === 'overview' && (

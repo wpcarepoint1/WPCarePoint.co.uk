@@ -181,6 +181,54 @@ function canPrefetchNetworkAssets(): boolean {
   return true;
 }
 
+let cachedAvifSupport: boolean | null = null;
+let avifProbePromise: Promise<boolean> | null = null;
+
+function detectAvifSupport(): Promise<boolean> {
+  if (cachedAvifSupport !== null) {
+    return Promise.resolve(cachedAvifSupport);
+  }
+  if (avifProbePromise) {
+    return avifProbePromise;
+  }
+  if (typeof window === 'undefined' || typeof Image === 'undefined') {
+    cachedAvifSupport = false;
+    return Promise.resolve(false);
+  }
+  avifProbePromise = new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      cachedAvifSupport = img.naturalWidth === 1;
+      resolve(cachedAvifSupport);
+    };
+    img.onerror = () => {
+      cachedAvifSupport = false;
+      resolve(false);
+    };
+    // Minimal 1x1 AVIF probe
+    img.src =
+      'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADybWV0YQAAAAAAAAAoaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAGxpYmF2aWYAAAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABGgAAAB0AAAAoaWluZgAAAAAAAQAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAamlwcnAAAABLaXBjbwAAABRpc3BlAAAAAAAAAAEAAAABAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQ0MAAAAABNjb2xybmNseAACAAIAAYAAAAAXaXBtYQAAAAAAAAABAAEEAQKDBAAAACVtZGF0EgAKCBgANogQEAwgMg8f8D///8WfhwB8+ErK42A=';
+  });
+  return avifProbePromise;
+}
+
+function getHeroPrefetchExt(): Promise<'avif' | 'webp'> {
+  return detectAvifSupport().then((supported) => (supported ? 'avif' : 'webp'));
+}
+
+function getHeroPrefetchSuffix(normalizedPath: string): '' | '-420' | '-800' {
+  if (typeof window === 'undefined') return '';
+  const vw = window.innerWidth;
+  const isDiagnosticFrame =
+    normalizedPath === '/services/website-care-support/' ||
+    normalizedPath === '/services/ai-search-optimisation/';
+  if (vw <= 420) return '-420';
+  if (isDiagnosticFrame) {
+    return vw <= 800 ? '-800' : '';
+  }
+  return vw < 1024 ? '-800' : '';
+}
+
 function warmRouteHeroImage(normalizedPath: string): void {
   if (typeof window === 'undefined' || typeof Image === 'undefined') {
     return;
@@ -190,26 +238,37 @@ function warmRouteHeroImage(normalizedPath: string): void {
     return;
   }
   const base = jpgUrl.slice(0, -4);
-  const targetWebpUrl = window.innerWidth < 1024 ? `${base}-800.webp` : `${base}.webp`;
-  if (prefetchedHeroImages.has(targetWebpUrl)) {
-    return;
-  }
-  prefetchedHeroImages.add(targetWebpUrl);
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = targetWebpUrl;
+  const sizeSuffix = getHeroPrefetchSuffix(normalizedPath);
+  void getHeroPrefetchExt().then((ext) => {
+    const targetUrl = `${base}${sizeSuffix}.${ext}`;
+    if (prefetchedHeroImages.has(targetUrl)) {
+      return;
+    }
+    prefetchedHeroImages.add(targetUrl);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = targetUrl;
+  });
 }
 
-export function prefetchServiceShell(): void {
-  if (!canPrefetchNetworkAssets() || serviceShellWarmed) {
+let hubShellWarmed = false;
+
+export function prefetchServiceShell(target: 'detail' | 'hub' = 'detail'): void {
+  if (!canPrefetchNetworkAssets()) {
     return;
   }
+  if (target === 'hub') {
+    if (hubShellWarmed) return;
+    hubShellWarmed = true;
+    void import('./components/services-hub/ServicesHubView').catch(() => {
+      hubShellWarmed = false;
+    });
+    return;
+  }
+  if (serviceShellWarmed) return;
   serviceShellWarmed = true;
   void import('./components/service-detail/DedicatedServicePage').catch(() => {
     serviceShellWarmed = false;
-  });
-  void import('./components/services-hub/ServicesHubView').catch(() => {
-    // Non-blocking warm-up
   });
 }
 

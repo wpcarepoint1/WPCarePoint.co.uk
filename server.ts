@@ -29,6 +29,7 @@ import {
 import {
   addServerLeadFollowUp,
   addServerLeadNote,
+  BlogStoreError,
   createPublicServerBooking,
   deleteServerAppointment,
   deleteServerBlogArticle,
@@ -39,8 +40,10 @@ import {
   deleteServerPortfolioItem,
   deleteServerServiceTrack,
   getAdminWorkspaceSnapshot,
+  getPaginatedServerBlogPosts,
   getPublicBookingAvailabilityFromServer,
   getPublicCmsPayload,
+  getServerBlogArticleById,
   markServerAppointmentConverted,
   rescheduleServerAppointment,
   saveServerBlogArticle,
@@ -56,8 +59,27 @@ import {
   seedDefaultServerWorkspace,
   toggleServerManualSlotBlock,
   updateServerAppointment,
+  updateServerBlogArticleStatus,
   updateServerLeadFollowUp,
 } from './server/admin/workspaceStore.ts';
+import {
+  BlogPersistenceError,
+  getBlogCmsRepository,
+  getBlogCmsStorageStatus,
+  getBlogMediaBlobStore,
+  isSafeMediaFilename,
+} from './server/admin/cmsPersistence/index.ts';
+import { uploadBlogMediaAsset } from './server/admin/cmsPersistence/mediaService.ts';
+import {
+  createBlogCmsBackup,
+  restoreBlogCmsBackup,
+} from './server/admin/cmsPersistence/backup.ts';
+import { migrateLocalBlogCache } from './server/admin/cmsPersistence/migration.ts';
+import { buildAdminOverviewPayload } from './server/admin/overviewService.ts';
+import {
+  mergePublishedPostsIntoRssXml,
+  mergePublishedPostsIntoSitemapXml,
+} from './server/admin/feedBuilder.ts';
 import {
   runCwvSeoUrlAudit,
   verifyAdminBearerToken,
@@ -71,10 +93,12 @@ import {
   ensureAdvisorBackgroundBootstrap,
   executeAdvisorProposal,
   exportBusinessIntelligenceReportCsv,
+  exportGrowthAnalyticsCsv,
   generateAdvisorWorkProposals,
   generateBusinessIntelligenceReport,
   generateContentBriefRecord,
   getAiAdvisorStoreSnapshot,
+  getGrowthAnalyticsReport,
   getSearchConsoleState,
   queueBusinessRecommendationProposal,
   queueCareRecommendationProposal,
@@ -1061,9 +1085,17 @@ async function startServer() {
     }
   };
 
-  app.get('/api/cms/public', (_req, res) => {
+  app.get('/api/cms/public', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(getPublicCmsPayload());
+    try {
+      const base = getPublicCmsPayload();
+      const repo = getBlogCmsRepository();
+      const publishedPosts = await repo.getPublishedPosts();
+      res.json({ ...base, blogPosts: publishedPosts });
+    } catch {
+      const base = getPublicCmsPayload();
+      res.json({ ...base, blogPosts: [] });
+    }
   });
 
   app.get('/api/public/booking-availability', (req, res) => {
@@ -1185,10 +1217,21 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.get('/api/admin/workspace', (req, res) => {
+  app.get('/api/admin/workspace', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
-    res.json(getAdminWorkspaceSnapshot());
+    try {
+      const snap = getAdminWorkspaceSnapshot();
+      const repo = getBlogCmsRepository();
+      const blogPosts = await repo.getAllPostsRaw();
+      res.json({ ...snap, blogPosts });
+    } catch (err) {
+      if (err instanceof BlogPersistenceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(503).json({ error: 'Unable to load workspace blog records from persistent storage.' });
+    }
   });
 
   app.post('/api/admin/seed-defaults', (req, res) => {
@@ -1300,26 +1343,401 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/blog-posts', (req, res) => {
+  app.get('/api/admin/overview', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const rawPeriod =
+        typeof req.query.period === 'string' ? req.query.period.trim() : '30d';
+      const allowedPeriods = new Set<BiPeriodPreset>(['today', '7d', '30d', '90d', 'all']);
+      const period: BiPeriodPreset = allowedPeriods.has(rawPeriod as BiPeriodPreset)
+        ? (rawPeriod as BiPeriodPreset)
+        : '30d';
+      const businessReport = getGrowthAnalyticsReport({ period });
+      const searchConsole = getSearchConsoleState();
+      const backendHealth = getAdvisorBackendHealthSnapshot(platformDeps, {
+        mode: session.mode,
+        expiresAt: session.expiresAt,
+      });
+      const publicDir = path.resolve(
+        __dirname,
+        process.env.NODE_ENV === 'production' ? 'dist' : 'public'
+      );
+      const repo = getBlogCmsRepository();
+      const [cmsStorageStatus, cmsStats] = await Promise.all([
+        repo.getStatus(),
+        repo.getBlogStats().catch(() => undefined),
+      ]);
+      const payload = buildAdminOverviewPayload({
+        period,
+        businessReport,
+        searchConsole,
+        backendHealth,
+        publicDir: fs.existsSync(publicDir) ? publicDir : path.resolve(__dirname, 'public'),
+        cmsStorageStatus,
+        cmsStats,
+      });
+      res.json(payload);
+    } catch (err) {
+      res.status(500).json({
+        error: redactSensitiveSecrets(
+          err instanceof Error ? err.message : 'Unable to load Website Overview report.'
+        ).slice(0, 220),
+      });
+    }
+  });
+
+  app.get('/api/admin/blog-storage/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      res.json(await getBlogCmsStorageStatus());
+    } catch (err) {
+      res.status(503).json({
+        error: err instanceof Error ? err.message : 'Unable to check Blog CMS storage status.',
+      });
+    }
+  });
+
+  app.get('/api/admin/blog-backups', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const repo = getBlogCmsRepository();
+      res.json({ items: await repo.listBackupManifests() });
+    } catch (err) {
+      res.status(503).json({
+        error: err instanceof Error ? err.message : 'Unable to list CMS backups.',
+      });
+    }
+  });
+
+  app.post('/api/admin/blog-backups', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const repo = getBlogCmsRepository();
+      const backup = await createBlogCmsBackup(repo, session.label);
+      res.status(201).json(backup);
+    } catch (err) {
+      if (err instanceof BlogPersistenceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to create verified CMS backup.' });
+    }
+  });
+
+  app.post('/api/admin/blog-backups/restore', express.json({ limit: '5mb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const dryRun = body.dryRun !== false;
+      const repo = getBlogCmsRepository();
+      const result = await restoreBlogCmsBackup({
+        repo,
+        rawPayload: body.backup ?? body.payload ?? body,
+        dryRun,
+        actorLabel: session.label,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof BlogPersistenceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid backup payload.' });
+    }
+  });
+
+  app.post('/api/admin/blog-migration/preview', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const summary = await migrateLocalBlogCache({
+        targetRepo: getBlogCmsRepository(),
+        targetBlobStore: getBlogMediaBlobStore(),
+        dryRun: true,
+        actorLabel: session.label,
+      });
+      res.json(summary);
+    } catch (err) {
+      if (err instanceof BlogPersistenceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to preview local cache migration.' });
+    }
+  });
+
+  app.get('/api/admin/blog-posts', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : 'all';
+      const status =
+        rawStatus === 'draft' || rawStatus === 'published' || rawStatus === 'archived'
+          ? rawStatus
+          : 'all';
+      const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'updated_desc';
+      const sort =
+        rawSort === 'published_desc' || rawSort === 'title_asc' ? rawSort : 'updated_desc';
+      const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+      const page = Number.parseInt(String(req.query.page || '1'), 10) || 1;
+      const pageSize = Number.parseInt(String(req.query.pageSize || '10'), 10) || 10;
+      const repo = getBlogCmsRepository();
+      res.json(await repo.listPosts({ status, category, search, sort, page, pageSize }));
+    } catch (err) {
+      if (err instanceof BlogPersistenceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to load blog posts.',
+      });
+    }
+  });
+
+  app.get('/api/admin/blog-posts/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const post = await getBlogCmsRepository().getPostById(req.params.id);
+      if (!post) {
+        res.status(404).json({ error: 'Blog post not found.' });
+        return;
+      }
+      res.json(post);
+    } catch (err) {
+      if (err instanceof BlogPersistenceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(503).json({ error: 'Unable to load blog post from storage.' });
+    }
+  });
+
+  const handleBlogWriteError = (res: ExpressResponse, err: unknown, fallback: string) => {
+    if (err instanceof BlogPersistenceError) {
+      res.status(err.statusCode).json({
+        error: err.message,
+        code: err.code,
+        ...(err.latestUpdatedAt ? { latestUpdatedAt: err.latestUpdatedAt } : {}),
+        ...(err.latestRevision ? { latestRevision: err.latestRevision } : {}),
+      });
+      return;
+    }
+    if (err instanceof BlogStoreError) {
+      res.status(err.statusCode).json({
+        error: err.message,
+        ...(err.latestUpdatedAt ? { latestUpdatedAt: err.latestUpdatedAt } : {}),
+        ...(err.latestRevision ? { latestRevision: err.latestRevision } : {}),
+      });
+      return;
+    }
+    res.status(400).json({ error: err instanceof Error ? err.message : fallback });
+  };
+
+  app.post('/api/admin/blog-posts', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const existingId =
         typeof body.existingId === 'string' && body.existingId.trim()
           ? body.existingId.trim()
           : null;
-      res.json(saveServerBlogArticle(existingId, body));
+      const saved = await getBlogCmsRepository().savePost(existingId, body, {
+        actorLabel: session.label,
+      });
+      res.json(saved);
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid blog article payload.' });
+      handleBlogWriteError(res, err, 'Invalid blog article payload.');
     }
   });
 
-  app.delete('/api/admin/blog-posts/:id', (req, res) => {
+  app.put('/api/admin/blog-posts/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const saved = await getBlogCmsRepository().savePost(req.params.id, body, {
+        actorLabel: session.label,
+      });
+      res.json(saved);
+    } catch (err) {
+      handleBlogWriteError(res, err, 'Invalid blog article payload.');
+    }
+  });
+
+  app.patch('/api/admin/blog-posts/:id/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const expectedUpdatedAt =
+        typeof body.expectedUpdatedAt === 'string' ? body.expectedUpdatedAt : undefined;
+      const updated = await getBlogCmsRepository().updatePostStatus(
+        req.params.id,
+        body.status,
+        expectedUpdatedAt,
+        session.label
+      );
+      res.json(updated);
+    } catch (err) {
+      handleBlogWriteError(res, err, 'Unable to update post status.');
+    }
+  });
+
+  app.delete('/api/admin/blog-posts/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      await getBlogCmsRepository().deletePost(req.params.id, session.label);
+      res.json({ ok: true });
+    } catch (err) {
+      handleBlogWriteError(res, err, 'Unable to delete blog post.');
+    }
+  });
+
+  app.get('/api/admin/blog-media', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
-    deleteServerBlogArticle(req.params.id);
-    res.json({ ok: true });
+    try {
+      const items = await getBlogCmsRepository().listMediaRecords();
+      res.json({ items });
+    } catch (err) {
+      handleBlogWriteError(res, err, 'Unable to list uploaded blog media.');
+    }
+  });
+
+  // Authenticated admin media preview (allows previewing private/draft-only uploaded assets)
+  app.get('/api/admin/blog-media/:filename', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const filename = (req.params.filename || '').trim().toLowerCase();
+    if (!isSafeMediaFilename(filename)) {
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    try {
+      const record = await getBlogCmsRepository().findMediaByFilename(filename);
+      const storageKey = record?.storageKey || `blog/${filename}`;
+      const file = await getBlogMediaBlobStore().getObject(storageKey);
+      if (!file) {
+        res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      res.setHeader('Content-Type', record?.mimeType || file.mimeType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(file.buffer);
+    } catch {
+      res.status(503).type('text/plain').send('Storage unavailable');
+    }
+  });
+
+  app.post('/api/admin/blog-media', express.json({ limit: '3mb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const result = await uploadBlogMediaAsset({
+        dataUrlOrBase64:
+          typeof body.dataUrl === 'string'
+            ? body.dataUrl
+            : typeof body.base64 === 'string'
+              ? body.base64
+              : '',
+        mimeType: typeof body.mimeType === 'string' ? body.mimeType : undefined,
+        altText: typeof body.altText === 'string' ? body.altText : undefined,
+        actorLabel: session.label,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      handleBlogWriteError(res, err, 'Unable to save uploaded image.');
+    }
+  });
+
+  // Public media endpoint: strictly serves ONLY images marked public / referenced by published posts
+  app.get('/api/media/blog/:filename', async (req, res) => {
+    const filename = (req.params.filename || '').trim().toLowerCase();
+    if (!isSafeMediaFilename(filename)) {
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    try {
+      const repo = getBlogCmsRepository();
+      const allowedPublic = await repo.isMediaPubliclyAccessible(filename);
+      if (!allowedPublic) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      const record = await repo.findMediaByFilename(filename);
+      const storageKey = record?.storageKey || `blog/${filename}`;
+      const file = await getBlogMediaBlobStore().getObject(storageKey);
+      if (!file) {
+        res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      res.setHeader('Content-Type', record?.mimeType || file.mimeType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+      res.send(file.buffer);
+    } catch {
+      res.status(503).type('text/plain').send('Storage unavailable');
+    }
+  });
+
+  app.get('/sitemap.xml', async (_req, res) => {
+    const baseCandidates = [
+      path.resolve(__dirname, 'dist', 'sitemap.xml'),
+      path.resolve(__dirname, 'public', 'sitemap.xml'),
+    ];
+    const basePath = baseCandidates.find((p) => fs.existsSync(p));
+    const baseXml = basePath
+      ? fs.readFileSync(basePath, 'utf-8')
+      : '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>';
+    let publishedPosts: Awaited<ReturnType<ReturnType<typeof getBlogCmsRepository>['getPublishedPosts']>> = [];
+    try {
+      publishedPosts = await getBlogCmsRepository().getPublishedPosts();
+    } catch {
+      publishedPosts = [];
+    }
+    const merged = mergePublishedPostsIntoSitemapXml(baseXml, publishedPosts);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+    res.status(200).send(merged);
+  });
+
+  app.get('/rss.xml', async (_req, res) => {
+    const baseCandidates = [
+      path.resolve(__dirname, 'dist', 'rss.xml'),
+      path.resolve(__dirname, 'public', 'rss.xml'),
+    ];
+    const basePath = baseCandidates.find((p) => fs.existsSync(p));
+    const baseXml = basePath ? fs.readFileSync(basePath, 'utf-8') : '';
+    let publishedPosts: Awaited<ReturnType<ReturnType<typeof getBlogCmsRepository>['getPublishedPosts']>> = [];
+    try {
+      publishedPosts = await getBlogCmsRepository().getPublishedPosts();
+    } catch {
+      publishedPosts = [];
+    }
+    const merged = mergePublishedPostsIntoRssXml(baseXml, publishedPosts);
+    res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+    res.status(200).send(merged);
   });
 
   app.post('/api/admin/leads', (req, res) => {
@@ -2432,12 +2850,58 @@ async function startServer() {
     'executive',
     'seo_activity',
     'content_strategy',
+    'growth_analytics',
     'conversion_intelligence',
     'lead_pipeline',
     'automation_operational',
     'approval_execution',
   ]);
-  const VALID_BI_PERIODS = new Set<BiPeriodPreset>(['7d', '30d', '90d', 'all', 'custom']);
+  const VALID_BI_PERIODS = new Set<BiPeriodPreset>(['today', '7d', '30d', '90d', 'all', 'custom']);
+
+  app.get('/api/admin/advisor/bi/growth', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const rawPeriod =
+        typeof req.query.period === 'string' ? req.query.period.trim() : '30d';
+      if (!VALID_BI_PERIODS.has(rawPeriod as BiPeriodPreset)) {
+        res.status(400).json({
+          error: 'Invalid period preset. Use today, 7d, 30d, 90d, all, or custom.',
+        });
+        return;
+      }
+      const startDate =
+        typeof req.query.startDate === 'string' ? req.query.startDate.trim() : undefined;
+      const endDate =
+        typeof req.query.endDate === 'string' ? req.query.endDate.trim() : undefined;
+      const format =
+        typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json';
+      if (format !== 'json' && format !== 'csv') {
+        res.status(400).json({ error: 'Invalid format. Use json or csv.' });
+        return;
+      }
+      const opts = {
+        period: rawPeriod as BiPeriodPreset,
+        ...(startDate ? { startDate } : {}),
+        ...(endDate ? { endDate } : {}),
+      };
+      if (format === 'csv') {
+        const { filename, csv } = exportGrowthAnalyticsCsv(opts);
+        const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.status(200).send(csv);
+        return;
+      }
+      res.json(getGrowthAnalyticsReport(opts));
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to load Growth & Conversion analytics.';
+      const statusCode = /invalid|requires|must be|startDate|endDate/i.test(msg) ? 400 : 500;
+      res.status(statusCode).json({ error: msg });
+    }
+  });
 
   app.get('/api/admin/advisor/bi', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -4404,6 +4868,13 @@ async function startServer() {
       '.mjs': 'application/javascript; charset=utf-8',
       '.css': 'text/css; charset=utf-8',
       '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.avif': 'image/avif',
+      '.ico': 'image/x-icon',
+      '.woff2': 'font/woff2',
       '.json': 'application/json; charset=utf-8',
       '.xml': 'application/xml; charset=utf-8',
       '.txt': 'text/plain; charset=utf-8',
@@ -4449,7 +4920,9 @@ async function startServer() {
     };
 
     const setAssetCacheHeader = (res: ExpressResponse, urlPath: string) => {
-      if (urlPath.startsWith('/assets/')) {
+      if (urlPath.startsWith('/assets/brand/')) {
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
+      } else if (urlPath.startsWith('/assets/')) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       } else if (
         urlPath.startsWith('/src/assets/images/') ||

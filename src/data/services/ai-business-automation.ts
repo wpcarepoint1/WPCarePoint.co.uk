@@ -4,16 +4,16 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
   id: 'ai-business-automation',
   routePath: '/services/ai-business-automation/',
   canonicalUrl: 'https://wpcarepoint.co.uk/services/ai-business-automation/',
-  metaTitle: 'AI Business Process Automation UK',
+  metaTitle: 'AI & Business Workflow Automation UK | WPCarePoint',
   metaDescription:
-    'Practical AI workflows and business automation for UK teams. CRM enquiry routing, API integrations and human-in-the-loop governance. Explore options.',
+    'Practical business automation for UK teams. Connect website enquiries to CRM, billing and webhook workflows with UK GDPR limits and staff sign-off.',
   serviceSchemaName: 'AI & Business Process Automation',
   breadcrumbLabel: 'AI & Business Automation',
   hero: {
     eyebrow: '03 · AI & Business Process Automation',
-    headline: 'Practical workflows connecting your site, CRM, and operations.',
+    headline: 'AI & business automation linking your website, CRM, and operations.',
     description:
-      'Replace manual re-keying with reliable APIs and scoped AI built under UK GDPR limits and human sign-off.',
+      'Automate back-office enquiry routing, billing syncs, and webhooks with deterministic APIs, UK GDPR boundaries, and mandatory staff sign-off.',
     primaryCtaLabel: 'Request Automation Consultation',
     secondaryCtaLabel: 'How We Approach Automation',
     secondaryCtaTargetId: 'service-intro',
@@ -298,35 +298,35 @@ export const AI_AUTOMATION_PAGE_DATA: DedicatedServicePageConfig = {
     ],
   },
   relatedSection: {
-    eyebrow: 'Connected WPCarePoint Services',
-    title: 'Pair workflow automation with custom APIs and search clarity',
+    eyebrow: 'Connected Services & Compliance Guide',
+    title: 'Pair workflow automation with custom APIs and UK GDPR guidance',
     items: [
       {
         eyebrow: 'Systems Connectivity',
         title: 'Custom Web Solutions & Integrations',
         description:
           'Bespoke REST/webhook connectors, WordPress modules, and custom React UI.',
-        ctaLabel: 'Explore Custom Solutions',
+        ctaLabel: 'Inspect bespoke API & webhook builds',
         targetType: 'route',
         href: '/services/custom-web-solutions-integrations/',
       },
       {
-        eyebrow: 'Scoped Web AI',
+        eyebrow: 'On-Site Web AI',
         title: 'AI-Powered Website Development',
         description:
           'Grounded knowledge search and guided enquiry helpers with strict fallback rules.',
-        ctaLabel: 'Explore AI Web Features',
+        ctaLabel: 'See on-site AI website features',
         targetType: 'route',
         href: '/services/ai-powered-website-development/',
       },
       {
-        eyebrow: 'Search & AI Visibility',
-        title: 'SEO & AI Search Optimisation',
+        eyebrow: 'UK Compliance Guide',
+        title: 'WordPress UK GDPR & PECR Automation Guide',
         description:
-          'Technical SEO, Schema.org entities, and AIO/GEO clarity for modern search.',
-        ctaLabel: 'Explore SEO & AI Search',
+          'Data minimisation, webhook privacy boundaries, and consent-aware lead routing.',
+        ctaLabel: 'Read UK GDPR automation guidance',
         targetType: 'route',
-        href: '/services/ai-search-optimisation/',
+        href: '/blog/wordpress-uk-gdpr-pecr-automation-guide/',
       },
     ],
   },

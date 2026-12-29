@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { buildWebpSrcSet } from '../../utils/responsiveImage';
+import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
 import {
   ArrowRight,
   ArrowUpRight,
+  Calendar,
   Check,
   Code2,
   Cpu,
@@ -13,16 +14,18 @@ import {
   ShoppingBag,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import { SERVICES_HUB_DATA } from '../../data/servicesHubData';
 import { BRAND_INFO, FIVERR_PROOF_LINKS } from '../../data/homepageData';
 import {
   STUDIO_IMAGES,
-  buildImageObjectJsonLd,
   getImageAssetByUrl,
   type ImageSeoAsset,
 } from '../../data/imageSeoData';
+import { mapPathToBookingContext } from '../../lib/marketingAttribution';
 import { applyRouteSeo } from '../../utils/routeSeo';
+import { buildServicesHubJsonLd } from '../../utils/serviceSchema';
 import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { BorderBeam } from '../ui/BorderBeam';
@@ -155,78 +158,27 @@ export function ServicesHubView({
       description: SERVICES_HUB_DATA.metaDescription,
       canonicalUrl: SERVICES_HUB_DATA.canonicalUrl,
       image: heroAsset,
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@graph': [
-          {
-            '@type': 'CollectionPage',
-            name: SERVICES_HUB_DATA.metaTitle,
-            url: SERVICES_HUB_DATA.canonicalUrl,
-            description: SERVICES_HUB_DATA.metaDescription,
-            inLanguage: 'en-GB',
-            primaryImageOfPage: {
-              '@id': `${SERVICES_HUB_DATA.canonicalUrl}#primaryimage`,
-            },
-            isPartOf: {
-              '@type': 'WebSite',
-              name: BRAND_INFO.name,
-              url: 'https://wpcarepoint.co.uk/',
-            },
-            mainEntity: {
-              '@type': 'ItemList',
-              itemListElement: [
-                ...SERVICES_HUB_DATA.coreTracksSection.tracks.map((track) => ({
-                  name: track.title,
-                  url: `https://wpcarepoint.co.uk${track.routePath}`,
-                })),
-                ...SERVICES_HUB_DATA.supportingExpertiseSection.items
-                  .filter((item) => Boolean(item.href) && !item.href?.includes('#'))
-                  .map((item) => ({
-                    name: item.title,
-                    url: `https://wpcarepoint.co.uk${item.href}`,
-                  })),
-              ].map((entry, idx) => ({
-                '@type': 'ListItem',
-                position: idx + 1,
-                name: entry.name,
-                url: entry.url,
-              })),
-            },
-          },
-          buildImageObjectJsonLd(heroAsset, SERVICES_HUB_DATA.canonicalUrl, {
-            customAlt: SERVICES_HUB_DATA.heroImageAlt,
-            customCaption: SERVICES_HUB_DATA.heroImageCaption,
-          }),
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              {
-                '@type': 'ListItem',
-                position: 1,
-                name: 'Home',
-                item: 'https://wpcarepoint.co.uk/',
-              },
-              {
-                '@type': 'ListItem',
-                position: 2,
-                name: 'Services',
-                item: SERVICES_HUB_DATA.canonicalUrl,
-              },
-            ],
-          },
-          {
-            '@type': 'FAQPage',
-            mainEntity: SERVICES_HUB_DATA.faqs.map((faq) => ({
-              '@type': 'Question',
-              name: faq.question,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: faq.answer,
-              },
+      jsonLd: buildServicesHubJsonLd({
+        metaTitle: SERVICES_HUB_DATA.metaTitle,
+        metaDescription: SERVICES_HUB_DATA.metaDescription,
+        canonicalUrl: SERVICES_HUB_DATA.canonicalUrl,
+        heroAsset,
+        heroImageAlt: SERVICES_HUB_DATA.heroImageAlt,
+        heroImageCaption: SERVICES_HUB_DATA.heroImageCaption,
+        listItems: [
+          ...SERVICES_HUB_DATA.coreTracksSection.tracks.map((track) => ({
+            name: track.title,
+            url: `https://wpcarepoint.co.uk${track.routePath}`,
+          })),
+          ...SERVICES_HUB_DATA.supportingExpertiseSection.items
+            .filter((item) => Boolean(item.href) && !item.href?.includes('#'))
+            .map((item) => ({
+              name: item.title,
+              url: `https://wpcarepoint.co.uk${item.href}`,
             })),
-          },
         ],
-      },
+        faqs: SERVICES_HUB_DATA.faqs,
+      }),
     });
   }, [heroAsset]);
 
@@ -307,12 +259,12 @@ export function ServicesHubView({
                 className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
               >
                 <Button
-                  href="/contact/"
-                  onMouseEnter={() => prefetchRoute('/contact/')}
-                  onFocus={() => prefetchRoute('/contact/')}
+                  href="/book-appointment/"
+                  onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                  onFocus={() => prefetchRoute('/book-appointment/')}
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigatePath('/contact/');
+                    onNavigatePath('/book-appointment/');
                   }}
                   variant="primary"
                   size="lg"
@@ -361,6 +313,11 @@ export function ServicesHubView({
                   ) : (
                     <picture>
                       <source
+                        type="image/avif"
+                        srcSet={buildAvifSrcSet(SERVICES_HUB_DATA.heroImageUrl, heroAsset.width)}
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                      />
+                      <source
                         type="image/webp"
                         srcSet={buildWebpSrcSet(SERVICES_HUB_DATA.heroImageUrl, heroAsset.width)}
                         sizes="(max-width: 1024px) 100vw, 50vw"
@@ -371,7 +328,7 @@ export function ServicesHubView({
                         width={heroAsset.width}
                         height={heroAsset.height}
                         loading="eager"
-                        decoding="async"
+                        decoding="sync"
                         fetchPriority="high"
                         referrerPolicy="no-referrer"
                         onError={() => setImgFailed(true)}
@@ -380,7 +337,7 @@ export function ServicesHubView({
                     </picture>
                   )}
                 </div>
-                <figcaption className="px-6 py-4 bg-white/95 backdrop-blur-sm border-t border-[#e9eff2] text-xs font-medium text-[#5a6570]">
+                <figcaption className="px-6 py-4 bg-white border-t border-[#e9eff2] text-xs font-medium text-[#57626c]">
                   {SERVICES_HUB_DATA.heroImageCaption}
                 </figcaption>
               </InteractiveTiltFrame>
@@ -456,7 +413,7 @@ export function ServicesHubView({
                 <span>Inspect Fiverr Portfolio (@hdhiren)</span>
                 <span
                   aria-hidden="true"
-                  className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 >
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
@@ -470,13 +427,79 @@ export function ServicesHubView({
                 <span>Read Client Reviews on Fiverr</span>
                 <span
                   aria-hidden="true"
-                  className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 >
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
               </a>
             </div>
           </ScrollReveal>
+        </div>
+
+        {/* 3-Pathway Quick Guide */}
+        <div className="max-w-7xl mx-auto px-6 mt-12 pt-10 border-t border-[#dde6eb]">
+          <p className="text-xs font-semibold text-[#00749c] text-center">
+            Choose your starting point
+          </p>
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+            {[
+              {
+                icon: Code2,
+                title: 'Build or Redesign',
+                desc: 'Custom WordPress, WooCommerce, or React builds engineered for UK speed and clarity.',
+                cta: 'Explore Website Development',
+                href: '/services/website-development/',
+              },
+              {
+                icon: Zap,
+                title: 'Speed, Care & Fixes',
+                desc: 'Diagnostic Core Web Vitals tuning, staging-verified care plans, and one-off repairs.',
+                cta: 'Explore Speed & Care',
+                href: '/wordpress-speed-optimisation/',
+              },
+              {
+                icon: Cpu,
+                title: 'SEO, AI Search & Automation',
+                desc: 'Structured schema clarity, Google UK hygiene, and human-supervised CRM workflows.',
+                cta: 'Explore Automation & AI',
+                href: '/services/ai-business-automation/',
+              },
+            ].map((path) => {
+              const PathIcon = path.icon;
+              return (
+                <a
+                  key={path.title}
+                  href={path.href}
+                  onMouseEnter={() => prefetchRoute(path.href)}
+                  onFocus={() => prefetchRoute(path.href)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePath(path.href);
+                  }}
+                  className="group wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-6 flex flex-col justify-between text-center items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                >
+                  <div className="flex flex-col items-center">
+                    <span className="h-11 w-11 rounded-2xl bg-[#f2f8fa] border border-[#dde6eb] text-[#00749c] inline-flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                      <PathIcon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <h3 className="text-base sm:text-lg font-semibold text-[#003b4f] mt-4 group-hover:text-[#00749c] transition-colors">
+                      {path.title}
+                    </h3>
+                    <p className="text-sm text-[#57626c] mt-2 leading-relaxed max-w-xs">
+                      {path.desc}
+                    </p>
+                  </div>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#00749c]">
+                    <span>{path.cta}</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </a>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -509,7 +532,7 @@ export function ServicesHubView({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setActiveDiscipline(f.id)}
-                      className={`min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                      className={`min-h-[44px] sm:min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold border transition-[background-color,border-color,color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                         isSelected
                           ? 'bg-[#003b4f] border-[#003b4f] text-white shadow-sm'
                           : 'bg-white border-[#dde6eb] text-[#003b4f] hover:border-[#00749c] hover:text-[#00749c]'
@@ -533,14 +556,14 @@ export function ServicesHubView({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search services or deliverables..."
                   aria-label="Search core and supporting services"
-                  className="w-full min-h-[40px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-9 py-1.5 text-xs sm:text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                  className="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-[#dde6eb] bg-white pl-9 pr-11 py-1.5 text-xs sm:text-sm text-[#003b4f] placeholder:text-[#57626c] focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear services search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -549,7 +572,7 @@ export function ServicesHubView({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#57626c]">
-              <span aria-live="polite">
+              <span role="status" aria-live="polite">
                 Showing {filteredTracks.length} core tracks and {filteredSupportingItems.length} supporting capabilities
               </span>
               {(activeDiscipline !== 'all' || searchQuery) && (
@@ -559,7 +582,7 @@ export function ServicesHubView({
                     setActiveDiscipline('all');
                     setSearchQuery('');
                   }}
-                  className="min-h-[28px] px-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                  className="min-h-[44px] sm:min-h-[32px] px-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                 >
                   Reset filters
                 </button>
@@ -627,7 +650,7 @@ export function ServicesHubView({
                               {track.subtitle}
                             </span>
                           </div>
-                          <span className="h-10 w-10 rounded-xl bg-white border border-[#dde6eb] group-hover:border-[#00749c]/40 group-hover:scale-105 text-[#00749c] inline-flex items-center justify-center shrink-0 transition-all duration-200">
+                          <span className="h-10 w-10 rounded-xl bg-white border border-[#dde6eb] group-hover:border-[#00749c]/40 group-hover:scale-105 text-[#00749c] inline-flex items-center justify-center shrink-0 transition-[border-color,transform] duration-200">
                             <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                         </div>
@@ -656,29 +679,53 @@ export function ServicesHubView({
                         </ul>
                       </div>
 
-                      <div className="mt-6 pt-5 border-t border-[#dde6eb] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <span className="text-xs font-mono text-[#57626c]">
+                      <div className="mt-6 pt-5 border-t border-[#dde6eb] space-y-3">
+                        <p className="text-xs font-mono text-[#57626c]">
                           {track.standards}
-                        </span>
-                        <a
-                          href={track.routePath || '/services/'}
-                          onMouseEnter={() => prefetchRoute(track.routePath || '/services/')}
-                          onFocus={() => prefetchRoute(track.routePath || '/services/')}
-                          onPointerDown={() => prefetchRoute(track.routePath || '/services/')}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigatePath(track.routePath || '/services/');
-                          }}
-                          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
-                        >
-                          <span>Explore {track.title}</span>
-                          <span
-                            aria-hidden="true"
-                            className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <a
+                            href={track.routePath || '/services/'}
+                            onMouseEnter={() => prefetchRoute(track.routePath || '/services/')}
+                            onFocus={() => prefetchRoute(track.routePath || '/services/')}
+                            onPointerDown={() => prefetchRoute(track.routePath || '/services/')}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigatePath(track.routePath || '/services/');
+                            }}
+                            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[40px] text-sm font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                           >
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </a>
+                            <span>Explore {track.title}</span>
+                            <span
+                              aria-hidden="true"
+                              className="h-6 w-6 rounded-full bg-white border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                            >
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </span>
+                          </a>
+
+                          {track.routePath && (() => {
+                            const hint = mapPathToBookingContext(track.routePath);
+                            const bookHref = `/book-appointment/?track=${encodeURIComponent(
+                              hint.trackId
+                            )}&service=${encodeURIComponent(hint.service)}`;
+                            return (
+                              <a
+                                href={bookHref}
+                                onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                                onFocus={() => prefetchRoute('/book-appointment/')}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  onNavigatePath(bookHref);
+                                }}
+                                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-[#57626c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                              >
+                                <Calendar className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+                                <span>Book Scoping</span>
+                              </a>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </SpotlightCard>
                   </StaggerItem>
@@ -750,7 +797,7 @@ export function ServicesHubView({
                         <div
                           className={
                             isLeadCard
-                              ? 'shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 lg:pl-6 lg:border-l border-[#e9eff2]'
+                              ? 'shrink-0 rounded-xl bg-[#f7f9fa] border border-[#e9eff2] px-5 py-3.5'
                               : 'mt-5 pt-4 border-t border-[#e9eff2]'
                           }
                         >
@@ -763,12 +810,12 @@ export function ServicesHubView({
                               e.preventDefault();
                               onNavigatePath(item.href!);
                             }}
-                            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
+                            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[26px] text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
                           >
                             <span>{item.ctaLabel}</span>
                             <span
                               aria-hidden="true"
-                              className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center transition-all duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
+                              className="h-6 w-6 rounded-full bg-[#f7f9fa] border border-[#dde6eb] inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform] duration-200 group-hover:bg-[#00749c] group-hover:border-[#00749c] group-hover:text-white group-hover:translate-x-0.5"
                             >
                               <ArrowRight className="h-3.5 w-3.5" />
                             </span>
@@ -842,10 +889,10 @@ export function ServicesHubView({
                     key={step.step}
                     onMouseEnter={() => setActiveStage(idx)}
                     style={{ '--wpc-stagger-index': idx } as CSSProperties}
-                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-all duration-200 backdrop-blur-xs flex min-h-[240px] ${
+                    className={`wpc-stagger-child group relative overflow-hidden rounded-2xl border transition-[border-color,background-color,box-shadow,transform] duration-200 flex min-h-[240px] ${
                       isSelected
-                        ? 'border-[#00b2d4]/80 bg-white/[0.095] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
-                        : 'border-white/15 bg-white/[0.045] hover:bg-white/[0.08] hover:border-[#00b2d4]/65 hover:-translate-y-1'
+                        ? 'border-[#00b2d4]/80 bg-[#0d4d63] -translate-y-1 shadow-[0_20px_42px_-20px_rgba(0,178,212,0.35)]'
+                        : 'border-white/15 bg-[#064357] hover:bg-[#0b4a60] hover:border-[#00b2d4]/65 hover:-translate-y-1'
                     }`}
                   >
                     <span
@@ -877,7 +924,7 @@ export function ServicesHubView({
                           Stage
                         </span>
                         <span
-                          className={`font-display text-3xl font-semibold origin-bottom-right transition-all duration-200 tabular-nums leading-none ${
+                          className={`font-display text-3xl font-semibold origin-bottom-right transition-[color,transform] duration-200 tabular-nums leading-none ${
                             isSelected
                               ? 'text-[#5ce1f7] scale-105'
                               : 'text-[#5ce1f7] group-hover:text-[#9ef0fc] group-hover:scale-105'
@@ -914,7 +961,7 @@ export function ServicesHubView({
               <StaggerItem key={item.index} index={idx}>
                 <article className="wpc-ledger-row group py-7 sm:py-8 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-start transition-colors hover:bg-white/80 px-3 -mx-3 rounded-xl">
                   <div className="sm:col-span-2">
-                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-all duration-200 tabular-nums">
+                    <span className="inline-block font-display text-2xl font-semibold text-[#00749c] group-hover:text-[#003b4f] group-hover:translate-x-0.5 transition-[color,transform] duration-200 tabular-nums">
                       {item.index}
                     </span>
                   </div>

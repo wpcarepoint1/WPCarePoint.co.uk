@@ -29,6 +29,12 @@ export function AccountShell({
 }: AccountShellProps) {
   return (
     <div className="min-h-screen bg-[#f7f9fa] text-[#2e2e2e] flex flex-col">
+      <a
+        href="#account-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#00749c] focus:text-white focus:rounded-lg focus:text-sm focus:font-semibold"
+      >
+        Skip to account content
+      </a>
       <header className="bg-white border-b border-[#dde6eb]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6 min-w-0">
@@ -84,7 +90,7 @@ export function AccountShell({
                 e.preventDefault();
                 onNavigate('/');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d0dce2] text-xs font-medium text-[#003b4f] hover:bg-[#f7f9fa] whitespace-nowrap"
+              className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d0dce2] text-xs font-medium text-[#003b4f] hover:bg-[#f7f9fa] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Website</span>
@@ -93,7 +99,7 @@ export function AccountShell({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d0dce2] text-xs font-medium text-[#57626c] hover:text-[#003b4f] hover:bg-[#f7f9fa] cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d0dce2] text-xs font-medium text-[#57626c] hover:text-[#003b4f] hover:bg-[#f7f9fa] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign Out</span>
@@ -103,7 +109,11 @@ export function AccountShell({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+      <main
+        id="account-main-content"
+        tabIndex={-1}
+        className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6 focus:outline-none"
+      >
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#003b4f]">
             {title}

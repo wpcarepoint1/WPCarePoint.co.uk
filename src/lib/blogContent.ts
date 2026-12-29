@@ -48,24 +48,35 @@ export const BLOG_INDEX_SEO = {
 
 let livePublishedArticles: ParsedBlogPost[] = [];
 
+function escapeFrontmatterValue(val: string | undefined): string {
+  return (val || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"').trim();
+}
+
 export function parseBlogArticleDocToPost(doc: BlogArticleDoc): ParsedBlogPost | null {
   try {
     const rawFrontmatter = [
       '---',
-      `title: "${doc.title.replace(/"/g, '\\"')}"`,
-      `metaTitle: "${doc.metaTitle.replace(/"/g, '\\"')}"`,
-      `slug: "${doc.slug.replace(/"/g, '\\"')}"`,
-      `description: "${doc.description.replace(/"/g, '\\"')}"`,
-      doc.summaryAnswer ? `summaryAnswer: "${doc.summaryAnswer.replace(/"/g, '\\"')}"` : '',
-      `category: "${doc.category.replace(/"/g, '\\"')}"`,
-      `datePublished: "${doc.datePublished}"`,
-      `dateModified: "${doc.dateModified}"`,
-      `readingTime: "${doc.readingTime.replace(/"/g, '\\"')}"`,
-      `author: "${doc.author.replace(/"/g, '\\"')}"`,
-      `relatedServicePath: "${doc.relatedServicePath.replace(/"/g, '\\"')}"`,
-      `relatedServiceLabel: "${doc.relatedServiceLabel.replace(/"/g, '\\"')}"`,
-      doc.companionPostPath ? `companionPostPath: "${doc.companionPostPath.replace(/"/g, '\\"')}"` : '',
-      doc.companionPostLabel ? `companionPostLabel: "${doc.companionPostLabel.replace(/"/g, '\\"')}"` : '',
+      `title: "${escapeFrontmatterValue(doc.title)}"`,
+      `metaTitle: "${escapeFrontmatterValue(doc.metaTitle || doc.title)}"`,
+      `slug: "${escapeFrontmatterValue(doc.slug)}"`,
+      `description: "${escapeFrontmatterValue(doc.description)}"`,
+      doc.excerpt ? `excerpt: "${escapeFrontmatterValue(doc.excerpt)}"` : '',
+      doc.summaryAnswer ? `summaryAnswer: "${escapeFrontmatterValue(doc.summaryAnswer)}"` : '',
+      `category: "${escapeFrontmatterValue(doc.category)}"`,
+      doc.tags && doc.tags.length > 0 ? `tags: "${escapeFrontmatterValue(doc.tags.join(', '))}"` : '',
+      doc.featuredImageUrl ? `featuredImageUrl: "${escapeFrontmatterValue(doc.featuredImageUrl)}"` : '',
+      doc.featuredImageAlt ? `featuredImageAlt: "${escapeFrontmatterValue(doc.featuredImageAlt)}"` : '',
+      doc.canonicalUrl ? `canonicalUrl: "${escapeFrontmatterValue(doc.canonicalUrl)}"` : '',
+      doc.ogTitle ? `ogTitle: "${escapeFrontmatterValue(doc.ogTitle)}"` : '',
+      doc.ogDescription ? `ogDescription: "${escapeFrontmatterValue(doc.ogDescription)}"` : '',
+      `datePublished: "${escapeFrontmatterValue(doc.datePublished)}"`,
+      `dateModified: "${escapeFrontmatterValue(doc.dateModified)}"`,
+      `readingTime: "${escapeFrontmatterValue(doc.readingTime)}"`,
+      `author: "${escapeFrontmatterValue(doc.author)}"`,
+      `relatedServicePath: "${escapeFrontmatterValue(doc.relatedServicePath)}"`,
+      `relatedServiceLabel: "${escapeFrontmatterValue(doc.relatedServiceLabel)}"`,
+      doc.companionPostPath ? `companionPostPath: "${escapeFrontmatterValue(doc.companionPostPath)}"` : '',
+      doc.companionPostLabel ? `companionPostLabel: "${escapeFrontmatterValue(doc.companionPostLabel)}"` : '',
       '---',
       '',
       doc.bodyMarkdown,

@@ -90,7 +90,7 @@ export function FaqAccordion({ items, onNavigatePath }: FaqAccordionProps) {
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear FAQ search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg inline-flex items-center justify-center text-[#57626c] hover:text-[#003b4f] hover:bg-[#f2f7f9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -99,6 +99,7 @@ export function FaqAccordion({ items, onNavigatePath }: FaqAccordionProps) {
 
           <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 px-1 sm:px-0">
             <span
+              role="status"
               aria-live="polite"
               className="text-xs font-mono text-[#57626c] tabular-nums whitespace-nowrap"
             >
@@ -177,7 +178,7 @@ export function FaqAccordion({ items, onNavigatePath }: FaqAccordionProps) {
                     </span>
                   </span>
                   <span
-                    className={`h-9 w-9 rounded-full border shrink-0 inline-flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.35,0.64,1)] ${
+                    className={`h-9 w-9 rounded-full border shrink-0 inline-flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.34,1.35,0.64,1)] ${
                       isOpen
                         ? 'border-[#003b4f] bg-[#003b4f] text-white rotate-180'
                         : 'border-[#dde6eb] bg-[#f7f9fa] text-[#00749c] group-hover:border-[#00749c] group-hover:bg-white'
