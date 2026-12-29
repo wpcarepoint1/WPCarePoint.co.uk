@@ -27,9 +27,9 @@ export const SITE_MAP_PAGE_DATA = {
   eyebrow: 'Website Directory · WPCarePoint UK',
   headline: 'Site Map & Page Directory',
   description:
-    'HTML index of all 31 active WPCarePoint pages—main routes, core services, specialist guides, and email contact.',
+    'HTML index of all 38 active WPCarePoint pages—main routes, websites, business systems, security, industry solutions, guides, and email contact.',
   standards: [
-    { label: 'Active Directory', value: '31 Canonical Public Pages' },
+    { label: 'Active Directory', value: '38 Canonical Public Pages' },
     { label: 'URL Convention', value: 'Clean Trailing-Slash Routes' },
     { label: 'Crawler Endpoints', value: '/sitemap.xml · /rss.xml · /llms.txt' },
     { label: 'Enquiry Channel', value: BRAND_INFO.email },
@@ -37,7 +37,7 @@ export const SITE_MAP_PAGE_DATA = {
   jumpLinks: [
     { label: 'Main Pages', targetId: 'sitemap-main' },
     { label: 'Core Services', targetId: 'sitemap-core' },
-    { label: 'Supporting Services', targetId: 'sitemap-supporting' },
+    { label: 'Expanded & Industry', targetId: 'sitemap-supporting' },
     { label: 'Agency & Guides', targetId: 'sitemap-guides' },
     { label: 'Contact & Directory', targetId: 'sitemap-contact' },
   ],
@@ -62,7 +62,7 @@ export const SITE_MAP_PAGE_DATA = {
           routePath: '/services/',
           canonicalUrl: 'https://wpcarepoint.co.uk/services/',
           badgeLabel: 'Services Directory',
-          summary: 'Directory of all 11 WordPress, WooCommerce, automation, care, and SEO services.',
+          summary: 'Unified 4-category directory of all 18 WordPress, software, security, and industry services.',
         },
         {
           index: '03.',
@@ -176,6 +176,62 @@ export const SITE_MAP_PAGE_DATA = {
           badgeLabel: 'Conversion Alignment',
           summary: 'Conversion landing pages, SEO alignment, and PECR-safe analytics.',
         },
+        {
+          index: '15.',
+          title: 'Cybersecurity & Website Protection',
+          routePath: '/services/cybersecurity-website-protection/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/services/cybersecurity-website-protection/',
+          badgeLabel: 'Security & Hardening',
+          summary: 'Security audits, WordPress hardening, malware cleanup, firewall setup, and recovery.',
+        },
+        {
+          index: '16.',
+          title: 'Booking & Appointment Systems',
+          routePath: '/services/booking-appointment-systems/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/services/booking-appointment-systems/',
+          badgeLabel: 'Online Scheduling',
+          summary: 'Multi-staff scheduling, calendar sync, reminders, and optional deposit workflows.',
+        },
+        {
+          index: '17.',
+          title: 'AI Chatbot Development',
+          routePath: '/services/ai-chatbot-development/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/services/ai-chatbot-development/',
+          badgeLabel: 'Conversational AI',
+          summary: 'Knowledge-grounded website chatbots, lead qualification, CRM sync, and handover.',
+        },
+        {
+          index: '18.',
+          title: 'Custom Software Development',
+          routePath: '/services/custom-software-development/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/services/custom-software-development/',
+          badgeLabel: 'Business Applications',
+          summary: 'Custom client portals, admin dashboards, and workflow apps in React and TypeScript.',
+        },
+        {
+          index: '19.',
+          title: 'ERP & Business Management Systems',
+          routePath: '/services/erp-business-management-systems/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/services/erp-business-management-systems/',
+          badgeLabel: 'Operations & ERP',
+          summary: 'Unified inventory, CRM, HR workflows, reporting, and API-connected finance sync.',
+        },
+        {
+          index: '20.',
+          title: 'Mobile App Development',
+          routePath: '/services/mobile-app-development/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/services/mobile-app-development/',
+          badgeLabel: 'Cross-Platform Apps',
+          summary: 'Cross-platform mobile apps, booking companions, and API-connected customer UI.',
+        },
+        {
+          index: '21.',
+          title: 'Healthcare Website & Software Solutions',
+          routePath: '/industries/healthcare-solutions/',
+          canonicalUrl: 'https://wpcarepoint.co.uk/industries/healthcare-solutions/',
+          badgeLabel: 'Healthcare Industry',
+          summary: 'Accessible clinic websites, practitioner directories, booking, and patient portals.',
+        },
       ],
     },
     {
@@ -185,7 +241,7 @@ export const SITE_MAP_PAGE_DATA = {
       description: 'Agency partner channel plus 12 Markdown WordPress and WooCommerce guides.',
       entries: [
         {
-          index: '15.',
+          index: '22.',
           title: 'White-Label WordPress Support UK',
           routePath: '/white-label-wordpress-support-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/white-label-wordpress-support-uk/',
@@ -193,7 +249,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'NDA-backed WordPress care, staging QA, restore tests, and branded reports.',
         },
         {
-          index: '16.',
+          index: '23.',
           title: 'WordPress & WooCommerce Blog',
           routePath: '/blog/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/',
@@ -201,7 +257,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: '12 technical en-GB articles covering maintenance, speed, security, and SEO.',
         },
         {
-          index: '17.',
+          index: '24.',
           title: 'UK WordPress Maintenance Checklist',
           routePath: '/blog/wordpress-maintenance-checklist-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-maintenance-checklist-uk/',
@@ -209,7 +265,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Staging-first updates, off-site backups, uptime checks, and security.',
         },
         {
-          index: '18.',
+          index: '25.',
           title: 'WooCommerce Core Web Vitals Guide UK',
           routePath: '/blog/woocommerce-core-web-vitals-guide-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/woocommerce-core-web-vitals-guide-uk/',
@@ -217,7 +273,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Improve LCP, INP, and CLS safely without breaking carts or Stripe SCA.',
         },
         {
-          index: '19.',
+          index: '26.',
           title: 'WordPress Hacked Site Recovery & Google Re-Indexing Guide UK',
           routePath: '/blog/wordpress-hacked-site-recovery-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-hacked-site-recovery-uk/',
@@ -225,7 +281,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Malware cleanup, password rotation, HTTP 410 spam removal, and re-indexing.',
         },
         {
-          index: '20.',
+          index: '27.',
           title: 'WordPress Redesign & Domain Migration: 301 Redirect Guide UK',
           routePath: '/blog/wordpress-301-redirect-migration-guide-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-301-redirect-migration-guide-uk/',
@@ -233,7 +289,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Protect Google UK rankings using single-hop 301 maps and canonical checks.',
         },
         {
-          index: '21.',
+          index: '28.',
           title: 'WooCommerce vs Custom eCommerce for UK Retail Businesses',
           routePath: '/blog/woocommerce-vs-custom-ecommerce-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/woocommerce-vs-custom-ecommerce-uk/',
@@ -241,7 +297,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Compare WooCommerce HPOS and custom stores across VAT, Stripe SCA, and ERP.',
         },
         {
-          index: '22.',
+          index: '29.',
           title: 'UK WooCommerce Checkout Architecture: VAT, Stripe SCA & Couriers',
           routePath: '/blog/woocommerce-checkout-uk-vat-stripe-sca/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/woocommerce-checkout-uk-vat-stripe-sca/',
@@ -249,7 +305,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'UK VAT formatting, Stripe 3D Secure cache exclusions, Apple Pay, and couriers.',
         },
         {
-          index: '23.',
+          index: '30.',
           title: 'How UK Digital Agencies Choose a White-Label WordPress Partner',
           routePath: '/blog/choose-white-label-wordpress-partner-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/choose-white-label-wordpress-partner-uk/',
@@ -257,7 +313,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Vetting mutual NDAs, staging QA, code ownership, and unbranded reports.',
         },
         {
-          index: '24.',
+          index: '31.',
           title: 'Gutenberg Block Themes vs Visual Page Builders for UK Websites',
           routePath: '/blog/gutenberg-block-themes-vs-page-builders-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/gutenberg-block-themes-vs-page-builders-uk/',
@@ -265,7 +321,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Compare native Gutenberg blocks against visual builders for speed and WCAG.',
         },
         {
-          index: '25.',
+          index: '32.',
           title: 'WordPress Speed Audit: Fixing Slow TTFB, Autoload Bloat & UK Hosting',
           routePath: '/blog/wordpress-speed-audit-ttfb-database-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-speed-audit-ttfb-database-uk/',
@@ -273,7 +329,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Diagnose slow TTFB, wp_options autoload bloat, external calls, and UK hosts.',
         },
         {
-          index: '26.',
+          index: '33.',
           title: 'AI Search Optimisation for WordPress: Schema, GEO & llms.txt UK Guide',
           routePath: '/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-ai-search-optimisation-llms-txt-uk/',
@@ -281,7 +337,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Align Schema.org JSON-LD, answer-first copy, and /llms.txt for AI tools.',
         },
         {
-          index: '27.',
+          index: '34.',
           title: 'Connecting WordPress to CRM & AI Workflows Under UK GDPR & PECR',
           routePath: '/blog/wordpress-uk-gdpr-pecr-automation-guide/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-uk-gdpr-pecr-automation-guide/',
@@ -289,7 +345,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Server-side CRM webhooks and human-approved AI triage under UK GDPR/PECR.',
         },
         {
-          index: '28.',
+          index: '35.',
           title: 'WCAG 2.2 Level AA Accessibility Checklist for UK WordPress Websites',
           routePath: '/blog/wordpress-wcag-22-aa-accessibility-uk/',
           canonicalUrl: 'https://wpcarepoint.co.uk/blog/wordpress-wcag-22-aa-accessibility-uk/',
@@ -302,10 +358,10 @@ export const SITE_MAP_PAGE_DATA = {
       id: 'sitemap-contact',
       eyebrow: '05 · Correspondence & Navigation',
       title: 'Contact & Site Directory',
-      description: 'Online consultation booking, email scoping, and this 31-page HTML directory.',
+      description: 'Online consultation booking, email scoping, and this 38-page HTML directory.',
       entries: [
         {
-          index: '29.',
+          index: '36.',
           title: 'Book an Appointment',
           routePath: '/book-appointment/',
           canonicalUrl: 'https://wpcarepoint.co.uk/book-appointment/',
@@ -313,7 +369,7 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Reserve a 15, 30, or 45-min UK Meet or written consultation slot.',
         },
         {
-          index: '30.',
+          index: '37.',
           title: 'Contact WPCarePoint',
           routePath: '/contact/',
           canonicalUrl: 'https://wpcarepoint.co.uk/contact/',
@@ -321,13 +377,13 @@ export const SITE_MAP_PAGE_DATA = {
           summary: 'Email wpcarepoint@gmail.com directly with guided brief templates.',
         },
         {
-          index: '31.',
+          index: '38.',
           title: 'Site Map',
           routePath: '/site-map/',
           canonicalUrl: 'https://wpcarepoint.co.uk/site-map/',
           badgeLabel: 'Current Page',
           isCurrentPage: true,
-          summary: 'HTML directory of all 31 active routes synced to /sitemap.xml.',
+          summary: 'HTML directory of all 38 active routes synced to /sitemap.xml.',
         },
       ],
     },

@@ -6,7 +6,13 @@ import {
 import { BOOKING_PAGE_DATA } from '../data/bookingPageData';
 import type { PageSeoDoc } from './adminTypes';
 
-export type RouteCategory = 'Main' | 'Core Service' | 'Supporting Service' | 'Partner & Guides';
+export type RouteCategory =
+  | 'Main'
+  | 'Core Service'
+  | 'Supporting Service'
+  | 'Expanded Service'
+  | 'Industry Solution'
+  | 'Partner & Guides';
 
 export interface CanonicalRouteSeoEntry {
   docId: string;
@@ -234,6 +240,97 @@ const STATIC_ROUTE_CATALOG: CanonicalRouteSeoEntry[] = [
     defaultTitle: 'Digital Marketing & Conversion Support UK',
     defaultDescription:
       'Conversion-focused UK service pages, SEO coordination and PECR-safe growth support aligned cleanly with web engineering. Discuss your goals.',
+    coreProtected: false,
+  },
+  {
+    docId: 'services-cybersecurity-website-protection',
+    routePath: '/services/cybersecurity-website-protection/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/services/cybersecurity-website-protection/',
+    pageLabel: 'Cybersecurity & Website Protection',
+    category: 'Expanded Service',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'Cybersecurity & Website Protection UK | WPCarePoint',
+    defaultDescription:
+      'WordPress hardening, security audits, malware cleanup, firewall setup and recovery planning to protect UK business websites safely.',
+    coreProtected: false,
+  },
+  {
+    docId: 'services-booking-appointment-systems',
+    routePath: '/services/booking-appointment-systems/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/services/booking-appointment-systems/',
+    pageLabel: 'Booking & Appointment Systems',
+    category: 'Expanded Service',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'Booking & Appointment Systems UK | WPCarePoint',
+    defaultDescription:
+      'Online booking and appointment scheduling systems with staff availability, calendar sync, reminders and optional deposits for UK teams.',
+    coreProtected: false,
+  },
+  {
+    docId: 'services-ai-chatbot-development',
+    routePath: '/services/ai-chatbot-development/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/services/ai-chatbot-development/',
+    pageLabel: 'AI Chatbot Development',
+    category: 'Expanded Service',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'AI Chatbot Development UK | WPCarePoint',
+    defaultDescription:
+      'Custom AI website chatbots grounded in your approved content, with lead qualification, CRM sync and human handover for UK businesses.',
+    coreProtected: false,
+  },
+  {
+    docId: 'services-custom-software-development',
+    routePath: '/services/custom-software-development/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/services/custom-software-development/',
+    pageLabel: 'Custom Software Development',
+    category: 'Expanded Service',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'Custom Software Development UK | WPCarePoint',
+    defaultDescription:
+      'Custom web applications, client portals, admin dashboards and workflow software engineered in React and TypeScript for UK teams.',
+    coreProtected: false,
+  },
+  {
+    docId: 'services-erp-business-management-systems',
+    routePath: '/services/erp-business-management-systems/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/services/erp-business-management-systems/',
+    pageLabel: 'ERP & Business Management Systems',
+    category: 'Expanded Service',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'ERP & Business Management Systems UK | WPCarePoint',
+    defaultDescription:
+      'ERP implementation, customisation and business management systems connecting inventory, CRM, HR workflows and reporting for UK teams.',
+    coreProtected: false,
+  },
+  {
+    docId: 'services-mobile-app-development',
+    routePath: '/services/mobile-app-development/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/services/mobile-app-development/',
+    pageLabel: 'Mobile App Development',
+    category: 'Expanded Service',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'Mobile App Development UK | WPCarePoint',
+    defaultDescription:
+      'Cross-platform mobile apps, booking companions and API-connected customer interfaces built for clarity and ongoing care in the UK.',
+    coreProtected: false,
+  },
+  {
+    docId: 'industries-healthcare-solutions',
+    routePath: '/industries/healthcare-solutions/',
+    canonicalUrl:
+      'https://wpcarepoint.co.uk/industries/healthcare-solutions/',
+    pageLabel: 'Healthcare Website & Software Solutions',
+    category: 'Industry Solution',
+    schemaType: 'Service + FAQPage',
+    defaultTitle: 'Healthcare Website & Software Solutions | WPCarePoint',
+    defaultDescription:
+      'Accessible clinic websites, practitioner directories, online booking and privacy-conscious patient portals for UK healthcare providers.',
     coreProtected: false,
   },
   {

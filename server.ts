@@ -4687,6 +4687,13 @@ async function startServer() {
     '/services/ai-powered-website-development/',
     '/services/branding-brand-identity/',
     '/services/digital-marketing-online-growth/',
+    '/services/cybersecurity-website-protection/',
+    '/services/booking-appointment-systems/',
+    '/services/ai-chatbot-development/',
+    '/services/custom-software-development/',
+    '/services/erp-business-management-systems/',
+    '/services/mobile-app-development/',
+    '/industries/healthcare-solutions/',
     '/white-label-wordpress-support-uk/',
     '/blog/',
     '/blog/wordpress-maintenance-checklist-uk/',
@@ -4715,22 +4722,36 @@ async function startServer() {
     return lower.endsWith('/') ? lower : `${lower}/`;
   };
 
-  const isPublishedDynamicBlogRoute = (pathname: string): boolean => {
+  const isPublishedDynamicBlogRoute = async (pathname: string): Promise<boolean> => {
     const canonical = toTrailingSlashRoute(pathname);
     if (!canonical.startsWith('/blog/') || canonical === '/blog/') {
       return false;
+    }
+    try {
+      const repoPosts = await getBlogCmsRepository().getPublishedPosts();
+      if (
+        repoPosts.some(
+          (post) =>
+            post.status === 'published' &&
+            `/blog/${post.slug.toLowerCase()}/` === canonical
+        )
+      ) {
+        return true;
+      }
+    } catch {
+      // Fall through to synchronous local snapshot check below
     }
     return getPublicCmsPayload().blogPosts.some(
       (post) => post.status === 'published' && `/blog/${post.slug.toLowerCase()}/` === canonical
     );
   };
 
-  const isApprovedAppRoute = (pathname: string): boolean => {
+  const isApprovedAppRoute = async (pathname: string): Promise<boolean> => {
     const canonical = toTrailingSlashRoute(pathname);
-    return (
-      APPROVED_CANONICAL_PATHS.has(canonical) ||
-      isPublishedDynamicBlogRoute(canonical)
-    );
+    if (APPROVED_CANONICAL_PATHS.has(canonical)) {
+      return true;
+    }
+    return isPublishedDynamicBlogRoute(canonical);
   };
 
   const isAdminEntryRoute = (pathname: string): boolean => {
@@ -4777,7 +4798,7 @@ async function startServer() {
         return;
       }
 
-      if (isViteOrStatic || isApprovedAppRoute(reqPath)) {
+      if (isViteOrStatic || (await isApprovedAppRoute(reqPath))) {
         next();
         return;
       }
@@ -5009,7 +5030,7 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (req, res) => {
+    app.get('*', async (req, res) => {
       res.setHeader('Content-Language', 'en-GB');
 
       const canonicalRoute = toTrailingSlashRoute(req.path);
@@ -5046,7 +5067,7 @@ async function startServer() {
 
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
 
-      if (!isApprovedAppRoute(canonicalRoute)) {
+      if (!(await isApprovedAppRoute(canonicalRoute))) {
         const notFoundEntry = getCachedStaticAsset(
           path.join(distPath, '404.html'),
           'text/html; charset=utf-8'

@@ -130,7 +130,7 @@ export function AboutPageView({
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
         />
 
-        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
@@ -292,7 +292,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.storySection.id}
         className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           <ScrollReveal
             enableBlur
             blurStrength={2}
@@ -364,7 +364,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.whatWeDoSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             eyebrow={ABOUT_PAGE_DATA.whatWeDoSection.eyebrow}
             title={ABOUT_PAGE_DATA.whatWeDoSection.title}
@@ -442,7 +442,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.approachSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             eyebrow={ABOUT_PAGE_DATA.approachSection.eyebrow}
             title={ABOUT_PAGE_DATA.approachSection.title}
@@ -485,7 +485,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.valuesSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             eyebrow={ABOUT_PAGE_DATA.valuesSection.eyebrow}
             title={ABOUT_PAGE_DATA.valuesSection.title}
@@ -525,7 +525,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.techSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             eyebrow={ABOUT_PAGE_DATA.techSection.eyebrow}
             title={ABOUT_PAGE_DATA.techSection.title}
@@ -573,7 +573,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.processSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-b border-white/10"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             align="center"
             eyebrow={ABOUT_PAGE_DATA.processSection.eyebrow}
@@ -679,7 +679,7 @@ export function AboutPageView({
         id={ABOUT_PAGE_DATA.whyWorkWithUsSection.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-white"
       >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
             <SectionHeading
               eyebrow={ABOUT_PAGE_DATA.whyWorkWithUsSection.eyebrow}

@@ -1,12 +1,18 @@
 import {
   Bot,
   Briefcase,
+  CalendarClock,
   Code2,
   Cpu,
+  HeartPulse,
+  LayoutGrid,
+  MessageSquareText,
   Palette,
   SearchCheck,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Smartphone,
   Sparkles,
   TrendingUp,
   Zap,
@@ -27,7 +33,14 @@ export type ServiceDiagramType =
   | 'automation-pipeline'
   | 'care-safety-loop'
   | 'search-entity-flow'
-  | 'brand-token-system';
+  | 'brand-token-system'
+  | 'security-shield-layers'
+  | 'booking-flow-matrix'
+  | 'chatbot-handover-flow'
+  | 'software-portal-stack'
+  | 'erp-module-hub'
+  | 'mobile-platform-flow'
+  | 'healthcare-patient-journey';
 
 export interface ServiceVisualTheme {
   heroVariant: ServiceHeroVariant;
@@ -176,6 +189,90 @@ export const SERVICE_VISUAL_THEMES: Record<
     disciplineLabel: 'Digital Growth',
     bookingCtaLabel: 'Book Growth Review',
     icon: TrendingUp,
+  },
+  'cybersecurity-website-protection': {
+    heroVariant: 'architectural-dark',
+    patternClass: 'bg-deep-teal-grid',
+    diagramType: 'security-shield-layers',
+    diagramEyebrow: 'Interactive Defence Layers',
+    diagramTitle: 'Four-layer WordPress & web security protection model',
+    diagramDescription:
+      'Inspect each protective control from initial vulnerability audit through hardening, firewall rules, and recovery planning.',
+    disciplineLabel: 'Security & Protection',
+    bookingCtaLabel: 'Book Security Review',
+    icon: ShieldAlert,
+  },
+  'booking-appointment-systems': {
+    heroVariant: 'editorial-split',
+    patternClass: 'bg-service-dots',
+    diagramType: 'booking-flow-matrix',
+    diagramEyebrow: 'Interactive Scheduling Flow',
+    diagramTitle: 'How online booking syncs calendars, reminders, and deposits',
+    diagramDescription:
+      'Select each step to see how double-bookings are prevented across staff schedules, rooms, and payment checkpoints.',
+    disciplineLabel: 'Booking Systems',
+    bookingCtaLabel: 'Book System Scoping',
+    icon: CalendarClock,
+  },
+  'ai-chatbot-development': {
+    heroVariant: 'diagnostic-frame',
+    patternClass: 'bg-service-blueprint',
+    diagramType: 'chatbot-handover-flow',
+    diagramEyebrow: 'Interactive Assistant Architecture',
+    diagramTitle: 'Grounded AI replies with safe lead capture and human handover',
+    diagramDescription:
+      'Explore how website chatbots answer strictly from approved knowledge, disclose AI clearly, and escalate to real staff.',
+    disciplineLabel: 'AI Chatbots',
+    bookingCtaLabel: 'Book Chatbot Scoping',
+    icon: MessageSquareText,
+  },
+  'custom-software-development': {
+    heroVariant: 'layered-showcase',
+    patternClass: 'bg-architectural-grid',
+    diagramType: 'software-portal-stack',
+    diagramEyebrow: 'Interactive Application Stack',
+    diagramTitle: 'How custom client portals, dashboards, and internal tools are built',
+    diagramDescription:
+      'Inspect the layers behind role-based web applications engineered for clarity, maintainability, and ownership.',
+    disciplineLabel: 'Custom Software',
+    bookingCtaLabel: 'Book Software Scoping',
+    icon: Code2,
+  },
+  'erp-business-management-systems': {
+    heroVariant: 'architectural-dark',
+    patternClass: 'bg-deep-teal-grid',
+    diagramType: 'erp-module-hub',
+    diagramEyebrow: 'Interactive Operations Architecture',
+    diagramTitle: 'Connecting inventory, CRM, staff workflows, and finance cleanly',
+    diagramDescription:
+      'Step through each operational module to see how data stays consistent across departments without spreadsheet sprawl.',
+    disciplineLabel: 'ERP & Operations',
+    bookingCtaLabel: 'Book Systems Review',
+    icon: LayoutGrid,
+  },
+  'mobile-app-development': {
+    heroVariant: 'layered-showcase',
+    patternClass: 'bg-service-diagonal',
+    diagramType: 'mobile-platform-flow',
+    diagramEyebrow: 'Interactive Mobile Architecture',
+    diagramTitle: 'Cross-platform mobile experiences connected to your core APIs',
+    diagramDescription:
+      'Select each layer to review shared code efficiency, secure API sync, responsive touch UX, and ongoing app care.',
+    disciplineLabel: 'Mobile Applications',
+    bookingCtaLabel: 'Book App Scoping',
+    icon: Smartphone,
+  },
+  'healthcare-solutions': {
+    heroVariant: 'editorial-split',
+    patternClass: 'bg-service-dots',
+    diagramType: 'healthcare-patient-journey',
+    diagramEyebrow: 'Interactive Patient Journey',
+    diagramTitle: 'Calm, accessible digital journeys for clinics and private practices',
+    diagramDescription:
+      'Inspect how clinic websites, practitioner profiles, booking flows, and privacy-conscious portals work together.',
+    disciplineLabel: 'Healthcare Industry',
+    bookingCtaLabel: 'Book Clinic Consultation',
+    icon: HeartPulse,
   },
 };
 

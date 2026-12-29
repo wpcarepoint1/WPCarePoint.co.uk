@@ -70,7 +70,7 @@ export function ServiceJumpNav({
       aria-label="Page Sections"
       className="bg-white border-b border-[#dde6eb]"
     >
-      <div className="max-w-7xl mx-auto px-6 py-2.5 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-6 overflow-x-auto wpc-no-scrollbar py-1 min-w-0">
           {links.map((item) => {
             const isActive = activeId === item.targetId;
@@ -133,7 +133,7 @@ export function ServiceIntroSection({
       id={intro.id}
       className={`scroll-mt-20 overflow-x-clip py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
         <ScrollReveal
           enableBlur
           blurStrength={2}
@@ -210,7 +210,7 @@ export function ServiceSuitabilitySection({
       id={suitability.id}
       className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow={suitability.eyebrow}
           title={suitability.title}
@@ -308,7 +308,7 @@ export function ServiceProblemsSection({
       id={problems.id}
       className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow={problems.eyebrow}
           title={problems.title}
@@ -474,7 +474,7 @@ export function ServiceCapabilitiesSection({
       id={capabilities.id}
       className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <SectionHeading
           revealMode="scroll-reveal"
           eyebrow={capabilities.eyebrow}
@@ -631,7 +631,7 @@ export function ServiceCarePlansOverviewSection({
       id={carePlans.id}
       className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <SectionHeading
           align="center"
           eyebrow={carePlans.eyebrow}
@@ -899,7 +899,7 @@ export function ServiceTechnicalGridSection({
       id={technical.id}
       className={`scroll-mt-20 py-16 lg:py-24 ${getSectionSurfaceClasses(surface)}`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow={technical.eyebrow}
           title={technical.title}
@@ -1038,7 +1038,7 @@ export function ServiceProcessAndTrustSection({
         id={process.id}
         className="scroll-mt-24 py-18 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-b border-white/10"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             revealMode="scroll-reveal"
             align="center"
@@ -1142,7 +1142,7 @@ export function ServiceProcessAndTrustSection({
         id={whyChoose.id}
         className="scroll-mt-24 overflow-x-clip py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <ScrollReveal
             enableBlur
             blurStrength={2}
@@ -1220,7 +1220,7 @@ export function ServiceFaqAndRelatedSection({
         id={faqSection.id}
         className="scroll-mt-20 py-18 lg:py-24 bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-4 lg:sticky lg:top-24">
             <SectionHeading
               eyebrow={faqSection.eyebrow}
@@ -1236,7 +1236,7 @@ export function ServiceFaqAndRelatedSection({
       </section>
 
       <section className="py-18 lg:py-24 bg-[#f7f9fa]">
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             eyebrow={relatedSection.eyebrow}
             title={relatedSection.title}

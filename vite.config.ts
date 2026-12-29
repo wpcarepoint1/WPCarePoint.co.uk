@@ -31,6 +31,15 @@ import {
   DIGITAL_MARKETING_GROWTH_PAGE_DATA,
   SEARCH_ENGINE_OPTIMISATION_PAGE_DATA,
 } from './src/data/supportingServicePagesData';
+import {
+  AI_CHATBOT_DEVELOPMENT_PAGE_DATA,
+  BOOKING_APPOINTMENT_SYSTEMS_PAGE_DATA,
+  CUSTOM_SOFTWARE_DEVELOPMENT_PAGE_DATA,
+  CYBERSECURITY_WEBSITE_PROTECTION_PAGE_DATA,
+  ERP_BUSINESS_MANAGEMENT_PAGE_DATA,
+  HEALTHCARE_SOLUTIONS_PAGE_DATA,
+  MOBILE_APP_DEVELOPMENT_PAGE_DATA,
+} from './src/data/expandedServicePagesData';
 import {SERVICES_HUB_DATA} from './src/data/servicesHubData';
 import {SITE_MAP_PAGE_DATA} from './src/data/siteMapPageData';
 import {WHITE_LABEL_PAGE_DATA} from './src/data/whiteLabelPageData';
@@ -59,10 +68,10 @@ const BLOG_INDEX_META = {
   metaTitle: 'WordPress & WooCommerce Blog UK',
   metaDescription:
     'Practical British English guides on WordPress maintenance, staging updates, WooCommerce Core Web Vitals and UK web engineering. Read & subscribe.',
-  eyebrow: 'Technical Guides · WPCarePoint UK',
+  eyebrow: 'Resource Centre · WPCarePoint UK',
   headline: 'WordPress, WooCommerce & Performance Guides',
   description:
-    'Concise UK WordPress, WooCommerce, and Core Web Vitals engineering guides in Markdown with an RSS feed.',
+    'Practical, engineering-led articles written in British English for UK business owners, marketing leads, and partner agencies covering builds, speed, care plans, and technical SEO.',
 };
 
 function loadBlogPostsFromDisk(): ParsedBlogPost[] {
@@ -1866,7 +1875,14 @@ function buildCanonicalSitemapXml(
         cfg.routePath === '/services/ecommerce-development/' ||
         cfg.routePath === '/services/ai-business-automation/' ||
         cfg.routePath === '/services/website-care-support/' ||
-        cfg.routePath === '/services/ai-search-optimisation/'
+        cfg.routePath === '/services/ai-search-optimisation/' ||
+        cfg.routePath === '/services/cybersecurity-website-protection/' ||
+        cfg.routePath === '/services/booking-appointment-systems/' ||
+        cfg.routePath === '/services/ai-chatbot-development/' ||
+        cfg.routePath === '/services/custom-software-development/' ||
+        cfg.routePath === '/services/erp-business-management-systems/' ||
+        cfg.routePath === '/services/mobile-app-development/' ||
+        cfg.routePath === '/industries/healthcare-solutions/'
           ? '0.9'
           : '0.8',
       images: [
@@ -2140,6 +2156,36 @@ export default defineConfig(({command}) => {
               dataChunk: 'digital-marketing-online-growth',
               config: DIGITAL_MARKETING_GROWTH_PAGE_DATA,
             },
+            {
+              slug: 'cybersecurity-website-protection',
+              dataChunk: 'cybersecurity-website-protection',
+              config: CYBERSECURITY_WEBSITE_PROTECTION_PAGE_DATA,
+            },
+            {
+              slug: 'booking-appointment-systems',
+              dataChunk: 'booking-appointment-systems',
+              config: BOOKING_APPOINTMENT_SYSTEMS_PAGE_DATA,
+            },
+            {
+              slug: 'ai-chatbot-development',
+              dataChunk: 'ai-chatbot-development',
+              config: AI_CHATBOT_DEVELOPMENT_PAGE_DATA,
+            },
+            {
+              slug: 'custom-software-development',
+              dataChunk: 'custom-software-development',
+              config: CUSTOM_SOFTWARE_DEVELOPMENT_PAGE_DATA,
+            },
+            {
+              slug: 'erp-business-management-systems',
+              dataChunk: 'erp-business-management-systems',
+              config: ERP_BUSINESS_MANAGEMENT_PAGE_DATA,
+            },
+            {
+              slug: 'mobile-app-development',
+              dataChunk: 'mobile-app-development',
+              config: MOBILE_APP_DEVELOPMENT_PAGE_DATA,
+            },
           ];
 
           const serviceDetailTemplate = injectModulePreloads(rawTemplate, [
@@ -2171,6 +2217,18 @@ export default defineConfig(({command}) => {
             WP_SPEED_OPTIMISATION_PAGE_DATA
           );
           fs.writeFileSync(path.join(speedDir, 'index.html'), speedHtml, 'utf-8');
+
+          // 3b. Emit dedicated HTTP-200 static HTML for /industries/healthcare-solutions/
+          const healthcareDir = path.join(distDir, 'industries', 'healthcare-solutions');
+          fs.mkdirSync(healthcareDir, {recursive: true});
+          const healthcarePreloaded = injectModulePreloads(serviceDetailTemplate, [
+            chunkByName.get('healthcare-solutions') || '',
+          ]);
+          const healthcareHtml = buildDedicatedServicePrerenderHtml(
+            healthcarePreloaded,
+            HEALTHCARE_SOLUTIONS_PAGE_DATA
+          );
+          fs.writeFileSync(path.join(healthcareDir, 'index.html'), healthcareHtml, 'utf-8');
 
           // 4. Emit dedicated HTTP-200 static HTML for /contact/, /services/ Hub, and /about/
           const contactDir = path.join(distDir, 'contact');
@@ -2354,6 +2412,7 @@ export default defineConfig(({command}) => {
             [
               ...dedicatedServiceSlugs.map((s) => s.config),
               WP_SPEED_OPTIMISATION_PAGE_DATA,
+              HEALTHCARE_SOLUTIONS_PAGE_DATA,
             ],
             blogPosts
           );

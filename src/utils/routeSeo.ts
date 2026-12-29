@@ -15,6 +15,8 @@ export interface RouteSeoConfig {
   canonicalUrl: string;
   jsonLd: Record<string, unknown>;
   image?: ImageSeoAsset;
+  imageUrlOverride?: string;
+  imageAltOverride?: string;
   ogTitle?: string;
   ogDescription?: string;
 }
@@ -220,7 +222,17 @@ export function applyRouteSeo(config: RouteSeoConfig): void {
       ? 'noindex, follow'
       : DEFAULT_ROBOTS;
   const effectiveImage = config.image ?? STUDIO_IMAGES.heroStudio;
-  const effectiveImageUrl = getAbsoluteImageUrl(effectiveImage.imageUrl);
+  const effectiveImageUrl = config.imageUrlOverride
+    ? getAbsoluteImageUrl(config.imageUrlOverride)
+    : getAbsoluteImageUrl(effectiveImage.imageUrl);
+  const effectiveImageAlt = config.imageAltOverride?.trim() || effectiveImage.alt;
+  const effectiveImageType = effectiveImageUrl.toLowerCase().endsWith('.png')
+    ? 'image/png'
+    : effectiveImageUrl.toLowerCase().endsWith('.webp')
+    ? 'image/webp'
+    : effectiveImageUrl.toLowerCase().endsWith('.avif')
+    ? 'image/avif'
+    : 'image/jpeg';
 
   document.title = effectiveTitle;
 
@@ -235,15 +247,17 @@ export function applyRouteSeo(config: RouteSeoConfig): void {
   setMetaProperty('og:url', config.canonicalUrl);
   setMetaProperty('og:image', effectiveImageUrl);
   setMetaProperty('og:image:secure_url', effectiveImageUrl);
-  setMetaProperty('og:image:type', 'image/jpeg');
-  setMetaProperty('og:image:width', String(effectiveImage.width));
-  setMetaProperty('og:image:height', String(effectiveImage.height));
-  setMetaProperty('og:image:alt', effectiveImage.alt);
+  setMetaProperty('og:image:type', effectiveImageType);
+  if (!config.imageUrlOverride) {
+    setMetaProperty('og:image:width', String(effectiveImage.width));
+    setMetaProperty('og:image:height', String(effectiveImage.height));
+  }
+  setMetaProperty('og:image:alt', effectiveImageAlt);
 
   setMetaName('twitter:title', effectiveOgTitle);
   setMetaName('twitter:description', effectiveOgDescription);
   setMetaName('twitter:image', effectiveImageUrl);
-  setMetaName('twitter:image:alt', effectiveImage.alt);
+  setMetaName('twitter:image:alt', effectiveImageAlt);
 
   // Remove any stray secondary JSON-LD scripts to guarantee strictly one block per page
   const routeScript = getOrCreateJsonLdScript();

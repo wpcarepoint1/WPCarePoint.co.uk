@@ -325,7 +325,7 @@ export function ServicePageHero({
           aria-hidden="true"
           className="pointer-events-none hidden lg:block absolute -top-24 right-[-6rem] h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(0,178,212,0.22)_0%,rgba(0,178,212,0)_70%)]"
         />
-        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <BreadcrumbNav
             label={page.breadcrumbLabel}
             tone="dark"
@@ -413,7 +413,7 @@ export function ServicePageHero({
           className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-24 left-1/2 -translate-x-1/2 h-[380px] w-[640px] rounded-full"
         />
 
-        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <BreadcrumbNav
             label={page.breadcrumbLabel}
             tone="light"
@@ -502,7 +502,7 @@ export function ServicePageHero({
           className="pointer-events-none hidden lg:block absolute top-0 right-0 bottom-0 w-[38%] bg-[#003b4f]/[0.035] border-l border-[#dde6eb]/70"
         />
 
-        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <BreadcrumbNav
             label={page.breadcrumbLabel}
             tone="light"
@@ -615,7 +615,7 @@ export function ServicePageHero({
         className="wpc-hero-glow pointer-events-none hidden lg:block absolute -top-20 right-[max(0rem,calc(50%-42rem))] h-[360px] w-[360px] rounded-full"
       />
 
-      <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
         <BreadcrumbNav
           label={page.breadcrumbLabel}
           tone="light"

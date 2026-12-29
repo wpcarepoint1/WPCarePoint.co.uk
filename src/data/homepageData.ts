@@ -1,9 +1,46 @@
+export type NavIconName =
+  | 'house'
+  | 'layers'
+  | 'users'
+  | 'book-open'
+  | 'mail'
+  | 'calendar-check'
+  | 'globe'
+  | 'briefcase'
+  | 'shield'
+  | 'building-2'
+  | 'layout-template'
+  | 'refresh-cw'
+  | 'shopping-cart'
+  | 'sliders-horizontal'
+  | 'bot'
+  | 'workflow'
+  | 'code'
+  | 'calendar-days'
+  | 'database'
+  | 'shield-check'
+  | 'wrench'
+  | 'gauge'
+  | 'life-buoy'
+  | 'heart-pulse'
+  | 'smartphone'
+  | 'handshake';
+
 export interface NavServiceItem {
   label: string;
   description: string;
   href: string;
   routePath?: string;
   serviceSlug?: string;
+  icon?: NavIconName;
+}
+
+export interface NavServiceGroup {
+  id: 'wordpress' | 'business-solutions' | 'security-care' | 'industries';
+  title: string;
+  tagline: string;
+  icon: NavIconName;
+  items: NavServiceItem[];
 }
 
 export interface CoreServiceTrack {
@@ -99,14 +136,19 @@ export const NAV_ITEMS: Array<{
   href: string;
   routePath?: string;
   hasDropdown?: boolean;
+  icon: NavIconName;
 }> = [
-  { label: 'Home', href: '/', routePath: '/' },
-  { label: 'Services', href: '/services/', routePath: '/services/', hasDropdown: true },
-  { label: 'Care Plans', href: '#website-care' },
-  { label: 'Process', href: '#our-process' },
-  { label: 'About', href: '/about/', routePath: '/about/' },
-  { label: 'Blog', href: '/blog/', routePath: '/blog/' },
-  { label: 'FAQ', href: '#faq' },
+  { label: 'Home', href: '/', routePath: '/', icon: 'house' },
+  {
+    label: 'Services',
+    href: '/services/',
+    routePath: '/services/',
+    hasDropdown: true,
+    icon: 'layers',
+  },
+  { label: 'About', href: '/about/', routePath: '/about/', icon: 'users' },
+  { label: 'Blog', href: '/blog/', routePath: '/blog/', icon: 'book-open' },
+  { label: 'Contact', href: '/contact/', routePath: '/contact/', icon: 'mail' },
 ];
 
 export const NAV_SERVICE_DROPDOWN: NavServiceItem[] = [
@@ -156,6 +198,160 @@ export const NAV_SERVICE_DROPDOWN: NavServiceItem[] = [
     description: 'Confidential WordPress builds, care & WooCommerce for UK agencies.',
     href: '/white-label-wordpress-support-uk/',
     routePath: '/white-label-wordpress-support-uk/',
+  },
+];
+
+export const NAV_SERVICE_GROUPS: NavServiceGroup[] = [
+  {
+    id: 'wordpress',
+    title: 'WordPress',
+    tagline: 'Builds, redesigns & WooCommerce',
+    icon: 'globe',
+    items: [
+      {
+        label: 'Website Design & Development',
+        description: 'Custom WordPress, React & Next.js sites.',
+        href: '/services/website-development/',
+        routePath: '/services/website-development/',
+        serviceSlug: 'website-development',
+        icon: 'layout-template',
+      },
+      {
+        label: 'Website Redesign',
+        description: 'Modern UI refreshes with 301 safety.',
+        href: '/services/website-development/#redesign-improvement',
+        routePath: '/services/website-development/',
+        serviceSlug: 'website-development',
+        icon: 'refresh-cw',
+      },
+      {
+        label: 'WooCommerce Development',
+        description: 'Fast UK stores, VAT & Stripe SCA.',
+        href: '/services/ecommerce-development/',
+        routePath: '/services/ecommerce-development/',
+        serviceSlug: 'ecommerce-development',
+        icon: 'shopping-cart',
+      },
+      {
+        label: 'WordPress Customisation',
+        description: 'Custom blocks, themes & API bridges.',
+        href: '/services/custom-web-solutions-integrations/',
+        routePath: '/services/custom-web-solutions-integrations/',
+        serviceSlug: 'custom-web-solutions-integrations',
+        icon: 'sliders-horizontal',
+      },
+    ],
+  },
+  {
+    id: 'business-solutions',
+    title: 'Business Solutions',
+    tagline: 'Software, booking & AI systems',
+    icon: 'briefcase',
+    items: [
+      {
+        label: 'AI Chatbot Development',
+        description: 'Grounded Q&A & human handover.',
+        href: '/services/ai-chatbot-development/',
+        routePath: '/services/ai-chatbot-development/',
+        serviceSlug: 'ai-chatbot-development',
+        icon: 'bot',
+      },
+      {
+        label: 'Business Automation',
+        description: 'CRM syncs & API workflows.',
+        href: '/services/ai-business-automation/',
+        routePath: '/services/ai-business-automation/',
+        serviceSlug: 'ai-business-automation',
+        icon: 'workflow',
+      },
+      {
+        label: 'Custom Software Development',
+        description: 'Client portals & admin dashboards.',
+        href: '/services/custom-software-development/',
+        routePath: '/services/custom-software-development/',
+        serviceSlug: 'custom-software-development',
+        icon: 'code',
+      },
+      {
+        label: 'Booking & Appointment Systems',
+        description: 'Scheduling, sync & reminders.',
+        href: '/services/booking-appointment-systems/',
+        routePath: '/services/booking-appointment-systems/',
+        serviceSlug: 'booking-appointment-systems',
+        icon: 'calendar-days',
+      },
+      {
+        label: 'ERP & Business Management',
+        description: 'Inventory, CRM, HR & reporting.',
+        href: '/services/erp-business-management-systems/',
+        routePath: '/services/erp-business-management-systems/',
+        serviceSlug: 'erp-business-management-systems',
+        icon: 'database',
+      },
+    ],
+  },
+  {
+    id: 'security-care',
+    title: 'Security & Care',
+    tagline: 'Protection, speed & support',
+    icon: 'shield',
+    items: [
+      {
+        label: 'Website Security',
+        description: 'Hardening, audits & malware recovery.',
+        href: '/services/cybersecurity-website-protection/',
+        routePath: '/services/cybersecurity-website-protection/',
+        serviceSlug: 'cybersecurity-website-protection',
+        icon: 'shield-check',
+      },
+      {
+        label: 'WordPress Maintenance',
+        description: 'Staging updates & off-site backups.',
+        href: '/services/website-care-support/',
+        routePath: '/services/website-care-support/',
+        serviceSlug: 'website-care-support',
+        icon: 'wrench',
+      },
+      {
+        label: 'Speed & Performance',
+        description: 'Core Web Vitals & SQL tuning.',
+        href: '/wordpress-speed-optimisation/',
+        routePath: '/wordpress-speed-optimisation/',
+        icon: 'gauge',
+      },
+      {
+        label: 'Technical Support',
+        description: 'One-off fixes & error repairs.',
+        href: '/services/website-care-support/#one-off-fixes',
+        routePath: '/services/website-care-support/',
+        serviceSlug: 'website-care-support',
+        icon: 'life-buoy',
+      },
+    ],
+  },
+  {
+    id: 'industries',
+    title: 'Industries',
+    tagline: 'Sector focus & mobile apps',
+    icon: 'building-2',
+    items: [
+      {
+        label: 'Healthcare Solutions',
+        description: 'Clinic sites, booking & portals.',
+        href: '/industries/healthcare-solutions/',
+        routePath: '/industries/healthcare-solutions/',
+        serviceSlug: 'healthcare-solutions',
+        icon: 'heart-pulse',
+      },
+      {
+        label: 'Mobile App Solutions',
+        description: 'Cross-platform customer & booking apps.',
+        href: '/services/mobile-app-development/',
+        routePath: '/services/mobile-app-development/',
+        serviceSlug: 'mobile-app-development',
+        icon: 'smartphone',
+      },
+    ],
   },
 ];
 

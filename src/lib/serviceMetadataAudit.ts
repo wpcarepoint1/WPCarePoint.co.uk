@@ -141,6 +141,34 @@ const SERVICE_ROUTE_PROFILES: Record<string, ServiceProfileSpec> = {
     tier: 'Supporting Service',
     topicKeywords: ['marketing', 'growth', 'conversion', 'seo'],
   },
+  '/services/cybersecurity-website-protection/': {
+    tier: 'Supporting Service',
+    topicKeywords: ['cybersecurity', 'security', 'hardening', 'malware', 'protection'],
+  },
+  '/services/booking-appointment-systems/': {
+    tier: 'Supporting Service',
+    topicKeywords: ['booking', 'appointment', 'scheduling', 'calendar'],
+  },
+  '/services/ai-chatbot-development/': {
+    tier: 'Supporting Service',
+    topicKeywords: ['chatbot', 'ai', 'assistant', 'handover'],
+  },
+  '/services/custom-software-development/': {
+    tier: 'Supporting Service',
+    topicKeywords: ['software', 'portal', 'dashboard', 'application'],
+  },
+  '/services/erp-business-management-systems/': {
+    tier: 'Supporting Service',
+    topicKeywords: ['erp', 'inventory', 'crm', 'business management'],
+  },
+  '/services/mobile-app-development/': {
+    tier: 'Supporting Service',
+    topicKeywords: ['mobile', 'app', 'cross-platform', 'pwa'],
+  },
+  '/industries/healthcare-solutions/': {
+    tier: 'Hub & Partner',
+    topicKeywords: ['healthcare', 'clinic', 'patient', 'appointment'],
+  },
   '/white-label-wordpress-support-uk/': {
     tier: 'Hub & Partner',
     topicKeywords: ['white-label', 'white label', 'wordpress', 'agencies', 'agency'],

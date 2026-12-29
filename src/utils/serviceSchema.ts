@@ -24,6 +24,13 @@ const SERVICE_TYPE_BY_ID: Record<DedicatedServicePageConfig['id'], string> = {
   'ai-powered-website-development': 'AI-Enhanced Website Feature Development',
   'branding-brand-identity': 'Digital Branding and Web UI Identity Systems',
   'digital-marketing-online-growth': 'Conversion-Focused Web Growth and Analytics',
+  'cybersecurity-website-protection': 'Website Cybersecurity, WordPress Hardening and Malware Recovery',
+  'booking-appointment-systems': 'Online Booking and Appointment Scheduling Systems',
+  'ai-chatbot-development': 'AI Website Chatbot and Conversational Enquiry Development',
+  'custom-software-development': 'Custom Web Applications, Portals and Business Software',
+  'erp-business-management-systems': 'ERP Implementation, Customisation and Business Management Systems',
+  'mobile-app-development': 'Cross-Platform Mobile Application Development',
+  'healthcare-solutions': 'Healthcare Clinic Websites, Booking and Patient Portal Solutions',
 };
 
 export function buildSharedOrganisationNode(): Record<string, unknown> {

@@ -76,9 +76,16 @@ export const BOOKING_SERVICE_OPTIONS = [
   'Website Design & Development',
   'WooCommerce Development',
   'Website Care & Technical Support',
+  'Cybersecurity & Website Protection',
   'WordPress Speed Optimisation',
   'SEO & AI Search Optimisation',
+  'Booking & Appointment Systems',
+  'AI Chatbot Development',
   'AI & Business Automation',
+  'Custom Software Development',
+  'ERP & Business Management Systems',
+  'Mobile App Development',
+  'Healthcare Website & Software Solutions',
   'White-Label Agency Support',
 ] as const;
 

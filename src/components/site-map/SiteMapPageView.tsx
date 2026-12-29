@@ -128,7 +128,7 @@ export function SiteMapPageView({
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
         />
 
-        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
@@ -291,7 +291,7 @@ export function SiteMapPageView({
         aria-label="Filter site directory by group"
         className="bg-white border-b border-[#dde6eb]"
       >
-        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#57626c]">
             Filter Directory
           </span>
@@ -342,7 +342,7 @@ export function SiteMapPageView({
             id={category.id}
             className={`wpc-panel-enter scroll-mt-24 py-16 lg:py-22 ${sectionBg} border-b border-[#dde6eb]`}
           >
-            <div className="max-w-7xl mx-auto px-6">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6">
               <SectionHeading
                 eyebrow={category.eyebrow}
                 title={category.title}
@@ -423,7 +423,7 @@ export function SiteMapPageView({
 
       {/* Governance / Scope Note Band */}
       <section className="py-14 lg:py-18 bg-[#f7f9fa] border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <FadeInUpOnScroll>
             <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               <BorderBeam durationSec={9} />

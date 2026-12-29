@@ -35,6 +35,7 @@ import type {
   SiteSettingsDoc,
 } from '../lib/adminTypes';
 import type { ParsedBlogPost } from '../lib/markdownParser';
+import { isPubliclyEligibleBlogPost } from '../lib/blogDiscovery';
 import { registerPageSeoOverrides } from '../utils/routeSeo';
 
 export interface LiveSiteContent {
@@ -67,6 +68,7 @@ export interface LiveSiteContent {
     customNotes: string;
   };
   source: 'defaults' | 'firestore';
+  hasRefreshedCms: boolean;
   ensureBlogPostsLoaded: () => Promise<ParsedBlogPost[]>;
   refreshSiteContent: () => Promise<void>;
   applySiteSettingsOverride: (doc: SiteSettingsDoc) => void;
@@ -238,6 +240,7 @@ const SiteContentContext = createContext<LiveSiteContent>({
   blogPosts: EMPTY_BLOG_POSTS,
   carebot: DEFAULT_CAREBOT,
   source: 'defaults',
+  hasRefreshedCms: false,
   ensureBlogPostsLoaded: async () => EMPTY_BLOG_POSTS,
   refreshSiteContent: async () => undefined,
   applySiteSettingsOverride: () => undefined,
@@ -266,6 +269,7 @@ export function SiteContentProvider({
   const [blogPosts, setBlogPosts] = useState<ParsedBlogPost[]>(initialBlogPosts);
   const [carebot, setCarebot] = useState<LiveSiteContent['carebot']>(DEFAULT_CAREBOT);
   const [source, setSource] = useState<'defaults' | 'firestore'>('defaults');
+  const [hasRefreshedCms, setHasRefreshedCms] = useState<boolean>(false);
 
   const applySiteSettingsOverride = useCallback((doc: SiteSettingsDoc) => {
     const nextBrand: LiveSiteContent['brand'] = {
@@ -458,7 +462,10 @@ export function SiteContentProvider({
       if (serverCms.carebotConfig) applyCareBotOverride(serverCms.carebotConfig);
     }
 
-    if (isLocalQaHost()) return;
+    if (isLocalQaHost()) {
+      setHasRefreshedCms(true);
+      return;
+    }
 
     const [brandDocs, serviceDocs, planDocs, faqDocs, portfolioDocs, botDocs, seoDocs, blogDocs] =
       await Promise.all([
@@ -608,16 +615,23 @@ export function SiteContentProvider({
     }
 
     if (!serverCms?.blogPosts?.length && blogDocs.length > 0) {
-      applyBlogPostsOverride(
-        blogDocs.map(
+      const mappedBlogDocs = blogDocs
+        .map(
           (d): BlogArticleDoc => ({
             id: docIdFromName(d.name),
             slug: strVal(d.fields, 'slug', docIdFromName(d.name)),
             title: strVal(d.fields, 'title', ''),
             metaTitle: strVal(d.fields, 'metaTitle', ''),
             description: strVal(d.fields, 'description', ''),
+            excerpt: strVal(d.fields, 'excerpt', '') || undefined,
             summaryAnswer: strVal(d.fields, 'summaryAnswer', ''),
             category: strVal(d.fields, 'category', 'Technical Guide'),
+            tags: arrVal(d.fields, 'tags'),
+            featuredImageUrl: strVal(d.fields, 'featuredImageUrl', '') || undefined,
+            featuredImageAlt: strVal(d.fields, 'featuredImageAlt', '') || undefined,
+            canonicalUrl: strVal(d.fields, 'canonicalUrl', '') || undefined,
+            ogTitle: strVal(d.fields, 'ogTitle', '') || undefined,
+            ogDescription: strVal(d.fields, 'ogDescription', '') || undefined,
             datePublished: strVal(d.fields, 'datePublished', '2026-12-08'),
             dateModified: strVal(d.fields, 'dateModified', '2026-12-08'),
             readingTime: strVal(d.fields, 'readingTime', '6 min read'),
@@ -636,8 +650,10 @@ export function SiteContentProvider({
             updatedBy: strVal(d.fields, 'updatedBy', ''),
           })
         )
-      );
+        .filter((doc) => isPubliclyEligibleBlogPost(doc));
+      applyBlogPostsOverride(mappedBlogDocs);
     }
+    setHasRefreshedCms(true);
   }, [
     applyBlogPostsOverride,
     applyCareBotOverride,
@@ -679,6 +695,7 @@ export function SiteContentProvider({
       blogPosts,
       carebot,
       source,
+      hasRefreshedCms,
       ensureBlogPostsLoaded,
       refreshSiteContent,
       applySiteSettingsOverride,
@@ -700,6 +717,7 @@ export function SiteContentProvider({
       blogPosts,
       carebot,
       source,
+      hasRefreshedCms,
       ensureBlogPostsLoaded,
       refreshSiteContent,
       applySiteSettingsOverride,

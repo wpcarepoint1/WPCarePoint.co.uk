@@ -108,7 +108,14 @@ export interface DedicatedServicePageConfig {
     | 'custom-web-solutions-integrations'
     | 'ai-powered-website-development'
     | 'branding-brand-identity'
-    | 'digital-marketing-online-growth';
+    | 'digital-marketing-online-growth'
+    | 'cybersecurity-website-protection'
+    | 'booking-appointment-systems'
+    | 'ai-chatbot-development'
+    | 'custom-software-development'
+    | 'erp-business-management-systems'
+    | 'mobile-app-development'
+    | 'healthcare-solutions';
   routePath: string;
   canonicalUrl: string;
   metaTitle: string;

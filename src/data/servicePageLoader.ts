@@ -56,6 +56,34 @@ export async function loadDedicatedServicePage(
       const mod = await import('./services/digital-marketing-online-growth');
       return mod.DIGITAL_MARKETING_GROWTH_PAGE_DATA;
     }
+    case '/services/cybersecurity-website-protection/': {
+      const mod = await import('./services/cybersecurity-website-protection');
+      return mod.CYBERSECURITY_WEBSITE_PROTECTION_PAGE_DATA;
+    }
+    case '/services/booking-appointment-systems/': {
+      const mod = await import('./services/booking-appointment-systems');
+      return mod.BOOKING_APPOINTMENT_SYSTEMS_PAGE_DATA;
+    }
+    case '/services/ai-chatbot-development/': {
+      const mod = await import('./services/ai-chatbot-development');
+      return mod.AI_CHATBOT_DEVELOPMENT_PAGE_DATA;
+    }
+    case '/services/custom-software-development/': {
+      const mod = await import('./services/custom-software-development');
+      return mod.CUSTOM_SOFTWARE_DEVELOPMENT_PAGE_DATA;
+    }
+    case '/services/erp-business-management-systems/': {
+      const mod = await import('./services/erp-business-management-systems');
+      return mod.ERP_BUSINESS_MANAGEMENT_PAGE_DATA;
+    }
+    case '/services/mobile-app-development/': {
+      const mod = await import('./services/mobile-app-development');
+      return mod.MOBILE_APP_DEVELOPMENT_PAGE_DATA;
+    }
+    case '/industries/healthcare-solutions/': {
+      const mod = await import('./services/healthcare-solutions');
+      return mod.HEALTHCARE_SOLUTIONS_PAGE_DATA;
+    }
     default:
       return undefined;
   }
@@ -74,6 +102,13 @@ export function isKnownServicePath(pathname: string): boolean {
     norm === '/services/custom-web-solutions-integrations/' ||
     norm === '/services/ai-powered-website-development/' ||
     norm === '/services/branding-brand-identity/' ||
-    norm === '/services/digital-marketing-online-growth/'
+    norm === '/services/digital-marketing-online-growth/' ||
+    norm === '/services/cybersecurity-website-protection/' ||
+    norm === '/services/booking-appointment-systems/' ||
+    norm === '/services/ai-chatbot-development/' ||
+    norm === '/services/custom-software-development/' ||
+    norm === '/services/erp-business-management-systems/' ||
+    norm === '/services/mobile-app-development/' ||
+    norm === '/industries/healthcare-solutions/'
   );
 }

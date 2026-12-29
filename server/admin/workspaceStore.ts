@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isPubliclyEligibleBlogPost } from '../../src/lib/blogDiscovery.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -300,7 +301,7 @@ export function getPublicCmsPayload() {
     faqs: ws.faqs,
     portfolio: ws.portfolio,
     seoPages: ws.seoPages,
-    blogPosts: ws.blogPosts.filter((p) => p.status === 'published'),
+    blogPosts: ws.blogPosts.filter((p) => isPubliclyEligibleBlogPost(p)),
     carebotConfig: ws.carebotConfig,
   };
 }

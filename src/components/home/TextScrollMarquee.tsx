@@ -91,7 +91,7 @@ export function TextScrollMarquee({
       aria-label={ariaLabel}
       className={`wpc-text-marquee-band bg-[#003b4f] border-y border-[#00749c]/40 py-5 sm:py-6 overflow-hidden ${className}`.trim()}
     >
-      <div className="max-w-7xl mx-auto px-6 mb-3 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 mb-3 flex items-center justify-between gap-4">
         <div className="inline-flex items-center gap-2.5">
           <span aria-hidden="true" className="h-px w-5 bg-[#00b2d4]/70" />
           <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#5ce1f7]">
@@ -106,7 +106,7 @@ export function TextScrollMarquee({
       {staticSummary && <p className="sr-only text-white">{staticSummary}</p>}
 
       <div className="max-w-[100vw] mx-auto">
-        <div className="wpc-text-marquee-wrap px-6 md:px-0">
+        <div className="wpc-text-marquee-wrap px-4 sm:px-6 md:px-0">
           <div
             role="group"
             style={trackStyle}

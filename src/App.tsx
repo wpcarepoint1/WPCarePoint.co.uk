@@ -406,12 +406,22 @@ function AppShell({ initialRoute }: AppProps) {
         navigateToPath('/services/ai-search-optimisation/');
         return;
       }
+      if (slug === 'healthcare-solutions') {
+        navigateToPath('/industries/healthcare-solutions/');
+        return;
+      }
       if (
         slug === 'search-engine-optimisation' ||
         slug === 'custom-web-solutions-integrations' ||
         slug === 'ai-powered-website-development' ||
         slug === 'branding-brand-identity' ||
-        slug === 'digital-marketing-online-growth'
+        slug === 'digital-marketing-online-growth' ||
+        slug === 'cybersecurity-website-protection' ||
+        slug === 'booking-appointment-systems' ||
+        slug === 'ai-chatbot-development' ||
+        slug === 'custom-software-development' ||
+        slug === 'erp-business-management-systems' ||
+        slug === 'mobile-app-development'
       ) {
         navigateToPath(`/services/${slug}/`);
         return;
@@ -615,6 +625,7 @@ function AppShell({ initialRoute }: AppProps) {
           <div key={`blog-${routeState.post.slug}`} className="wpc-route-enter">
             <BlogPostView
               post={routeState.post}
+              allPosts={blogPosts}
               onNavigateHome={navigateHome}
               onNavigatePath={navigateToPath}
             />
@@ -738,7 +749,7 @@ function AppShell({ initialRoute }: AppProps) {
         Skip to main content
       </a>
 
-      <ScrollProgressBar />
+      {routeState.kind !== 'blog-post' && <ScrollProgressBar />}
 
       {brand.announcementEnabled && brand.announcementText && (
         <div

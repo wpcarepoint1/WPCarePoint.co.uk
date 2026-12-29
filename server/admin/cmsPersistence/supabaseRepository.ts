@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { isPubliclyEligibleBlogPost } from '../../../src/lib/blogDiscovery.ts';
 import {
   BLUEPRINT_LIMITS,
   cleanStringList,
@@ -433,7 +434,9 @@ export class SupabaseBlogCmsRepository implements BlogCmsRepository {
     if (error) this.handleDbError(error, 'list published posts');
     const rows = (data as SupabaseBlogPostRow[]) || [];
     const tagMap = await this.fetchTagsByPostIds(rows.map((r) => r.id));
-    return rows.map((r) => rowToBlogDoc(r, tagMap.get(r.id) || []));
+    return rows
+      .map((r) => rowToBlogDoc(r, tagMap.get(r.id) || []))
+      .filter((p) => isPubliclyEligibleBlogPost(p));
   }
 
   async savePost(

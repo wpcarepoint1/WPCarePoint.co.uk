@@ -98,7 +98,7 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
             </div>
           </StaggerItem>
 
-          {/* Group 2: Core Services */}
+          {/* Group 2: Four Service Categories & Flagship Tracks */}
           <StaggerItem index={1} className="lg:col-span-3 space-y-3">
             <nav aria-labelledby="footer-services-heading" className="space-y-3">
               <h2
@@ -108,111 +108,122 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                 Services
               </h2>
               <ul className="space-y-1 md:space-y-2.5 text-sm text-white/80">
-              <li>
-                <a
-                  href="/services/"
-                  onMouseEnter={() => prefetchRoute('/services/')}
-                  onFocus={() => prefetchRoute('/services/')}
-                  onPointerDown={() => prefetchRoute('/services/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/services/', '#services-overview');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  All Services Hub
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/services/website-development/"
-                  onMouseEnter={() => prefetchRoute('/services/website-development/')}
-                  onFocus={() => prefetchRoute('/services/website-development/')}
-                  onPointerDown={() => prefetchRoute('/services/website-development/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/services/website-development/', '#website-development');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  Website Design &amp; Development
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/wordpress-speed-optimisation/"
-                  onMouseEnter={() => prefetchRoute('/wordpress-speed-optimisation/')}
-                  onFocus={() => prefetchRoute('/wordpress-speed-optimisation/')}
-                  onPointerDown={() => prefetchRoute('/wordpress-speed-optimisation/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/wordpress-speed-optimisation/', '#seo-ai-search');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  WordPress Speed Optimisation
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/services/ecommerce-development/"
-                  onMouseEnter={() => prefetchRoute('/services/ecommerce-development/')}
-                  onFocus={() => prefetchRoute('/services/ecommerce-development/')}
-                  onPointerDown={() => prefetchRoute('/services/ecommerce-development/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/services/ecommerce-development/', '#ecommerce-development');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  eCommerce Development
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/services/ai-business-automation/"
-                  onMouseEnter={() => prefetchRoute('/services/ai-business-automation/')}
-                  onFocus={() => prefetchRoute('/services/ai-business-automation/')}
-                  onPointerDown={() => prefetchRoute('/services/ai-business-automation/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/services/ai-business-automation/', '#ai-automation');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  AI &amp; Business Automation
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/services/website-care-support/"
-                  onMouseEnter={() => prefetchRoute('/services/website-care-support/')}
-                  onFocus={() => prefetchRoute('/services/website-care-support/')}
-                  onPointerDown={() => prefetchRoute('/services/website-care-support/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/services/website-care-support/', '#website-care');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  Website Care &amp; Support
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/services/ai-search-optimisation/"
-                  onMouseEnter={() => prefetchRoute('/services/ai-search-optimisation/')}
-                  onFocus={() => prefetchRoute('/services/ai-search-optimisation/')}
-                  onPointerDown={() => prefetchRoute('/services/ai-search-optimisation/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRoute('/services/ai-search-optimisation/', '#seo-ai-search');
-                  }}
-                  className={FOOTER_LINK_CLASS}
-                >
-                  SEO &amp; AI Search Optimisation
-                </a>
-              </li>
+                <li>
+                  <a
+                    href="/services/"
+                    onMouseEnter={() => prefetchRoute('/services/')}
+                    onFocus={() => prefetchRoute('/services/')}
+                    onPointerDown={() => prefetchRoute('/services/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    View All Services
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/services/#cat-wordpress"
+                    onMouseEnter={() => prefetchRoute('/services/')}
+                    onFocus={() => prefetchRoute('/services/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/#cat-wordpress', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    WordPress
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/services/#cat-business-solutions"
+                    onMouseEnter={() => prefetchRoute('/services/')}
+                    onFocus={() => prefetchRoute('/services/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/#cat-business-solutions', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    Business Solutions
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/services/#cat-security-care"
+                    onMouseEnter={() => prefetchRoute('/services/')}
+                    onFocus={() => prefetchRoute('/services/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/#cat-security-care', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    Security &amp; Care
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/services/#cat-industries"
+                    onMouseEnter={() => prefetchRoute('/services/')}
+                    onFocus={() => prefetchRoute('/services/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/#cat-industries', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    Industries
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/services/ecommerce-development/"
+                    onMouseEnter={() => prefetchRoute('/services/ecommerce-development/')}
+                    onFocus={() => prefetchRoute('/services/ecommerce-development/')}
+                    onPointerDown={() => prefetchRoute('/services/ecommerce-development/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/ecommerce-development/', '#ecommerce-development');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    WooCommerce Development
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/services/cybersecurity-website-protection/"
+                    onMouseEnter={() => prefetchRoute('/services/cybersecurity-website-protection/')}
+                    onFocus={() => prefetchRoute('/services/cybersecurity-website-protection/')}
+                    onPointerDown={() => prefetchRoute('/services/cybersecurity-website-protection/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/services/cybersecurity-website-protection/', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    Website Security
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/wordpress-speed-optimisation/"
+                    onMouseEnter={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                    onFocus={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                    onPointerDown={() => prefetchRoute('/wordpress-speed-optimisation/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/wordpress-speed-optimisation/', '#seo-ai-search');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    Speed &amp; Performance
+                  </a>
+                </li>
               </ul>
             </nav>
           </StaggerItem>

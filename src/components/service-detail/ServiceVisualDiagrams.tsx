@@ -1,20 +1,26 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   ArrowRight,
+  CalendarClock,
   Check,
   Database,
   FileCode2,
   Gauge,
   Globe,
   HardDriveDownload,
+  HeartPulse,
   Layers,
+  LayoutGrid,
   Lock,
+  MessageSquareText,
   Palette,
   RefreshCw,
   Search,
   Server,
+  ShieldAlert,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
   Type,
   UserCheck,
   Webhook,
@@ -283,6 +289,300 @@ const DIAGRAM_DATA: Record<Exclude<ServiceDiagramType, 'brand-token-system'>, Di
         'Every key landing page guides readers naturally toward relevant scoping, consultation booking, or direct email contact.',
       checks: ['Contextual consultation deep-links', 'First-party privacy-safe attribution', 'Zero fabricated ranking promises'],
       icon: ArrowRight,
+    },
+  ],
+  'security-shield-layers': [
+    {
+      id: 'sec-audit',
+      step: '01',
+      label: 'Vulnerability & Risk Assessment',
+      shortTag: 'Threat Baseline',
+      detail:
+        'Audit WordPress core, plugins, themes, user roles, PHP versions, and server headers to locate exposed weaknesses before incidents escalate.',
+      checks: ['Plugin & theme vulnerability review', 'Admin privilege & account hygiene', 'File integrity & malware scan'],
+      icon: Search,
+    },
+    {
+      id: 'sec-hardening',
+      step: '02',
+      label: 'Hardening & Access Control',
+      shortTag: 'Least Privilege',
+      detail:
+        'Close common entry vectors with strict file permissions, hardened login endpoints, multi-factor authentication, and disabled unnecessary exposure.',
+      checks: ['MFA & role permission enforcement', 'Security headers & XML-RPC lockdown', 'Secret isolation outside webroot'],
+      icon: Lock,
+    },
+    {
+      id: 'sec-firewall',
+      step: '03',
+      label: 'Firewall & Edge Protection',
+      shortTag: 'Active Filtering',
+      detail:
+        'Configure web application firewall rules, bot mitigation, and rate limiting suited to your traffic without blocking genuine UK customers.',
+      checks: ['Login brute-force throttling', 'Suspicious request rule tuning', 'DDoS & DNS layer review'],
+      icon: ShieldAlert,
+    },
+    {
+      id: 'sec-recovery',
+      step: '04',
+      label: 'Monitoring & Recovery Plan',
+      shortTag: 'Tested Restore',
+      detail:
+        'Document incident escalation steps, maintain isolated off-site backups, and verify clean restoration procedures before an emergency ever occurs.',
+      checks: ['Uptime & anomaly alerting', 'Clean malware cleanup playbook', 'Off-site backup restore drills'],
+      icon: HardDriveDownload,
+    },
+  ],
+  'booking-flow-matrix': [
+    {
+      id: 'book-rules',
+      step: '01',
+      label: 'Availability & Resource Rules',
+      shortTag: 'Zero Clashes',
+      detail:
+        'Define services, durations, buffer windows, staff rosters, rooms, and holiday overrides so visitors only see genuinely bookable slots.',
+      checks: ['Staff & room conflict checks', 'Custom notice periods & buffers', 'UK timezone & BST handling'],
+      icon: CalendarClock,
+    },
+    {
+      id: 'book-ux',
+      step: '02',
+      label: 'Guided Booking Journey',
+      shortTag: 'Mobile First',
+      detail:
+        'A calm, step-by-step booking interface works smoothly on phones and desktops with clear validation and accessible keyboard navigation.',
+      checks: ['WCAG 2.2 AA form controls', 'Conditional intake questions', 'Instant slot summary before confirm'],
+      icon: Layers,
+    },
+    {
+      id: 'book-pay',
+      step: '03',
+      label: 'Payments & Deposits',
+      shortTag: 'Optional SCA',
+      detail:
+        'Collect consultation deposits or full fees securely via supported gateways with clear cancellation rules and automated GBP receipts.',
+      checks: ['Stripe SCA / 3D Secure handoffs', 'Deposit vs pay-later logic', 'Clear refund policy confirmation'],
+      icon: Lock,
+    },
+    {
+      id: 'book-sync',
+      step: '04',
+      label: 'Calendar Sync & Reminders',
+      shortTag: 'Lower No-Shows',
+      detail:
+        'Two-way sync with approved calendars plus automated email confirmations, rescheduling links, and timely pre-appointment reminders.',
+      checks: ['Google / Outlook calendar bridges', 'Automated confirmation & reminders', 'CRM enquiry record sync'],
+      icon: RefreshCw,
+    },
+  ],
+  'chatbot-handover-flow': [
+    {
+      id: 'bot-kb',
+      step: '01',
+      label: 'Curated Knowledge Base',
+      shortTag: 'Approved Facts',
+      detail:
+        'Responses are grounded strictly in your verified services, FAQs, policies, and pages—preventing unapproved claims or invented pricing.',
+      checks: ['Controlled source documents only', 'Easy updates as services evolve', 'Explicit out-of-scope boundaries'],
+      icon: Database,
+    },
+    {
+      id: 'bot-dialog',
+      step: '02',
+      label: 'Guided Enquiry Triage',
+      shortTag: 'Transparent AI',
+      detail:
+        'Visitors get instant, clearly labelled automated answers alongside structured questions that gather project context without long forms.',
+      checks: ['Clear automated assistant disclosure', 'Natural-language intent routing', 'Keyboard & mobile friendly widget'],
+      icon: MessageSquareText,
+    },
+    {
+      id: 'bot-crm',
+      step: '03',
+      label: 'API & CRM Capture',
+      shortTag: 'Validated Sync',
+      detail:
+        'Qualified leads pass through server-side validation before landing inside your CRM, booking calendar, or team inbox.',
+      checks: ['Server-side API key isolation', 'Consent & UK GDPR minimisation', 'Structured enquiry summary payload'],
+      icon: Webhook,
+    },
+    {
+      id: 'bot-human',
+      step: '04',
+      label: 'Seamless Human Handover',
+      shortTag: 'People In Control',
+      detail:
+        'Complex, sensitive, or ready-to-buy conversations hand off smoothly to a real team member with full transcript context.',
+      checks: ['One-click email or booking escalation', 'Sensitive-topic refusal guardrails', 'Zero dead-end loops'],
+      icon: UserCheck,
+    },
+  ],
+  'software-portal-stack': [
+    {
+      id: 'sw-domain',
+      step: '01',
+      label: 'Workflow & Data Modelling',
+      shortTag: 'Clear Spec',
+      detail:
+        'Translate spreadsheets, email approvals, and team handoffs into clean relational entities, permissions, and well-defined status flows.',
+      checks: ['Role-based access matrix', 'Audit-friendly status transitions', 'Written functional specification'],
+      icon: Layers,
+    },
+    {
+      id: 'sw-ui',
+      step: '02',
+      label: 'Portals & Admin Interfaces',
+      shortTag: 'React · TypeScript',
+      detail:
+        'Build responsive client portals, internal dashboards, and operational tools with accessible tables, filters, and crisp visual hierarchy.',
+      checks: ['Fast typed component architecture', 'Mobile & desktop parity', 'WCAG 2.2 AA contrast & focus'],
+      icon: LayoutGrid,
+    },
+    {
+      id: 'sw-api',
+      step: '03',
+      label: 'Backend APIs & Auth',
+      shortTag: 'Server Security',
+      detail:
+        'Enforce server-side authentication, input validation, parameterised queries, and clean REST integrations with third-party software.',
+      checks: ['Zero client-side secret exposure', 'Validated request & response schemas', 'Graceful error & retry handling'],
+      icon: Server,
+    },
+    {
+      id: 'sw-qa',
+      step: '04',
+      label: 'Testing & Ownership',
+      shortTag: 'Long-Term Care',
+      detail:
+        'Deliver documented source code, automated smoke tests, staging QA, and straightforward handover to internal teams or ongoing support.',
+      checks: ['Version-controlled repository', 'Deployment & runbook documentation', 'Full client code ownership'],
+      icon: ShieldCheck,
+    },
+  ],
+  'erp-module-hub': [
+    {
+      id: 'erp-scope',
+      step: '01',
+      label: 'Implementation vs Custom Scope',
+      shortTag: 'Right Approach',
+      detail:
+        'Distinguish where configuring an existing platform makes sense versus building targeted custom modules or integration middleware.',
+      checks: ['Honest build-vs-configure review', 'Data migration readiness check', 'Phased rollout minimises disruption'],
+      icon: Search,
+    },
+    {
+      id: 'erp-core',
+      step: '02',
+      label: 'Inventory, CRM & People',
+      shortTag: 'Unified Records',
+      detail:
+        'Consolidate stock tracking, customer pipelines, supplier orders, and employee workflows around a single consistent source of truth.',
+      checks: ['Role-scoped team views', 'Consistent customer & SKU records', 'Approval rules & status histories'],
+      icon: LayoutGrid,
+    },
+    {
+      id: 'erp-fin',
+      step: '03',
+      label: 'Finance & Tool Integrations',
+      shortTag: 'Clean Sync',
+      detail:
+        'Connect websites, eCommerce orders, and approved accounting or fulfilment APIs using validated webhooks and reconciliation logs.',
+      checks: ['Idempotent order & invoice sync', 'Exception alerting for failed hooks', 'Zero duplicate manual re-keying'],
+      icon: Webhook,
+    },
+    {
+      id: 'erp-report',
+      step: '04',
+      label: 'Reporting & Governance',
+      shortTag: 'Actionable Clarity',
+      detail:
+        'Surface clear operational dashboards showing bottlenecks, stock thresholds, and fulfilment progress without drowning teams in noise.',
+      checks: ['Exportable operational views', 'Granular staff permission controls', 'Training & handover runbooks'],
+      icon: Gauge,
+    },
+  ],
+  'mobile-platform-flow': [
+    {
+      id: 'mob-ux',
+      step: '01',
+      label: 'Mobile UX & Prototyping',
+      shortTag: 'Touch Ready',
+      detail:
+        'Design calm, thumb-friendly screens, clear offline/error states, and accessible typography tailored for real mobile usage on the move.',
+      checks: ['44px+ touch target discipline', 'Accessible colour & font sizing', 'Clickable workflow prototypes'],
+      icon: Smartphone,
+    },
+    {
+      id: 'mob-code',
+      step: '02',
+      label: 'Cross-Platform Build',
+      shortTag: 'Shared Codebase',
+      detail:
+        'Develop maintainable cross-platform web-backed or React-based mobile applications so updates ship efficiently across screen sizes.',
+      checks: ['Consistent behaviour across devices', 'Clean modular component code', 'Scoped honestly to cross-platform'],
+      icon: FileCode2,
+    },
+    {
+      id: 'mob-api',
+      step: '03',
+      label: 'API, Accounts & Bookings',
+      shortTag: 'Live Sync',
+      detail:
+        'Connect mobile interfaces securely to your website database, booking engine, customer account area, or internal dashboards.',
+      checks: ['Token-based session security', 'Real-time booking & status updates', 'Validated network error handling'],
+      icon: Server,
+    },
+    {
+      id: 'mob-care',
+      step: '04',
+      label: 'QA, Release & Maintenance',
+      shortTag: 'Ongoing Care',
+      detail:
+        'Test thoroughly across mobile viewports, document release handoffs clearly, and support ongoing feature updates and security patches.',
+      checks: ['Structured device & flow testing', 'Performance & payload optimisation', 'Post-launch maintenance options'],
+      icon: RefreshCw,
+    },
+  ],
+  'healthcare-patient-journey': [
+    {
+      id: 'hc-web',
+      step: '01',
+      label: 'Accessible Clinic Presence',
+      shortTag: 'WCAG 2.2 AA',
+      detail:
+        'Calm, high-contrast clinic websites with plain-English treatment pages, clear accessibility defaults, and verified practitioner directories.',
+      checks: ['Readable type & AA/AAA contrast', 'Clear clinician & location profiles', 'Mobile-first navigation for patients'],
+      icon: HeartPulse,
+    },
+    {
+      id: 'hc-book',
+      step: '02',
+      label: 'Appointments & Intake',
+      shortTag: 'Less Admin',
+      detail:
+        'Streamlined appointment requests and booking flows matched to clinician schedules, locations, and consultation types.',
+      checks: ['Service & practitioner filtering', 'Clear cancellation & prep notices', 'Reduced phone-desk bottlenecks'],
+      icon: CalendarClock,
+    },
+    {
+      id: 'hc-portal',
+      step: '03',
+      label: 'Portals & Integrations',
+      shortTag: 'Approved APIs',
+      detail:
+        'Connect patient-facing portals or internal clinic dashboards with approved third-party practice management systems via documented APIs.',
+      checks: ['Strict least-privilege access', 'No unverified compliance claims', 'Sandbox-tested API connections'],
+      icon: Lock,
+    },
+    {
+      id: 'hc-trust',
+      step: '04',
+      label: 'Privacy-Conscious Ops',
+      shortTag: 'UK Data Care',
+      detail:
+        'Built with UK GDPR data minimisation, TLS security, clean consent flows, and clear boundaries distinguishing admin tools from clinical systems.',
+      checks: ['Minimal patient form fields', 'Clear privacy & cookie hygiene', 'Reliable ongoing care options'],
+      icon: ShieldCheck,
     },
   ],
 };

@@ -202,7 +202,7 @@ export function ContactPageView({
           className="wpc-float-ambient pointer-events-none hidden lg:block absolute top-12 right-[max(2rem,calc(50%-39rem))] h-40 w-40 rounded-full border border-[#00749c]/15 bg-[radial-gradient(circle,rgba(0,178,212,0.08)_0%,rgba(0,178,212,0)_70%)]"
         />
 
-        <div className="relative max-w-7xl mx-auto px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-2 text-xs text-[#57626c] mb-6 sm:mb-8"
@@ -391,7 +391,7 @@ export function ContactPageView({
 
       {/* Direct Correspondence Details & Structured Brief Helper */}
       <section className="py-18 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Primary Contact Information */}
           <Reveal className="lg:col-span-5 space-y-6">
             <SpotlightCard className="wpc-studio-card rounded-2xl border border-[#dde6eb] bg-white p-6 sm:p-8 space-y-6">
@@ -702,7 +702,7 @@ export function ContactPageView({
 
       {/* Enquiry Process (Architectural Dark Studio Cards + Connecting Rail) */}
       <section className="py-18 lg:py-24 bg-[#003b4f] bg-deep-teal-grid text-white border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             align="center"
             eyebrow="How We Respond"
@@ -802,7 +802,7 @@ export function ContactPageView({
 
       {/* Contact FAQs */}
       <section className="py-18 lg:py-24 bg-white border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-4 lg:sticky lg:top-24">
             <SectionHeading
               eyebrow="Contact FAQ"
@@ -819,7 +819,7 @@ export function ContactPageView({
 
       {/* Explore Core Services */}
       <section className="py-18 lg:py-24 bg-[#f7f9fa]">
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <SectionHeading
             eyebrow="Explore Service Details"
             title="Inspect technical capabilities before sending your brief"

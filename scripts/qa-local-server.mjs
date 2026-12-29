@@ -861,14 +861,14 @@ async function runPlaywrightChecks() {
     await reducedMobilePage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
     await reducedMobilePage.getByRole('button', { name: /Open navigation menu/i }).click();
     await reducedMobilePage.locator('#mobile-navigation-drawer').waitFor({ state: 'visible' });
-    const mobileSubBtnReduced = reducedMobilePage.locator('button[aria-controls="mobile-services-submenu"]');
+    const mobileSubBtnReduced = reducedMobilePage.locator('button[aria-controls="mobile-cat-wordpress"]');
     await mobileSubBtnReduced.click();
-    await reducedMobilePage.locator('#mobile-services-submenu a[href="/services/"]').waitFor({ state: 'visible' });
+    await reducedMobilePage.locator('#mobile-cat-wordpress a[href="/services/ecommerce-development/"]').waitFor({ state: 'visible' });
     const reducedDrawerMotion = await reducedMobilePage.evaluate(() => {
       const drawer = document.querySelector('#mobile-navigation-drawer');
       const item = document.querySelector('.wpc-drawer-item');
-      const submenu = document.querySelector('#mobile-services-submenu');
-      const submenuInner = document.querySelector('.wpc-mobile-submenu-inner');
+      const submenu = document.querySelector('#mobile-cat-wordpress');
+      const submenuInner = document.querySelector('#mobile-cat-wordpress .wpc-cat-accordion-inner');
       const isZeroDur = (dur) => {
         if (!dur || dur === '0s') return true;
         const ms = dur.endsWith('ms') ? parseFloat(dur) : parseFloat(dur) * 1000;
@@ -963,31 +963,31 @@ async function runPlaywrightChecks() {
       `Expected focus to move predictably into mobile drawer on open, got ${JSON.stringify(openStateAudit)}`
     );
 
-    // Collapsible Services submenu test: collapsed by default, expands & collapses cleanly
-    const mobileServicesBtn = mobilePage.locator('button[aria-controls="mobile-services-submenu"]');
+    // Collapsible category accordion test: collapsed by default, expands & collapses cleanly
+    const mobileServicesBtn = mobilePage.locator('button[aria-controls="mobile-cat-wordpress"]');
     assert(
       (await mobileServicesBtn.getAttribute('aria-expanded')) === 'false',
-      'Expected mobile Services submenu collapsed initially'
+      'Expected mobile WordPress accordion collapsed initially'
     );
     assert(
-      !(await mobilePage.locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]').isVisible()),
-      'Closed mobile Services submenu link must not be visible'
+      !(await mobilePage.locator('#mobile-cat-wordpress a[href="/services/ecommerce-development/"]').isVisible()),
+      'Closed mobile WordPress accordion link must not be visible'
     );
     await mobileServicesBtn.click();
     assert(
       (await mobileServicesBtn.getAttribute('aria-expanded')) === 'true',
-      'Expected mobile Services submenu aria-expanded="true" after click'
+      'Expected mobile WordPress accordion aria-expanded="true" after click'
     );
     await mobilePage
-      .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+      .locator('#mobile-cat-wordpress a[href="/services/ecommerce-development/"]')
       .waitFor({ state: 'visible' });
     await mobileServicesBtn.click();
     assert(
       (await mobileServicesBtn.getAttribute('aria-expanded')) === 'false',
-      'Expected mobile Services submenu aria-expanded="false" after second click'
+      'Expected mobile WordPress accordion aria-expanded="false" after second click'
     );
     await mobilePage
-      .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+      .locator('#mobile-cat-wordpress a[href="/services/ecommerce-development/"]')
       .waitFor({ state: 'hidden', timeout: 1500 });
 
     // Tab containment check while drawer open
@@ -1031,30 +1031,26 @@ async function runPlaywrightChecks() {
       'Expected outside backdrop click to close mobile drawer'
     );
 
-    // Navigation from expanded mobile Services submenu -> service page + active highlight verification
+    // Navigation from expanded mobile WordPress accordion -> service page + active highlight verification
     await mobileTrigger.click();
     await mobileServicesBtn.click();
     await mobilePage
-      .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+      .locator('#mobile-cat-wordpress a[href="/services/ecommerce-development/"]')
       .click();
     await mobilePage.waitForURL('**/services/ecommerce-development/');
     assert(
       (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
-      'Expected mobile drawer to close after navigating via submenu link'
+      'Expected mobile drawer to close after navigating via accordion link'
     );
     await mobileTrigger.click();
-    assert(
-      (await mobileServicesBtn.getAttribute('data-active')) === 'true',
-      'Expected Services button active highlight on /services/ecommerce-development/'
-    );
     await mobileServicesBtn.click();
     assert(
       (await mobilePage
-        .locator('#mobile-services-submenu a[href="/services/ecommerce-development/"]')
+        .locator('#mobile-cat-wordpress a[href="/services/ecommerce-development/"]')
         .getAttribute('aria-current')) === 'page',
-      'Expected active submenu link aria-current="page" on /services/ecommerce-development/'
+      'Expected active accordion link aria-current="page" on /services/ecommerce-development/'
     );
-    await mobilePage.locator('nav[aria-label="Mobile Navigation"] a[href="/about/"]').click();
+    await mobilePage.locator('nav[aria-label="Mobile Navigation Links"] a[href="/about/"]').click();
     await mobilePage.waitForURL('**/about/');
     assert(
       (await mobileTrigger.getAttribute('aria-expanded')) === 'false',
@@ -1068,9 +1064,9 @@ async function runPlaywrightChecks() {
     await narrowPage.goto(`${BASE_URL}/`, { waitUntil: 'load' });
     const narrowTrigger = narrowPage.locator('button[aria-controls="mobile-navigation-drawer"]');
     await narrowTrigger.click();
-    await narrowPage.locator('button[aria-controls="mobile-services-submenu"]').click();
+    await narrowPage.locator('button[aria-controls="mobile-cat-security-care"]').click();
     await narrowPage
-      .locator('#mobile-services-submenu a[href="/services/ai-search-optimisation/"]')
+      .locator('#mobile-cat-security-care a[href="/wordpress-speed-optimisation/"]')
       .waitFor({ state: 'visible' });
     await narrowPage.waitForTimeout(320);
     const narrowDrawerMetrics = await narrowPage.evaluate(() => {
@@ -1109,11 +1105,11 @@ async function runPlaywrightChecks() {
         shortScreenMetrics.scrollHeight > shortScreenMetrics.clientHeight,
       `Mobile drawer failed scroll containment on 320x420: ${JSON.stringify(shortScreenMetrics)}`
     );
-    const mobileGetInTouch = narrowPage.locator('#mobile-navigation-drawer a[href="/contact/"]');
-    await mobileGetInTouch.scrollIntoViewIfNeeded();
+    const mobileBookCta = narrowPage.locator('#mobile-navigation-drawer a[href="/book-appointment/"]');
+    await mobileBookCta.scrollIntoViewIfNeeded();
     assert(
-      await mobileGetInTouch.isVisible(),
-      'Expected bottom Get in Touch CTA reachable inside scrollable mobile drawer on short screen'
+      await mobileBookCta.isVisible(),
+      'Expected bottom Book a Consultation CTA reachable inside scrollable mobile drawer on short screen'
     );
 
     await narrowPage.setViewportSize({ width: 1280, height: 800 });
@@ -1563,8 +1559,8 @@ async function runPlaywrightChecks() {
     );
     const dropdownLinkCount = await linksPage.locator('#desktop-services-menu a[href]').count();
     assert(
-      dropdownLinkCount === 8,
-      `Expected 8 clickable service links in desktop Services menu, got ${dropdownLinkCount}`
+      dropdownLinkCount === 17,
+      `Expected 17 clickable links in desktop Services menu (15 concise service links + View All Services + White-Label), got ${dropdownLinkCount}`
     );
     await linksPage.locator('#desktop-services-menu a[href="/wordpress-speed-optimisation/"]').click();
     await linksPage.waitForURL('**/wordpress-speed-optimisation/');

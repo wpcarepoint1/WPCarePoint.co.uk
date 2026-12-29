@@ -122,6 +122,7 @@
     font-size: 16px;
     background-color: var(--bg-page);
     color: var(--text-primary);
+    overflow-x: clip;
   }
 
   body {
@@ -134,6 +135,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4 {
@@ -631,20 +633,23 @@
   animation: wpc-backdrop-in 200ms var(--wpc-ease-standard) both;
 }
 
-/* Animated nav link underline & micro-lift (compositor transforms only) */
+/* Animated nav link underline, hover tint & icon micro-lift (compositor transforms only) */
 .wpc-nav-link {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   transition:
-    color var(--wpc-dur-fast) var(--wpc-ease-standard),
-    transform 190ms var(--wpc-ease-out-expo);
+    color 180ms var(--wpc-ease-standard),
+    background-color 180ms var(--wpc-ease-standard),
+    transform 180ms var(--wpc-ease-out-expo);
 }
 
 .wpc-nav-link::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 0.5rem;
+  right: 0.5rem;
   bottom: 2px;
   height: 2px;
   border-radius: 9999px;
@@ -654,8 +659,20 @@
   transition: transform 220ms var(--wpc-ease-out-expo);
 }
 
+.wpc-nav-icon {
+  transition:
+    color 180ms var(--wpc-ease-standard),
+    transform 200ms var(--wpc-ease-out-expo);
+}
+
 .wpc-nav-link:hover,
 .wpc-nav-link:focus-visible {
+  transform: translate3d(0, -1px, 0);
+}
+
+.wpc-nav-link:hover .wpc-nav-icon,
+.wpc-nav-link:focus-visible .wpc-nav-icon {
+  color: var(--wpc-primary);
   transform: translate3d(0, -1px, 0);
 }
 
@@ -663,6 +680,83 @@
 .wpc-nav-link:focus-visible::after,
 .wpc-nav-link[data-active="true"]::after {
   transform: scaleX(1);
+}
+
+.wpc-nav-link:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+/* Consistent navigation category & service icon tiles (brand teal palette only) */
+.wpc-cat-icon-tile {
+  transition:
+    background-color 200ms var(--wpc-ease-standard),
+    border-color 200ms var(--wpc-ease-standard),
+    color 200ms var(--wpc-ease-standard),
+    transform 220ms var(--wpc-ease-out-expo);
+}
+
+.group\/cat:hover .wpc-cat-icon-tile,
+.group\/cat:focus-within .wpc-cat-icon-tile,
+.wpc-cat-icon-tile[data-active="true"] {
+  background-color: var(--wpc-primary);
+  border-color: var(--wpc-primary);
+  color: #ffffff;
+  transform: translate3d(0, -1px, 0);
+}
+
+.wpc-cat-heading-rule {
+  position: relative;
+}
+
+.wpc-cat-heading-rule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 2.25rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--wpc-primary), var(--wpc-hover));
+  transform: scaleX(0.65);
+  transform-origin: left center;
+  transition:
+    transform 220ms var(--wpc-ease-out-expo),
+    opacity 200ms var(--wpc-ease-standard);
+  opacity: 0.7;
+}
+
+.group\/cat:hover .wpc-cat-heading-rule::after,
+.group\/cat:focus-within .wpc-cat-heading-rule::after {
+  transform: scaleX(1.35);
+  opacity: 1;
+}
+
+.wpc-svc-icon-tile {
+  transition:
+    background-color 180ms var(--wpc-ease-standard),
+    color 180ms var(--wpc-ease-standard),
+    transform 190ms var(--wpc-ease-out-expo);
+}
+
+.group\/svc:hover .wpc-svc-icon-tile,
+.group\/svc:focus-visible .wpc-svc-icon-tile {
+  background-color: #e1f1f6;
+  color: var(--wpc-primary);
+  transform: translate3d(1px, 0, 0);
+}
+
+/* Subtle Consultation CTA calendar icon micro-movement */
+.wpc-cta-icon {
+  transition: transform 200ms var(--wpc-ease-out-expo);
+}
+
+.group\/cta:hover .wpc-cta-icon,
+.group\/cta:focus-visible .wpc-cta-icon {
+  transform: translate3d(0, -1px, 0) scale(1.06);
+}
+
+.group\/cta:active .wpc-cta-icon {
+  transform: translate3d(0, 0, 0) scale(0.96);
 }
 
 /* Animated footer link underline */
@@ -688,38 +782,38 @@
   transform: scaleX(1);
 }
 
-/* Smooth mega-menu panel open, close & staggered item entrance */
+/* Smooth mega-menu panel open, close & staggered item entrance (180-240ms) */
 .wpc-dropdown-panel {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translate3d(0, -10px, 0) scale(0.98);
+  transform: translate3d(0, -8px, 0);
   transform-origin: top center;
   transition:
-    opacity var(--wpc-dur-base) var(--wpc-ease-out-expo),
-    transform var(--wpc-dur-base) var(--wpc-ease-out-expo),
-    visibility var(--wpc-dur-base) linear;
+    opacity 200ms var(--wpc-ease-out-expo),
+    transform 220ms var(--wpc-ease-out-expo),
+    visibility 200ms linear;
 }
 
 .wpc-dropdown-panel[data-open="true"] {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0);
 }
 
 .wpc-mega-item {
   opacity: 0;
-  transform: translate3d(0, -6px, 0);
+  transform: translate3d(0, -4px, 0);
   transition:
-    opacity 220ms var(--wpc-ease-standard),
-    transform 260ms var(--wpc-ease-out-expo);
+    opacity 180ms var(--wpc-ease-standard),
+    transform 220ms var(--wpc-ease-out-expo);
 }
 
 .wpc-dropdown-panel[data-open="true"] .wpc-mega-item {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  transition-delay: calc(var(--wpc-mega-index, 0) * 28ms);
+  transition-delay: calc(var(--wpc-mega-index, 0) * 18ms);
 }
 
 /* Mobile drawer container + staggered nav item reveals */
@@ -775,6 +869,39 @@
   transition:
     opacity var(--wpc-dur-fast) var(--wpc-ease-standard),
     transform var(--wpc-dur-base) var(--wpc-ease-out-expo),
+    visibility 0s linear 0s;
+}
+
+/* Independent mobile service category accordions (collapsed by default) */
+.wpc-cat-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--wpc-ease-out-expo);
+}
+
+.wpc-cat-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.wpc-cat-accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition:
+    opacity 170ms var(--wpc-ease-standard),
+    transform 210ms var(--wpc-ease-out-expo),
+    visibility 0s linear 220ms;
+}
+
+.wpc-cat-accordion[data-open="true"] .wpc-cat-accordion-inner {
+  visibility: visible;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 180ms var(--wpc-ease-standard),
+    transform 220ms var(--wpc-ease-out-expo),
     visibility 0s linear 0s;
 }
 
@@ -1402,6 +1529,13 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   .wpc-drawer-item,
   .wpc-mobile-submenu,
   .wpc-mobile-submenu-inner,
+  .wpc-cat-accordion,
+  .wpc-cat-accordion-inner,
+  .wpc-nav-link,
+  .wpc-nav-icon,
+  .wpc-cat-icon-tile,
+  .wpc-svc-icon-tile,
+  .wpc-cta-icon,
   .wpc-float-ambient,
   .wpc-cta-ambient,
   .wpc-icon-pop,
@@ -1441,12 +1575,14 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
     display: none !important;
   }
 
-  .wpc-mobile-submenu[data-open="false"] .wpc-mobile-submenu-inner {
+  .wpc-mobile-submenu[data-open="false"] .wpc-mobile-submenu-inner,
+  .wpc-cat-accordion[data-open="false"] .wpc-cat-accordion-inner {
     opacity: 0 !important;
     visibility: hidden !important;
   }
 
-  .wpc-mobile-submenu[data-open="true"] .wpc-mobile-submenu-inner {
+  .wpc-mobile-submenu[data-open="true"] .wpc-mobile-submenu-inner,
+  .wpc-cat-accordion[data-open="true"] .wpc-cat-accordion-inner {
     opacity: 1 !important;
     visibility: visible !important;
   }

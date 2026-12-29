@@ -206,6 +206,48 @@ export interface BookingContextHint {
 
 export function mapPathToBookingContext(path: string): BookingContextHint {
   const lower = (path || '/').toLowerCase();
+  if (lower.includes('cybersecurity') || lower.includes('website-protection')) {
+    return {
+      trackId: 'architecture-audit',
+      service: 'Cybersecurity & Website Protection',
+    };
+  }
+  if (lower.includes('healthcare')) {
+    return {
+      trackId: 'project-scoping',
+      service: 'Healthcare Website & Software Solutions',
+    };
+  }
+  if (lower.includes('booking-appointment')) {
+    return {
+      trackId: 'project-scoping',
+      service: 'Booking & Appointment Systems',
+    };
+  }
+  if (lower.includes('ai-chatbot')) {
+    return {
+      trackId: 'project-scoping',
+      service: 'AI Chatbot Development',
+    };
+  }
+  if (lower.includes('custom-software')) {
+    return {
+      trackId: 'project-scoping',
+      service: 'Custom Software Development',
+    };
+  }
+  if (lower.includes('erp-business')) {
+    return {
+      trackId: 'architecture-audit',
+      service: 'ERP & Business Management Systems',
+    };
+  }
+  if (lower.includes('mobile-app')) {
+    return {
+      trackId: 'project-scoping',
+      service: 'Mobile App Development',
+    };
+  }
   if (lower.includes('woocommerce') || lower.includes('ecommerce')) {
     return {
       trackId: 'project-scoping',
@@ -250,6 +292,27 @@ export function mapPathToBookingContext(path: string): BookingContextHint {
 
 export function mapPathToCareBotService(path: string): string {
   const lower = (path || '/').toLowerCase();
+  if (lower.includes('cybersecurity') || lower.includes('website-protection')) {
+    return 'Cybersecurity & Website Protection';
+  }
+  if (lower.includes('healthcare')) {
+    return 'Healthcare Website & Software Solutions';
+  }
+  if (lower.includes('booking-appointment')) {
+    return 'Booking & Appointment Systems';
+  }
+  if (lower.includes('ai-chatbot')) {
+    return 'AI Chatbot Development';
+  }
+  if (lower.includes('custom-software')) {
+    return 'Custom Software Development';
+  }
+  if (lower.includes('erp-business')) {
+    return 'ERP & Business Management Systems';
+  }
+  if (lower.includes('mobile-app')) {
+    return 'Mobile App Development';
+  }
   if (lower.includes('woocommerce') || lower.includes('ecommerce')) {
     return 'eCommerce / WooCommerce Development';
   }

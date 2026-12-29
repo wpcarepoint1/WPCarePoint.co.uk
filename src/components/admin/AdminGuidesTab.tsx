@@ -298,6 +298,57 @@ function PreviewInline({ text }: { text: string }) {
   );
 }
 
+const PRIVATE_MEDIA_RE = /^\/api\/media\/blog\/([a-z0-9][a-z0-9._-]{0,120}\.(?:png|jpe?g|webp|avif))$/i;
+
+function AdminMediaImage({
+  src,
+  alt,
+  authToken,
+  className,
+}: {
+  src: string;
+  alt: string;
+  authToken?: string | null;
+  className?: string;
+}) {
+  const [resolvedSrc, setResolvedSrc] = useState<string>(src);
+
+  useEffect(() => {
+    const match = src.trim().match(PRIVATE_MEDIA_RE);
+    if (!match || !authToken) {
+      setResolvedSrc(src);
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    fetch(`/api/admin/blog-media/${encodeURIComponent(match[1])}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setResolvedSrc(objectUrl);
+      })
+      .catch(() => {
+        // Fallback keeps original src so published assets still render if auth fetch fails
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, authToken]);
+
+  return (
+    <img
+      src={resolvedSrc}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      className={className}
+    />
+  );
+}
+
 function SafeArticlePreview({
   title,
   category,
@@ -312,6 +363,7 @@ function SafeArticlePreview({
   tags,
   bodyMarkdown,
   slug,
+  authToken,
 }: {
   title: string;
   category: string;
@@ -326,6 +378,7 @@ function SafeArticlePreview({
   tags: string[];
   bodyMarkdown: string;
   slug: string;
+  authToken?: string | null;
 }) {
   const safeSlug = /^[a-z0-9-]+$/.test(slug) ? slug : 'preview-post';
   const parsed = useMemo(() => {
@@ -396,10 +449,10 @@ function SafeArticlePreview({
 
       {featuredImageUrl && isSafeBlogImageUrl(featuredImageUrl) && (
         <figure className="overflow-hidden rounded-xl border border-[#dde6eb] bg-[#f7f9fa]">
-          <img
+          <AdminMediaImage
             src={featuredImageUrl}
             alt={featuredImageAlt || parsed.title}
-            referrerPolicy="no-referrer"
+            authToken={authToken}
             className="w-full max-h-80 object-cover"
           />
           {featuredImageAlt && (
@@ -1396,6 +1449,7 @@ export function AdminGuidesTab({
                 tags={tags}
                 bodyMarkdown={bodyMarkdown}
                 slug={normalizedSlug}
+                authToken={authToken}
               />
             ) : (
               <div className="rounded-xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-5">
@@ -1810,10 +1864,10 @@ export function AdminGuidesTab({
 
               {featuredImageUrl && isSafeBlogImageUrl(featuredImageUrl) && (
                 <div className="relative overflow-hidden rounded-lg border border-[#dde6eb] bg-[#f7f9fa]">
-                  <img
+                  <AdminMediaImage
                     src={featuredImageUrl}
                     alt={featuredImageAlt || 'Featured preview'}
-                    referrerPolicy="no-referrer"
+                    authToken={authToken}
                     className="h-36 w-full object-cover"
                   />
                   <button
@@ -1900,7 +1954,7 @@ export function AdminGuidesTab({
                             }}
                             className="overflow-hidden rounded border border-[#d1dde4] hover:border-[#00749c] cursor-pointer"
                           >
-                            <img src={m.url} alt={m.filename} className="h-14 w-full object-cover" />
+                            <AdminMediaImage src={m.url} alt={m.filename} authToken={authToken} className="h-14 w-full object-cover" />
                           </button>
                         ))}
                       </div>

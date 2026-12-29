@@ -2,6 +2,7 @@ import {
   parseMarkdownPost,
   type ParsedBlogPost,
 } from './markdownParser';
+import { isPubliclyEligibleBlogPost } from './blogDiscovery';
 import type { BlogArticleDoc } from './adminTypes';
 
 const rawBlogFiles = import.meta.glob('../../content/blog/*.md', {
@@ -40,10 +41,10 @@ export const BLOG_INDEX_SEO = {
   metaTitle: 'WordPress & WooCommerce Blog UK',
   metaDescription:
     'Practical British English guides on WordPress maintenance, staging updates, WooCommerce Core Web Vitals and UK web engineering. Read & subscribe.',
-  eyebrow: 'Technical Guides · WPCarePoint UK',
+  eyebrow: 'Resource Centre · WPCarePoint UK',
   headline: 'WordPress, WooCommerce & Performance Guides',
   description:
-    'Honest, engineering-led guides written in British English for UK business owners and partner agencies. Published from Markdown with an RSS feed and zero fluff.',
+    'Practical, engineering-led articles written in British English for UK business owners, marketing leads, and partner agencies covering builds, speed, care plans, and technical SEO.',
 };
 
 let livePublishedArticles: ParsedBlogPost[] = [];
@@ -90,7 +91,7 @@ export function parseBlogArticleDocToPost(doc: BlogArticleDoc): ParsedBlogPost |
 }
 
 export function registerLiveBlogArticles(docs: BlogArticleDoc[]): ParsedBlogPost[] {
-  const published = docs.filter((d) => d.status === 'published');
+  const published = docs.filter((d) => isPubliclyEligibleBlogPost(d));
   const parsed: ParsedBlogPost[] = [];
   for (const doc of published) {
     const post = parseBlogArticleDocToPost(doc);

@@ -183,6 +183,11 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
     considerOtherTitle: 'Adjacent WPCarePoint services to check:',
     considerOther: [
       {
+        label: 'Custom Software Development',
+        routePath: '/services/custom-software-development/',
+        note: 'Choose this for standalone client portals, admin dashboards, or full workflow apps.',
+      },
+      {
         label: 'Website Design & Development',
         routePath: '/services/website-development/',
         note: 'Choose a full custom WordPress or React/Next.js build for a complete site.',
@@ -191,11 +196,6 @@ export const CUSTOM_WEB_SOLUTIONS_PAGE_DATA: DedicatedServicePageConfig = {
         label: 'AI & Business Automation',
         routePath: '/services/ai-business-automation/',
         note: 'Best for broader CRM pipelines, enquiry triage, and human-approved ops.',
-      },
-      {
-        label: 'AI-Powered Website Development',
-        routePath: '/services/ai-powered-website-development/',
-        note: 'Add grounded site search or guided brief prep safely.',
       },
     ],
   },

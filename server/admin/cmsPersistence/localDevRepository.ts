@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BlogArticleDoc } from '../../../src/lib/adminTypes.ts';
+import { isPubliclyEligibleBlogPost } from '../../../src/lib/blogDiscovery.ts';
 import {
   BlogStoreError,
   deleteServerBlogArticle,
@@ -203,7 +204,9 @@ export class LocalDevBlogCmsRepository implements BlogCmsRepository {
   }
 
   async getPublishedPosts(): Promise<BlogArticleDoc[]> {
-    return getAdminWorkspaceSnapshot().blogPosts.filter((p) => p.status === 'published');
+    return getAdminWorkspaceSnapshot().blogPosts.filter((p) =>
+      isPubliclyEligibleBlogPost(p)
+    );
   }
 
   async getAllPostsRaw(): Promise<BlogArticleDoc[]> {

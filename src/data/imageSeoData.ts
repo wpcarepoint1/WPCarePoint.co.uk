@@ -11,7 +11,13 @@ export interface ImageSeoAsset {
     | 'wp-security-lab'
     | 'seo-ai-search-graph'
     | 'gutenberg-system'
-    | 'surrey-office-exterior';
+    | 'surrey-office-exterior'
+    | 'service-booking-systems'
+    | 'service-ai-chatbot'
+    | 'service-custom-software'
+    | 'service-erp-systems'
+    | 'service-mobile-apps'
+    | 'service-healthcare-solutions';
   imageUrl: string;
   webpUrl: string;
   width: number;
@@ -170,6 +176,78 @@ export const STUDIO_IMAGES = {
       'Based at Robert Denholm House, Nutfield, Surrey (RH1 4HW)—supporting Redhill, Gatwick, Crawley & the UK',
     geoLocation: DEFAULT_GEO_LOCATION,
   },
+  serviceBookingSystems: {
+    id: 'service-booking-systems',
+    imageUrl: '/src/assets/images/service_booking_systems_1798554632366.jpg',
+    webpUrl: '/src/assets/images/service_booking_systems_1798554632366.webp',
+    width: 1376,
+    height: 768,
+    title: 'Online Booking & Appointment Scheduling Systems UK',
+    alt: 'Minimalist consultation desk showing a laptop with a clean teal scheduling grid for UK online booking and appointment management',
+    caption:
+      'Structured booking flows with staff availability, calendar sync, automated reminders, and optional deposit handling',
+    geoLocation: DEFAULT_GEO_LOCATION,
+  },
+  serviceAiChatbot: {
+    id: 'service-ai-chatbot',
+    imageUrl: '/src/assets/images/service_ai_chatbot_1798554633876.jpg',
+    webpUrl: '/src/assets/images/service_ai_chatbot_1798554633876.webp',
+    width: 1376,
+    height: 768,
+    title: 'AI Chatbot Development & Guided Enquiry Assistants UK',
+    alt: 'Studio widescreen monitor and tablet displaying clean teal conversational assistant interfaces for customer enquiry support',
+    caption:
+      'Knowledge-grounded website assistants with lead qualification, transparent AI disclosures, and human handover',
+    geoLocation: DEFAULT_GEO_LOCATION,
+  },
+  serviceCustomSoftware: {
+    id: 'service-custom-software',
+    imageUrl: '/src/assets/images/service_custom_software_1798554635759.jpg',
+    webpUrl: '/src/assets/images/service_custom_software_1798554635759.webp',
+    width: 1376,
+    height: 768,
+    title: 'Custom Business Software, Portals & Dashboards UK',
+    alt: 'Software engineering desk in a natural-light UK studio displaying modular web application architecture and structured dashboards',
+    caption:
+      'Custom portals, admin dashboards, and API-connected business applications built in TypeScript and React',
+    geoLocation: DEFAULT_GEO_LOCATION,
+  },
+  serviceErpSystems: {
+    id: 'service-erp-systems',
+    imageUrl: '/src/assets/images/service_erp_systems_1798554636380.jpg',
+    webpUrl: '/src/assets/images/service_erp_systems_1798554636380.webp',
+    width: 1376,
+    height: 768,
+    title: 'ERP & Business Management Systems Architecture UK',
+    alt: 'Ultrawide studio display showing a calm teal unified business operations dashboard with inventory grid and workflow nodes',
+    caption:
+      'Unified operations workflows connecting inventory, CRM, employee processes, reporting, and finance integrations',
+    geoLocation: DEFAULT_GEO_LOCATION,
+  },
+  serviceMobileApps: {
+    id: 'service-mobile-apps',
+    imageUrl: '/src/assets/images/service_mobile_apps_1798554636056.jpg',
+    webpUrl: '/src/assets/images/service_mobile_apps_1798554636056.webp',
+    width: 1376,
+    height: 768,
+    title: 'Cross-Platform Mobile App Development UK',
+    alt: 'Two matte frameless smartphones resting on pale travertine stone displaying calm teal mobile application interface cards',
+    caption:
+      'Cross-platform mobile apps, customer booking companions, and API-connected account interfaces designed for clarity',
+    geoLocation: DEFAULT_GEO_LOCATION,
+  },
+  serviceHealthcareSolutions: {
+    id: 'service-healthcare-solutions',
+    imageUrl: '/src/assets/images/service_healthcare_solutions_1798554638303.jpg',
+    webpUrl: '/src/assets/images/service_healthcare_solutions_1798554638303.webp',
+    width: 1376,
+    height: 768,
+    title: 'Healthcare Website & Software Solutions UK',
+    alt: 'Bright contemporary UK private clinic desk with tablet and monitor showing calm teal patient appointment and care-pathway layouts',
+    caption:
+      'Accessible clinic websites, practitioner directories, appointment scheduling, and privacy-conscious patient portals',
+    geoLocation: DEFAULT_GEO_LOCATION,
+  },
 } as const satisfies Record<string, ImageSeoAsset>;
 
 export const ALL_STUDIO_IMAGES: readonly ImageSeoAsset[] = Object.values(STUDIO_IMAGES);
@@ -257,6 +335,20 @@ export function getServiceSecondaryVisualAsset(routePath: string): ImageSeoAsset
       return STUDIO_IMAGES.wpArchitecture;
     case '/services/digital-marketing-online-growth/':
       return STUDIO_IMAGES.seoAiSearchGraph;
+    case '/services/cybersecurity-website-protection/':
+      return STUDIO_IMAGES.wpCareDesk;
+    case '/services/booking-appointment-systems/':
+      return STUDIO_IMAGES.ukBookingDesk;
+    case '/services/ai-chatbot-development/':
+      return STUDIO_IMAGES.aiAutomation;
+    case '/services/custom-software-development/':
+      return STUDIO_IMAGES.wpArchitecture;
+    case '/services/erp-business-management-systems/':
+      return STUDIO_IMAGES.serviceCustomSoftware;
+    case '/services/mobile-app-development/':
+      return STUDIO_IMAGES.serviceBookingSystems;
+    case '/industries/healthcare-solutions/':
+      return STUDIO_IMAGES.serviceBookingSystems;
     default:
       return STUDIO_IMAGES.heroStudio;
   }

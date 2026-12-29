@@ -81,6 +81,7 @@ export type ResolvedRouteBundle =
       post: ParsedBlogPost;
       Component: ComponentType<{
         post: ParsedBlogPost;
+        allPosts?: ParsedBlogPost[];
         onNavigateHome: (hash?: string) => void;
         onNavigatePath: (path: string) => void;
       }>;
@@ -145,6 +146,20 @@ const ROUTE_HERO_IMAGE_MAP: Record<string, string> = {
     '/src/assets/images/gutenberg_block_system_1796933257519.jpg',
   '/services/digital-marketing-online-growth/':
     '/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg',
+  '/services/cybersecurity-website-protection/':
+    '/src/assets/images/wp_security_staging_lab_1796933257458.jpg',
+  '/services/booking-appointment-systems/':
+    '/src/assets/images/service_booking_systems_1798554632366.jpg',
+  '/services/ai-chatbot-development/':
+    '/src/assets/images/service_ai_chatbot_1798554633876.jpg',
+  '/services/custom-software-development/':
+    '/src/assets/images/service_custom_software_1798554635759.jpg',
+  '/services/erp-business-management-systems/':
+    '/src/assets/images/service_erp_systems_1798554636380.jpg',
+  '/services/mobile-app-development/':
+    '/src/assets/images/service_mobile_apps_1798554636056.jpg',
+  '/industries/healthcare-solutions/':
+    '/src/assets/images/service_healthcare_solutions_1798554638303.jpg',
 };
 
 const resolvedRouteCache = new Map<string, ResolvedRouteBundle>();
