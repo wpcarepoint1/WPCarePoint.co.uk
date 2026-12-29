@@ -79,14 +79,23 @@ export function SiteHeader({
   const scrolled = useScrolled(24);
   const headerContainerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const megaMenuRef = useRef<HTMLDivElement>(null);
   const desktopToggleRef = useRef<HTMLButtonElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
+  const nextNavLinkRef = useRef<HTMLAnchorElement>(null);
   const openedViaHoverRef = useRef<boolean>(false);
   const hoverCloseTimerRef = useRef<number | null>(null);
   const prevMobileOpenRef = useRef<boolean>(false);
   const prevBodyOverflowRef = useRef<string>('');
   const spotlightRafRef = useRef<number | null>(null);
+
+  const isInsideServicesControls = useCallback((node: EventTarget | null) => {
+    if (!node || !(node instanceof Node)) return false;
+    return Boolean(
+      dropdownRef.current?.contains(node) || megaMenuRef.current?.contains(node)
+    );
+  }, []);
 
   const clearHoverCloseTimer = useCallback(() => {
     if (hoverCloseTimerRef.current !== null && typeof window !== 'undefined') {
@@ -210,7 +219,7 @@ export function SiteHeader({
   useEffect(() => {
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
+      if (!isInsideServicesControls(target)) {
         closeDesktopMenu();
       }
       if (
@@ -225,9 +234,7 @@ export function SiteHeader({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const activeEl = document.activeElement;
-        const wasInsideDesktopDropdown = Boolean(
-          dropdownRef.current && activeEl && dropdownRef.current.contains(activeEl)
-        );
+        const wasInsideDesktopDropdown = isInsideServicesControls(activeEl);
         const wasMobileOpen = mobileOpen;
 
         if (servicesOpen) {
@@ -272,7 +279,7 @@ export function SiteHeader({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [mobileOpen, servicesOpen, closeMobileDrawer, closeDesktopMenu]);
+  }, [mobileOpen, servicesOpen, closeMobileDrawer, closeDesktopMenu, isInsideServicesControls]);
 
   const handleAnchorClick = (hash: string) => {
     closeDesktopMenu();
@@ -370,7 +377,7 @@ export function SiteHeader({
           data-scrolled={scrolled ? 'true' : 'false'}
           className="relative wpc-header-rail pointer-events-auto max-w-7xl mx-auto rounded-2xl bg-white/90 backdrop-blur-xl text-[#003b4f] border border-[#dde6eb]/90 shadow-[0_12px_32px_-16px_rgba(0,59,79,0.16)]"
         >
-          <div className="wpc-header-inner px-3 sm:px-5 lg:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+          <div className="wpc-header-inner px-3 sm:px-5 lg:px-4 xl:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-4 xl:gap-8">
             {/* Zone 1: Brand Wordmark */}
             <a
               href="/"
@@ -397,7 +404,7 @@ export function SiteHeader({
             {/* Zone 2: Simplified Primary Desktop Navigation (5 concise links with icons) */}
             <nav
               aria-label="Primary Navigation"
-              className="hidden lg:flex items-center gap-3 xl:gap-5"
+              className="hidden lg:flex items-center gap-1 xl:gap-4 min-w-0"
             >
               {primaryNavItems.map((item, idx) => {
                 const PrimaryIcon = getNavIcon(item.icon);
@@ -421,7 +428,7 @@ export function SiteHeader({
                       }}
                       onMouseLeave={scheduleHoverClose}
                       onBlur={(e) => {
-                        if (!dropdownRef.current?.contains(e.relatedTarget as Node)) {
+                        if (!isInsideServicesControls(e.relatedTarget)) {
                           closeDesktopMenu();
                         }
                       }}
@@ -447,7 +454,7 @@ export function SiteHeader({
                           e.preventDefault();
                           handleRouteClick(item.routePath || '/services/', '#services-overview');
                         }}
-                        className={`wpc-nav-link px-2.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                        className={`wpc-nav-link px-2 xl:px-2.5 py-2 rounded-lg text-[13.5px] xl:text-sm font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                           isServiceSectionActive
                             ? 'text-[#00749c] bg-[#f2f7f9]/85 font-semibold'
                             : 'text-[#2e2e2e] hover:text-[#00749c] hover:bg-[#f2f7f9]/75'
@@ -469,6 +476,26 @@ export function SiteHeader({
                         aria-controls="desktop-services-menu"
                         aria-label="Toggle Services menu"
                         onFocus={() => prefetchServiceShell('hub')}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            clearHoverCloseTimer();
+                            openedViaHoverRef.current = false;
+                            setServicesOpen(true);
+                            window.requestAnimationFrame(() => {
+                              const first =
+                                megaMenuRef.current?.querySelector<HTMLElement>('a[href]');
+                              first?.focus();
+                            });
+                          } else if (e.key === 'Tab' && !e.shiftKey && servicesOpen) {
+                            const first =
+                              megaMenuRef.current?.querySelector<HTMLElement>('a[href]');
+                            if (first) {
+                              e.preventDefault();
+                              first.focus();
+                            }
+                          }
+                        }}
                         onClick={() => {
                           clearHoverCloseTimer();
                           prefetchServiceShell('hub');
@@ -481,7 +508,7 @@ export function SiteHeader({
                             return !prev;
                           });
                         }}
-                        className={`inline-flex items-center justify-center min-h-[34px] min-w-[30px] p-1 rounded-lg transition-[color,background-color,transform] duration-180 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                        className={`inline-flex items-center justify-center min-h-[34px] min-w-[28px] xl:min-w-[30px] p-1 rounded-lg transition-[color,background-color,transform] duration-180 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                           servicesOpen
                             ? 'text-[#00749c] bg-[#f2f7f9]'
                             : 'text-[#57626c] hover:text-[#00749c] hover:bg-[#f2f7f9]/75'
@@ -494,158 +521,6 @@ export function SiteHeader({
                           aria-hidden="true"
                         />
                       </button>
-
-                      {/* Compact 4-Category Desktop Mega-Menu */}
-                      <div
-                        id="desktop-services-menu"
-                        role="region"
-                        aria-label="Services menu"
-                        aria-hidden={!servicesOpen}
-                        inert={!servicesOpen}
-                        data-open={servicesOpen ? 'true' : 'false'}
-                        onMouseEnter={clearHoverCloseTimer}
-                        onMouseLeave={scheduleHoverClose}
-                        className="wpc-dropdown-panel fixed left-1/2 -translate-x-1/2 top-[4.5rem] pt-3 w-[min(66rem,calc(100vw-2rem))] z-50"
-                      >
-                        <div className="rounded-2xl bg-white/98 backdrop-blur-xl text-[#2e2e2e] border border-[#dde6eb] shadow-[0_24px_48px_-18px_rgba(0,59,79,0.22)] p-6">
-                          <div className="grid grid-cols-4 items-stretch lg:divide-x lg:divide-[#eef3f6]">
-                            {NAV_SERVICE_GROUPS.map((group: NavServiceGroup, gIdx) => {
-                              const CategoryIcon = getNavIcon(group.icon);
-                              const categoryHasActive = isGroupActive(group);
-                              return (
-                                <div
-                                  key={group.id}
-                                  className="group/cat min-w-0 px-4 first:pl-0 last:pr-0 flex flex-col"
-                                >
-                                  <div className="wpc-cat-heading-rule pb-3 mb-2.5 border-b border-[#e9eff2] flex items-center gap-2.5">
-                                    <span
-                                      aria-hidden="true"
-                                      data-active={categoryHasActive ? 'true' : 'false'}
-                                      className="wpc-cat-icon-tile h-8 w-8 rounded-lg bg-[#e8f4f8] border border-[#00749c]/15 text-[#00749c] inline-flex items-center justify-center shrink-0"
-                                    >
-                                      <CategoryIcon className="h-4 w-4" strokeWidth={1.85} />
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-semibold text-[#003b4f] tracking-tight leading-tight">
-                                        {group.title}
-                                      </p>
-                                      <p className="text-[11px] text-[#57626c] mt-0.5 leading-snug">
-                                        {group.tagline}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <ul className="space-y-0.5">
-                                    {group.items.map((svc, idx) => {
-                                      const ServiceIcon = getNavIcon(svc.icon);
-                                      const hasHash = svc.href.includes('#');
-                                      const activeSvc =
-                                        !hasHash && isSameRoute(currentPath, svc.routePath);
-                                      const targetRoute =
-                                        svc.routePath ||
-                                        (svc.serviceSlug ? `/services/${svc.serviceSlug}/` : '');
-                                      return (
-                                        <li
-                                          key={svc.href}
-                                          style={{ '--wpc-mega-index': gIdx * 3 + idx } as CSSProperties}
-                                          className="wpc-mega-item"
-                                        >
-                                          <a
-                                            href={svc.href}
-                                            tabIndex={servicesOpen ? 0 : -1}
-                                            aria-current={activeSvc ? 'page' : undefined}
-                                            onMouseEnter={() =>
-                                              targetRoute && prefetchRoute(targetRoute)
-                                            }
-                                            onFocus={() => targetRoute && prefetchRoute(targetRoute)}
-                                            onPointerDown={() =>
-                                              targetRoute && prefetchRoute(targetRoute)
-                                            }
-                                            onClick={(e) => {
-                                              e.preventDefault();
-                                              handleDropdownItemClick(svc);
-                                            }}
-                                            className={`group/svc flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-snug transition-[background-color,color,transform] duration-180 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
-                                              activeSvc
-                                                ? 'bg-[#f2f7f9] ring-1 ring-[#00749c]/15 font-semibold text-[#00749c]'
-                                                : 'font-medium text-[#2e2e2e] hover:bg-[#f2f7f9] hover:text-[#00749c]'
-                                            }`}
-                                          >
-                                            <span className="flex items-center gap-2.5 min-w-0">
-                                              <span
-                                                aria-hidden="true"
-                                                className={`wpc-svc-icon-tile h-7 w-7 rounded-lg inline-flex items-center justify-center shrink-0 ${
-                                                  activeSvc
-                                                    ? 'bg-[#dff0f6] text-[#00749c]'
-                                                    : 'bg-[#f7f9fa] text-[#57626c]'
-                                                }`}
-                                              >
-                                                <ServiceIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                              </span>
-                                              <span className="min-w-0">{svc.label}</span>
-                                            </span>
-                                            <ArrowRight
-                                              className="h-3.5 w-3.5 text-[#00749c] opacity-0 -translate-x-1 transition-[opacity,transform] duration-180 group-hover/svc:opacity-100 group-hover/svc:translate-x-0 group-focus-visible/svc:opacity-100 group-focus-visible/svc:translate-x-0 shrink-0"
-                                              aria-hidden="true"
-                                            />
-                                          </a>
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          <div className="mt-5 pt-4 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
-                            <a
-                              href="/services/"
-                              tabIndex={servicesOpen ? 0 : -1}
-                              aria-current={
-                                isSameRoute(currentPath, '/services/') ? 'page' : undefined
-                              }
-                              onMouseEnter={() => prefetchRoute('/services/')}
-                              onFocus={() => prefetchRoute('/services/')}
-                              onPointerDown={() => prefetchRoute('/services/')}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleRouteClick('/services/', '#services-overview');
-                              }}
-                              className="group/all inline-flex items-center gap-2 min-h-[36px] rounded-lg px-2 py-1 text-sm font-semibold text-[#00749c] hover:bg-[#f2f7f9] hover:text-[#003b4f] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-                            >
-                              <Layers className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                              <span>View All Services</span>
-                              <ArrowRight
-                                className="h-4 w-4 transition-transform duration-180 group-hover/all:translate-x-0.5 group-focus-visible/all:translate-x-0.5"
-                                aria-hidden="true"
-                              />
-                            </a>
-
-                            <a
-                              href="/white-label-wordpress-support-uk/"
-                              tabIndex={servicesOpen ? 0 : -1}
-                              onMouseEnter={() => prefetchRoute('/white-label-wordpress-support-uk/')}
-                              onFocus={() => prefetchRoute('/white-label-wordpress-support-uk/')}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleRouteClick('/white-label-wordpress-support-uk/');
-                              }}
-                              className="group/wl inline-flex items-center gap-1.5 min-h-[36px] rounded-lg px-2 py-1 text-xs font-medium text-[#57626c] hover:bg-[#f7f9fa] hover:text-[#00749c] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-                            >
-                              <Handshake
-                                className="h-3.5 w-3.5 text-[#57626c] transition-colors duration-180 group-hover/wl:text-[#00749c] shrink-0"
-                                strokeWidth={1.85}
-                                aria-hidden="true"
-                              />
-                              <span>White-Label Support for UK Agencies</span>
-                              <ArrowUpRight
-                                className="h-3.5 w-3.5 shrink-0 transition-transform duration-180 group-hover/wl:translate-x-0.5 group-hover/wl:-translate-y-0.5"
-                                aria-hidden="true"
-                              />
-                            </a>
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   );
                 }
@@ -661,9 +536,11 @@ export function SiteHeader({
                           : item.routePath === '/contact/'
                             ? isContactActive
                             : isSameRoute(currentPath, item.routePath);
+                  const isAfterServices = item.routePath === '/about/';
                   return (
                     <a
                       key={item.label}
+                      ref={isAfterServices ? nextNavLinkRef : undefined}
                       href={item.routePath}
                       aria-current={activeRoute ? 'page' : undefined}
                       data-active={activeRoute ? 'true' : 'false'}
@@ -675,7 +552,7 @@ export function SiteHeader({
                         handleRouteClick(item.routePath!);
                       }}
                       style={{ '--wpc-nav-index': idx + 1 } as CSSProperties}
-                      className={`wpc-header-nav-item wpc-nav-link px-2.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                      className={`wpc-header-nav-item wpc-nav-link px-2 xl:px-2.5 py-2 rounded-lg text-[13.5px] xl:text-sm font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
                         activeRoute
                           ? 'text-[#00749c] bg-[#f2f7f9]/85 font-semibold'
                           : 'text-[#2e2e2e] hover:text-[#00749c] hover:bg-[#f2f7f9]/75'
@@ -703,7 +580,7 @@ export function SiteHeader({
                       handleAnchorClick(item.href);
                     }}
                     style={{ '--wpc-nav-index': idx + 1 } as CSSProperties}
-                    className="wpc-header-nav-item wpc-nav-link px-2.5 py-2 rounded-lg text-sm font-medium text-[#2e2e2e] hover:text-[#00749c] hover:bg-[#f2f7f9]/75 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                    className="wpc-header-nav-item wpc-nav-link px-2 xl:px-2.5 py-2 rounded-lg text-[13.5px] xl:text-sm font-medium text-[#2e2e2e] hover:text-[#00749c] hover:bg-[#f2f7f9]/75 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
                   >
                     <PrimaryIcon
                       strokeWidth={1.75}
@@ -735,7 +612,7 @@ export function SiteHeader({
                   }}
                   variant="primary"
                   size="sm"
-                  className={`group/cta pr-4 pl-4 whitespace-nowrap ${
+                  className={`group/cta px-3.5 xl:px-4 whitespace-nowrap ${
                     isBookActive ? 'ring-2 ring-[#003b4f]/30' : ''
                   }`}
                 >
@@ -801,6 +678,183 @@ export function SiteHeader({
                   />
                 </span>
               </button>
+            </div>
+          </div>
+
+          {/* Compact 4-Category Desktop Mega-Menu (anchored to full header rail, never clipping off-screen) */}
+          <div
+            ref={megaMenuRef}
+            id="desktop-services-menu"
+            role="region"
+            aria-label="Services menu"
+            aria-hidden={!servicesOpen}
+            inert={!servicesOpen}
+            data-open={servicesOpen ? 'true' : 'false'}
+            onMouseEnter={clearHoverCloseTimer}
+            onMouseLeave={scheduleHoverClose}
+            onBlur={(e) => {
+              if (!isInsideServicesControls(e.relatedTarget)) {
+                closeDesktopMenu();
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Tab' || !megaMenuRef.current) return;
+              const links = Array.from(
+                megaMenuRef.current.querySelectorAll<HTMLElement>('a[href]')
+              );
+              if (links.length === 0) return;
+              const first = links[0];
+              const last = links[links.length - 1];
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                desktopToggleRef.current?.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                closeDesktopMenu();
+                if (nextNavLinkRef.current) {
+                  e.preventDefault();
+                  nextNavLinkRef.current.focus();
+                }
+              }
+            }}
+            className="wpc-dropdown-panel hidden lg:block absolute inset-x-0 top-full pt-2.5 z-50 mx-auto w-full max-w-[66rem]"
+          >
+            <div className="rounded-2xl bg-white/98 backdrop-blur-xl text-[#2e2e2e] border border-[#dde6eb] shadow-[0_24px_48px_-18px_rgba(0,59,79,0.22)] p-5 xl:p-6 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
+              <div className="grid grid-cols-4 items-stretch lg:divide-x lg:divide-[#eef3f6]">
+                {NAV_SERVICE_GROUPS.map((group: NavServiceGroup, gIdx) => {
+                  const CategoryIcon = getNavIcon(group.icon);
+                  const categoryHasActive = isGroupActive(group);
+                  return (
+                    <div
+                      key={group.id}
+                      className="group/cat min-w-0 px-3 xl:px-4 first:pl-0 last:pr-0 flex flex-col"
+                    >
+                      <div className="wpc-cat-heading-rule pb-3 mb-2.5 border-b border-[#e9eff2] flex items-center gap-2 xl:gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          data-active={categoryHasActive ? 'true' : 'false'}
+                          className="wpc-cat-icon-tile h-8 w-8 rounded-lg bg-[#e8f4f8] border border-[#00749c]/15 text-[#00749c] inline-flex items-center justify-center shrink-0"
+                        >
+                          <CategoryIcon className="h-4 w-4" strokeWidth={1.85} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#003b4f] tracking-tight leading-tight">
+                            {group.title}
+                          </p>
+                          <p className="text-[11px] text-[#57626c] mt-0.5 leading-snug">
+                            {group.tagline}
+                          </p>
+                        </div>
+                      </div>
+                      <ul className="space-y-0.5">
+                        {group.items.map((svc, idx) => {
+                          const ServiceIcon = getNavIcon(svc.icon);
+                          const hasHash = svc.href.includes('#');
+                          const activeSvc =
+                            !hasHash && isSameRoute(currentPath, svc.routePath);
+                          const targetRoute =
+                            svc.routePath ||
+                            (svc.serviceSlug ? `/services/${svc.serviceSlug}/` : '');
+                          return (
+                            <li
+                              key={svc.href}
+                              style={{ '--wpc-mega-index': gIdx * 3 + idx } as CSSProperties}
+                              className="wpc-mega-item"
+                            >
+                              <a
+                                href={svc.href}
+                                tabIndex={servicesOpen ? 0 : -1}
+                                aria-current={activeSvc ? 'page' : undefined}
+                                onMouseEnter={() =>
+                                  targetRoute && prefetchRoute(targetRoute)
+                                }
+                                onFocus={() => targetRoute && prefetchRoute(targetRoute)}
+                                onPointerDown={() =>
+                                  targetRoute && prefetchRoute(targetRoute)
+                                }
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  handleDropdownItemClick(svc);
+                                }}
+                                className={`group/svc flex items-center justify-between gap-1.5 xl:gap-2 rounded-lg px-2 py-1.5 text-[12.5px] xl:text-[13px] leading-snug transition-[background-color,color,transform] duration-180 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                                  activeSvc
+                                    ? 'bg-[#f2f7f9] ring-1 ring-[#00749c]/15 font-semibold text-[#00749c]'
+                                    : 'font-medium text-[#2e2e2e] hover:bg-[#f2f7f9] hover:text-[#00749c]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 xl:gap-2.5 min-w-0">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`wpc-svc-icon-tile h-6 w-6 xl:h-7 xl:w-7 rounded-lg inline-flex items-center justify-center shrink-0 ${
+                                      activeSvc
+                                        ? 'bg-[#dff0f6] text-[#00749c]'
+                                        : 'bg-[#f7f9fa] text-[#57626c]'
+                                    }`}
+                                  >
+                                    <ServiceIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                  </span>
+                                  <span className="min-w-0">{svc.label}</span>
+                                </span>
+                                <ArrowRight
+                                  className="hidden xl:block h-3.5 w-3.5 text-[#00749c] opacity-0 -translate-x-1 transition-[opacity,transform] duration-180 group-hover/svc:opacity-100 group-hover/svc:translate-x-0 group-focus-visible/svc:opacity-100 group-focus-visible/svc:translate-x-0 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-5 pt-4 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
+                <a
+                  href="/services/"
+                  tabIndex={servicesOpen ? 0 : -1}
+                  aria-current={
+                    isSameRoute(currentPath, '/services/') ? 'page' : undefined
+                  }
+                  onMouseEnter={() => prefetchRoute('/services/')}
+                  onFocus={() => prefetchRoute('/services/')}
+                  onPointerDown={() => prefetchRoute('/services/')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRouteClick('/services/', '#services-overview');
+                  }}
+                  className="group/all inline-flex items-center gap-2 min-h-[36px] rounded-lg px-2 py-1 text-sm font-semibold text-[#00749c] hover:bg-[#f2f7f9] hover:text-[#003b4f] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                >
+                  <Layers className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                  <span>View All Services</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-180 group-hover/all:translate-x-0.5 group-focus-visible/all:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+
+                <a
+                  href="/white-label-wordpress-support-uk/"
+                  tabIndex={servicesOpen ? 0 : -1}
+                  onMouseEnter={() => prefetchRoute('/white-label-wordpress-support-uk/')}
+                  onFocus={() => prefetchRoute('/white-label-wordpress-support-uk/')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRouteClick('/white-label-wordpress-support-uk/');
+                  }}
+                  className="group/wl inline-flex items-center gap-1.5 min-h-[36px] rounded-lg px-2 py-1 text-xs font-medium text-[#57626c] hover:bg-[#f7f9fa] hover:text-[#00749c] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                >
+                  <Handshake
+                    className="h-3.5 w-3.5 text-[#57626c] transition-colors duration-180 group-hover/wl:text-[#00749c] shrink-0"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                  <span>White-Label Support for UK Agencies</span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 shrink-0 transition-transform duration-180 group-hover/wl:translate-x-0.5 group-hover/wl:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+              </div>
             </div>
           </div>
 
