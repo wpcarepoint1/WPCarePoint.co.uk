@@ -1509,6 +1509,43 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   }
 }
 
+/* Lightweight CSS-only skeleton loaders (compositor-friendly shimmer, zero layout shift) */
+@keyframes wpc-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.wpc-skeleton {
+  display: inline-block;
+  border-radius: 0.5rem;
+  background-color: #eef3f6;
+  background-image: linear-gradient(
+    90deg,
+    #eef3f6 25%,
+    #f7f9fa 50%,
+    #eef3f6 75%
+  );
+  background-size: 200% 100%;
+  animation: wpc-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+.wpc-media-skeleton {
+  position: relative;
+  background-color: #eef3f6;
+  background-image: linear-gradient(
+    90deg,
+    #eef3f6 25%,
+    #f7f9fa 50%,
+    #eef3f6 75%
+  );
+  background-size: 200% 100%;
+  animation: wpc-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
 /* Brand-matched static prerender shell shown before React mounts (prevents unstyled FOUC flash).
    Strictly scoped to [data-wpc-prerender="true"] so zero rules affect the mounted React app. */
 [data-wpc-prerender="true"] {
@@ -1520,62 +1557,87 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   overflow-x: clip;
 }
 
+/* Exact SiteHeader parity: pt-2.5 sm:pt-3 px-3 sm:px-6, max-w-7xl (80rem), h-16 (4rem) */
 [data-wpc-prerender="true"] .wpc-pre-header-wrap {
-  padding: 0.75rem 1rem 0;
+  padding: 0.625rem 0.75rem 0;
   background-color: #f7f9fa;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-header {
-  max-width: 78rem;
+  position: relative;
+  overflow: hidden;
+  max-width: 80rem;
   margin: 0 auto;
+  height: 4rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
-  padding: 0.65rem 1rem;
-  background-color: rgba(255, 255, 255, 0.94);
-  border: 1px solid #dde6eb;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(221, 230, 235, 0.9);
   border-radius: 1rem;
-  box-shadow: 0 12px 30px -22px rgba(0, 59, 79, 0.22);
+  box-shadow: 0 12px 32px -16px rgba(0, 59, 79, 0.16);
+}
+
+[data-wpc-prerender="true"] .wpc-pre-nav-shimmer {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 116, 156, 0.28) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: wpc-skeleton-shimmer 1.8s ease-in-out infinite;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
+  min-height: 44px;
   text-decoration: none;
   color: #003b4f;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1rem;
   letter-spacing: -0.02em;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-brand img {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 0.5rem;
   object-fit: contain;
   display: block;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-nav {
-  display: flex;
-  flex-wrap: wrap;
+  display: none;
   align-items: center;
-  gap: 0.25rem 0.9rem;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-nav a {
+  display: inline-flex;
+  align-items: center;
   text-decoration: none;
   color: #2e2e2e;
-  font-size: 0.875rem;
+  font-size: 0.84375rem;
   font-weight: 500;
-  padding: 0.35rem 0.4rem;
+  padding: 0.5rem 0.5rem;
   border-radius: 0.5rem;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-nav a:hover {
@@ -1583,23 +1645,88 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   background-color: #f2f7f9;
 }
 
+[data-wpc-prerender="true"] .wpc-pre-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 [data-wpc-prerender="true"] .wpc-pre-cta {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
-  min-height: 2.35rem;
-  padding: 0.45rem 1rem;
+  min-height: 44px;
+  padding: 0 1rem;
   border-radius: 9999px;
   background-color: #00749c;
   color: #ffffff;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-cta:hover {
   background-color: #003b4f;
+}
+
+[data-wpc-prerender="true"] .wpc-pre-menu-icon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 44px;
+  height: 44px;
+  border-radius: 0.75rem;
+  border: 1px solid #dde6eb;
+  background-color: #ffffff;
+  flex-shrink: 0;
+}
+
+[data-wpc-prerender="true"] .wpc-pre-menu-icon span {
+  display: block;
+  width: 18px;
+  height: 1.75px;
+  border-radius: 9999px;
+  background-color: #003b4f;
+}
+
+[data-wpc-prerender="true"] .wpc-pre-footer {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 2.75rem;
+  border-top: 1px solid #dde6eb;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  font-size: 0.875rem;
+  color: #57626c;
+}
+
+[data-wpc-prerender="true"] .wpc-pre-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.15rem;
+}
+
+[data-wpc-prerender="true"] .wpc-pre-footer a {
+  color: #00749c;
+  text-decoration: none;
+  font-weight: 500;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+
+[data-wpc-prerender="true"] .wpc-pre-footer a:hover {
+  color: #003b4f;
+  text-decoration: underline;
 }
 
 [data-wpc-prerender="true"] .wpc-pre-hero {
@@ -1614,7 +1741,7 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
 }
 
 [data-wpc-prerender="true"] .wpc-pre-hero-grid {
-  max-width: 78rem;
+  max-width: 80rem;
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1622,14 +1749,51 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   align-items: center;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   [data-wpc-prerender="true"] .wpc-pre-header-wrap {
-    padding: 1rem 1.5rem 0;
+    padding: 0.75rem 1.5rem 0;
   }
 
   [data-wpc-prerender="true"] .wpc-pre-header {
-    padding: 0.7rem 1.25rem;
-    flex-wrap: nowrap;
+    padding: 0 1.25rem;
+    gap: 1rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-brand {
+    gap: 0.625rem;
+    font-size: 1.0625rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-header-actions {
+    gap: 0.75rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-cta {
+    display: inline-flex;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-footer {
+    padding: 2.25rem 1.5rem 3rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-wpc-prerender="true"] .wpc-pre-header {
+    padding: 0 1rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-nav {
+    display: flex;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-cta {
+    min-height: 2.35rem;
+    padding: 0.45rem 0.95rem;
+    font-size: 0.875rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-menu-icon {
+    display: none;
   }
 
   [data-wpc-prerender="true"] .wpc-pre-hero {
@@ -1639,6 +1803,22 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
   [data-wpc-prerender="true"] .wpc-pre-hero-grid {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: 2.75rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  [data-wpc-prerender="true"] .wpc-pre-header {
+    padding: 0 1.5rem;
+    gap: 2rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-nav {
+    gap: 1rem;
+  }
+
+  [data-wpc-prerender="true"] .wpc-pre-nav a {
+    font-size: 0.875rem;
+    padding: 0.5rem 0.625rem;
   }
 }
 
@@ -1958,6 +2138,9 @@ html.wpc-motion-ready .wpc-reveal[data-visible="true"] .wpc-media-reveal {
     scroll-behavior: auto;
   }
 
+  .wpc-skeleton,
+  .wpc-media-skeleton,
+  .wpc-pre-nav-shimmer,
   .wpc-header-rail,
   .wpc-header-nav-item,
   .wpc-brand-badge,

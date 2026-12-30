@@ -33,6 +33,7 @@ import {
   CONSULTATION_TRACKS,
   type ConsultationTrack,
 } from '../../data/bookingPageData';
+import { PREFERRED_PLATFORM_OPTIONS } from '../../data/technologySolutionsData';
 import { BRAND_INFO } from '../../data/homepageData';
 import { STUDIO_IMAGES, buildImageObjectJsonLd } from '../../data/imageSeoData';
 import { useSiteContent } from '../../context/SiteContentContext';
@@ -109,6 +110,9 @@ export function BookAppointmentPageView({
   const [serviceInterest, setServiceInterest] = useState<string>(
     BOOKING_SERVICE_OPTIONS[0]
   );
+  const [preferredPlatform, setPreferredPlatform] = useState<string>(
+    PREFERRED_PLATFORM_OPTIONS[0]
+  );
   const [notes, setNotes] = useState('');
   const [consentChecked, setConsentChecked] = useState(false);
 
@@ -148,6 +152,15 @@ export function BookAppointmentPageView({
       );
       if (matchedService) {
         setServiceInterest(matchedService);
+      }
+    }
+    const platformParam = params.get('platform')?.trim().toLowerCase();
+    if (platformParam) {
+      const matchedPlatform = PREFERRED_PLATFORM_OPTIONS.find((opt) =>
+        opt.toLowerCase().includes(platformParam)
+      );
+      if (matchedPlatform) {
+        setPreferredPlatform(matchedPlatform);
       }
     }
   }, []);
@@ -407,7 +420,12 @@ export function BookAppointmentPageView({
         company,
         websiteUrl,
         serviceInterest,
-        notes,
+        notes:
+          preferredPlatform && preferredPlatform !== PREFERRED_PLATFORM_OPTIONS[0]
+            ? `Preferred platform/technology: ${preferredPlatform}${
+                notes.trim() ? `\n\n${notes.trim()}` : ''
+              }`
+            : notes,
       });
       reportConversionEvent('/book-appointment/', 'booking_completed');
       setConfirmedBooking(booking);
@@ -1270,6 +1288,29 @@ export function BookAppointmentPageView({
                         className="w-full min-h-[44px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2.5 text-sm text-[#003b4f] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
                       >
                         {BOOKING_SERVICE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="booking-platform"
+                        className="block text-xs font-semibold text-[#003b4f] mb-1.5"
+                      >
+                        Preferred Platform or Technology{' '}
+                        <span className="font-normal text-[#57626c]">(optional)</span>
+                      </label>
+                      <select
+                        id="booking-platform"
+                        name="preferredPlatform"
+                        value={preferredPlatform}
+                        onChange={(e) => setPreferredPlatform(e.target.value)}
+                        className="w-full min-h-[44px] rounded-xl border border-[#dde6eb] bg-[#f7f9fa] px-3.5 py-2.5 text-sm text-[#003b4f] focus:bg-white focus:border-[#00749c] focus:outline-none focus:ring-2 focus:ring-[#00749c]/25 transition-colors"
+                      >
+                        {PREFERRED_PLATFORM_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>
                             {opt}
                           </option>

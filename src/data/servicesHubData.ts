@@ -48,6 +48,16 @@ export interface ServiceHubCategoryGroup {
   items: ServiceHubCategoryCard[];
 }
 
+export function findServiceCategoryByPath(
+  rawPath: string
+): ServiceHubCategoryGroup | undefined {
+  const clean = rawPath.split('#')[0].split('?')[0].replace(/\/+$/, '') + '/';
+  const normalized = clean === '//' ? '/' : clean.toLowerCase();
+  return SERVICES_HUB_CATEGORY_GROUPS.find((group) =>
+    group.items.some((item) => item.routePath.toLowerCase() === normalized)
+  );
+}
+
 export const SERVICES_HUB_CATEGORY_GROUPS: ServiceHubCategoryGroup[] = [
   {
     id: 'wordpress',

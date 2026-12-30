@@ -364,6 +364,7 @@ function AppShell({ initialRoute }: AppProps) {
         (normalizedNext === '/book-appointment/' ||
           normalizedNext === '/contact/' ||
           normalizedNext === '/white-label-wordpress-support-uk/' ||
+          normalizedNext === '/technology-solutions/' ||
           normalizedNext.startsWith('/services/'))
       ) {
         reportCtaEngagement(currentPath, normalizedNext);
@@ -601,6 +602,40 @@ function AppShell({ initialRoute }: AppProps) {
         return (
           <div key="white-label-page" className="wpc-route-enter">
             <WhiteLabelView
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
+      case 'technology-solutions': {
+        const TechnologySolutionsView = routeState.Component;
+        return (
+          <div key="technology-solutions-page" className="wpc-route-enter">
+            <TechnologySolutionsView
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
+      case 'portfolio-index': {
+        const PortfolioView = routeState.Component;
+        return (
+          <div key="portfolio-index-page" className="wpc-route-enter">
+            <PortfolioView
+              onNavigateHome={navigateHome}
+              onNavigatePath={navigateToPath}
+            />
+          </div>
+        );
+      }
+      case 'portfolio-case-study': {
+        const CaseStudyView = routeState.Component;
+        return (
+          <div key={`portfolio-${routeState.slug}`} className="wpc-route-enter">
+            <CaseStudyView
+              slug={routeState.slug}
               onNavigateHome={navigateHome}
               onNavigatePath={navigateToPath}
             />

@@ -66,6 +66,32 @@ export type ResolvedRouteBundle =
       }>;
     }
   | {
+      kind: 'technology-solutions';
+      path: '/technology-solutions/';
+      Component: ComponentType<{
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
+      kind: 'portfolio-index';
+      path: '/portfolio/';
+      Component: ComponentType<{
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
+      kind: 'portfolio-case-study';
+      path: string;
+      slug: string;
+      Component: ComponentType<{
+        slug: string;
+        onNavigateHome: (hash?: string) => void;
+        onNavigatePath: (path: string) => void;
+      }>;
+    }
+  | {
       kind: 'blog-index';
       path: '/blog/';
       posts: ParsedBlogPost[];
@@ -124,6 +150,8 @@ const ROUTE_HERO_IMAGE_MAP: Record<string, string> = {
   '/book-appointment/': '/src/assets/images/uk_wordpress_booking_desk_1796933284829.jpg',
   '/white-label-wordpress-support-uk/':
     '/src/assets/images/white_label_agency_studio_1796933255376.jpg',
+  '/technology-solutions/':
+    '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
   '/services/website-development/':
     '/src/assets/images/wp_architecture_ui_1795994147316.jpg',
   '/wordpress-speed-optimisation/':
@@ -386,6 +414,37 @@ async function resolveRouteBundleUncached(
       path: '/white-label-wordpress-support-uk/',
       Component: mod.WhiteLabelPageView,
     };
+  }
+
+  if (norm === '/technology-solutions/') {
+    const mod = await import('./components/technology/TechnologySolutionsPageView');
+    return {
+      kind: 'technology-solutions',
+      path: '/technology-solutions/',
+      Component: mod.TechnologySolutionsPageView,
+    };
+  }
+
+  if (norm === '/portfolio/') {
+    const mod = await import('./components/portfolio/PortfolioPageView');
+    return {
+      kind: 'portfolio-index',
+      path: '/portfolio/',
+      Component: mod.PortfolioPageView,
+    };
+  }
+
+  if (norm.startsWith('/portfolio/') && norm !== '/portfolio/') {
+    const slug = norm.replace(/^\/portfolio\/|\/$/g, '');
+    if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      const mod = await import('./components/portfolio/PortfolioCaseStudyView');
+      return {
+        kind: 'portfolio-case-study',
+        path: norm,
+        slug,
+        Component: mod.PortfolioCaseStudyView,
+      };
+    }
   }
 
   if (norm === '/blog/') {

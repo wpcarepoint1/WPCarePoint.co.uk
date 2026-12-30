@@ -4,6 +4,8 @@ import {
   CORE_PROTECTED_ROUTE_SET,
 } from './coreProtectedRoutes';
 import { BOOKING_PAGE_DATA } from '../data/bookingPageData';
+import { TECHNOLOGY_SOLUTIONS_PAGE_DATA } from '../data/technologySolutionsData';
+import { PORTFOLIO_PAGE_SEO } from './portfolioTypes';
 import type { PageSeoDoc } from './adminTypes';
 
 export type RouteCategory =
@@ -344,6 +346,28 @@ const STATIC_ROUTE_CATALOG: CanonicalRouteSeoEntry[] = [
     defaultDescription:
       'NDA-backed white-label WordPress maintenance for UK agencies: staging-first updates, off-site backups, restore tests and branded reports. Enquire.',
     coreProtected: true,
+  },
+  {
+    docId: 'technology-solutions',
+    routePath: TECHNOLOGY_SOLUTIONS_PAGE_DATA.routePath,
+    canonicalUrl: TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl,
+    pageLabel: 'Technology & Development Solutions',
+    category: 'Partner & Guides',
+    schemaType: 'CollectionPage + ItemList + FAQPage',
+    defaultTitle: TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaTitle,
+    defaultDescription: TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaDescription,
+    coreProtected: false,
+  },
+  {
+    docId: 'portfolio',
+    routePath: PORTFOLIO_PAGE_SEO.routePath,
+    canonicalUrl: PORTFOLIO_PAGE_SEO.canonicalUrl,
+    pageLabel: 'Portfolio & Case Studies',
+    category: 'Partner & Guides',
+    schemaType: 'CollectionPage + BreadcrumbList',
+    defaultTitle: PORTFOLIO_PAGE_SEO.metaTitle,
+    defaultDescription: PORTFOLIO_PAGE_SEO.metaDescription,
+    coreProtected: false,
   },
   {
     docId: 'blog',

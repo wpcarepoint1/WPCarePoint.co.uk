@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties } from
 import {
   AlertCircle,
   ArrowRight,
-  Calendar,
+  CalendarCheck,
   Check,
   Compass,
   ShieldCheck,
@@ -71,30 +71,36 @@ export function ServiceJumpNav({
       className="bg-white border-b border-[#dde6eb]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6 overflow-x-auto wpc-no-scrollbar py-1 min-w-0">
-          {links.map((item) => {
-            const isActive = activeId === item.targetId;
-            return (
-              <a
-                key={item.targetId}
-                href={`#${item.targetId}`}
-                aria-label={`${item.label} section on this page`}
-                aria-current={isActive ? 'location' : undefined}
-                data-active={isActive ? 'true' : 'false'}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onJumpToSection(item.targetId);
-                }}
-                className={`wpc-nav-link inline-flex items-center min-h-[44px] sm:min-h-[38px] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-0.5 ${
-                  isActive || item.targetId === 'contact'
-                    ? 'text-[#00749c] hover:text-[#003b4f]'
-                    : 'text-[#2e2e2e] hover:text-[#00749c]'
-                }`}
-              >
-                {item.label}
-              </a>
-            );
-          })}
+        <div className="relative min-w-0 flex-1">
+          <div className="flex items-center gap-6 overflow-x-auto wpc-no-scrollbar py-1 pr-6 sm:pr-0 min-w-0">
+            {links.map((item) => {
+              const isActive = activeId === item.targetId;
+              return (
+                <a
+                  key={item.targetId}
+                  href={`#${item.targetId}`}
+                  aria-label={`${item.label} section on this page`}
+                  aria-current={isActive ? 'location' : undefined}
+                  data-active={isActive ? 'true' : 'false'}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onJumpToSection(item.targetId);
+                  }}
+                  className={`wpc-nav-link inline-flex items-center min-h-[44px] sm:min-h-[38px] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md px-0.5 ${
+                    isActive || item.targetId === 'contact'
+                      ? 'text-[#00749c] hover:text-[#003b4f]'
+                      : 'text-[#2e2e2e] hover:text-[#00749c]'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none sm:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent"
+          />
         </div>
 
         {bookingHref && (
@@ -112,7 +118,7 @@ export function ServiceJumpNav({
             }}
             className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[#003b4f] hover:text-[#00749c] whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] rounded-md"
           >
-            <Calendar className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+            <CalendarCheck className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
             <span>Book Scoping</span>
           </a>
         )}

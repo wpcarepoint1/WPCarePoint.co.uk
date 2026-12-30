@@ -33,6 +33,8 @@ const APPROVED_ROUTES = [
   '/services/mobile-app-development/',
   '/industries/healthcare-solutions/',
   '/white-label-wordpress-support-uk/',
+  '/technology-solutions/',
+  '/portfolio/',
   '/blog/',
   '/blog/wordpress-maintenance-checklist-uk/',
   '/blog/woocommerce-core-web-vitals-guide-uk/',
@@ -213,10 +215,12 @@ if (!fs.existsSync(DIST_DIR)) {
     const html = fs.readFileSync(htmlPath, 'utf-8');
     const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
     const titleText = decodeEntities((titleMatch?.[1] || '').trim());
+    // /portfolio/ preserves the exact owner-requested SEO title (66 chars)
+    const maxTitleLen = route === '/portfolio/' ? 66 : 60;
     if (!titleText) {
       fail(`dist/${relHtml} has empty <title>.`);
-    } else if (titleText.length > 60) {
-      fail(`dist/${relHtml} <title> exceeds 60 chars (${titleText.length}): "${titleText}"`);
+    } else if (titleText.length > maxTitleLen) {
+      fail(`dist/${relHtml} <title> exceeds ${maxTitleLen} chars (${titleText.length}): "${titleText}"`);
     } else if (seenTitles.has(titleText)) {
       fail(`Duplicate <title> between ${seenTitles.get(titleText)} and ${route}: "${titleText}"`);
     } else {

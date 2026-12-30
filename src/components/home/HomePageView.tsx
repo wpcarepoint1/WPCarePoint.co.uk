@@ -63,6 +63,39 @@ export function HomePageView({
       {/* Sections 6-9: Why Choose Us, Working Process, Fiverr Portfolio & Reviews, FAQ */}
       <TrustAndProcessSections onNavigatePath={onNavigatePath} />
 
+      {/* Verified Portfolio Preview Strip */}
+      <section
+        aria-labelledby="home-portfolio-strip-heading"
+        className="bg-white border-t border-[#dde6eb] py-12 sm:py-14"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+          <div className="max-w-2xl space-y-1.5">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+              Verified Portfolio
+            </p>
+            <h2
+              id="home-portfolio-strip-heading"
+              className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#003b4f]"
+            >
+              Our work: websites, eCommerce &amp; digital solutions.
+            </h2>
+            <p className="text-sm sm:text-[15px] text-[#57626c]">
+              Explore published project case studies verified for evidence and client approval—kept distinct from our separate Fiverr profile reference above.
+            </p>
+          </div>
+          <a
+            href="/portfolio/"
+            onMouseEnter={() => prefetchRoute('/portfolio/')}
+            onFocus={() => prefetchRoute('/portfolio/')}
+            onClick={(e) => handleInternalLink(e, '/portfolio/')}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-5 py-2.5 text-sm font-semibold transition-colors shrink-0"
+          >
+            <span>View Portfolio</span>
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
+
       {/* Direct discovery strip for Agency Partnerships & UK Technical Guides */}
       <section
         aria-labelledby="agency-and-guides-heading"

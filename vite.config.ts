@@ -44,6 +44,12 @@ import {SERVICES_HUB_DATA} from './src/data/servicesHubData';
 import {SITE_MAP_PAGE_DATA} from './src/data/siteMapPageData';
 import {WHITE_LABEL_PAGE_DATA} from './src/data/whiteLabelPageData';
 import {
+  PORTFOLIO_SERVICE_CATEGORIES,
+  TECHNOLOGY_DIRECTORY_GROUPS,
+  TECHNOLOGY_SOLUTIONS_PAGE_DATA,
+} from './src/data/technologySolutionsData';
+import {PORTFOLIO_PAGE_SEO} from './src/lib/portfolioTypes';
+import {
   parseMarkdownPost,
   tokeniseInlineMarkdown,
   type ParsedBlogPost,
@@ -203,19 +209,37 @@ function renderPrerenderHeader(): string {
   return `<div class="wpc-pre-header-wrap">
           <header class="wpc-pre-header">
             <a href="/" class="wpc-pre-brand">
-              <img src="/assets/brand/wpcarepoint-logo-96.png" srcset="/assets/brand/wpcarepoint-logo-96.png 1x, /assets/brand/wpcarepoint-logo-192.png 2x" alt="" width="32" height="32" decoding="async" />
+              <img src="/assets/brand/wpcarepoint-logo-96.png" srcset="/assets/brand/wpcarepoint-logo-96.png 1x, /assets/brand/wpcarepoint-logo-192.png 2x" alt="" width="34" height="34" decoding="async" />
               <span>WPCarePoint</span>
             </a>
             <nav aria-label="Primary" class="wpc-pre-nav">
+              <a href="/" class="wpc-pre-nav-link">Home</a>
               <a href="/services/" class="wpc-pre-nav-link">Services</a>
               <a href="/about/" class="wpc-pre-nav-link">About</a>
               <a href="/blog/" class="wpc-pre-nav-link">Blog</a>
               <a href="/contact/" class="wpc-pre-nav-link">Contact</a>
-              <a href="/site-map/" class="wpc-pre-nav-link">Site Map</a>
             </nav>
-            <a href="/book-appointment/" class="wpc-pre-cta">Book a Consultation</a>
+            <div class="wpc-pre-header-actions">
+              <a href="/book-appointment/" class="wpc-pre-cta">Book a Consultation</a>
+              <span aria-hidden="true" class="wpc-pre-menu-icon"><span></span><span></span><span></span></span>
+            </div>
+            <span aria-hidden="true" class="wpc-pre-nav-shimmer"></span>
           </header>
         </div>`;
+}
+
+function renderPrerenderFooter(): string {
+  return `<footer class="wpc-pre-footer">
+          <span>WPCarePoint · Nutfield, Surrey (RH1 4HW)</span>
+          <nav aria-label="Footer Quick Links" class="wpc-pre-footer-links">
+            <a href="/services/">Services</a>
+            <a href="/about/">About</a>
+            <a href="/blog/">Blog</a>
+            <a href="/contact/">Contact</a>
+            <a href="/book-appointment/">Book a Consultation</a>
+            <a href="/site-map/">Site Map</a>
+          </nav>
+        </footer>`;
 }
 
 function buildHomePrerenderBody(): string {
@@ -297,6 +321,7 @@ function buildHomePrerenderBody(): string {
           <h2>Frequently Asked Questions</h2>
           ${faqHtml}
         </section>
+        ${renderPrerenderFooter()}
       </main>`;
 }
 
@@ -1306,6 +1331,307 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
   );
 }
 
+function buildTechnologySolutionsPrerenderHtml(templateHtml: string): string {
+  const heroAsset = STUDIO_IMAGES.wpArchitecture;
+  const jsonLd = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        name: TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaTitle,
+        url: TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl,
+        description: TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaDescription,
+        inLanguage: 'en-GB',
+        image: { '@id': `${TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl}#primaryimage` },
+        isPartOf: {
+          '@type': 'WebSite',
+          name: BRAND_INFO.name,
+          url: 'https://wpcarepoint.co.uk/',
+        },
+        about: {
+          '@type': 'ProfessionalService',
+          name: BRAND_INFO.name,
+          url: 'https://wpcarepoint.co.uk/',
+          email: BRAND_INFO.email,
+        },
+      },
+      {
+        '@type': 'ItemList',
+        name: 'WPCarePoint Development Service Categories',
+        itemListElement: PORTFOLIO_SERVICE_CATEGORIES.map((category, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: category.title,
+          url: `https://wpcarepoint.co.uk${category.primaryHref}`,
+        })),
+      },
+      buildImageObjectJsonLd(heroAsset, TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+      }),
+      {
+        '@type': 'FAQPage',
+        mainEntity: TECHNOLOGY_SOLUTIONS_PAGE_DATA.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://wpcarepoint.co.uk/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Services',
+            item: 'https://wpcarepoint.co.uk/services/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: 'Technology Solutions',
+            item: TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl,
+          },
+        ],
+      },
+    ],
+  });
+
+  const directoryHtml = TECHNOLOGY_DIRECTORY_GROUPS.map(
+    (group) =>
+      `<section id="${escapeHtml(group.id)}"><h3>${escapeHtml(group.title)}</h3><p>${escapeHtml(group.summary)}</p><ul>${group.items
+        .map(
+          (item) =>
+            `<li><a href="${escapeHtml(item.relatedHref)}">${escapeHtml(item.name)}</a> — ${escapeHtml(item.role)} (${escapeHtml(item.availability)}): ${escapeHtml(item.bestFor)}</li>`
+        )
+        .join('')}</ul></section>`
+  ).join('');
+
+  const categoriesHtml = PORTFOLIO_SERVICE_CATEGORIES.map(
+    (cat) =>
+      `<section><h3>${escapeHtml(cat.code)}. ${escapeHtml(cat.title)}</h3><p>${escapeHtml(cat.description)}</p><ul>${cat.services
+        .map(
+          (svc) =>
+            `<li><a href="${escapeHtml(svc.href)}">${escapeHtml(svc.name)}</a> (${escapeHtml(svc.scopeNote)})</li>`
+        )
+        .join('')}</ul></section>`
+  ).join('');
+
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/services/">Services</a> / <span>Technology Solutions</span></nav>
+        <article>
+          <p>${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.eyebrow)}</p>
+          <h1>${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.headline)}</h1>
+          <p>${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.description)}</p>
+          ${renderPrerenderFigure(heroAsset, undefined, undefined, 'eager')}
+          <section>
+            <h2>Technology & Platform Directory</h2>
+            ${directoryHtml}
+          </section>
+          <section>
+            <h2>Complete Service Portfolio by Category</h2>
+            ${categoriesHtml}
+          </section>
+          <section>
+            <h2>Technology Solutions FAQ</h2>
+            ${TECHNOLOGY_SOLUTIONS_PAGE_DATA.faqs.map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`).join('')}
+          </section>
+        </article>
+        ${renderPrerenderFooter()}
+      </main>`;
+
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(TECHNOLOGY_SOLUTIONS_PAGE_DATA.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(heroAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset
+  );
+}
+
+function buildPortfolioPrerenderHtml(templateHtml: string): string {
+  const heroAsset = STUDIO_IMAGES.ecommerceStudio;
+  const jsonLd = serializeSafeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        name: PORTFOLIO_PAGE_SEO.metaTitle,
+        url: PORTFOLIO_PAGE_SEO.canonicalUrl,
+        description: PORTFOLIO_PAGE_SEO.metaDescription,
+        inLanguage: 'en-GB',
+        image: { '@id': `${PORTFOLIO_PAGE_SEO.canonicalUrl}#primaryimage` },
+        isPartOf: {
+          '@type': 'WebSite',
+          name: BRAND_INFO.name,
+          url: 'https://wpcarepoint.co.uk/',
+        },
+        about: {
+          '@type': 'ProfessionalService',
+          name: BRAND_INFO.name,
+          url: 'https://wpcarepoint.co.uk/',
+          email: BRAND_INFO.email,
+        },
+      },
+      buildImageObjectJsonLd(heroAsset, PORTFOLIO_PAGE_SEO.canonicalUrl, {
+        idSuffix: 'primaryimage',
+        representativeOfPage: true,
+      }),
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://wpcarepoint.co.uk/',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Portfolio',
+            item: PORTFOLIO_PAGE_SEO.canonicalUrl,
+          },
+        ],
+      },
+    ],
+  });
+
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Portfolio</span></nav>
+        <article>
+          <p>${escapeHtml(PORTFOLIO_PAGE_SEO.eyebrow)}</p>
+          <h1>${escapeHtml(PORTFOLIO_PAGE_SEO.headline)}</h1>
+          <p>${escapeHtml(PORTFOLIO_PAGE_SEO.description)}</p>
+          ${renderPrerenderFigure(heroAsset, undefined, undefined, 'eager')}
+          <section>
+            <h2>Verified Project Case Studies</h2>
+            <p>Project case studies appear here once delivery evidence, technical details, attribution, and client permission are confirmed. While verified project write-ups are prepared for publication, explore our <a href="/services/">services directory</a> or <a href="/technology-solutions/">technology solutions</a>.</p>
+          </section>
+          <section>
+            <h2>Official Fiverr Profile Reference</h2>
+            <p>View our separate external Fiverr profile at <a href="${escapeHtml(FIVERR_PROOF_LINKS.profileUrl)}" target="_blank" rel="noopener noreferrer">@hdhiren on Fiverr</a> or <a href="${escapeHtml(FIVERR_PROOF_LINKS.portfolioUrl)}" target="_blank" rel="noopener noreferrer">official Fiverr portfolio</a>. Fiverr listings are reviewed and verified separately before any case study is published here.</p>
+          </section>
+          <section>
+            <h2>Next Steps</h2>
+            <p><a href="/book-appointment/">Book a Consultation</a> · <a href="/contact/">Contact WPCarePoint</a> · <a href="/services/">View All Services</a></p>
+          </section>
+        </article>
+        ${renderPrerenderFooter()}
+      </main>`;
+
+  return applyRouteImageMeta(
+    templateHtml
+      .replace(
+        /<title>[\s\S]*?<\/title>/,
+        `<title>${escapeHtml(PORTFOLIO_PAGE_SEO.metaTitle)}</title>`
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(PORTFOLIO_PAGE_SEO.metaDescription)}" />`
+      )
+      .replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${PORTFOLIO_PAGE_SEO.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="en-gb"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="en-gb" href="${PORTFOLIO_PAGE_SEO.canonicalUrl}" />`
+      )
+      .replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="alternate" hreflang="x-default" href="${PORTFOLIO_PAGE_SEO.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:url" content="${PORTFOLIO_PAGE_SEO.canonicalUrl}" />`
+      )
+      .replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:title" content="${escapeHtml(PORTFOLIO_PAGE_SEO.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(PORTFOLIO_PAGE_SEO.metaDescription)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:title" content="${escapeHtml(PORTFOLIO_PAGE_SEO.metaTitle)}" />`
+      )
+      .replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="twitter:description" content="${escapeHtml(PORTFOLIO_PAGE_SEO.metaDescription)}" />`
+      )
+      .replace(
+        /<script(?:\s+id="[^"]*")?\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+        `<script id="wpc-route-jsonld" type="application/ld+json">${jsonLd}</script>`
+      )
+      .replace(
+        '</head>',
+        `${buildWebpPreloadTag(heroAsset.imageUrl, '(max-width: 1024px) 100vw, 50vw', heroAsset.width)}\n  </head>`
+      )
+      .replace('<div id="root"></div>', `<div id="root">${prerenderBody}</div>`),
+    heroAsset
+  );
+}
+
 function buildBlogIndexPrerenderHtml(
   templateHtml: string,
   posts: ParsedBlogPost[]
@@ -1893,6 +2219,20 @@ function buildCanonicalSitemapXml(
       images: [STUDIO_IMAGES.whiteLabelStudio, STUDIO_IMAGES.wpSecurityLab],
     },
     {
+      loc: TECHNOLOGY_SOLUTIONS_PAGE_DATA.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'monthly',
+      priority: '0.9',
+      images: [STUDIO_IMAGES.wpArchitecture, STUDIO_IMAGES.serviceCustomSoftware],
+    },
+    {
+      loc: PORTFOLIO_PAGE_SEO.canonicalUrl,
+      lastmod: defaultLastmod,
+      changefreq: 'weekly',
+      priority: '0.9',
+      images: [STUDIO_IMAGES.ecommerceStudio],
+    },
+    {
       loc: BLOG_INDEX_META.canonicalUrl,
       lastmod: latestBlogLastmod,
       changefreq: 'weekly',
@@ -2343,6 +2683,32 @@ export default defineConfig(({command}) => {
               injectModulePreloads(rawTemplate, [
                 ...sharedPreloads,
                 chunkByName.get('WhiteLabelPageView') || '',
+              ])
+            ),
+            'utf-8'
+          );
+
+          const technologyDir = path.join(distDir, 'technology-solutions');
+          fs.mkdirSync(technologyDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(technologyDir, 'index.html'),
+            buildTechnologySolutionsPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('TechnologySolutionsPageView') || '',
+              ])
+            ),
+            'utf-8'
+          );
+
+          const portfolioDir = path.join(distDir, 'portfolio');
+          fs.mkdirSync(portfolioDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(portfolioDir, 'index.html'),
+            buildPortfolioPrerenderHtml(
+              injectModulePreloads(rawTemplate, [
+                ...sharedPreloads,
+                chunkByName.get('PortfolioPageView') || '',
               ])
             ),
             'utf-8'

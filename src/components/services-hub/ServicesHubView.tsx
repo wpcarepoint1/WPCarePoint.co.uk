@@ -6,6 +6,7 @@ import {
   Briefcase,
   Building2,
   Calendar,
+  Code2,
   Globe,
   Layers,
   Search,
@@ -17,6 +18,7 @@ import {
   SERVICES_HUB_DATA,
   type ServiceHubCategoryId,
 } from '../../data/servicesHubData';
+import { TECHNOLOGY_DIRECTORY_GROUPS } from '../../data/technologySolutionsData';
 import { FIVERR_PROOF_LINKS } from '../../data/homepageData';
 import { getImageAssetByUrl } from '../../data/imageSeoData';
 import { mapPathToBookingContext } from '../../lib/marketingAttribution';
@@ -684,6 +686,71 @@ export function ServicesHubView({
         </div>
       </section>
 
+      {/* Section 3b: Technology & Platform Directory Preview */}
+      <section
+        id="technology-directory"
+        className="scroll-mt-24 py-16 lg:py-20 bg-[#f7f9fa] border-b border-[#dde6eb]"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <SectionHeading
+              eyebrow="Technology & Platform Directory"
+              title="CMS, frameworks, eCommerce systems, databases, and integrations."
+              description="Discover the platforms and stacks across our services—from WordPress and WooCommerce to React, Next.js, Node.js, MERN, Laravel, PHP, Shopify, and Wix."
+            />
+            <Button
+              href="/technology-solutions/"
+              onMouseEnter={() => prefetchRoute('/technology-solutions/')}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePath('/technology-solutions/');
+              }}
+              variant="secondary"
+              size="md"
+              className="shrink-0"
+            >
+              <Code2 className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+              <span>Explore Technology Solutions</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+            {TECHNOLOGY_DIRECTORY_GROUPS.map((group) => (
+              <a
+                key={group.id}
+                href={`/technology-solutions/#${group.id}`}
+                onMouseEnter={() => prefetchRoute('/technology-solutions/')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePath(`/technology-solutions/#${group.id}`);
+                }}
+                className="group rounded-2xl border border-[#dde6eb] bg-white hover:border-[#00749c] p-5 flex flex-col justify-between gap-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+              >
+                <div className="space-y-2">
+                  <p className="text-[11px] font-mono font-semibold text-[#00749c]">
+                    {group.code} · {group.items.length} entries
+                  </p>
+                  <h3 className="text-lg font-semibold text-[#003b4f] group-hover:text-[#00749c] transition-colors">
+                    {group.title}
+                  </h3>
+                  <p className="text-sm text-[#57626c] leading-relaxed">
+                    {group.items.map((item) => item.name).join(' · ')}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00749c]">
+                  <span>View directory group</span>
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Section 4: How We Work (Architectural Studio Cards + Connecting Rail) */}
       <section
         id={SERVICES_HUB_DATA.processSection.id}
@@ -834,6 +901,33 @@ export function ServicesHubView({
         </div>
       </section>
 
+      {/* Verified Portfolio Link Band */}
+      <section className="py-12 sm:py-14 bg-[#f7f9fa] border-b border-[#dde6eb]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+          <div className="max-w-2xl space-y-1.5">
+            <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
+              Verified Portfolio
+            </p>
+            <h2 className="text-xl sm:text-2xl font-semibold text-[#003b4f]">
+              Explore published project case studies &amp; delivery proof.
+            </h2>
+            <p className="text-sm text-[#57626c]">
+              View verified website, WordPress, WooCommerce, and custom development work—with separate links to the founder’s Fiverr profile.
+            </p>
+          </div>
+          <a
+            href="/portfolio/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigatePath('/portfolio/');
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-5 py-2.5 text-sm font-semibold transition-colors shrink-0"
+          >
+            View Portfolio
+          </a>
+        </div>
+      </section>
+
       {/* Section 6: Frequently Asked Questions */}
       <section
         id="services-faq"
@@ -858,7 +952,7 @@ export function ServicesHubView({
       <CtaSection
         id="contact"
         eyebrow={SERVICES_HUB_DATA.cta.eyebrow}
-        headline={SERVICES_HUB_DATA.cta.headline}
+        headline="Discuss Your Website or Software Project"
         description={SERVICES_HUB_DATA.cta.description}
         mailtoSubject={SERVICES_HUB_DATA.cta.mailtoSubject}
         primaryButtonLabel="Email wpcarepoint@gmail.com"

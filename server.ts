@@ -81,6 +81,36 @@ import {
   mergePublishedPostsIntoSitemapXml,
 } from './server/admin/feedBuilder.ts';
 import {
+  applyPortfolioBackupRestore,
+  buildPortfolioAssetManifest,
+  createPortfolioBackupExport,
+  createPublicSanitizedPortfolioExport,
+  deleteAdminPortfolioProject,
+  deletePortfolioCandidate,
+  deletePortfolioMediaSafely,
+  getPortfolioStorageStatus,
+  getPublicPortfolioProjectBySlug,
+  isPortfolioMediaPubliclyAccessible,
+  listAdminPortfolioProjects,
+  listPortfolioActivityLog,
+  listPortfolioCandidates,
+  listPublicPortfolioProjects,
+  PortfolioValidationError,
+  previewOrApplyBulkImport,
+  previewPortfolioBackupRestore,
+  replaceProjectMediaAsset,
+  saveAdminPortfolioProject,
+  savePortfolioCandidate,
+  syncPublicPortfolioSnapshotFiles,
+} from './server/admin/portfolioStore.ts';
+import {
+  isSafePortfolioMediaFilename,
+  listPortfolioMediaFiles,
+  PortfolioMediaError,
+  readPortfolioMediaFile,
+  savePortfolioMediaBase64,
+} from './server/admin/portfolioMediaStore.ts';
+import {
   runCwvSeoUrlAudit,
   verifyAdminBearerToken,
 } from './server/audit/cwvSeoAudit.ts';
@@ -1326,6 +1356,356 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Public verified portfolio endpoints (strictly published, approved, sanitised)
+  app.get('/api/portfolio/public', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ projects: listPublicPortfolioProjects() });
+  });
+
+  app.get('/api/portfolio/public/:slug', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const project = getPublicPortfolioProjectBySlug(String(req.params.slug || ''));
+    if (!project) {
+      res.status(404).json({ error: 'Case study not found.' });
+      return;
+    }
+    res.json({ project });
+  });
+
+  // Public portfolio media endpoint: strictly serves ONLY images used by published, verified projects
+  app.get('/api/media/portfolio/:filename', (req, res) => {
+    const filename = String(req.params.filename || '').trim().toLowerCase();
+    if (!isSafePortfolioMediaFilename(filename)) {
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    if (!isPortfolioMediaPubliclyAccessible(filename)) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    const file = readPortfolioMediaFile(filename);
+    if (!file) {
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+    res.send(file.buffer);
+  });
+
+  // Authenticated admin portfolio case study & import register endpoints
+  app.get('/api/admin/portfolio-projects', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const manifest = buildPortfolioAssetManifest();
+    res.json({
+      projects: listAdminPortfolioProjects(),
+      candidates: listPortfolioCandidates(),
+      activityLog: listPortfolioActivityLog(),
+      mediaSummary: manifest,
+      storage: getPortfolioStorageStatus(),
+    });
+  });
+
+  app.post('/api/admin/portfolio-projects', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
+      const result = saveAdminPortfolioProject(id, body, session.label);
+      res.status(id ? 200 : 201).json({
+        ...result.project,
+        reReviewTriggered: result.reReviewTriggered,
+        reReviewReasons: result.reReviewReasons,
+        storage: result.storage,
+      });
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Invalid portfolio project payload.',
+      });
+    }
+  });
+
+  app.put('/api/admin/portfolio-projects/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = saveAdminPortfolioProject(
+        String(req.params.id || '').trim(),
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json({
+        ...result.project,
+        reReviewTriggered: result.reReviewTriggered,
+        reReviewReasons: result.reReviewReasons,
+        storage: result.storage,
+      });
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Invalid portfolio project payload.',
+      });
+    }
+  });
+
+  app.delete('/api/admin/portfolio-projects/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const deleted = deleteAdminPortfolioProject(
+        String(req.params.id || '').trim(),
+        session.label
+      );
+      if (!deleted) {
+        res.status(404).json({ error: 'Portfolio project not found.' });
+        return;
+      }
+      res.json({ ok: true, storage: getPortfolioStorageStatus() });
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to delete portfolio project.',
+      });
+    }
+  });
+
+  app.get('/api/admin/portfolio-candidates', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json({ candidates: listPortfolioCandidates() });
+  });
+
+  app.post('/api/admin/portfolio-candidates', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const saved = savePortfolioCandidate(
+        (req.body || {}) as Record<string, unknown>,
+        session.label
+      );
+      res.json(saved);
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Invalid candidate payload.',
+      });
+    }
+  });
+
+  app.delete('/api/admin/portfolio-candidates/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const deleted = deletePortfolioCandidate(
+        String(req.params.id || '').trim(),
+        session.label
+      );
+      if (!deleted) {
+        res.status(404).json({ error: 'Candidate not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to delete candidate.',
+      });
+    }
+  });
+
+  app.get('/api/admin/portfolio-backup', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    const includeMediaBlobs = String(req.query.includeMedia || '').toLowerCase() === 'true';
+    const exported = createPortfolioBackupExport({
+      includeMediaBlobs,
+      actorLabel: session.label,
+    });
+    res.json(exported);
+  });
+
+  app.get('/api/admin/portfolio-public-export', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json(createPublicSanitizedPortfolioExport());
+  });
+
+  app.post('/api/admin/portfolio-backup/preview', express.json({ limit: '25mb' }), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const report = previewPortfolioBackupRestore(req.body);
+    res.json(report);
+  });
+
+  app.post('/api/admin/portfolio-backup/restore', express.json({ limit: '25mb' }), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const rawPayload = body.payload ?? body;
+      const result = applyPortfolioBackupRestore({
+        rawPayload,
+        dryRun: body.dryRun === true,
+        allowOverwriteConflicts: body.allowOverwriteConflicts === true,
+        restoreMediaBlobs: body.restoreMediaBlobs === true,
+        actorLabel: session.label,
+      });
+      res.json(result);
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to restore portfolio backup.',
+      });
+    }
+  });
+
+  app.post('/api/admin/portfolio-import', express.json({ limit: '4mb' }), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const format = body.format === 'csv' ? 'csv' : 'json';
+      const content = typeof body.content === 'string' ? body.content : '';
+      const result = previewOrApplyBulkImport({
+        format,
+        content,
+        dryRun: body.dryRun !== false,
+        updateExisting: body.updateExisting === true,
+        actorLabel: session.label,
+      });
+      res.json(result);
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to process portfolio import.',
+      });
+    }
+  });
+
+  app.post('/api/admin/portfolio-sync-public', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const storage = getPortfolioStorageStatus();
+      if (!storage.writable) {
+        res.status(503).json({ error: storage.note });
+        return;
+      }
+      res.json({ ok: true, ...syncPublicPortfolioSnapshotFiles(), storage });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to sync public snapshot.',
+      });
+    }
+  });
+
+  app.get('/api/admin/portfolio-media', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json({
+      media: listPortfolioMediaFiles(),
+      summary: buildPortfolioAssetManifest(),
+      storage: getPortfolioStorageStatus(),
+    });
+  });
+
+  app.get('/api/admin/portfolio-media/:filename', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const filename = String(req.params.filename || '').trim().toLowerCase();
+    const file = readPortfolioMediaFile(filename);
+    if (!file) {
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(file.buffer);
+  });
+
+  app.post('/api/admin/portfolio-media', express.json({ limit: '3mb' }), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const storage = getPortfolioStorageStatus();
+      if (!storage.writable) {
+        res.status(503).json({ error: storage.note });
+        return;
+      }
+      const body = (req.body || {}) as Record<string, unknown>;
+      const result = savePortfolioMediaBase64({
+        dataUrlOrBase64:
+          typeof body.dataUrl === 'string'
+            ? body.dataUrl
+            : typeof body.base64 === 'string'
+              ? body.base64
+              : '',
+        mimeType: typeof body.mimeType === 'string' ? body.mimeType : undefined,
+        useLocalCacheOnly: storage.mode === 'local_dev_cache',
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      const code = err instanceof PortfolioMediaError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to save portfolio image.',
+      });
+    }
+  });
+
+  app.post('/api/admin/portfolio-media/replace', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const updated = replaceProjectMediaAsset({
+        projectId: typeof body.projectId === 'string' ? body.projectId.trim() : '',
+        target: body.target === 'gallery' ? 'gallery' : 'featured',
+        oldUrl: typeof body.oldUrl === 'string' ? body.oldUrl.trim() : undefined,
+        newUrl: typeof body.newUrl === 'string' ? body.newUrl.trim() : '',
+        alt: typeof body.alt === 'string' ? body.alt : undefined,
+        actorLabel: session.label,
+      });
+      res.json(updated);
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to replace project image.',
+      });
+    }
+  });
+
+  app.delete('/api/admin/portfolio-media/:filename', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const result = deletePortfolioMediaSafely(
+        String(req.params.filename || '').trim(),
+        session.label
+      );
+      res.json(result);
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error: err instanceof Error ? err.message : 'Unable to delete portfolio image.',
+      });
+    }
+  });
+
   app.post('/api/admin/seo-pages', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!requireAdminPasswordSession(req, res)) return;
@@ -1715,7 +2095,26 @@ async function startServer() {
     } catch {
       publishedPosts = [];
     }
-    const merged = mergePublishedPostsIntoSitemapXml(baseXml, publishedPosts);
+    let merged = mergePublishedPostsIntoSitemapXml(baseXml, publishedPosts);
+    const publishedPortfolio = listPublicPortfolioProjects();
+    if (publishedPortfolio.length > 0 && merged.includes('</urlset>')) {
+      const escapeXml = (str: string) =>
+        str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      const extraEntries = publishedPortfolio
+        .filter((p) => !merged.includes(`<loc>https://wpcarepoint.co.uk/portfolio/${p.slug}/</loc>`))
+        .map((p) => {
+          const lastmod = (p.updatedAt || '2026-12-30').slice(0, 10);
+          return `  <url>\n    <loc>https://wpcarepoint.co.uk/portfolio/${escapeXml(p.slug)}/</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
+        })
+        .join('\n');
+      if (extraEntries) {
+        merged = merged.replace('</urlset>', `${extraEntries}\n</urlset>`);
+      }
+    }
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.status(200).send(merged);
@@ -4695,6 +5094,8 @@ async function startServer() {
     '/services/mobile-app-development/',
     '/industries/healthcare-solutions/',
     '/white-label-wordpress-support-uk/',
+    '/technology-solutions/',
+    '/portfolio/',
     '/blog/',
     '/blog/wordpress-maintenance-checklist-uk/',
     '/blog/woocommerce-core-web-vitals-guide-uk/',
@@ -4746,9 +5147,21 @@ async function startServer() {
     );
   };
 
+  const isPublishedDynamicPortfolioRoute = (pathname: string): boolean => {
+    const canonical = toTrailingSlashRoute(pathname);
+    if (!canonical.startsWith('/portfolio/') || canonical === '/portfolio/') {
+      return false;
+    }
+    const slug = canonical.replace(/^\/portfolio\/|\/$/g, '');
+    return getPublicPortfolioProjectBySlug(slug) !== null;
+  };
+
   const isApprovedAppRoute = async (pathname: string): Promise<boolean> => {
     const canonical = toTrailingSlashRoute(pathname);
     if (APPROVED_CANONICAL_PATHS.has(canonical)) {
+      return true;
+    }
+    if (isPublishedDynamicPortfolioRoute(canonical)) {
       return true;
     }
     return isPublishedDynamicBlogRoute(canonical);

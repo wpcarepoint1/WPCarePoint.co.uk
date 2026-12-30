@@ -23,6 +23,8 @@ import {
   ServiceSuitabilitySection,
   ServiceTechnicalGridSection,
 } from './ServiceSections';
+import { ServiceTechnologyOptionsSection } from './ServiceTechnologyOptionsSection';
+import { ServiceRelatedProjectsSection } from './ServiceRelatedProjectsSection';
 
 interface DedicatedServicePageProps {
   page: DedicatedServicePageConfig;
@@ -180,10 +182,23 @@ export function DedicatedServicePage({
         }
       })}
 
+      <ServiceTechnologyOptionsSection
+        routePath={page.routePath}
+        onNavigatePath={onNavigatePath}
+        surface={activeLightKeys.length % 2 === 0 ? 'white' : 'slate'}
+      />
+
       <ServiceProcessAndTrustSection
         process={page.processSection}
         whyChoose={page.whyChooseSection}
         secondaryImage={secondaryAsset}
+      />
+
+      <ServiceRelatedProjectsSection
+        routePath={page.routePath}
+        serviceLabel={page.breadcrumbLabel}
+        onNavigatePath={onNavigatePath}
+        surface="slate"
       />
 
       <ServiceFaqAndRelatedSection

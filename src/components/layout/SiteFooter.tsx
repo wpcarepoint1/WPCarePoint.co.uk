@@ -125,6 +125,21 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                 </li>
                 <li>
                   <a
+                    href="/technology-solutions/"
+                    onMouseEnter={() => prefetchRoute('/technology-solutions/')}
+                    onFocus={() => prefetchRoute('/technology-solutions/')}
+                    onPointerDown={() => prefetchRoute('/technology-solutions/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRoute('/technology-solutions/', '#services-overview');
+                    }}
+                    className={FOOTER_LINK_CLASS}
+                  >
+                    Technology Solutions
+                  </a>
+                </li>
+                <li>
+                  <a
                     href="/services/#cat-wordpress"
                     onMouseEnter={() => prefetchRoute('/services/')}
                     onFocus={() => prefetchRoute('/services/')}
@@ -251,6 +266,21 @@ export function SiteFooter({ onNavigateHome, onNavigatePath }: SiteFooterProps) 
                   className={FOOTER_LINK_CLASS}
                 >
                   About WPCarePoint
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/portfolio/"
+                  onMouseEnter={() => prefetchRoute('/portfolio/')}
+                  onFocus={() => prefetchRoute('/portfolio/')}
+                  onPointerDown={() => prefetchRoute('/portfolio/')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRoute('/portfolio/', '#portfolio-preview');
+                  }}
+                  className={FOOTER_LINK_CLASS}
+                >
+                  Portfolio &amp; Case Studies
                 </a>
               </li>
               <li>

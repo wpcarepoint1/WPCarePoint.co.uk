@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "wpcarepoint-portfolio-workspace/v2",
+  "updatedAt": "2026-12-30T00:00:00.000Z",
+  "projects": [],
+  "candidates": [
+    {
+      "id": "cand-fiverr-profile-hdhiren",
+      "sourceUrl": "https://www.fiverr.com/hdhiren",
+      "sourceDescription": "Founder public Fiverr profile reference (automated web search returned no indexed project items).",
+      "title": "Fiverr Profile (@hdhiren) — Manual Owner Audit Required",
+      "category": "WordPress",
+      "relatedServiceRoutes": [
+        "/services/website-development/"
+      ],
+      "technologies": [],
+      "publicProjectUrl": "https://www.fiverr.com/hdhiren",
+      "screenshotNotes": "",
+      "workDelivered": "",
+      "technicalChallenge": "",
+      "implementedSolution": "",
+      "availableEvidence": "Public profile URL provided by owner. Automated extraction could not access individual listings or reviews.",
+      "missingInformation": "Individual project titles, verified live URLs, authorised screenshots, technical stacks, and client publication permissions.",
+      "attributionType": "founder_led_freelance",
+      "permissionStatus": "pending",
+      "verificationStatus": "awaiting_approval",
+      "publicationStatus": "not_imported",
+      "reviewerNotes": "Do not treat Fiverr profile, gigs, or reviews as individual case studies. Owner to review manually and enter authorised projects.",
+      "updatedAt": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "cand-fiverr-portfolio-hdhiren",
+      "sourceUrl": "https://www.fiverr.com/users/hdhiren/portfolio",
+      "sourceDescription": "Founder public Fiverr portfolio gallery reference (automated extraction unavailable).",
+      "title": "Fiverr Portfolio Gallery (@hdhiren) — Manual Import Queue",
+      "category": "Website Development",
+      "relatedServiceRoutes": [
+        "/services/website-development/",
+        "/services/ecommerce-development/"
+      ],
+      "technologies": [],
+      "publicProjectUrl": "https://www.fiverr.com/users/hdhiren/portfolio",
+      "screenshotNotes": "",
+      "workDelivered": "",
+      "technicalChallenge": "",
+      "implementedSolution": "",
+      "availableEvidence": "Public portfolio URL provided by owner. No individual items were accessible via automated research.",
+      "missingInformation": "Screenshots downloaded with permission, approved project titles (or anonymous titles), scope/solution notes, and confirmed permission status.",
+      "attributionType": "founder_led_freelance",
+      "permissionStatus": "pending",
+      "verificationStatus": "awaiting_approval",
+      "publicationStatus": "not_imported",
+      "reviewerNotes": "Do not hotlink Fiverr CDN images. Upload optimised local copies only after confirming reuse rights.",
+      "updatedAt": "2026-12-30T00:00:00.000Z"
+    },
+    {
+      "id": "cand-direct-agency-intake",
+      "sourceUrl": "Internal / Direct Client Intake",
+      "sourceDescription": "Slot for future direct WPCarePoint UK agency engagements approved for case study publication.",
+      "title": "Direct WPCarePoint Client Projects — Owner Intake",
+      "category": "Business Solutions",
+      "relatedServiceRoutes": [
+        "/services/custom-software-development/"
+      ],
+      "technologies": [],
+      "publicProjectUrl": "",
+      "screenshotNotes": "",
+      "workDelivered": "",
+      "technicalChallenge": "",
+      "implementedSolution": "",
+      "availableEvidence": "None added yet. Awaiting signed client permission and staging/live verification.",
+      "missingInformation": "Project brief, implemented solution, verified tech stack, approved images, and written publication sign-off.",
+      "attributionType": "wpcarepoint_direct",
+      "permissionStatus": "pending",
+      "verificationStatus": "not_publishable",
+      "publicationStatus": "not_imported",
+      "reviewerNotes": "Keep strictly unpublished until evidence and permission are both recorded.",
+      "updatedAt": "2026-12-30T00:00:00.000Z"
+    }
+  ],
+  "activityLog": [
+    {
+      "id": "act-p287-init",
+      "timestamp": "2026-12-30T00:00:00.000Z",
+      "actor": "system-migration",
+      "action": "public_snapshot_synced",
+      "entityType": "workspace",
+      "entityId": "portfolio-workspace",
+      "summary": "Initialised repository-backed portfolio workspace (v2) preserving 3 P2.86 manual owner-audit candidates and 0 published projects."
+    }
+  ]
+}

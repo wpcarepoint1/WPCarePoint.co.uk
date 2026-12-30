@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
-import { ArrowLeft, ArrowRight, Calendar, Layers } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { ArrowLeft, ArrowRight, CalendarCheck, Layers } from 'lucide-react';
 import type { DedicatedServicePageConfig } from '../../data/servicePageTypes';
 import { getImageAssetByUrl, type ImageSeoAsset } from '../../data/imageSeoData';
+import { findServiceCategoryByPath } from '../../data/servicesHubData';
 import { mapPathToBookingContext } from '../../lib/marketingAttribution';
 import { prefetchRoute } from '../../routeLoader';
 import { buildAvifSrcSet, buildWebpSrcSet } from '../../utils/responsiveImage';
@@ -32,8 +33,24 @@ function HeroPicture({
   aspectClass?: string;
   sizes?: string;
 }) {
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setImgLoaded(true);
+    } else {
+      setImgLoaded(false);
+    }
+  }, [page.hero.imageUrl]);
+
   return (
-    <div className={`${aspectClass} overflow-hidden bg-[#eef3f6]`}>
+    <div
+      className={`${aspectClass} overflow-hidden ${
+        !imgLoaded && !imgFailed ? 'wpc-media-skeleton' : 'bg-[#eef3f6]'
+      }`}
+    >
       {imgFailed ? (
         <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
           <Layers className="h-8 w-8 mb-2 text-[#00749c]" aria-hidden="true" />
@@ -52,6 +69,7 @@ function HeroPicture({
             sizes={sizes}
           />
           <img
+            ref={imgRef}
             src={page.hero.imageUrl}
             alt={page.hero.imageAlt}
             width={heroAsset.width}
@@ -60,8 +78,14 @@ function HeroPicture({
             decoding="sync"
             fetchPriority="high"
             referrerPolicy="no-referrer"
-            onError={onError}
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            onLoad={() => setImgLoaded(true)}
+            onError={() => {
+              setImgLoaded(true);
+              onError();
+            }}
+            className={`w-full h-full object-cover transition-[transform,opacity] duration-500 ease-out group-hover:scale-[1.03] ${
+              imgLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         </picture>
       )}
@@ -71,12 +95,14 @@ function HeroPicture({
 
 function BreadcrumbNav({
   label,
+  category,
   tone,
   onNavigateHome,
   onNavigatePath,
   centered = false,
 }: {
   label: string;
+  category?: { id: string; title: string };
   tone: 'light' | 'dark';
   onNavigateHome: (hash?: string) => void;
   onNavigatePath?: (path: string) => void;
@@ -85,6 +111,7 @@ function BreadcrumbNav({
   const muted = tone === 'dark' ? 'text-white/75 hover:text-[#5ce1f7]' : 'text-[#57626c] hover:text-[#00749c]';
   const current = tone === 'dark' ? 'text-white' : 'text-[#003b4f]';
   const sep = tone === 'dark' ? 'text-white/60' : 'text-[#57626c]/70';
+  const categoryHref = category ? `/services/#cat-${category.id}` : '';
 
   return (
     <nav
@@ -122,6 +149,29 @@ function BreadcrumbNav({
       >
         Services
       </a>
+      {category && (
+        <>
+          <span aria-hidden="true" className={sep}>
+            /
+          </span>
+          <a
+            href={categoryHref}
+            onMouseEnter={() => prefetchRoute('/services/')}
+            onFocus={() => prefetchRoute('/services/')}
+            onClick={(e) => {
+              e.preventDefault();
+              if (onNavigatePath) {
+                onNavigatePath(categoryHref);
+              } else {
+                onNavigateHome(`#cat-${category.id}`);
+              }
+            }}
+            className={`inline-flex items-center min-h-[44px] sm:min-h-[36px] ${muted} hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md`}
+          >
+            {category.title}
+          </a>
+        </>
+      )}
       <span aria-hidden="true" className={sep}>
         /
       </span>
@@ -239,7 +289,7 @@ function HeroActions({
           variant={tone === 'dark' ? 'ghostOnDark' : 'secondary'}
           size="lg"
         >
-          <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{theme.bookingCtaLabel}</span>
         </Button>
       </div>
@@ -311,6 +361,8 @@ export function ServicePageHero({
   const [imgFailed, setImgFailed] = useState(false);
   const heroAsset = getImageAssetByUrl(page.hero.imageUrl);
   const theme = getServiceVisualTheme(page.id);
+  const category = findServiceCategoryByPath(page.routePath);
+  const categoryCrumb = category ? { id: category.id, title: category.title } : undefined;
   const Icon = theme.icon;
 
   useEffect(() => {
@@ -328,6 +380,7 @@ export function ServicePageHero({
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <BreadcrumbNav
             label={page.breadcrumbLabel}
+            category={categoryCrumb}
             tone="dark"
             onNavigateHome={onNavigateHome}
             onNavigatePath={onNavigatePath}
@@ -416,6 +469,7 @@ export function ServicePageHero({
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <BreadcrumbNav
             label={page.breadcrumbLabel}
+            category={categoryCrumb}
             tone="light"
             centered
             onNavigateHome={onNavigateHome}
@@ -505,6 +559,7 @@ export function ServicePageHero({
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
           <BreadcrumbNav
             label={page.breadcrumbLabel}
+            category={categoryCrumb}
             tone="light"
             onNavigateHome={onNavigateHome}
             onNavigatePath={onNavigatePath}
@@ -618,6 +673,7 @@ export function ServicePageHero({
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
         <BreadcrumbNav
           label={page.breadcrumbLabel}
+          category={categoryCrumb}
           tone="light"
           onNavigateHome={onNavigateHome}
           onNavigatePath={onNavigatePath}

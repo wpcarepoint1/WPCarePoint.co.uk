@@ -11,6 +11,8 @@ import {
   ArrowUpRight,
   CalendarCheck,
   ChevronDown,
+  Code2,
+  FolderKanban,
   Handshake,
   Layers,
   Menu,
@@ -23,6 +25,7 @@ import {
   type NavServiceGroup,
   type NavServiceItem,
 } from '../../data/homepageData';
+import { findServiceCategoryByPath } from '../../data/servicesHubData';
 import { getNavIcon } from './navIcons';
 import { prefetchRoute, prefetchServiceShell } from '../../routeLoader';
 import { useScrolled } from '../MotionPrimitives';
@@ -149,6 +152,7 @@ export function SiteHeader({
     isSameRoute(currentPath, '/services/') ||
     currentPath.startsWith('/services/') ||
     currentPath.startsWith('/industries/') ||
+    isSameRoute(currentPath, '/technology-solutions/') ||
     isSameRoute(currentPath, '/wordpress-speed-optimisation/') ||
     isSameRoute(currentPath, '/white-label-wordpress-support-uk/');
   const isAboutActive = isSameRoute(currentPath, '/about/');
@@ -338,7 +342,10 @@ export function SiteHeader({
     onNavigateHome(svc.href);
   };
 
+  const activeServiceCategory = findServiceCategoryByPath(currentPath);
+
   const isGroupActive = (group: NavServiceGroup) =>
+    group.id === activeServiceCategory?.id ||
     group.items.some((svc) => !svc.href.includes('#') && isSameRoute(currentPath, svc.routePath));
 
   const homeNavItem = NAV_ITEMS.find((item) => item.routePath === '/') ?? {
@@ -375,7 +382,7 @@ export function SiteHeader({
           ref={headerContainerRef}
           onMouseMove={handleRailMouseMove}
           data-scrolled={scrolled ? 'true' : 'false'}
-          className="relative wpc-header-rail pointer-events-auto max-w-7xl mx-auto rounded-2xl bg-white/90 backdrop-blur-xl text-[#003b4f] border border-[#dde6eb]/90 shadow-[0_12px_32px_-16px_rgba(0,59,79,0.16)]"
+          className="relative wpc-header-rail pointer-events-auto max-w-7xl mx-auto rounded-2xl bg-white/95 backdrop-blur-xl text-[#003b4f] border border-[#dde6eb]/90 shadow-[0_12px_32px_-16px_rgba(0,59,79,0.16)]"
         >
           <div className="wpc-header-inner px-3 sm:px-5 lg:px-4 xl:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-4 xl:gap-8">
             {/* Zone 1: Brand Wordmark */}
@@ -716,19 +723,24 @@ export function SiteHeader({
                 }
               }
             }}
-            className="wpc-dropdown-panel hidden lg:block absolute inset-x-0 top-full pt-2.5 z-50 mx-auto w-full max-w-[66rem]"
+            className="wpc-dropdown-panel hidden lg:block absolute inset-x-0 top-full pt-2.5 z-50 mx-auto w-full max-w-[76rem]"
           >
-            <div className="rounded-2xl bg-white/98 backdrop-blur-xl text-[#2e2e2e] border border-[#dde6eb] shadow-[0_24px_48px_-18px_rgba(0,59,79,0.22)] p-5 xl:p-6 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
-              <div className="grid grid-cols-4 items-stretch lg:divide-x lg:divide-[#eef3f6]">
+            <div className="rounded-2xl bg-white text-[#2e2e2e] border border-[#dde6eb] shadow-[0_24px_56px_-18px_rgba(0,59,79,0.24)] p-5 xl:p-6 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
+              <div className="grid grid-cols-[1.08fr_1.18fr_1.02fr_0.82fr] items-stretch lg:divide-x lg:divide-[#eef3f6]">
                 {NAV_SERVICE_GROUPS.map((group: NavServiceGroup, gIdx) => {
                   const CategoryIcon = getNavIcon(group.icon);
                   const categoryHasActive = isGroupActive(group);
                   return (
                     <div
                       key={group.id}
+                      data-active={categoryHasActive ? 'true' : 'false'}
                       className="group/cat min-w-0 px-3 xl:px-4 first:pl-0 last:pr-0 flex flex-col"
                     >
-                      <div className="wpc-cat-heading-rule pb-3 mb-2.5 border-b border-[#e9eff2] flex items-center gap-2 xl:gap-2.5">
+                      <div
+                        className={`wpc-cat-heading-rule pb-3 mb-2.5 border-b border-[#e9eff2] flex items-center gap-2 xl:gap-2.5 ${
+                          categoryHasActive ? 'bg-[#f4f9fb]/80 rounded-lg px-2 py-2 -mx-2' : ''
+                        }`}
+                      >
                         <span
                           aria-hidden="true"
                           data-active={categoryHasActive ? 'true' : 'false'}
@@ -737,7 +749,11 @@ export function SiteHeader({
                           <CategoryIcon className="h-4 w-4" strokeWidth={1.85} />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-[#003b4f] tracking-tight leading-tight">
+                          <p
+                            className={`text-xs font-semibold tracking-tight leading-tight ${
+                              categoryHasActive ? 'text-[#00749c]' : 'text-[#003b4f]'
+                            }`}
+                          >
                             {group.title}
                           </p>
                           <p className="text-[11px] text-[#57626c] mt-0.5 leading-snug">
@@ -809,28 +825,76 @@ export function SiteHeader({
               </div>
 
               <div className="mt-5 pt-4 border-t border-[#e9eff2] flex flex-wrap items-center justify-between gap-4">
-                <a
-                  href="/services/"
-                  tabIndex={servicesOpen ? 0 : -1}
-                  aria-current={
-                    isSameRoute(currentPath, '/services/') ? 'page' : undefined
-                  }
-                  onMouseEnter={() => prefetchRoute('/services/')}
-                  onFocus={() => prefetchRoute('/services/')}
-                  onPointerDown={() => prefetchRoute('/services/')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRouteClick('/services/', '#services-overview');
-                  }}
-                  className="group/all inline-flex items-center gap-2 min-h-[36px] rounded-lg px-2 py-1 text-sm font-semibold text-[#00749c] hover:bg-[#f2f7f9] hover:text-[#003b4f] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
-                >
-                  <Layers className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                  <span>View All Services</span>
-                  <ArrowRight
-                    className="h-4 w-4 transition-transform duration-180 group-hover/all:translate-x-0.5 group-focus-visible/all:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </a>
+                <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+                  <a
+                    href="/services/"
+                    tabIndex={servicesOpen ? 0 : -1}
+                    aria-current={
+                      isSameRoute(currentPath, '/services/') ? 'page' : undefined
+                    }
+                    onMouseEnter={() => prefetchRoute('/services/')}
+                    onFocus={() => prefetchRoute('/services/')}
+                    onPointerDown={() => prefetchRoute('/services/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRouteClick('/services/', '#services-overview');
+                    }}
+                    className="group/all inline-flex items-center gap-2 min-h-[36px] rounded-lg px-2 py-1 text-sm font-semibold text-[#00749c] hover:bg-[#f2f7f9] hover:text-[#003b4f] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                  >
+                    <Layers className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                    <span>View All Services</span>
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-180 group-hover/all:translate-x-0.5 group-focus-visible/all:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </a>
+
+                  <a
+                    href="/technology-solutions/"
+                    tabIndex={servicesOpen ? 0 : -1}
+                    aria-current={
+                      isSameRoute(currentPath, '/technology-solutions/') ? 'page' : undefined
+                    }
+                    onMouseEnter={() => prefetchRoute('/technology-solutions/')}
+                    onFocus={() => prefetchRoute('/technology-solutions/')}
+                    onPointerDown={() => prefetchRoute('/technology-solutions/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRouteClick('/technology-solutions/');
+                    }}
+                    className="group/tech inline-flex items-center gap-1.5 min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold text-[#003b4f] hover:bg-[#f2f7f9] hover:text-[#00749c] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                  >
+                    <Code2
+                      className="h-3.5 w-3.5 text-[#00749c] shrink-0"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                    <span>Technology Solutions</span>
+                  </a>
+
+                  <a
+                    href="/portfolio/"
+                    tabIndex={servicesOpen ? 0 : -1}
+                    aria-current={
+                      isSameRoute(currentPath, '/portfolio/') ? 'page' : undefined
+                    }
+                    onMouseEnter={() => prefetchRoute('/portfolio/')}
+                    onFocus={() => prefetchRoute('/portfolio/')}
+                    onPointerDown={() => prefetchRoute('/portfolio/')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleRouteClick('/portfolio/');
+                    }}
+                    className="group/pf inline-flex items-center gap-1.5 min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold text-[#003b4f] hover:bg-[#f2f7f9] hover:text-[#00749c] transition-[color,background-color] duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c]"
+                  >
+                    <FolderKanban
+                      className="h-3.5 w-3.5 text-[#00749c] shrink-0"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                    <span>Portfolio</span>
+                  </a>
+                </div>
 
                 <a
                   href="/white-label-wordpress-support-uk/"
@@ -866,7 +930,7 @@ export function SiteHeader({
             aria-label="Mobile Navigation"
             hidden={!mobileOpen}
             inert={!mobileOpen}
-            className="wpc-drawer-panel lg:hidden absolute inset-x-0 top-full mt-2 z-50 rounded-2xl bg-white/98 backdrop-blur-xl border border-[#dde6eb] shadow-[0_24px_54px_-18px_rgba(0,59,79,0.28)] px-4 sm:px-5 py-4 max-h-[calc(100dvh-5.75rem)] overflow-y-auto overscroll-contain space-y-3"
+            className="wpc-drawer-panel lg:hidden absolute inset-x-0 top-full mt-2 z-50 rounded-2xl bg-white border border-[#dde6eb] shadow-[0_24px_54px_-18px_rgba(0,59,79,0.28)] px-4 sm:px-5 py-4 max-h-[calc(100dvh-5.75rem)] overflow-y-auto overscroll-contain space-y-3"
           >
             <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[#e9eff2]">
               <p className="text-xs font-semibold text-[#57626c]">Menu</p>
@@ -1062,6 +1126,50 @@ export function SiteHeader({
                     </div>
                   );
                 })}
+
+                <a
+                  href="/technology-solutions/"
+                  aria-current={isSameRoute(currentPath, '/technology-solutions/') ? 'page' : undefined}
+                  onPointerDown={() => prefetchRoute('/technology-solutions/')}
+                  onFocus={() => prefetchRoute('/technology-solutions/')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRouteClick('/technology-solutions/');
+                  }}
+                  className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                    isSameRoute(currentPath, '/technology-solutions/')
+                      ? 'border-[#00749c]/25 bg-[#f2f7f9] text-[#00749c]'
+                      : 'border-[#e9eff2] bg-[#fafcfd] text-[#003b4f] hover:border-[#00749c]/40 hover:text-[#00749c]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Code2 className="h-3.5 w-3.5 text-[#00749c] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                    <span>Technology Solutions</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </a>
+
+                <a
+                  href="/portfolio/"
+                  aria-current={isSameRoute(currentPath, '/portfolio/') ? 'page' : undefined}
+                  onPointerDown={() => prefetchRoute('/portfolio/')}
+                  onFocus={() => prefetchRoute('/portfolio/')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRouteClick('/portfolio/');
+                  }}
+                  className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                    isSameRoute(currentPath, '/portfolio/')
+                      ? 'border-[#00749c]/25 bg-[#f2f7f9] text-[#00749c]'
+                      : 'border-[#e9eff2] bg-[#fafcfd] text-[#003b4f] hover:border-[#00749c]/40 hover:text-[#00749c]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FolderKanban className="h-3.5 w-3.5 text-[#00749c] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                    <span>Portfolio</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </a>
               </div>
 
               {/* Secondary Top-Level Routes */}

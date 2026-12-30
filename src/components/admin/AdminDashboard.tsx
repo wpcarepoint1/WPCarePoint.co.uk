@@ -142,6 +142,7 @@ import {
   AdminPortfolioTab,
   AdminServicesTab,
 } from './AdminContentTabs';
+import { AdminPortfolioManagerTab } from './AdminPortfolioManagerTab';
 import { AdminAppointmentsTab } from './AdminAppointmentsTab';
 import { AdminGuidesTab } from './AdminGuidesTab';
 import { AdminSeoTab, type SeoWorkspaceView } from './AdminSeoTab';
@@ -3319,9 +3320,22 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           )}
 
           {activeTab === 'portfolio' && (
-            <AdminPortfolioTab
-              items={snapshot.portfolio}
-              canDelete={true}
+            <div className="space-y-8">
+              <AdminPortfolioManagerTab
+                authToken={authToken || ''}
+                onUnauthorized={() => {
+                  setAuthToken(null);
+                  setSnapshot(EMPTY_SNAPSHOT);
+                }}
+              />
+              <details className="rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-4">
+                <summary className="cursor-pointer text-xs font-semibold text-[#57626c] hover:text-[#003b4f]">
+                  Legacy Homepage Portfolio Card (Quick Link Fallback)
+                </summary>
+                <div className="mt-4">
+                  <AdminPortfolioTab
+                    items={snapshot.portfolio}
+                    canDelete={true}
               onSave={async (id, input) => {
                 const saved = await runMutation((token) =>
                   savePortfolioItem(token, id, input)
@@ -3345,7 +3359,10 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 });
                 showToast(`Deleted portfolio item "${title}".`);
               }}
-            />
+                  />
+                </div>
+              </details>
+            </div>
           )}
 
           {activeTab === 'seo' && (

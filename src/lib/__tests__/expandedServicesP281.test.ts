@@ -134,7 +134,7 @@ test('P2.81: unified 4-category Services Hub, compact mega-menu, and HTML Site M
   }
 
   const siteMapEntries = SITE_MAP_PAGE_DATA.categories.flatMap((c) => c.entries);
-  assert.equal(siteMapEntries.length, 38);
+  assert.equal(siteMapEntries.length, 40);
   const siteMapRoutes = new Set(siteMapEntries.map((e) => e.routePath));
   for (const page of ALL_18_SERVICE_PAGES) {
     assert.ok(

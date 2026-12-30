@@ -380,6 +380,114 @@
     </image:image>
   </url>
   <url>
+    <loc>https://wpcarepoint.co.uk/services/cybersecurity-website-protection/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
+      <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
+      <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_care_support_desk_1795994146455.jpg</image:loc>
+      <image:title>WPCarePoint UK WordPress Maintenance &amp; Care Support Desk</image:title>
+      <image:caption>Routine WordPress core, theme, and plugin updates checked on isolated staging before production release</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/services/booking-appointment-systems/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_booking_systems_1798554632366.jpg</image:loc>
+      <image:title>Online Booking &amp; Appointment Scheduling Systems UK</image:title>
+      <image:caption>Structured booking flows with staff availability, calendar sync, automated reminders, and optional deposit handling</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/uk_wordpress_booking_desk_1796933284829.jpg</image:loc>
+      <image:title>Book a UK WordPress or WooCommerce Consultation Slot</image:title>
+      <image:caption>Reserve a structured 15, 30, or 45 minute UK WordPress, WooCommerce, or technical SEO scoping session</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/services/ai-chatbot-development/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_ai_chatbot_1798554633876.jpg</image:loc>
+      <image:title>AI Chatbot Development &amp; Guided Enquiry Assistants UK</image:title>
+      <image:caption>Knowledge-grounded website assistants with lead qualification, transparent AI disclosures, and human handover</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ai_automation_desk_1795994146398.jpg</image:loc>
+      <image:title>UK AI Workflow Automation &amp; CRM API Integration Studio</image:title>
+      <image:caption>Human-supervised CRM automation and webhook API bridges designed within UK GDPR boundaries</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/services/custom-software-development/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_custom_software_1798554635759.jpg</image:loc>
+      <image:title>Custom Business Software, Portals &amp; Dashboards UK</image:title>
+      <image:caption>Custom portals, admin dashboards, and API-connected business applications built in TypeScript and React</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/services/erp-business-management-systems/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_erp_systems_1798554636380.jpg</image:loc>
+      <image:title>ERP &amp; Business Management Systems Architecture UK</image:title>
+      <image:caption>Unified operations workflows connecting inventory, CRM, employee processes, reporting, and finance integrations</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_custom_software_1798554635759.jpg</image:loc>
+      <image:title>Custom Business Software, Portals &amp; Dashboards UK</image:title>
+      <image:caption>Custom portals, admin dashboards, and API-connected business applications built in TypeScript and React</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/services/mobile-app-development/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_mobile_apps_1798554636056.jpg</image:loc>
+      <image:title>Cross-Platform Mobile App Development UK</image:title>
+      <image:caption>Cross-platform mobile apps, customer booking companions, and API-connected account interfaces designed for clarity</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_booking_systems_1798554632366.jpg</image:loc>
+      <image:title>Online Booking &amp; Appointment Scheduling Systems UK</image:title>
+      <image:caption>Structured booking flows with staff availability, calendar sync, automated reminders, and optional deposit handling</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
     <loc>https://wpcarepoint.co.uk/wordpress-speed-optimisation/</loc>
     <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
@@ -394,6 +502,24 @@
       <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_security_staging_lab_1796933257458.jpg</image:loc>
       <image:title>WordPress Security Hardening &amp; Staging Recovery Lab UK</image:title>
       <image:caption>Isolated staging verification, malware hardening, encrypted off-site backups, and tested recovery</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/industries/healthcare-solutions/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_healthcare_solutions_1798554638303.jpg</image:loc>
+      <image:title>Healthcare Website &amp; Software Solutions UK</image:title>
+      <image:caption>Accessible clinic websites, practitioner directories, appointment scheduling, and privacy-conscious patient portals</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_booking_systems_1798554632366.jpg</image:loc>
+      <image:title>Online Booking &amp; Appointment Scheduling Systems UK</image:title>
+      <image:caption>Structured booking flows with staff availability, calendar sync, automated reminders, and optional deposit handling</image:caption>
       <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
     </image:image>
   </url>

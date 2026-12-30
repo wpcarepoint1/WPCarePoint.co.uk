@@ -173,6 +173,14 @@ const SERVICE_ROUTE_PROFILES: Record<string, ServiceProfileSpec> = {
     tier: 'Hub & Partner',
     topicKeywords: ['white-label', 'white label', 'wordpress', 'agencies', 'agency'],
   },
+  '/technology-solutions/': {
+    tier: 'Hub & Partner',
+    topicKeywords: ['technologies', 'solutions', 'development', 'web'],
+  },
+  '/portfolio/': {
+    tier: 'Hub & Partner',
+    topicKeywords: ['portfolio', 'projects', 'case studies', 'development'],
+  },
 };
 
 export const SERVICE_ROUTE_SET = new Set(Object.keys(SERVICE_ROUTE_PROFILES));

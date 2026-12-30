@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { BRAND_INFO, HERO_COMMITMENTS } from '../../data/homepageData';
 import { useSiteContent } from '../../context/SiteContentContext';
@@ -20,9 +20,18 @@ interface HeroSectionProps {
 export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProps) {
   const { brand } = useSiteContent();
   const [imgFailed, setImgFailed] = useState(false);
+  const [heroImgLoaded, setHeroImgLoaded] = useState(false);
+  const heroImgRef = useRef<HTMLImageElement>(null);
   const [archFailed, setArchFailed] = useState(false);
   const [workFailed, setWorkFailed] = useState(false);
   const isDefaultHeadline = brand.heroHeadline === BRAND_INFO.heroHeadline;
+
+  useEffect(() => {
+    const el = heroImgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setHeroImgLoaded(true);
+    }
+  }, []);
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#f7f9fa] via-[#f7f9fa] to-white bg-architectural-grid border-b border-[#dde6eb]">
@@ -188,7 +197,11 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
             style={{ '--wpc-hero-delay': '100ms' } as CSSProperties}
             className="wpc-hero-visual lg:col-span-7"
           >
-            <InteractiveTiltFrame className="group relative w-full h-full aspect-[16/10] lg:aspect-auto lg:min-h-[280px] rounded-3xl overflow-hidden border border-[#dde6eb] bg-[#eef3f6] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.24)]">
+            <InteractiveTiltFrame
+              className={`group relative w-full h-full aspect-[16/10] lg:aspect-auto lg:min-h-[280px] rounded-3xl overflow-hidden border border-[#dde6eb] shadow-[0_20px_44px_-24px_rgba(0,59,79,0.24)] ${
+                !heroImgLoaded && !imgFailed ? 'wpc-media-skeleton' : 'bg-[#eef3f6]'
+              }`}
+            >
               <BorderBeam durationSec={10} />
               {imgFailed ? (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-[#57626c]">
@@ -210,6 +223,7 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw"
                   />
                   <img
+                    ref={heroImgRef}
                     src={BRAND_INFO.heroImageUrl}
                     alt={BRAND_INFO.heroImageAlt}
                     width={1376}
@@ -217,8 +231,14 @@ export function HeroSection({ onJumpToSection, onNavigatePath }: HeroSectionProp
                     loading="eager"
                     decoding="sync"
                     fetchPriority="high"
-                    onError={() => setImgFailed(true)}
-                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    onLoad={() => setHeroImgLoaded(true)}
+                    onError={() => {
+                      setImgFailed(true);
+                      setHeroImgLoaded(true);
+                    }}
+                    className={`w-full h-full object-cover transition-[transform,opacity] duration-500 ease-out group-hover:scale-[1.03] ${
+                      heroImgLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
                 </picture>
               )}

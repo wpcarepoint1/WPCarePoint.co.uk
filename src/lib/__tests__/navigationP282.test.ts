@@ -91,7 +91,7 @@ test('P2.82: Services Hub exposes all 4 unified categories, White-Label, Quick F
   assert.equal(SERVICES_HUB_DATA.canonicalUrl, 'https://wpcarepoint.co.uk/services/');
   assert.equal(
     SITE_MAP_PAGE_DATA.categories.flatMap((c) => c.entries).length,
-    38
+    40
   );
 });
 
