@@ -199,6 +199,25 @@ function renderPrerenderFigure(
   return `<figure>${mediaHtml}<figcaption>${captionText}</figcaption></figure>`;
 }
 
+function renderPrerenderHeader(): string {
+  return `<div class="wpc-pre-header-wrap">
+          <header class="wpc-pre-header">
+            <a href="/" class="wpc-pre-brand">
+              <img src="/assets/brand/wpcarepoint-logo-96.png" srcset="/assets/brand/wpcarepoint-logo-96.png 1x, /assets/brand/wpcarepoint-logo-192.png 2x" alt="" width="32" height="32" decoding="async" />
+              <span>WPCarePoint</span>
+            </a>
+            <nav aria-label="Primary" class="wpc-pre-nav">
+              <a href="/services/" class="wpc-pre-nav-link">Services</a>
+              <a href="/about/" class="wpc-pre-nav-link">About</a>
+              <a href="/blog/" class="wpc-pre-nav-link">Blog</a>
+              <a href="/contact/" class="wpc-pre-nav-link">Contact</a>
+              <a href="/site-map/" class="wpc-pre-nav-link">Site Map</a>
+            </nav>
+            <a href="/book-appointment/" class="wpc-pre-cta">Book a Consultation</a>
+          </header>
+        </div>`;
+}
+
 function buildHomePrerenderBody(): string {
   const dedicatedLinksHtml = [
     WEBSITE_DEVELOPMENT_PAGE_DATA,
@@ -224,31 +243,44 @@ function buildHomePrerenderBody(): string {
       `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`
   ).join('\n          ');
 
-  return `<main>
-        <header><a href="/">WPCarePoint</a> · <a href="/services/">Services</a> · <a href="/about/">About</a> · <a href="/blog/">Blog</a> · <a href="/book-appointment/">Book Appointment</a> · <a href="/contact/">Contact</a> · <a href="/site-map/">Site Map</a></header>
-        <section class="min-h-screen">
-          <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
-          <p>WPCarePoint delivers UK WordPress builds, WooCommerce stores, Core Web Vitals speed, AI workflow automation, staging-first website care, and AI search readiness—with 100% client code and hosting ownership.</p>
-          <p>Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}), near Redhill, Gatwick &amp; Crawley · Serving London &amp; the UK · Email: ${escapeHtml(BRAND_INFO.email)}</p>
-          ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio, undefined, undefined, 'eager', '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw')}
+  return `<main data-wpc-prerender="true" data-wpc-prerender-kind="home">
+        ${renderPrerenderHeader()}
+        <section class="wpc-pre-hero">
+          <div class="wpc-pre-hero-grid">
+            <div>
+              <p class="wpc-pre-eyebrow">${escapeHtml(BRAND_INFO.positioning)}</p>
+              <h1>${escapeHtml(BRAND_INFO.heroHeadline)}</h1>
+              <p class="wpc-pre-lead">WPCarePoint delivers UK WordPress builds, WooCommerce stores, Core Web Vitals speed, AI workflow automation, staging-first website care, and AI search readiness—with 100% client code and hosting ownership.</p>
+              <div class="wpc-pre-actions">
+                <a href="/book-appointment/" class="wpc-pre-btn-primary">Book a Consultation</a>
+                <a href="/services/" class="wpc-pre-btn-secondary">Explore Our Services</a>
+              </div>
+              <p class="wpc-pre-meta">Nutfield, Surrey (${escapeHtml(BRAND_INFO.address)}), near Redhill, Gatwick &amp; Crawley · Serving London &amp; the UK · Email: ${escapeHtml(BRAND_INFO.email)}</p>
+            </div>
+            <div>
+              ${renderPrerenderFigure(STUDIO_IMAGES.heroStudio, undefined, undefined, 'eager', '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 92vw, 58vw')}
+            </div>
+          </div>
         </section>
-        <section class="min-h-screen">
+        <section class="wpc-pre-section">
           <h2>Core Services</h2>
           <ul>
           ${dedicatedLinksHtml}
           <li><a href="/white-label-wordpress-support-uk/">White-Label WordPress Support UK</a>: Confidential WordPress development, maintenance, WooCommerce support, and branded reporting for UK agencies.</li>
           </ul>
-          ${renderPrerenderFigure(STUDIO_IMAGES.wpArchitecture)}
-          ${renderPrerenderFigure(STUDIO_IMAGES.seoAiSearchGraph)}
+          <div class="wpc-pre-media-grid">
+            ${renderPrerenderFigure(STUDIO_IMAGES.wpArchitecture)}
+            ${renderPrerenderFigure(STUDIO_IMAGES.seoAiSearchGraph)}
+          </div>
         </section>
-        <section class="min-h-screen">
+        <section class="wpc-pre-section">
           <h2>Website Care &amp; Technical Support</h2>
           <ul>
           ${carePlansHtml}
           </ul>
           ${renderPrerenderFigure(STUDIO_IMAGES.wpSecurityLab)}
         </section>
-        <section class="min-h-screen">
+        <section class="wpc-pre-section">
           <h2>UK Technical Guides &amp; Blog</h2>
           <ul>
             <li><a href="/blog/">All UK WordPress &amp; WooCommerce Guides</a> (<a href="/rss.xml">RSS Feed</a>)</li>
@@ -256,12 +288,12 @@ function buildHomePrerenderBody(): string {
             <li><a href="/blog/woocommerce-core-web-vitals-guide-uk/">WooCommerce Core Web Vitals Guide for UK Online Stores</a></li>
           </ul>
         </section>
-        <section class="min-h-screen">
+        <section class="wpc-pre-section">
           <h2>Official Fiverr Portfolio &amp; Client Reviews</h2>
           <p>Inspect real WordPress and WooCommerce work on <a href="${escapeHtml(FIVERR_PROOF_LINKS.portfolioUrl)}" target="_blank" rel="noopener noreferrer">our official Fiverr portfolio</a> and read client reviews on <a href="${escapeHtml(FIVERR_PROOF_LINKS.profileUrl)}" target="_blank" rel="noopener noreferrer">our Fiverr profile (@hdhiren)</a>.</p>
           ${renderPrerenderFigure(STUDIO_IMAGES.surreyOfficeExterior)}
         </section>
-        <section class="min-h-screen">
+        <section class="wpc-pre-section">
           <h2>Frequently Asked Questions</h2>
           ${faqHtml}
         </section>
@@ -320,7 +352,8 @@ function buildDedicatedServicePrerenderHtml(
       ? '(max-width: 1024px) 100vw, 1024px'
       : '(max-width: 1024px) 100vw, 50vw';
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/services/">Services</a> / <span>${escapeHtml(page.breadcrumbLabel)}</span></nav>
         <article>
           <p>${escapeHtml(page.hero.eyebrow)}</p>
@@ -486,7 +519,8 @@ function buildContactPrerenderHtml(templateHtml: string): string {
     ],
   });
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Contact</span></nav>
         <article>
           <p>${escapeHtml(CONTACT_PAGE_DATA.eyebrow)}</p>
@@ -621,7 +655,8 @@ function buildBookAppointmentPrerenderHtml(templateHtml: string): string {
     ],
   });
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/contact/">Contact</a> / <span>Book an Appointment</span></nav>
         <article>
           <p>${escapeHtml(BOOKING_PAGE_DATA.eyebrow)}</p>
@@ -722,7 +757,8 @@ function buildServicesHubPrerenderHtml(templateHtml: string): string {
     })
   );
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Services</span></nav>
         <article>
           <p>${escapeHtml(SERVICES_HUB_DATA.eyebrow)}</p>
@@ -876,7 +912,8 @@ function buildAboutPrerenderHtml(templateHtml: string): string {
     ],
   });
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>About</span></nav>
         <article>
           <p>${escapeHtml(ABOUT_PAGE_DATA.eyebrow)}</p>
@@ -1037,7 +1074,8 @@ function buildSiteMapPrerenderHtml(templateHtml: string): string {
     )
     .join('\n          ');
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Site Map</span></nav>
         <article>
           <p>${escapeHtml(SITE_MAP_PAGE_DATA.eyebrow)}</p>
@@ -1177,7 +1215,8 @@ function buildWhiteLabelPrerenderHtml(templateHtml: string): string {
     )
     .join('');
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/services/">Services</a> / <span>White-Label Support</span></nav>
         <article>
           <p>${escapeHtml(WHITE_LABEL_PAGE_DATA.eyebrow)}</p>
@@ -1334,7 +1373,8 @@ function buildBlogIndexPrerenderHtml(
     )
     .join('\n          ');
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Blog</span></nav>
         <header>
           <p>${escapeHtml(BLOG_INDEX_META.eyebrow)}</p>
@@ -1507,7 +1547,8 @@ function buildBlogPostPrerenderHtml(
       ? `<p><a href="${escapeHtml(post.companionPostPath)}">${escapeHtml(post.companionPostLabel)}</a></p>`
       : '';
 
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true">
+        ${renderPrerenderHeader()}
         <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/blog/">Blog</a> / <span>${escapeHtml(post.category)}</span></nav>
         <article>
           <p>${escapeHtml(post.category)} · ${escapeHtml(post.datePublished)} · ${escapeHtml(post.readingTime)}</p>
@@ -1610,7 +1651,7 @@ function buildNotFoundPrerenderHtml(templateHtml: string): string {
   const title = 'Page Not Found (404) | WPCarePoint';
   const description =
     'The requested page could not be found on WPCarePoint. Explore our UK web development, WooCommerce, Website Care, and SEO services.';
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true" data-wpc-prerender-kind="minimal">
         <article>
           <h1>The page you requested could not be found.</h1>
           <p>This URL is not an active page on WPCarePoint. Return to our <a href="/">homepage</a>, browse <a href="/services/">all services</a>, or <a href="/contact/">contact us by email</a>.</p>
@@ -1660,7 +1701,7 @@ function buildAdminPrerenderHtml(templateHtml: string): string {
   const title = 'WPCarePoint Admin | Restricted Workspace';
   const description =
     'Restricted internal administration workspace for WPCarePoint UK. Authentication required.';
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true" data-wpc-prerender-kind="minimal">
         <section>
           <h1>WPCarePoint Admin</h1>
           <p>Restricted administration workspace. Authorised sign-in is required to view or modify workspace data.</p>
@@ -1712,7 +1753,7 @@ function buildAccountPrerenderHtml(
   templateHtml: string,
   opts: { title: string; description: string; heading: string; body: string }
 ): string {
-  const prerenderBody = `<main>
+  const prerenderBody = `<main data-wpc-prerender="true" data-wpc-prerender-kind="minimal">
         <section>
           <h1>${escapeHtml(opts.heading)}</h1>
           <p>${escapeHtml(opts.body)}</p>
