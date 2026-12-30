@@ -37,6 +37,7 @@ export interface CreatePublicBookingInput {
   websiteUrl: string;
   serviceInterest: string;
   notes: string;
+  linkedEnquiryRef?: string;
 }
 
 export interface BookingAvailabilitySnapshot {
@@ -371,6 +372,7 @@ export async function createPublicBooking(
         websiteUrl,
         serviceInterest,
         notes,
+        ...(input.linkedEnquiryRef ? { linkedEnquiryRef: input.linkedEnquiryRef } : {}),
         ...(firstTouch ? { attribution: firstTouch } : {}),
       }),
     });

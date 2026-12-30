@@ -39,11 +39,13 @@ import {
   deleteServerPageSeo,
   deleteServerPortfolioItem,
   deleteServerServiceTrack,
+  getAdminEnquiryNotificationStatus,
   getAdminWorkspaceSnapshot,
   getPaginatedServerBlogPosts,
   getPublicBookingAvailabilityFromServer,
   getPublicCmsPayload,
   getServerBlogArticleById,
+  listServerLeadsForExport,
   markServerAppointmentConverted,
   rescheduleServerAppointment,
   saveServerBlogArticle,
@@ -57,6 +59,7 @@ import {
   saveServerServiceTrack,
   saveServerSiteSettings,
   seedDefaultServerWorkspace,
+  submitPublicProjectEnquiry,
   toggleServerManualSlotBlock,
   updateServerAppointment,
   updateServerBlogArticleStatus,
@@ -1163,6 +1166,49 @@ async function startServer() {
     }
   });
 
+  app.post('/api/public/project-enquiries', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = getClientIp(req);
+    const rate = publicBookingLimiter.check(`enquiry:${ip}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error:
+          'Too many enquiry submissions sent in a short window. Please wait a few minutes or email wpcarepoint@gmail.com.',
+      });
+      return;
+    }
+    try {
+      const result = submitPublicProjectEnquiry(
+        (req.body || {}) as Record<string, unknown>,
+        'project_brief'
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      const enquiryRef =
+        typeof err === 'object' &&
+        err !== null &&
+        'enquiryRef' in err &&
+        typeof (err as { enquiryRef?: unknown }).enquiryRef === 'string'
+          ? (err as { enquiryRef: string }).enquiryRef
+          : undefined;
+      res.status(statusCode).json({
+        error:
+          err instanceof Error && statusCode < 500
+            ? err.message
+            : 'Unable to record your project enquiry right now. Please try again or email wpcarepoint@gmail.com.',
+        ...(enquiryRef ? { enquiryRef } : {}),
+      });
+    }
+  });
+
   app.get('/api/admin/auth/status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(getAdminPasswordAuthStatus());
@@ -2137,6 +2183,109 @@ async function startServer() {
     res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.status(200).send(merged);
+  });
+
+  app.get('/api/admin/leads/notification-status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    res.json(getAdminEnquiryNotificationStatus());
+  });
+
+  app.get('/api/admin/leads/export', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const format = String(req.query.format || 'csv').toLowerCase();
+    const leads = listServerLeadsForExport();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+
+    if (format === 'json') {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="wpcarepoint-leads-${dateStamp}.json"`
+      );
+      res.status(200).send(
+        JSON.stringify(
+          {
+            exportedAt: new Date().toISOString(),
+            count: leads.length,
+            leads,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    const csvCell = (raw: unknown): string => {
+      const str = String(raw ?? '').replace(/\r?\n/g, ' ');
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const headers = [
+      'Enquiry Ref',
+      'Channel',
+      'Client Name',
+      'Email',
+      'Company',
+      'Region',
+      'Service Interest',
+      'Platform Preference',
+      'Existing URL',
+      'Budget GBP',
+      'Timeframe',
+      'Status',
+      'Priority',
+      'Source Category',
+      'Source Page',
+      'Linked Booking Ref',
+      'Notification Status',
+      'Follow-up Date',
+      'Next Action',
+      'Objectives',
+      'Required Functionality',
+      'Notes',
+      'Created At',
+      'Updated At',
+    ];
+    const rows = leads.map((l) =>
+      [
+        l.enquiryRef || '',
+        l.enquiryChannel || 'manual',
+        l.clientName,
+        l.clientEmail,
+        l.company,
+        l.region || '',
+        l.serviceInterest,
+        l.platformPreference || '',
+        l.existingWebsiteUrl || '',
+        l.budgetGbp,
+        l.timeframe || '',
+        l.status,
+        l.priority || 'medium',
+        l.attribution?.sourceCategory || 'unknown',
+        l.sourcePage || l.attribution?.landingPage || '',
+        l.linkedBookingRef || '',
+        l.notificationStatus || '',
+        l.followUpDate || '',
+        l.nextAction || '',
+        l.objectives || '',
+        l.requiredFunctionality || '',
+        l.notes,
+        l.createdAt,
+        l.updatedAt,
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+    const csv = [headers.map(csvCell).join(','), ...rows].join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="wpcarepoint-leads-${dateStamp}.csv"`
+    );
+    res.status(200).send(csv);
   });
 
   app.post('/api/admin/leads', (req, res) => {

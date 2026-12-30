@@ -1,5 +1,21 @@
 export type AdminRole = 'admin' | 'editor';
-export type LeadStatus = 'new' | 'qualified' | 'proposal' | 'won' | 'archived';
+export type LeadStatus =
+  | 'new'
+  | 'in_review'
+  | 'qualified'
+  | 'awaiting_response'
+  | 'consultation_requested'
+  | 'proposal'
+  | 'converted'
+  | 'won'
+  | 'closed'
+  | 'archived';
+export type LeadEnquiryChannel = 'project_brief' | 'carebot' | 'booking' | 'manual';
+export type EnquiryNotificationStatus =
+  | 'not_configured'
+  | 'recorded_pending'
+  | 'sent'
+  | 'failed';
 export type AppointmentStatus = 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
 export type BookingChannel = 'Google Meet Video Call' | 'Written Scoping Reply';
 
@@ -34,9 +50,14 @@ export const APPOINTMENT_STATUS_META: Record<
 
 export const LEAD_STATUSES: readonly LeadStatus[] = [
   'new',
+  'in_review',
   'qualified',
+  'awaiting_response',
+  'consultation_requested',
   'proposal',
+  'converted',
   'won',
+  'closed',
   'archived',
 ] as const;
 
@@ -48,17 +69,37 @@ export const LEAD_STATUS_META: Record<
     label: 'New',
     badgeClass: 'bg-[#e6f5fa] text-[#005f80] border-[#b4dfee]',
   },
+  in_review: {
+    label: 'In Review',
+    badgeClass: 'bg-[#eef2ff] text-[#3730a3] border-[#c7d2fe]',
+  },
   qualified: {
     label: 'Qualified',
     badgeClass: 'bg-[#e8f0fe] text-[#1a4b99] border-[#bdd2fb]',
+  },
+  awaiting_response: {
+    label: 'Awaiting Response',
+    badgeClass: 'bg-[#fff7ed] text-[#9a3412] border-[#fed7aa]',
+  },
+  consultation_requested: {
+    label: 'Consultation Requested',
+    badgeClass: 'bg-[#ecfeff] text-[#0e7490] border-[#a5f3fc]',
   },
   proposal: {
     label: 'Proposal',
     badgeClass: 'bg-[#fef6e4] text-[#8a5300] border-[#f6dc9c]',
   },
+  converted: {
+    label: 'Converted',
+    badgeClass: 'bg-[#dcfce7] text-[#166534] border-[#bbf7d0]',
+  },
   won: {
     label: 'Won',
     badgeClass: 'bg-[#e7f7ef] text-[#0d653b] border-[#b3e4cc]',
+  },
+  closed: {
+    label: 'Closed',
+    badgeClass: 'bg-[#f1f5f9] text-[#475569] border-[#cbd5e1]',
   },
   archived: {
     label: 'Archived',
@@ -94,6 +135,8 @@ export type LeadSourceCategory =
   | 'referral'
   | 'campaign'
   | 'contact_form'
+  | 'project_enquiry'
+  | 'carebot'
   | 'consultation'
   | 'unknown';
 
@@ -103,6 +146,8 @@ export const LEAD_SOURCE_CATEGORIES: readonly LeadSourceCategory[] = [
   'referral',
   'campaign',
   'contact_form',
+  'project_enquiry',
+  'carebot',
   'consultation',
   'unknown',
 ] as const;
@@ -113,6 +158,8 @@ export const LEAD_SOURCE_LABELS: Record<LeadSourceCategory, string> = {
   referral: 'Referral Traffic',
   campaign: 'Campaign Traffic',
   contact_form: 'Contact Form',
+  project_enquiry: 'Project Brief Enquiry',
+  carebot: 'CareBot Assistant',
   consultation: 'Consultation Request',
   unknown: 'Unknown (Not Recorded)',
 };
@@ -235,10 +282,20 @@ export interface PortfolioItemDoc {
 
 export interface ClientLeadDoc {
   id: string;
+  enquiryRef?: string;
+  enquiryChannel?: LeadEnquiryChannel;
   clientName: string;
   clientEmail: string;
   company: string;
+  region?: string;
   serviceInterest: string;
+  projectCategories?: string[];
+  platformPreference?: string;
+  existingWebsiteUrl?: string;
+  objectives?: string;
+  requiredFunctionality?: string;
+  timeframe?: string;
+  additionalInfo?: string;
   budgetGbp: string;
   status: LeadStatus;
   priority?: LeadPriority;
@@ -246,6 +303,11 @@ export interface ClientLeadDoc {
   followUpStatus?: FollowUpStatus;
   nextAction?: string;
   source?: string;
+  sourcePage?: string;
+  recommendedServices?: string[];
+  linkedBookingRef?: string;
+  notificationStatus?: EnquiryNotificationStatus;
+  enquiryConsentAt?: string;
   attribution?: LeadAttribution;
   followUps?: LeadFollowUpRecord[];
   activityLog?: LeadActivityEvent[];
@@ -253,6 +315,20 @@ export interface ClientLeadDoc {
   createdAt: string;
   updatedAt: string;
   ownerUid: string;
+}
+
+export interface EnquiryNotificationConfigStatus {
+  configured: boolean;
+  provider: 'none' | 'webhook' | 'smtp_env';
+  ver17Status: 'on_hold';
+  statusLabel: string;
+  ownerNote: string;
+  recentAttempts: Array<{
+    timestampIso: string;
+    enquiryRef: string;
+    status: EnquiryNotificationStatus;
+    summary: string;
+  }>;
 }
 
 export type BlogArticleStatus = 'draft' | 'published' | 'archived';
@@ -437,11 +513,19 @@ export const BLUEPRINT_LIMITS = {
     clientName: 120,
     clientEmail: 160,
     company: 140,
-    serviceInterest: 120,
+    region: 80,
+    serviceInterest: 140,
+    platformPreference: 120,
+    existingWebsiteUrl: 300,
+    objectives: 1800,
+    requiredFunctionality: 1200,
+    timeframe: 120,
+    additionalInfo: 1200,
     budgetGbp: 60,
     followUpDate: 20,
     nextAction: 200,
     source: 80,
+    sourcePage: 200,
     landingPage: 200,
     referrer: 240,
     utm: 100,

@@ -35,10 +35,13 @@ import {
   type CareBotConfigDoc,
   type CarePlanDoc,
   type ClientLeadDoc,
+  type EnquiryNotificationConfigStatus,
+  type EnquiryNotificationStatus,
   type FaqItemDoc,
   type FollowUpStatus,
   type LeadActivityEvent,
   type LeadAttribution,
+  type LeadEnquiryChannel,
   type LeadFollowUpRecord,
   type LeadPriority,
   type LeadSourceCategory,
@@ -48,6 +51,12 @@ import {
   type ServiceTrackDoc,
   type SiteSettingsDoc,
 } from '../../src/lib/adminTypes.ts';
+import {
+  isProjectRequirementCategoryId,
+  matchProjectServices,
+  type MatchedServiceRecommendation,
+  type ProjectRequirementCategoryId,
+} from '../../src/lib/serviceMatcher.ts';
 import { CORE_PROTECTED_ROUTE_SET } from '../../src/lib/coreProtectedRoutes.ts';
 import {
   estimateReadingTime,
@@ -85,6 +94,13 @@ const __dirname = path.dirname(__filename);
 const CACHE_DIR = path.resolve(__dirname, '../.cache');
 const WORKSPACE_FILE = path.join(CACHE_DIR, 'admin-workspace.json');
 
+interface EnquiryNotificationAttempt {
+  timestampIso: string;
+  enquiryRef: string;
+  status: EnquiryNotificationStatus;
+  summary: string;
+}
+
 interface PersistedWorkspaceData {
   siteSettings: SiteSettingsDoc | null;
   services: ServiceTrackDoc[];
@@ -99,6 +115,7 @@ interface PersistedWorkspaceData {
   bookingSchedule: BookingScheduleDoc | null;
   carebotConfig: CareBotConfigDoc | null;
   auditLogs: AuditLogDoc[];
+  notificationAttempts?: EnquiryNotificationAttempt[];
 }
 
 export interface ServerAdminWorkspaceSnapshot {
@@ -119,9 +136,14 @@ export interface ServerAdminWorkspaceSnapshot {
 
 const VALID_LEAD_STATUSES = new Set<LeadStatus>([
   'new',
+  'in_review',
   'qualified',
+  'awaiting_response',
+  'consultation_requested',
   'proposal',
+  'converted',
   'won',
+  'closed',
   'archived',
 ]);
 
@@ -1287,15 +1309,84 @@ export function saveServerClientLead(
     }
   }
 
+  const existingWebsiteRaw =
+    body.existingWebsiteUrl !== undefined
+      ? cleanText(body.existingWebsiteUrl, BLUEPRINT_LIMITS.lead.existingWebsiteUrl)
+      : existing?.existingWebsiteUrl || '';
+  const safeExistingWebsite =
+    existingWebsiteRaw && isSafeHttpUrl(existingWebsiteRaw) ? existingWebsiteRaw : '';
+
   const saved: ClientLeadDoc = {
     id: docId,
+    ...(existing?.enquiryRef ? { enquiryRef: existing.enquiryRef } : {}),
+    ...(existing?.enquiryChannel
+      ? { enquiryChannel: existing.enquiryChannel }
+      : { enquiryChannel: 'manual' }),
     clientName,
     clientEmail,
     company: cleanText(body.company, BLUEPRINT_LIMITS.lead.company),
+    ...(body.region !== undefined || existing?.region
+      ? {
+          region: cleanText(
+            body.region !== undefined ? body.region : existing?.region || '',
+            BLUEPRINT_LIMITS.lead.region
+          ),
+        }
+      : {}),
     serviceInterest: cleanText(
       body.serviceInterest,
       BLUEPRINT_LIMITS.lead.serviceInterest
     ),
+    ...(existing?.projectCategories?.length
+      ? { projectCategories: existing.projectCategories }
+      : {}),
+    ...(body.platformPreference !== undefined || existing?.platformPreference
+      ? {
+          platformPreference: cleanText(
+            body.platformPreference !== undefined
+              ? body.platformPreference
+              : existing?.platformPreference || '',
+            BLUEPRINT_LIMITS.lead.platformPreference
+          ),
+        }
+      : {}),
+    ...(safeExistingWebsite ? { existingWebsiteUrl: safeExistingWebsite } : {}),
+    ...(body.objectives !== undefined || existing?.objectives
+      ? {
+          objectives: cleanText(
+            body.objectives !== undefined ? body.objectives : existing?.objectives || '',
+            BLUEPRINT_LIMITS.lead.objectives
+          ),
+        }
+      : {}),
+    ...(body.requiredFunctionality !== undefined || existing?.requiredFunctionality
+      ? {
+          requiredFunctionality: cleanText(
+            body.requiredFunctionality !== undefined
+              ? body.requiredFunctionality
+              : existing?.requiredFunctionality || '',
+            BLUEPRINT_LIMITS.lead.requiredFunctionality
+          ),
+        }
+      : {}),
+    ...(body.timeframe !== undefined || existing?.timeframe
+      ? {
+          timeframe: cleanText(
+            body.timeframe !== undefined ? body.timeframe : existing?.timeframe || '',
+            BLUEPRINT_LIMITS.lead.timeframe
+          ),
+        }
+      : {}),
+    ...(body.additionalInfo !== undefined || existing?.additionalInfo
+      ? {
+          additionalInfo: cleanText(
+            body.additionalInfo !== undefined
+              ? body.additionalInfo
+              : existing?.additionalInfo || '',
+            BLUEPRINT_LIMITS.lead.additionalInfo
+          ),
+        }
+      : {}),
     budgetGbp: cleanText(body.budgetGbp, BLUEPRINT_LIMITS.lead.budgetGbp),
     status,
     priority,
@@ -1303,6 +1394,19 @@ export function saveServerClientLead(
     ...(followUpStatus ? { followUpStatus } : {}),
     nextAction: cleanText(body.nextAction, BLUEPRINT_LIMITS.lead.nextAction),
     source: cleanText(body.source, BLUEPRINT_LIMITS.lead.source),
+    ...(existing?.sourcePage ? { sourcePage: existing.sourcePage } : {}),
+    ...(existing?.recommendedServices?.length
+      ? { recommendedServices: existing.recommendedServices }
+      : {}),
+    ...(existing?.linkedBookingRef
+      ? { linkedBookingRef: existing.linkedBookingRef }
+      : {}),
+    ...(existing?.notificationStatus
+      ? { notificationStatus: existing.notificationStatus }
+      : {}),
+    ...(existing?.enquiryConsentAt
+      ? { enquiryConsentAt: existing.enquiryConsentAt }
+      : {}),
     attribution: sanitizedAttribution,
     followUps: Array.isArray(existing?.followUps) ? existing.followUps : [],
     activityLog,
@@ -1513,6 +1617,363 @@ export function deleteServerClientLead(id: string): void {
     `Deleted lead "${existing?.clientName || id}"`
   );
   writeWorkspace(ws);
+}
+
+export function resolveEnquiryNotificationConfig(): {
+  configured: boolean;
+  provider: 'none' | 'webhook' | 'smtp_env';
+  statusLabel: string;
+  ownerNote: string;
+} {
+  const hasWebhook = Boolean(process.env.ENQUIRY_WEBHOOK_URL?.trim());
+  const hasSmtp = Boolean(
+    process.env.SMTP_HOST?.trim() &&
+      process.env.SMTP_USER?.trim() &&
+      process.env.ENQUIRY_NOTIFY_EMAIL?.trim()
+  );
+
+  if (hasWebhook) {
+    return {
+      configured: true,
+      provider: 'webhook',
+      statusLabel: 'Webhook Alert Env Configured',
+      ownerNote:
+        'An outbound webhook URL is set in environment variables. VER-17 domain email remains ON HOLD.',
+    };
+  }
+  if (hasSmtp) {
+    return {
+      configured: true,
+      provider: 'smtp_env',
+      statusLabel: 'SMTP Env Configured (Unverified)',
+      ownerNote:
+        'SMTP environment variables are present, though delivery verification requires live host testing. VER-17 remains ON HOLD.',
+    };
+  }
+  return {
+    configured: false,
+    provider: 'none',
+    statusLabel: 'Notifications Not Configured (VER-17 ON HOLD)',
+    ownerNote:
+      'Enquiries are stored in the server workspace for review inside /69admin/. Outbound email alerts are not configured while VER-17 remains ON HOLD.',
+  };
+}
+
+export function getAdminEnquiryNotificationStatus(): EnquiryNotificationConfigStatus {
+  const ws = readWorkspace();
+  const cfg = resolveEnquiryNotificationConfig();
+  return {
+    configured: cfg.configured,
+    provider: cfg.provider,
+    ver17Status: 'on_hold',
+    statusLabel: cfg.statusLabel,
+    ownerNote: cfg.ownerNote,
+    recentAttempts: Array.isArray(ws.notificationAttempts)
+      ? ws.notificationAttempts.slice(0, 20)
+      : [],
+  };
+}
+
+export interface SubmitProjectEnquiryResult {
+  ok: true;
+  enquiryRef: string;
+  receivedAt: string;
+  notificationStatus: EnquiryNotificationStatus;
+  recommendedServices: MatchedServiceRecommendation[];
+  recommendedTrackId: 'quick-check' | 'project-scoping' | 'architecture-audit';
+  recommendedBookingService: string;
+  message: string;
+}
+
+const DUPLICATE_WINDOW_MS = 15 * 60 * 1000;
+
+function safePublicSourcePath(raw: unknown): string {
+  const cleaned = cleanText(raw, BLUEPRINT_LIMITS.lead.sourcePage);
+  if (!cleaned) return '';
+  const pathOnly = cleaned.split('?')[0].split('#')[0].trim();
+  if (
+    !pathOnly.startsWith('/') ||
+    pathOnly.startsWith('//') ||
+    pathOnly.startsWith('/69admin') ||
+    pathOnly.startsWith('/api/')
+  ) {
+    return '';
+  }
+  return pathOnly === '/' ? '/' : pathOnly.endsWith('/') ? pathOnly : `${pathOnly}/`;
+}
+
+export function submitPublicProjectEnquiry(
+  body: Record<string, unknown>,
+  channel: LeadEnquiryChannel = 'project_brief'
+): SubmitProjectEnquiryResult {
+  // Honeypot anti-spam trap: silently refuse if bots populate hidden fields
+  const honeypot =
+    cleanText(body.websiteConfirm, 120) || cleanText(body.faxNumber, 120);
+  if (honeypot) {
+    const err = new Error('Submission could not be verified. Please try again.');
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+
+  const clientName = cleanText(
+    body.name ?? body.clientName,
+    BLUEPRINT_LIMITS.lead.clientName
+  );
+  const clientEmail = cleanText(
+    body.email ?? body.clientEmail,
+    BLUEPRINT_LIMITS.lead.clientEmail
+  ).toLowerCase();
+  const company = cleanText(
+    body.businessName ?? body.company,
+    BLUEPRINT_LIMITS.lead.company
+  );
+  const region = cleanText(body.region, BLUEPRINT_LIMITS.lead.region);
+  const rawWebsite = cleanText(
+    body.existingWebsiteUrl ?? body.websiteUrl,
+    BLUEPRINT_LIMITS.lead.existingWebsiteUrl
+  );
+  let normalizedWebsite = '';
+  if (rawWebsite) {
+    const candidate = /^https?:\/\//i.test(rawWebsite)
+      ? rawWebsite
+      : `https://${rawWebsite}`;
+    if (!isSafeHttpUrl(candidate)) {
+      const err = new Error(
+        'Please enter a valid website URL starting with https:// or http://.'
+      );
+      (err as Error & { statusCode?: number }).statusCode = 400;
+      throw err;
+    }
+    normalizedWebsite = trimTo(candidate, BLUEPRINT_LIMITS.lead.existingWebsiteUrl);
+  }
+
+  const objectives = cleanText(
+    body.objectives ?? body.description,
+    BLUEPRINT_LIMITS.lead.objectives
+  );
+  const requiredFunctionality = cleanText(
+    body.requiredFunctionality,
+    BLUEPRINT_LIMITS.lead.requiredFunctionality
+  );
+  const timeframe = cleanText(body.timeframe, BLUEPRINT_LIMITS.lead.timeframe);
+  const budgetGbp = cleanText(
+    body.budgetRange ?? body.budgetGbp,
+    BLUEPRINT_LIMITS.lead.budgetGbp
+  );
+  const platformPreference = cleanText(
+    body.platformPreference,
+    BLUEPRINT_LIMITS.lead.platformPreference
+  );
+  const additionalInfo = cleanText(
+    body.additionalInfo,
+    BLUEPRINT_LIMITS.lead.additionalInfo
+  );
+  const rawServiceInterest = cleanText(
+    body.serviceInterest ?? body.service,
+    BLUEPRINT_LIMITS.lead.serviceInterest
+  );
+  const sourcePage = safePublicSourcePath(body.sourcePage);
+  const consent = body.consent === true;
+
+  const rawCategories = Array.isArray(body.projectCategories)
+    ? body.projectCategories
+    : typeof body.category === 'string' && body.category.trim()
+      ? [body.category.trim()]
+      : [];
+  const projectCategories: ProjectRequirementCategoryId[] = Array.from(
+    new Set(
+      rawCategories
+        .filter((c): c is string => typeof c === 'string')
+        .map((c) => c.trim().toLowerCase())
+        .filter(isProjectRequirementCategoryId)
+    )
+  ).slice(0, 6);
+
+  if (clientName.length < 2) {
+    const err = new Error('Please enter your full name.');
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+  if (!isValidEmail(clientEmail)) {
+    const err = new Error('Please enter a valid email address.');
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+  if (!consent) {
+    const err = new Error(
+      'Please confirm consent so WPCarePoint can review and respond to your enquiry.'
+    );
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+  if (projectCategories.length === 0 && objectives.length < 8 && !rawServiceInterest) {
+    const err = new Error(
+      'Please select at least one project requirement or briefly describe your project.'
+    );
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
+  }
+
+  const matchResult = matchProjectServices({
+    categories: projectCategories,
+    description: [rawServiceInterest, objectives, requiredFunctionality].filter(Boolean).join(' '),
+    platformPreference,
+    sourcePage: sourcePage || undefined,
+    limit: 4,
+  });
+
+  const serviceInterest = trimTo(
+    rawServiceInterest || matchResult.recommendedBookingService || 'Website Design & Development',
+    BLUEPRINT_LIMITS.lead.serviceInterest
+  );
+
+  // Dedupe guard over rolling 15-minute window
+  const ws = readWorkspace();
+  const nowMs = Date.now();
+  const fingerprint = crypto
+    .createHash('sha256')
+    .update(`${clientEmail}|${serviceInterest.toLowerCase()}|${objectives.slice(0, 140).toLowerCase()}`)
+    .digest('hex')
+    .slice(0, 20);
+
+  const duplicateLead = ws.leads.find((lead) => {
+    const createdMs = Date.parse(lead.createdAt);
+    if (!Number.isFinite(createdMs) || nowMs - createdMs > DUPLICATE_WINDOW_MS) {
+      return false;
+    }
+    const existingFp = crypto
+      .createHash('sha256')
+      .update(
+        `${(lead.clientEmail || '').toLowerCase()}|${(lead.serviceInterest || '').toLowerCase()}|${(lead.objectives || lead.notes || '').slice(0, 140).toLowerCase()}`
+      )
+      .digest('hex')
+      .slice(0, 20);
+    return existingFp === fingerprint;
+  });
+
+  if (duplicateLead) {
+    const dupErr = new Error(
+      duplicateLead.enquiryRef
+        ? `A matching enquiry (${duplicateLead.enquiryRef}) was already received recently. You can continue to booking or email wpcarepoint@gmail.com to add details.`
+        : 'A matching enquiry was already received recently. Please wait a few minutes before resubmitting.'
+    );
+    (dupErr as Error & { statusCode?: number; enquiryRef?: string }).statusCode = 409;
+    if (duplicateLead.enquiryRef) {
+      (dupErr as Error & { enquiryRef?: string }).enquiryRef = duplicateLead.enquiryRef;
+    }
+    throw dupErr;
+  }
+
+  const nowIso = new Date().toISOString();
+  const ts = nowMs.toString(36).toUpperCase();
+  const rnd = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const leadId = `lead-${ts.toLowerCase()}-${rnd.toLowerCase()}`;
+  const enquiryRef = `WPC-ENQ-${ts.slice(-5)}-${rnd}`;
+
+  const rawAttribution = sanitizeLeadAttribution(body.attribution);
+  const attribution: LeadAttribution =
+    rawAttribution && rawAttribution.sourceCategory !== 'unknown'
+      ? {
+          ...rawAttribution,
+          ...(sourcePage && !rawAttribution.landingPage ? { landingPage: sourcePage } : {}),
+        }
+      : {
+          sourceCategory: channel === 'carebot' ? 'carebot' : 'project_enquiry',
+          ...(sourcePage ? { landingPage: sourcePage } : {}),
+        };
+
+  const notifCfg = resolveEnquiryNotificationConfig();
+  const notificationStatus: EnquiryNotificationStatus = notifCfg.configured
+    ? 'recorded_pending'
+    : 'not_configured';
+
+  const noteLines: string[] = [];
+  if (objectives) noteLines.push(`Objectives: ${objectives}`);
+  if (requiredFunctionality) noteLines.push(`Required functionality: ${requiredFunctionality}`);
+  if (platformPreference) noteLines.push(`Platform preference: ${platformPreference}`);
+  if (timeframe) noteLines.push(`Timeframe: ${timeframe}`);
+  if (normalizedWebsite) noteLines.push(`Existing website: ${normalizedWebsite}`);
+  if (additionalInfo) noteLines.push(`Additional info: ${additionalInfo}`);
+
+  const saved: ClientLeadDoc = {
+    id: leadId,
+    enquiryRef,
+    enquiryChannel: channel,
+    clientName,
+    clientEmail,
+    company,
+    ...(region ? { region } : {}),
+    serviceInterest,
+    ...(projectCategories.length > 0 ? { projectCategories } : {}),
+    ...(platformPreference ? { platformPreference } : {}),
+    ...(normalizedWebsite ? { existingWebsiteUrl: normalizedWebsite } : {}),
+    ...(objectives ? { objectives } : {}),
+    ...(requiredFunctionality ? { requiredFunctionality } : {}),
+    ...(timeframe ? { timeframe } : {}),
+    ...(additionalInfo ? { additionalInfo } : {}),
+    budgetGbp,
+    status: 'new',
+    priority: channel === 'carebot' ? 'medium' : 'high',
+    followUpDate: '',
+    nextAction:
+      channel === 'carebot'
+        ? 'Review CareBot enquiry and follow up with scoping guidance'
+        : 'Review project brief and reply with recommended approach',
+    source: channel === 'carebot' ? 'CareBot Assistant' : 'Project Brief Matcher',
+    ...(sourcePage ? { sourcePage } : {}),
+    recommendedServices: matchResult.services.map((s) => s.title),
+    notificationStatus,
+    enquiryConsentAt: nowIso,
+    attribution,
+    followUps: [],
+    activityLog: [
+      makeLeadActivity(
+        'Public Enquiry',
+        'created',
+        `Received ${enquiryRef} via ${channel === 'carebot' ? 'CareBot' : 'Project Brief'}${sourcePage ? ` from ${sourcePage}` : ''} (${serviceInterest})`
+      ),
+    ],
+    notes: trimTo(noteLines.join('\n'), BLUEPRINT_LIMITS.lead.notes),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    ownerUid: 'wpc-owner',
+  };
+
+  ws.leads = [saved, ...ws.leads];
+  const attempt: EnquiryNotificationAttempt = {
+    timestampIso: nowIso,
+    enquiryRef,
+    status: notificationStatus,
+    summary: notifCfg.configured
+      ? `Stored enquiry; outbound ${notifCfg.provider} dispatch pending runtime integration.`
+      : 'Stored enquiry in workspace; outbound email notification not configured (VER-17 ON HOLD).',
+  };
+  ws.notificationAttempts = [attempt, ...(ws.notificationAttempts || [])].slice(0, 40);
+  appendAudit(
+    ws,
+    'create',
+    'leads',
+    `Captured public enquiry ${enquiryRef} (${saved.serviceInterest})`
+  );
+  writeWorkspace(ws);
+
+  return {
+    ok: true,
+    enquiryRef,
+    receivedAt: nowIso,
+    notificationStatus,
+    recommendedServices: matchResult.services,
+    recommendedTrackId: matchResult.recommendedTrackId,
+    recommendedBookingService: matchResult.recommendedBookingService,
+    message: notifCfg.configured
+      ? `Your enquiry (${enquiryRef}) has been recorded and queued for review. You can now book a consultation slot or keep this reference.`
+      : `Your enquiry (${enquiryRef}) has been recorded inside our intake queue for review. Outbound email alerts are not enabled in this environment, so please keep your reference or email wpcarepoint@gmail.com if urgent.`,
+  };
+}
+
+export function listServerLeadsForExport(): ClientLeadDoc[] {
+  const ws = readWorkspace();
+  return [...ws.leads].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function saveServerCareBotConfig(
@@ -1734,6 +2195,7 @@ export function createPublicServerBooking(body: Record<string, unknown>): Appoin
   const bookingRef = `WPC-APT-${ts.slice(-5)}-${rnd}`;
 
   const optionalAttribution = sanitizeLeadAttribution(body.attribution);
+  const linkedEnquiryRef = cleanText(body.linkedEnquiryRef, 40).toUpperCase();
 
   const appointment: AppointmentDoc = {
     id: bookingId,
@@ -1750,7 +2212,13 @@ export function createPublicServerBooking(body: Record<string, unknown>): Appoin
     company,
     websiteUrl,
     serviceInterest,
-    notes,
+    notes:
+      linkedEnquiryRef && !notes.includes(linkedEnquiryRef)
+        ? `Linked Enquiry Ref: ${linkedEnquiryRef}${notes ? `\n\n${notes}` : ''}`.slice(
+            0,
+            BLUEPRINT_LIMITS.appointment.notes
+          )
+        : notes,
     status: 'confirmed',
     ...(optionalAttribution ? { attribution: optionalAttribution } : {}),
     createdAt: now,
@@ -1768,6 +2236,35 @@ export function createPublicServerBooking(body: Record<string, unknown>): Appoin
     updatedAt: now,
   };
   ws.appointments = [...ws.appointments, appointment];
+
+  // Link booking directly to an existing project brief enquiry instead of creating a duplicate lead
+  if (linkedEnquiryRef && /^WPC-ENQ-[A-Z0-9-]+$/.test(linkedEnquiryRef)) {
+    const matchedIdx = ws.leads.findIndex(
+      (l) => (l.enquiryRef || '').toUpperCase() === linkedEnquiryRef
+    );
+    if (matchedIdx !== -1) {
+      const existingLead = ws.leads[matchedIdx];
+      ws.leads[matchedIdx] = {
+        ...existingLead,
+        linkedBookingRef: bookingRef,
+        status: existingLead.status === 'new' || existingLead.status === 'in_review'
+          ? 'consultation_requested'
+          : existingLead.status,
+        nextAction: `Prepare for ${date} ${time} UK consultation (${bookingRef})`,
+        activityLog: pushLeadActivity(
+          existingLead.activityLog,
+          makeLeadActivity(
+            'Public Booking',
+            'appointment_converted',
+            `Linked UK consultation booking ${bookingRef} (${date} ${time} UK)`
+          )
+        ),
+        updatedAt: now,
+      };
+      appointment.convertedLeadId = existingLead.id;
+    }
+  }
+
   writeWorkspace(ws);
   return appointment;
 }

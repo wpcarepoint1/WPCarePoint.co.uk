@@ -62,7 +62,9 @@ export function ServiceJumpNav({
   const bookingHref = bookingHint
     ? `/book-appointment/?track=${encodeURIComponent(
         bookingHint.trackId
-      )}&service=${encodeURIComponent(bookingHint.service)}`
+      )}&service=${encodeURIComponent(bookingHint.service)}&source=${encodeURIComponent(
+        routePath || '/'
+      )}`
     : null;
 
   return (

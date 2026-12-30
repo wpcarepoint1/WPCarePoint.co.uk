@@ -245,7 +245,14 @@ function HeroActions({
   const bookingHint = mapPathToBookingContext(page.routePath);
   const bookingHref = `/book-appointment/?track=${encodeURIComponent(
     bookingHint.trackId
-  )}&service=${encodeURIComponent(bookingHint.service)}`;
+  )}&service=${encodeURIComponent(bookingHint.service)}&source=${encodeURIComponent(
+    page.routePath
+  )}`;
+  const enquiryHref = `/book-appointment/?mode=enquiry&track=${encodeURIComponent(
+    bookingHint.trackId
+  )}&service=${encodeURIComponent(bookingHint.service)}&source=${encodeURIComponent(
+    page.routePath
+  )}`;
 
   return (
     <div className={centered ? 'flex flex-col items-center' : ''}>
@@ -346,6 +353,35 @@ function HeroActions({
             aria-hidden="true"
           />
           <span>All Services</span>
+        </a>
+
+        <span
+          aria-hidden="true"
+          className={tone === 'dark' ? 'text-white/25' : 'text-[#dde6eb]'}
+        >
+          |
+        </span>
+
+        <a
+          href={enquiryHref}
+          onMouseEnter={() => prefetchRoute('/book-appointment/')}
+          onFocus={() => prefetchRoute('/book-appointment/')}
+          onClick={(e) => {
+            e.preventDefault();
+            if (onNavigatePath) {
+              onNavigatePath(enquiryHref);
+            } else {
+              window.location.assign(enquiryHref);
+            }
+          }}
+          className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b2d4] rounded-md ${
+            tone === 'dark'
+              ? 'text-[#5ce1f7] hover:text-white'
+              : 'text-[#00749c] hover:text-[#003b4f]'
+          }`}
+        >
+          <span>Submit Project Brief</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </div>
     </div>

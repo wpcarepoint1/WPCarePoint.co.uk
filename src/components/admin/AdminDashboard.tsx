@@ -109,9 +109,11 @@ import {
   addLeadFollowUp,
   addLeadNote,
   downloadBusinessIntelligenceReportCsv,
+  downloadAdminLeadsExport,
   downloadGrowthAnalyticsCsv,
   fetchBusinessIntelligenceReport,
   fetchGrowthAnalytics,
+  loadEnquiryNotificationStatus,
   queueBusinessRecommendation,
   queueConversionRecommendation,
   updateLeadFollowUp,
@@ -373,6 +375,9 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
     useState(false);
   const [advisorError, setAdvisorError] = useState<string | null>(null);
   const [careSnapshot, setCareSnapshot] = useState<CareOperationsStoreSnapshot | null>(null);
+  const [enquiryNotificationStatus, setEnquiryNotificationStatus] = useState<
+    import('../../lib/adminTypes').EnquiryNotificationConfigStatus | null
+  >(null);
   const [careLoading, setCareLoading] = useState(false);
   const [careError, setCareError] = useState<string | null>(null);
   const [supportSnapshot, setSupportSnapshot] = useState<SupportDeskSnapshot | null>(null);
@@ -828,6 +833,14 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
       void refreshCare();
     }
   }, [activeTab, authToken, careSnapshot, refreshCare]);
+
+  useEffect(() => {
+    if (activeTab === 'leads' && authToken && !isStaticAdminSession(authToken)) {
+      void loadEnquiryNotificationStatus(authToken)
+        .then((status) => setEnquiryNotificationStatus(status))
+        .catch(() => {});
+    }
+  }, [activeTab, authToken]);
 
   const refreshOperations = useCallback(async (): Promise<boolean> => {
     if (!authToken || isStaticAdminSession(authToken)) return false;
@@ -3589,6 +3602,11 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
           {activeTab === 'leads' && (
             <AdminLeadsTab
               items={snapshot.leads}
+              notificationStatus={enquiryNotificationStatus}
+              onExportServer={async (format) => {
+                await runMutation((token) => downloadAdminLeadsExport(token, format));
+                showToast(`Downloaded leads export (${format.toUpperCase()}).`);
+              }}
               onSave={async (existing, input) => {
                 const saved = await runMutation((token) =>
                   saveClientLead(token, existing, input)

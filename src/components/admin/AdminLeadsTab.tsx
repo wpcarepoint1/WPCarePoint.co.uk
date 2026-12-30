@@ -22,6 +22,7 @@ import {
   LEAD_STATUSES,
   LEAD_STATUS_META,
   type ClientLeadDoc,
+  type EnquiryNotificationConfigStatus,
   type FollowUpStatus,
   type LeadAttribution,
   type LeadPriority,
@@ -31,6 +32,8 @@ import {
 
 interface AdminLeadsTabProps {
   items: ClientLeadDoc[];
+  notificationStatus?: EnquiryNotificationConfigStatus | null;
+  onExportServer?: (format: 'csv' | 'json') => Promise<void>;
   onSave: (
     existing: ClientLeadDoc | null,
     input: Omit<ClientLeadDoc, 'id' | 'createdAt' | 'updatedAt' | 'ownerUid'>
@@ -62,10 +65,15 @@ const PRIORITY_SORT: Record<LeadPriority, number> = {
 
 const STATUS_PRIORITY: Record<LeadStatus, number> = {
   new: 0,
-  qualified: 1,
-  proposal: 2,
-  won: 3,
-  archived: 4,
+  in_review: 1,
+  consultation_requested: 2,
+  qualified: 3,
+  awaiting_response: 4,
+  proposal: 5,
+  converted: 6,
+  won: 7,
+  closed: 8,
+  archived: 9,
 };
 
 const INPUT_CLASS =
@@ -83,12 +91,21 @@ function getTodayIsoDate(): string {
 
 export function isLeadFollowUpDue(lead: ClientLeadDoc, todayIso = getTodayIsoDate()): boolean {
   if (!lead.followUpDate) return false;
-  if (lead.status === 'won' || lead.status === 'archived') return false;
+  if (
+    lead.status === 'won' ||
+    lead.status === 'converted' ||
+    lead.status === 'closed' ||
+    lead.status === 'archived'
+  ) {
+    return false;
+  }
   return lead.followUpDate <= todayIso;
 }
 
 export function AdminLeadsTab({
   items,
+  notificationStatus,
+  onExportServer,
   onSave,
   onDelete,
   onAddFollowUp,
@@ -196,8 +213,14 @@ export function AdminLeadsTab({
       return (
         lead.clientName.toLowerCase().includes(q) ||
         lead.clientEmail.toLowerCase().includes(q) ||
+        (lead.enquiryRef || '').toLowerCase().includes(q) ||
+        (lead.linkedBookingRef || '').toLowerCase().includes(q) ||
         (lead.company || '').toLowerCase().includes(q) ||
         (lead.serviceInterest || '').toLowerCase().includes(q) ||
+        (lead.platformPreference || '').toLowerCase().includes(q) ||
+        (lead.objectives || '').toLowerCase().includes(q) ||
+        (lead.requiredFunctionality || '').toLowerCase().includes(q) ||
+        (lead.sourcePage || '').toLowerCase().includes(q) ||
         (lead.nextAction || '').toLowerCase().includes(q) ||
         (lead.source || '').toLowerCase().includes(q) ||
         (lead.attribution?.landingPage || '').toLowerCase().includes(q) ||
@@ -477,6 +500,24 @@ export function AdminLeadsTab({
         </div>
       )}
 
+      {notificationStatus && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+            notificationStatus.configured
+              ? 'border-[#b4dfee] bg-[#f0f9fc] text-[#003b4f]'
+              : 'border-[#f6dc9c] bg-[#fef6e4] text-[#704400]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">{notificationStatus.statusLabel}</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-current/25">
+              VER-17: {notificationStatus.ver17Status === 'on_hold' ? 'ON HOLD' : notificationStatus.ver17Status}
+            </span>
+          </div>
+          <p className="mt-1 opacity-90">{notificationStatus.ownerNote}</p>
+        </div>
+      )}
+
       {/* Pipeline Summary Strip (Actual Stored Leads Only) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
         {[
@@ -568,12 +609,33 @@ export function AdminLeadsTab({
           <button
             type="button"
             disabled={filtered.length === 0}
-            onClick={handleExportCsv}
+            onClick={() => {
+              if (onExportServer) {
+                void onExportServer('csv').catch(() => handleExportCsv());
+              } else {
+                handleExportCsv();
+              }
+            }}
             className="inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
             <span>Export CSV ({filtered.length})</span>
           </button>
+          {onExportServer && (
+            <button
+              type="button"
+              disabled={items.length === 0}
+              onClick={() => {
+                void onExportServer('json').catch(() =>
+                  setActionError('Authorised JSON export failed. Verify your admin session.')
+                );
+              }}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl border border-[#ccd9e0] bg-white hover:border-[#00749c] text-[#003b4f] px-3 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5 text-[#00749c]" aria-hidden="true" />
+              <span>JSON</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => openEditor('new')}
@@ -950,7 +1012,64 @@ export function AdminLeadsTab({
                   <p className="font-semibold text-[#003b4f] mt-0.5">
                     {inspecting.serviceInterest || 'General Scope'} · {inspecting.budgetGbp || 'Unquoted'}
                   </p>
+                  {(inspecting.enquiryRef || inspecting.linkedBookingRef || inspecting.platformPreference) && (
+                    <p className="text-[11px] font-mono text-[#005f80] mt-1">
+                      {[
+                        inspecting.enquiryRef ? `Ref: ${inspecting.enquiryRef}` : '',
+                        inspecting.linkedBookingRef ? `Booking: ${inspecting.linkedBookingRef}` : '',
+                        inspecting.platformPreference ? `Platform: ${inspecting.platformPreference}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                 </div>
+                {(inspecting.objectives ||
+                  inspecting.requiredFunctionality ||
+                  inspecting.existingWebsiteUrl ||
+                  inspecting.timeframe ||
+                  inspecting.sourcePage ||
+                  inspecting.recommendedServices?.length) && (
+                  <div className="sm:col-span-2 rounded-xl border border-[#d4e0e6] bg-[#f2f8fa] p-3.5 space-y-1.5 text-xs">
+                    <p className="font-semibold text-[#003b4f]">
+                      Structured Project Brief Details
+                      {inspecting.enquiryChannel ? ` (${inspecting.enquiryChannel.replace('_', ' ')})` : ''}
+                      {inspecting.notificationStatus
+                        ? ` · Alert: ${inspecting.notificationStatus.replace('_', ' ')}`
+                        : ''}
+                    </p>
+                    {inspecting.objectives && (
+                      <p className="text-[#2e2e2e]">
+                        <strong>Objectives:</strong> {inspecting.objectives}
+                      </p>
+                    )}
+                    {inspecting.requiredFunctionality && (
+                      <p className="text-[#2e2e2e]">
+                        <strong>Functionality:</strong> {inspecting.requiredFunctionality}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#57626c]">
+                      {inspecting.region && <span>Region: {inspecting.region}</span>}
+                      {inspecting.timeframe && <span>Timeframe: {inspecting.timeframe}</span>}
+                      {inspecting.sourcePage && (
+                        <span>
+                          Origin Page: <span className="font-mono">{inspecting.sourcePage}</span>
+                        </span>
+                      )}
+                      {inspecting.existingWebsiteUrl && (
+                        <span>
+                          Existing Site:{' '}
+                          <span className="font-mono">{inspecting.existingWebsiteUrl}</span>
+                        </span>
+                      )}
+                    </div>
+                    {inspecting.recommendedServices && inspecting.recommendedServices.length > 0 && (
+                      <p className="text-[11px] text-[#005f80]">
+                        <strong>Matched Services:</strong> {inspecting.recommendedServices.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="rounded-xl border border-[#e9eff2] bg-[#f7f9fa] p-3">
                   <p className="text-[#57626c]">Source Attribution (Verified Only)</p>
                   <p className="font-semibold text-[#003b4f] mt-0.5">

@@ -68,6 +68,10 @@ import { FaqAccordion } from '../ui/FaqAccordion';
 import { ResponsivePicture } from '../ui/ResponsivePicture';
 import { SectionHeading } from '../ui/SectionHeading';
 import { SpotlightCard } from '../ui/SpotlightCard';
+import {
+  ProjectEnquiryPanel,
+  type ProjectEnquiryHandoffContext,
+} from './ProjectEnquiryPanel';
 
 interface BookAppointmentPageViewProps {
   onNavigateHome: (hash?: string) => void;
@@ -116,6 +120,12 @@ export function BookAppointmentPageView({
   const [notes, setNotes] = useState('');
   const [consentChecked, setConsentChecked] = useState(false);
 
+  const [journeyMode, setJourneyMode] = useState<'booking' | 'enquiry'>('booking');
+  const [linkedEnquiryRef, setLinkedEnquiryRef] = useState<string>('');
+  const [enquirySourcePage, setEnquirySourcePage] = useState<string>('/book-appointment/');
+  const [enquiryCategory, setEnquiryCategory] = useState<string>('');
+  const [enquiryTechnology, setEnquiryTechnology] = useState<string>('');
+
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<AppointmentDoc | null>(null);
@@ -162,6 +172,28 @@ export function BookAppointmentPageView({
       if (matchedPlatform) {
         setPreferredPlatform(matchedPlatform);
       }
+    }
+    const modeParam = params.get('mode')?.trim().toLowerCase();
+    if (modeParam === 'enquiry' || modeParam === 'brief') {
+      setJourneyMode('enquiry');
+    }
+    const sourceParam = params.get('source')?.trim();
+    if (
+      sourceParam &&
+      sourceParam.startsWith('/') &&
+      !sourceParam.startsWith('//') &&
+      !sourceParam.startsWith('/69admin') &&
+      !sourceParam.startsWith('/api/')
+    ) {
+      setEnquirySourcePage(sourceParam.split('?')[0].split('#')[0]);
+    }
+    const categoryParam = params.get('category')?.trim().toLowerCase();
+    if (categoryParam) {
+      setEnquiryCategory(categoryParam);
+    }
+    const techParam = params.get('technology')?.trim();
+    if (techParam) {
+      setEnquiryTechnology(techParam.slice(0, 80));
     }
   }, []);
 
@@ -420,6 +452,7 @@ export function BookAppointmentPageView({
         company,
         websiteUrl,
         serviceInterest,
+        ...(linkedEnquiryRef ? { linkedEnquiryRef } : {}),
         notes:
           preferredPlatform && preferredPlatform !== PREFERRED_PLATFORM_OPTIONS[0]
             ? `Preferred platform/technology: ${preferredPlatform}${
@@ -599,10 +632,72 @@ export function BookAppointmentPageView({
         </div>
       </section>
 
-      {/* Main Interactive Booking System */}
+      {/* Main Interactive Enquiry & Booking System */}
       <section className="py-14 lg:py-20 bg-[#f7f9fa] border-b border-[#dde6eb]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
-          {confirmedBooking ? (
+          {/* Dual-Mode Switcher (preserves single canonical /book-appointment/ route) */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-[#dde6eb] bg-white p-2.5 shadow-[0_12px_30px_-24px_rgba(0,59,79,0.2)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1">
+              <button
+                type="button"
+                aria-pressed={journeyMode === 'enquiry'}
+                onClick={() => setJourneyMode('enquiry')}
+                className={`min-h-[46px] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                  journeyMode === 'enquiry'
+                    ? 'bg-[#00749c] text-white shadow-xs'
+                    : 'bg-[#f7f9fa] text-[#003b4f] hover:bg-[#e8f4f8]'
+                }`}
+              >
+                <span>Start Project Brief &amp; Service Matcher</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={journeyMode === 'booking'}
+                onClick={() => setJourneyMode('booking')}
+                className={`min-h-[46px] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00749c] ${
+                  journeyMode === 'booking'
+                    ? 'bg-[#00749c] text-white shadow-xs'
+                    : 'bg-[#f7f9fa] text-[#003b4f] hover:bg-[#e8f4f8]'
+                }`}
+              >
+                <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Book a UK Consultation Slot</span>
+              </button>
+            </div>
+            {linkedEnquiryRef && journeyMode === 'booking' && (
+              <div className="px-3.5 py-2 rounded-xl border border-[#b3e4cc] bg-[#e7f7ef] text-[11px] font-mono font-semibold text-[#0d653b] shrink-0">
+                Linked Brief: {linkedEnquiryRef}
+              </div>
+            )}
+          </div>
+
+          {journeyMode === 'enquiry' ? (
+            <ProjectEnquiryPanel
+              contactEmail={contactEmail}
+              initialSourcePage={enquirySourcePage}
+              initialService={serviceInterest}
+              initialPlatform={preferredPlatform}
+              initialCategory={enquiryCategory}
+              initialTechnology={enquiryTechnology}
+              onNavigatePath={onNavigatePath}
+              onContinueToBooking={(handoff: ProjectEnquiryHandoffContext) => {
+                setLinkedEnquiryRef(handoff.enquiryRef);
+                setClientName(handoff.clientName);
+                setClientEmail(handoff.clientEmail);
+                setCompany(handoff.company);
+                setWebsiteUrl(handoff.websiteUrl);
+                setSelectedTrackId(handoff.recommendedTrackId);
+                setServiceInterest(handoff.serviceInterest);
+                if (handoff.platformPreference) {
+                  setPreferredPlatform(handoff.platformPreference);
+                }
+                setNotes(handoff.summaryNotes);
+                setConsentChecked(true);
+                setJourneyMode('booking');
+                window.scrollTo({ top: 320, behavior: 'smooth' });
+              }}
+            />
+          ) : confirmedBooking ? (
             <Reveal>
               <SpotlightCard className="wpc-studio-card rounded-3xl border border-[#b3e4cc] bg-white p-6 sm:p-10 shadow-[0_24px_56px_-28px_rgba(0,59,79,0.22)] space-y-8">
                 <BorderBeam durationSec={9} />

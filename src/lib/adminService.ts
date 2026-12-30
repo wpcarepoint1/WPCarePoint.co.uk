@@ -2018,6 +2018,59 @@ export async function addLeadNote(
   );
 }
 
+export async function loadEnquiryNotificationStatus(
+  token: string
+): Promise<import('./adminTypes').EnquiryNotificationConfigStatus> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Checking notification status requires the full-stack Node.js server.'
+    );
+  }
+  return requestAdminJson<import('./adminTypes').EnquiryNotificationConfigStatus>(
+    '/api/admin/leads/notification-status',
+    { method: 'GET', token }
+  );
+}
+
+export async function downloadAdminLeadsExport(
+  token: string,
+  format: 'csv' | 'json'
+): Promise<void> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Authorised lead export requires the full-stack Node.js server.'
+    );
+  }
+  const res = await fetch(
+    `/api/admin/leads/export?format=${encodeURIComponent(format)}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  if (!res.ok) {
+    let msg = `Export failed (${res.status}).`;
+    try {
+      const errJson = (await res.json()) as { error?: string };
+      if (errJson?.error) msg = errJson.error;
+    } catch {
+      // Ignore parse error
+    }
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wpcarepoint-leads-${new Date().toISOString().slice(0, 10)}.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export async function queueConversionRecommendation(
   token: string,
   input: {

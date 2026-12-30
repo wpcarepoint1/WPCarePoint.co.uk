@@ -272,11 +272,11 @@ export function TechnologySolutionsPageView({
                 className="wpc-hero-stagger mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4"
               >
                 <Button
-                  href="/book-appointment/?track=project-scoping"
+                  href="/book-appointment/?mode=enquiry&track=project-scoping&source=%2Ftechnology-solutions%2F"
                   onMouseEnter={() => prefetchRoute('/book-appointment/')}
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigatePath('/book-appointment/?track=project-scoping');
+                    onNavigatePath('/book-appointment/?mode=enquiry&track=project-scoping&source=%2Ftechnology-solutions%2F');
                   }}
                   variant="primary"
                   size="lg"

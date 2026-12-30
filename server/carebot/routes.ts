@@ -11,6 +11,8 @@ import {
 } from './knowledgeSync.ts';
 import { runCareBotChat } from './ragService.ts';
 import { getRegionalConfig } from './regions.ts';
+import { buildCareBotFallbackReply } from '../../src/lib/serviceMatcher.ts';
+import { submitPublicProjectEnquiry } from '../admin/workspaceStore.ts';
 import {
   claimFirstRunAdminPasscode,
   createRateLimiter,
@@ -112,22 +114,25 @@ export function registerCareBotRoutes(app: Express): void {
     try {
       const response = await runCareBotChat(chatRequest);
       res.json(response);
-    } catch (err) {
+    } catch {
       const site = getRegionalConfig('uk');
-      const aiReady = hasGeminiApiKey();
-      const status = aiReady ? 502 : 503;
-      const errMsg = !aiReady
-        ? 'CareBot AI is currently in standby mode because the server Gemini key is not yet configured. You can still submit a scoping enquiry below or email wpcarepoint@gmail.com directly.'
-        : err instanceof Error
-        ? `CareBot AI could not complete that response right now (${err.message}). Please retry or reach our team directly at ${site.contactEmail}.`
-        : `CareBot AI is temporarily unavailable. Please contact ${site.contactEmail}.`;
-
-      res.status(status).json({
-        error: errMsg,
-        fallbackContact: {
+      const fallback = buildCareBotFallbackReply(message, currentPath || '/');
+      res.json({
+        reply: fallback.answer,
+        detectedLanguage: 'en',
+        region: 'uk',
+        citations: fallback.citations,
+        suggestedFollowUps: fallback.suggestedFollowUps,
+        offerLeadCapture: fallback.offerLeadCapture,
+        offerHumanHandover: fallback.offerHumanHandover,
+        blockedBySecurityPolicy: fallback.blockedBySecurityPolicy,
+        handoverDetails: {
           email: site.contactEmail,
-          contactPath: site.contactPagePath,
-          address: site.address,
+          contactPath: fallback.handoverDetails.enquiryPath,
+          consultationUrl: fallback.handoverDetails.enquiryPath,
+          note: hasGeminiApiKey()
+            ? 'Live AI response temporarily unavailable; showing guided service matching from public WPCarePoint pages.'
+            : 'Guided service matching from WPCarePoint public pages (live AI standby mode).',
         },
       });
     }
@@ -193,6 +198,8 @@ export function registerCareBotRoutes(app: Express): void {
       'referral',
       'campaign',
       'contact_form',
+      'project_enquiry',
+      'carebot',
       'consultation',
       'unknown',
     ]);
@@ -251,10 +258,59 @@ export function registerCareBotRoutes(app: Express): void {
       };
     }
 
-    const reference = `WPC-BOT-${Date.now().toString(36).toUpperCase()}`;
-    const receivedAt = new Date().toISOString();
+    const sourcePage =
+      typeof body.sourcePage === 'string'
+        ? sanitizePublicUrl(body.sourcePage) || undefined
+        : safeAttribution?.landingPage;
+
+    let unifiedRef = `WPC-BOT-${Date.now().toString(36).toUpperCase()}`;
+    let receivedAt = new Date().toISOString();
+    let notificationStatus: string = 'not_configured';
+
+    try {
+      const unified = submitPublicProjectEnquiry(
+        {
+          name,
+          email,
+          websiteUrl: safeWebsite,
+          service,
+          description,
+          consent: true,
+          region,
+          sourcePage,
+          attribution: safeAttribution,
+          websiteConfirm: body.websiteConfirm,
+        },
+        'carebot'
+      );
+      unifiedRef = unified.enquiryRef;
+      receivedAt = unified.receivedAt;
+      notificationStatus = unified.notificationStatus;
+    } catch (err) {
+      const code =
+        typeof err === 'object' &&
+        err !== null &&
+        'statusCode' in err &&
+        typeof (err as { statusCode?: unknown }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 400;
+      const existingRef =
+        typeof err === 'object' &&
+        err !== null &&
+        'enquiryRef' in err &&
+        typeof (err as { enquiryRef?: unknown }).enquiryRef === 'string'
+          ? (err as { enquiryRef: string }).enquiryRef
+          : undefined;
+      res.status(code).json({
+        error:
+          err instanceof Error ? err.message : 'Unable to record your enquiry right now.',
+        ...(existingRef ? { enquiryRef: existingRef } : {}),
+      });
+      return;
+    }
+
     const record = {
-      reference,
+      reference: unifiedRef,
       receivedAt,
       region,
       name,
@@ -270,10 +326,15 @@ export function registerCareBotRoutes(app: Express): void {
 
     res.status(201).json({
       ok: true,
-      reference,
+      reference: unifiedRef,
+      enquiryRef: unifiedRef,
       receivedAt,
+      notificationStatus,
       contactEmail: site.contactEmail,
-      message: `Enquiry logged under reference ${reference}. Our UK team handles written scoping directly via ${site.contactEmail}.`,
+      message:
+        notificationStatus === 'not_configured'
+          ? `Enquiry recorded under reference ${unifiedRef}. Outbound email alerts are not enabled here, so keep this reference or email ${site.contactEmail} directly if urgent.`
+          : `Enquiry recorded under reference ${unifiedRef}. Our UK team handles written scoping directly via ${site.contactEmail}.`,
     });
   });
 

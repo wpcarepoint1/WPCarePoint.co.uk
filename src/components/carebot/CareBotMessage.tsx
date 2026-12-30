@@ -12,6 +12,7 @@ import {
   mapPathToCareBotService,
 } from '../../lib/marketingAttribution';
 import { reportConversionEvent } from '../../lib/visitorTelemetry';
+import { buildProjectEnquiryHref } from '../../lib/serviceMatcher';
 import { CAREBOT_COPY, CAREBOT_SERVICE_OPTIONS } from './carebot.config';
 import type { CareBotMessageItem } from './carebot.types';
 
@@ -107,6 +108,7 @@ export function CareBotMessage({
           description: leadDesc,
           consent: leadConsent,
           region: 'uk',
+          sourcePage: currentPath,
           ...(attribution ? { attribution } : {}),
         }),
       });
@@ -203,11 +205,19 @@ export function CareBotMessage({
                 <button
                   type="button"
                   onClick={() =>
-                    onNavigatePath(message.handoverDetails?.contactPath || '/contact/')
+                    onNavigatePath(
+                      message.handoverDetails?.contactPath &&
+                        message.handoverDetails.contactPath !== '/contact/'
+                        ? message.handoverDetails.contactPath
+                        : buildProjectEnquiryHref({
+                            mode: 'enquiry',
+                            sourcePage: currentPath,
+                          })
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-lg border border-[#00749c]/40 bg-[#f2f8fa] hover:bg-[#e1f1f6] px-2.5 py-1.5 text-[11px] font-semibold text-[#003b4f] transition-colors cursor-pointer"
                 >
-                  <span>{CAREBOT_COPY.handoverCtaPage}</span>
+                  <span>Start Project Brief</span>
                   <ArrowUpRight className="w-3 h-3 text-[#00749c]" aria-hidden="true" />
                 </button>
 

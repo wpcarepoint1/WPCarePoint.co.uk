@@ -1,5 +1,7 @@
 import { ArrowRight, Code2 } from 'lucide-react';
 import { SERVICE_TECHNOLOGY_PROFILES } from '../../data/technologySolutionsData';
+import { mapPathToBookingContext } from '../../lib/marketingAttribution';
+import { buildProjectEnquiryHref } from '../../lib/serviceMatcher';
 import { prefetchRoute } from '../../routeLoader';
 import { FadeInUpOnScroll, StaggerItem } from '../MotionPrimitives';
 import { SectionHeading } from '../ui/SectionHeading';
@@ -64,21 +66,47 @@ export function ServiceTechnologyOptionsSection({
             profile.options.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
           } gap-4 sm:gap-5 items-stretch`}
         >
-          {profile.options.map((opt, idx) => (
-            <StaggerItem key={opt.name} index={idx} className="flex">
-              <SpotlightCard
-                as="div"
-                className={`w-full rounded-2xl border border-[#dde6eb] ${cardBg} p-5 flex flex-col gap-2 hover:border-[#00749c] transition-colors`}
-              >
-                <h3 className="text-base font-semibold text-[#003b4f] leading-snug">
-                  {opt.name}
-                </h3>
-                <p className="text-sm text-[#2e2e2e] leading-relaxed">
-                  {opt.context}
-                </p>
-              </SpotlightCard>
-            </StaggerItem>
-          ))}
+          {profile.options.map((opt, idx) => {
+            const hint = mapPathToBookingContext(routePath);
+            const optionHref = buildProjectEnquiryHref({
+              mode: 'enquiry',
+              track: hint.trackId,
+              service: hint.service,
+              sourcePage: routePath,
+              technology: opt.name,
+            });
+            return (
+              <StaggerItem key={opt.name} index={idx} className="flex">
+                <SpotlightCard
+                  as="div"
+                  className={`w-full rounded-2xl border border-[#dde6eb] ${cardBg} p-5 flex flex-col justify-between gap-3 hover:border-[#00749c] transition-colors`}
+                >
+                  <div className="space-y-2">
+                    <h3 className="text-base font-semibold text-[#003b4f] leading-snug">
+                      {opt.name}
+                    </h3>
+                    <p className="text-sm text-[#2e2e2e] leading-relaxed">
+                      {opt.context}
+                    </p>
+                  </div>
+                  <a
+                    href={optionHref}
+                    onMouseEnter={() => prefetchRoute('/book-appointment/')}
+                    onClick={(e) => {
+                      if (onNavigatePath) {
+                        e.preventDefault();
+                        onNavigatePath(optionHref);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#00749c] hover:text-[#003b4f] transition-colors pt-2 border-t border-[#e9eff2]"
+                  >
+                    <span>Discuss this option</span>
+                    <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
+                </SpotlightCard>
+              </StaggerItem>
+            );
+          })}
         </FadeInUpOnScroll>
 
         {profile.note && (

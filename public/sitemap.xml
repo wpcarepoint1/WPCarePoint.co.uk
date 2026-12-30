@@ -176,6 +176,36 @@
     </image:image>
   </url>
   <url>
+    <loc>https://wpcarepoint.co.uk/technology-solutions/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/wp_architecture_ui_1795994147316.jpg</image:loc>
+      <image:title>Bespoke WordPress Architecture &amp; Gutenberg Block Theme UK</image:title>
+      <image:caption>Clean Gutenberg block themes and semantic builds engineered for UK editorial control</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/service_custom_software_1798554635759.jpg</image:loc>
+      <image:title>Custom Business Software, Portals &amp; Dashboards UK</image:title>
+      <image:caption>Custom portals, admin dashboards, and API-connected business applications built in TypeScript and React</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wpcarepoint.co.uk/portfolio/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wpcarepoint.co.uk/src/assets/images/ecommerce_checkout_studio_1795994146946.jpg</image:loc>
+      <image:title>UK WooCommerce Checkout &amp; Retail Store Engineering</image:title>
+      <image:caption>Reliable UK WooCommerce retail built for GBP (£), UK VAT rules, Stripe SCA, and HPOS performance</image:caption>
+      <image:geo_location>Nutfield, Surrey, United Kingdom</image:geo_location>
+    </image:image>
+  </url>
+  <url>
     <loc>https://wpcarepoint.co.uk/blog/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
