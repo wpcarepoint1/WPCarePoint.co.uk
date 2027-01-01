@@ -1,22 +1,29 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Database,
   Edit3,
   ExternalLink,
+  Eye,
   History,
   ImagePlus,
   Plus,
   Search,
   ShieldCheck,
+  Star,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   filterProjectsByAdminView,
   getCandidateAuditCompletion,
   getPortfolioPublicationBlockers,
+  getProjectCompletionChecklist,
+  isPortfolioProjectPublic,
   PORTFOLIO_ATTRIBUTION_LABELS,
   PORTFOLIO_CATEGORIES,
   PORTFOLIO_PERMISSION_META,
@@ -25,6 +32,7 @@ import {
   PORTFOLIO_VERIFICATION_META,
   PORTFOLIO_VERIFICATION_STATUSES,
   sanitizePortfolioSlug,
+  toPublicPortfolioCaseStudy,
   type PortfolioActivityEntry,
   type PortfolioAdminFilterView,
   type PortfolioAssetManifestEntry,
@@ -38,7 +46,10 @@ import {
   type PortfolioSourceType,
   type PortfolioStorageStatus,
   type PortfolioVerificationStatus,
+  type PublicPortfolioCaseStudy,
 } from '../../lib/portfolioTypes';
+import { PortfolioCaseStudyArticle } from '../portfolio/PortfolioCaseStudyView';
+import { PortfolioProjectCard } from '../portfolio/PortfolioProjectCard';
 import { PortfolioBackupImportPanel } from './PortfolioBackupImportPanel';
 import { PortfolioMediaLibraryPanel } from './PortfolioMediaLibraryPanel';
 
@@ -59,7 +70,7 @@ interface MediaSummaryPayload {
   unusedCount: number;
 }
 
-type SubTab = 'projects' | 'candidates' | 'backup' | 'media' | 'activity';
+type SubTab = 'projects' | 'featured' | 'candidates' | 'backup' | 'media' | 'activity';
 
 const INPUT_CLS =
   'w-full rounded-xl border border-[#ccd9e0] bg-white px-3 py-2 text-sm text-[#003b4f] focus:border-[#00749c] focus:outline-none';
@@ -163,6 +174,20 @@ export function AdminPortfolioManagerTab({
   const [candForm, setCandForm] = useState<Partial<PortfolioImportCandidate> | null>(null);
   const [candTechText, setCandTechText] = useState('');
 
+  // Featured showcase ordering state
+  const [featuredIds, setFeaturedIds] = useState<string[]>([]);
+  const [savingFeatured, setSavingFeatured] = useState(false);
+
+  // Authenticated layout preview modal state
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    project: PublicPortfolioCaseStudy;
+    status: string;
+    isPublic: boolean;
+    blockers: string[];
+    completion: { completed: number; total: number; percent: number };
+  } | null>(null);
+
   const authHeaders = useCallback(
     () => ({
       'Content-Type': 'application/json',
@@ -192,7 +217,18 @@ export function AdminPortfolioManagerTab({
         mediaSummary?: MediaSummaryPayload;
         storage?: PortfolioStorageStatus;
       };
-      setProjects(Array.isArray(data.projects) ? data.projects : []);
+      const loadedProjects = Array.isArray(data.projects) ? data.projects : [];
+      setProjects(loadedProjects);
+      setFeaturedIds(
+        loadedProjects
+          .filter((p) => isPortfolioProjectPublic(p) && p.featuredOnHome)
+          .sort((a, b) => {
+            const oa = typeof a.featuredOrder === 'number' ? a.featuredOrder : a.sortOrder;
+            const ob = typeof b.featuredOrder === 'number' ? b.featuredOrder : b.sortOrder;
+            return oa - ob;
+          })
+          .map((p) => p.id)
+      );
       setCandidates(Array.isArray(data.candidates) ? data.candidates : []);
       setActivityLog(Array.isArray(data.activityLog) ? data.activityLog : []);
       setMediaSummary(data.mediaSummary ?? null);
@@ -207,6 +243,15 @@ export function AdminPortfolioManagerTab({
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!previewState) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewState(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewState]);
 
   const filteredProjects = useMemo(() => {
     const viewMatched = filterProjectsByAdminView(projects, activeView);
@@ -458,12 +503,218 @@ export function AdminPortfolioManagerTab({
     });
   };
 
-  const currentBlockers = editing
-    ? getPortfolioPublicationBlockers({
+  const moveGalleryItem = (index: number, delta: -1 | 1) => {
+    if (!editing) return;
+    const list = [...(editing.gallery || [])];
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(target, 0, item);
+    setEditing({ ...editing, gallery: list });
+  };
+
+  const updateGalleryItem = (index: number, patch: Partial<PortfolioGalleryImage>) => {
+    if (!editing) return;
+    const list = [...(editing.gallery || [])];
+    if (!list[index]) return;
+    list[index] = { ...list[index], ...patch };
+    setEditing({ ...editing, gallery: list });
+  };
+
+  const removeGalleryItem = (index: number) => {
+    if (!editing) return;
+    setEditing({
+      ...editing,
+      gallery: (editing.gallery || []).filter((_, i) => i !== index),
+    });
+  };
+
+  const handlePreviewSavedProject = async (id: string) => {
+    setPreviewLoadingId(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/portfolio-projects/${encodeURIComponent(id)}/preview`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        onUnauthorized?.();
+        return;
+      }
+      const data = (await res.json()) as {
+        project?: PublicPortfolioCaseStudy;
+        status?: string;
+        isPublic?: boolean;
+        blockers?: string[];
+        completion?: { completed: number; total: number; percent: number };
+        error?: string;
+      };
+      if (!res.ok || !data.project) {
+        throw new Error(data.error || 'Could not load project preview.');
+      }
+      setPreviewState({
+        project: data.project,
+        status: data.status || 'draft',
+        isPublic: Boolean(data.isPublic),
+        blockers: Array.isArray(data.blockers) ? data.blockers : [],
+        completion: data.completion || { completed: 0, total: 13, percent: 0 },
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Preview failed.');
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  };
+
+  const handlePreviewDraftInEditor = () => {
+    if (!editing) return;
+    const slug = editing.slug?.trim() || sanitizePortfolioSlug(editing.title || '') || 'draft-preview';
+    const synthetic: PortfolioCaseStudyDoc = {
+      schemaVersion: 'wpcarepoint-portfolio-project/v2',
+      id: editing.id || 'preview',
+      slug,
+      title: editing.title?.trim() || 'Untitled Draft Project',
+      isAnonymousTitle: Boolean(editing.isAnonymousTitle),
+      category: editing.category || 'Website Development',
+      relatedServiceRoutes: editing.relatedServiceRoutes || [],
+      technologies: techText
+        .split(/,|\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      summary: editing.summary?.trim() || '',
+      overview: editing.overview?.trim() || editing.fullDescription?.trim() || '',
+      fullDescription: editing.fullDescription?.trim() || editing.overview?.trim() || '',
+      clientIndustry: editing.clientIndustry?.trim() || '',
+      background: editing.background?.trim() || '',
+      requirements: reqText
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      challenges: editing.challenges?.trim() || '',
+      solution: editing.solution?.trim() || '',
+      deliveredFunctionality: funcText
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      verifiedOutcomes: outcomesText
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      featuredImageUrl: editing.featuredImageUrl?.trim() || '',
+      featuredImageAlt: editing.featuredImageAlt?.trim() || editing.title?.trim() || 'Project preview image',
+      gallery: editing.gallery || [],
+      externalUrl: editing.externalUrl?.trim() || '',
+      sourceType: editing.sourceType || 'direct_client',
+      sourceUrl: '',
+      attributionType: editing.attributionType || 'founder_led_freelance',
+      evidenceSummary: '',
+      missingInformation: '',
+      evidenceStatus: editing.evidenceStatus || 'awaiting_approval',
+      permissionStatus: editing.permissionStatus || 'pending',
+      reviewerNotes: '',
+      seoTitle: editing.seoTitle?.trim() || '',
+      seoDescription: editing.seoDescription?.trim() || '',
+      status: editing.status || 'draft',
+      publicationApproved: Boolean(editing.publicationApproved),
+      featuredOnHome: Boolean(editing.featuredOnHome),
+      featuredOrder: editing.featuredOrder,
+      relatedProjectSlugs: editing.relatedProjectSlugs || [],
+      sortOrder: editing.sortOrder ?? 1,
+      createdAt: editing.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: editing.updatedBy || 'wpc-owner',
+    };
+    const checklist = getProjectCompletionChecklist(synthetic);
+    setPreviewState({
+      project: toPublicPortfolioCaseStudy(synthetic),
+      status: synthetic.status,
+      isPublic: isPortfolioProjectPublic(synthetic),
+      blockers: getPortfolioPublicationBlockers(synthetic),
+      completion: {
+        completed: checklist.completed,
+        total: checklist.total,
+        percent: checklist.percent,
+      },
+    });
+  };
+
+  const publishedProjects = useMemo(
+    () => projects.filter((p) => isPortfolioProjectPublic(p)),
+    [projects]
+  );
+
+  const featuredOrderedProjects = useMemo(() => {
+    const byId = new Map(publishedProjects.map((p) => [p.id, p]));
+    return featuredIds.map((id) => byId.get(id)).filter((p): p is PortfolioCaseStudyDoc => Boolean(p));
+  }, [featuredIds, publishedProjects]);
+
+  const toggleFeaturedId = (id: string) => {
+    setFeaturedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const moveFeaturedId = (index: number, delta: -1 | 1) => {
+    setFeaturedIds((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  };
+
+  const handleSaveFeatured = async () => {
+    setSavingFeatured(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/admin/portfolio-featured', {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ featuredOrderedIds: featuredIds }),
+      });
+      if (res.status === 401) {
+        onUnauthorized?.();
+        return;
+      }
+      const data = (await res.json()) as { featuredCount?: number; error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not update Featured Showcase.');
+      }
+      setNotice(`Saved Featured Showcase order (${data.featuredCount ?? featuredIds.length} project(s)).`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Featured Showcase save failed.');
+    } finally {
+      setSavingFeatured(false);
+    }
+  };
+
+  const editingSnapshot = editing
+    ? {
         ...editing,
         slug: editing.slug?.trim() || sanitizePortfolioSlug(editing.title || ''),
-      })
-    : [];
+        technologies: techText
+          .split(/,|\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+        requirements: reqText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+        deliveredFunctionality: funcText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+        verifiedOutcomes: outcomesText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      }
+    : null;
+
+  const currentBlockers = editingSnapshot ? getPortfolioPublicationBlockers(editingSnapshot) : [];
+  const currentChecklist = editingSnapshot ? getProjectCompletionChecklist(editingSnapshot) : null;
 
   return (
     <div className="space-y-6">
@@ -494,6 +745,7 @@ export function AdminPortfolioManagerTab({
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'projects' as const, label: `Projects (${projects.length})` },
+            { id: 'featured' as const, label: `Featured Showcase (${publishedProjects.filter((p) => p.featuredOnHome).length})` },
             { id: 'candidates' as const, label: `Import Register (${candidates.length})` },
             { id: 'backup' as const, label: 'Backup & Restore' },
             { id: 'media' as const, label: `Media Library (${mediaSummary?.assets.length ?? 0})` },
@@ -625,6 +877,158 @@ export function AdminPortfolioManagerTab({
             </div>
           )}
         </div>
+      ) : subTab === 'featured' ? (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#dde6eb] bg-white p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold text-[#003b4f] flex items-center gap-2">
+                  <Star className="h-4 w-4 text-[#00749c]" aria-hidden="true" />
+                  <span>Featured Showcase</span>
+                </h3>
+                <p className="text-xs text-[#57626c] max-w-2xl">
+                  Only verified, published projects with confirmed client permission can be featured on the homepage and portfolio lead slot. Drafts, unverified records, and archived projects are automatically excluded.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingFeatured || (storage ? !storage.writable : false) || publishedProjects.length === 0}
+                onClick={() => void handleSaveFeatured()}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#00749c] hover:bg-[#003b4f] text-white px-4 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>{savingFeatured ? 'Saving…' : 'Save Featured Order'}</span>
+              </button>
+            </div>
+
+            {publishedProjects.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#ccd9e0] bg-[#f7f9fa] p-6 text-center space-y-1.5">
+                <p className="text-sm font-semibold text-[#003b4f]">No published projects available to feature yet.</p>
+                <p className="text-xs text-[#57626c] max-w-lg mx-auto">
+                  Complete verification, client permission approval, and publication for a project in the Projects tab before selecting it for the Featured Showcase.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                    Published Projects ({publishedProjects.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {publishedProjects.map((p) => {
+                      const isFeatured = featuredIds.includes(p.id);
+                      return (
+                        <div
+                          key={p.id}
+                          className="rounded-xl border border-[#dde6eb] bg-[#fbfdfe] p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-semibold text-[#003b4f] truncate">{p.title}</p>
+                            <p className="text-[11px] text-[#57626c] truncate">
+                              /portfolio/{p.slug}/ · {p.category}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleFeaturedId(p.id)}
+                            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                              isFeatured
+                                ? 'bg-[#003b4f] text-white'
+                                : 'border border-[#00749c] bg-white text-[#00749c] hover:bg-[#00749c] hover:text-white'
+                            }`}
+                          >
+                            {isFeatured ? 'Featured' : 'Feature'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                    Homepage Order ({featuredOrderedProjects.length})
+                  </h4>
+                  {featuredOrderedProjects.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-[#ccd9e0] p-4 text-xs text-[#57626c]">
+                      Select one or more published projects to set their homepage showcase order.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {featuredOrderedProjects.map((p, idx) => (
+                        <div
+                          key={p.id}
+                          className="rounded-xl border border-[#b4dfee] bg-[#f0f9fc] p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-semibold text-[#003b4f] truncate">
+                              <span className="font-mono text-[#00749c] mr-2">#{idx + 1}</span>
+                              {p.title}
+                            </p>
+                            <p className="text-[11px] text-[#57626c]">
+                              {idx === 0 ? 'Lead Featured Slot' : `Secondary Showcase Slot ${idx + 1}`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`Move ${p.title} up`}
+                              disabled={idx === 0}
+                              onClick={() => moveFeaturedId(idx, -1)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#c5d6de] bg-white text-[#003b4f] disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move ${p.title} down`}
+                              disabled={idx === featuredOrderedProjects.length - 1}
+                              onClick={() => moveFeaturedId(idx, 1)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#c5d6de] bg-white text-[#003b4f] disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${p.title} from featured`}
+                              onClick={() => toggleFeaturedId(p.id)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#c5d6de] bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {featuredOrderedProjects.length > 0 && (
+            <div className="rounded-2xl border border-[#dde6eb] bg-[#f7f9fa] p-5 sm:p-6 space-y-4">
+              <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                Live Homepage Showcase Preview
+              </p>
+              <PortfolioProjectCard
+                project={toPublicPortfolioCaseStudy(featuredOrderedProjects[0])}
+                variant="featured"
+              />
+              {featuredOrderedProjects.length > 1 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {featuredOrderedProjects.slice(1, 3).map((p) => (
+                    <PortfolioProjectCard
+                      key={p.id}
+                      project={toPublicPortfolioCaseStudy(p)}
+                      variant="preview"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       ) : subTab === 'projects' ? (
         <div className="space-y-5">
           {/* Operational View Filters */}
@@ -690,14 +1094,64 @@ export function AdminPortfolioManagerTab({
                 <h3 className="text-base font-semibold text-[#003b4f]">
                   {editing.id ? `Edit Project: ${editing.title}` : 'New Portfolio Project'}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => setEditing(null)}
-                  className="text-xs font-semibold text-[#57626c] hover:text-[#003b4f] cursor-pointer"
-                >
-                  Cancel
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handlePreviewDraftInEditor}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#00749c] bg-white px-3 text-xs font-semibold text-[#00749c] hover:bg-[#00749c] hover:text-white cursor-pointer"
+                  >
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Preview Public Layout</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(null)}
+                    className="text-xs font-semibold text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
+
+              {/* 13-Step Case Study Completion Checklist */}
+              {currentChecklist && (
+                <div className="rounded-xl border border-[#b4dfee] bg-[#f4fafd] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#003b4f]">
+                      Case Study Readiness: {currentChecklist.completed}/{currentChecklist.total} steps complete ({currentChecklist.percent}%)
+                    </span>
+                    <span className="font-mono text-[11px] text-[#00749c]">
+                      {currentBlockers.length === 0 ? 'Eligible to publish' : `${currentBlockers.length} blocker(s)`}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-[#dceaf0] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#00749c] transition-all duration-200"
+                      style={{ width: `${currentChecklist.percent}%` }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-[11px]">
+                    {currentChecklist.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`flex items-center gap-1.5 rounded-lg px-2 py-1 ${
+                          item.done
+                            ? 'bg-[#e7f7ef] text-[#0d653b]'
+                            : item.required
+                            ? 'bg-white text-[#57626c] border border-[#e3edf2]'
+                            : 'bg-white/70 text-[#57626c]'
+                        }`}
+                      >
+                        <CheckCircle2
+                          className={`h-3.5 w-3.5 shrink-0 ${item.done ? 'text-[#0d653b]' : 'text-[#b5c4cd]'}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Publication Readiness Gate */}
               <div className="rounded-xl border border-[#dde6eb] bg-[#f7f9fa] p-4 space-y-2">
@@ -932,6 +1386,94 @@ export function AdminPortfolioManagerTab({
                     className={INPUT_CLS}
                   />
                 </div>
+
+                {/* Gallery Ordering, Kind & Alt Editor */}
+                {(editing.gallery || []).length > 0 && (
+                  <div className="space-y-2.5 pt-2 border-t border-[#dde6eb]">
+                    <p className="text-xs font-semibold text-[#003b4f]">
+                      Gallery Images ({(editing.gallery || []).length}) — reorder, tag Before/After, and edit alt text
+                    </p>
+                    <div className="space-y-2">
+                      {(editing.gallery || []).map((img, idx) => (
+                        <div
+                          key={`${img.url}-${idx}`}
+                          className="rounded-xl border border-[#d6e2e8] bg-white p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+                        >
+                          <div className="lg:col-span-2 flex items-center gap-2">
+                            <img
+                              src={img.url}
+                              alt={img.alt || 'Gallery thumbnail'}
+                              className="h-12 w-16 rounded-lg object-cover border border-[#dde6eb] bg-[#eef3f6] shrink-0"
+                            />
+                            <span className="font-mono text-[11px] text-[#57626c]">#{idx + 1}</span>
+                          </div>
+                          <div className="lg:col-span-2">
+                            <select
+                              aria-label={`Image ${idx + 1} type`}
+                              value={img.kind || 'standard'}
+                              onChange={(e) =>
+                                updateGalleryItem(idx, {
+                                  kind: e.target.value as 'standard' | 'before' | 'after',
+                                })
+                              }
+                              className="w-full rounded-lg border border-[#ccd9e0] bg-white px-2 py-1.5 text-xs text-[#003b4f]"
+                            >
+                              <option value="standard">Gallery</option>
+                              <option value="before">Before</option>
+                              <option value="after">After</option>
+                            </select>
+                          </div>
+                          <div className="lg:col-span-3">
+                            <input
+                              value={img.alt || ''}
+                              onChange={(e) => updateGalleryItem(idx, { alt: e.target.value })}
+                              placeholder="Alt text *"
+                              aria-label={`Image ${idx + 1} alt text`}
+                              className="w-full rounded-lg border border-[#ccd9e0] bg-white px-2.5 py-1.5 text-xs text-[#003b4f]"
+                            />
+                          </div>
+                          <div className="lg:col-span-3">
+                            <input
+                              value={img.caption || ''}
+                              onChange={(e) => updateGalleryItem(idx, { caption: e.target.value })}
+                              placeholder="Optional caption"
+                              aria-label={`Image ${idx + 1} caption`}
+                              className="w-full rounded-lg border border-[#ccd9e0] bg-white px-2.5 py-1.5 text-xs text-[#003b4f]"
+                            />
+                          </div>
+                          <div className="lg:col-span-2 flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Move gallery image ${idx + 1} up`}
+                              disabled={idx === 0}
+                              onClick={() => moveGalleryItem(idx, -1)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d6e2e8] text-[#003b4f] disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move gallery image ${idx + 1} down`}
+                              disabled={idx === (editing.gallery || []).length - 1}
+                              onClick={() => moveGalleryItem(idx, 1)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d6e2e8] text-[#003b4f] disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove gallery image ${idx + 1}`}
+                              onClick={() => removeGalleryItem(idx)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d6e2e8] text-red-600 hover:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Related Services */}
@@ -1062,7 +1604,12 @@ export function AdminPortfolioManagerTab({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <label className="space-y-1 block">
-                  <span className="text-xs font-semibold text-[#2e2e2e]">SEO Title</span>
+                  <span className="flex items-center justify-between text-xs font-semibold text-[#2e2e2e]">
+                    <span>SEO Title</span>
+                    <span className={`font-mono text-[11px] ${(editing.seoTitle?.length || 0) > 65 ? 'text-amber-700' : 'text-[#57626c]'}`}>
+                      {editing.seoTitle?.length || 0}/65
+                    </span>
+                  </span>
                   <input
                     value={editing.seoTitle || ''}
                     onChange={(e) => setEditing({ ...editing, seoTitle: e.target.value })}
@@ -1070,7 +1617,12 @@ export function AdminPortfolioManagerTab({
                   />
                 </label>
                 <label className="space-y-1 block">
-                  <span className="text-xs font-semibold text-[#2e2e2e]">SEO Description</span>
+                  <span className="flex items-center justify-between text-xs font-semibold text-[#2e2e2e]">
+                    <span>SEO Description</span>
+                    <span className={`font-mono text-[11px] ${(editing.seoDescription?.length || 0) > 155 ? 'text-amber-700' : 'text-[#57626c]'}`}>
+                      {editing.seoDescription?.length || 0}/155
+                    </span>
+                  </span>
                   <input
                     value={editing.seoDescription || ''}
                     onChange={(e) => setEditing({ ...editing, seoDescription: e.target.value })}
@@ -1098,6 +1650,14 @@ export function AdminPortfolioManagerTab({
               </div>
 
               <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={handlePreviewDraftInEditor}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#00749c] bg-white hover:bg-[#00749c] text-[#00749c] hover:text-white px-4 text-sm font-semibold cursor-pointer"
+                >
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  <span>Preview Layout</span>
+                </button>
                 <button
                   type="submit"
                   disabled={saving || (storage ? !storage.writable : false)}
@@ -1145,12 +1705,27 @@ export function AdminPortfolioManagerTab({
                         <span className="rounded border border-[#d6e2e8] bg-[#f4f8fa] px-2 py-0.5 text-[11px] font-mono text-[#003b4f] uppercase">
                           {p.status}
                         </span>
+                        {p.featuredOnHome && isPortfolioProjectPublic(p) && (
+                          <span className="inline-flex items-center gap-1 rounded border border-[#b4dfee] bg-[#e6f5fa] px-2 py-0.5 text-[11px] font-semibold text-[#003b4f]">
+                            <Star className="h-3 w-3" aria-hidden="true" />
+                            <span>Featured</span>
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-[#57626c]">
                         /portfolio/{p.slug}/ · {p.category} · {PORTFOLIO_ATTRIBUTION_LABELS[p.attributionType]}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={previewLoadingId === p.id}
+                        onClick={() => void handlePreviewSavedProject(p.id)}
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#00749c]/50 px-3 text-xs font-semibold text-[#00749c] hover:bg-[#00749c] hover:text-white cursor-pointer disabled:opacity-50"
+                      >
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{previewLoadingId === p.id ? 'Loading…' : 'Preview'}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openProjectEditor(p)}
@@ -1359,6 +1934,46 @@ export function AdminPortfolioManagerTab({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Authenticated Public Layout / Draft Preview Modal */}
+      {previewState && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Case study public layout preview"
+          className="fixed inset-0 z-[90] flex flex-col bg-[#001d28]/80 backdrop-blur-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#003b4f] text-white px-4 sm:px-6 py-3 border-b border-white/15 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-semibold">
+                Authenticated Preview · {previewState.isPublic ? 'Published' : `Private (${previewState.status})`}
+              </span>
+              <span className="text-white/75">
+                {previewState.completion.completed}/{previewState.completion.total} checklist steps ({previewState.completion.percent}%)
+              </span>
+              {previewState.blockers.length > 0 && (
+                <span className="text-[#fde68a]">
+                  {previewState.blockers.length} publication blocker(s)
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPreviewState(null)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/15 hover:bg-white/25 px-3 text-xs font-semibold text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+              <span>Close Preview</span>
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto bg-white">
+            <PortfolioCaseStudyArticle
+              project={previewState.project}
+              isDraftPreview={!previewState.isPublic}
+            />
+          </div>
         </div>
       )}
     </div>

@@ -34,6 +34,7 @@ import { CtaSection } from '../ui/CtaSection';
 import { FaqAccordion } from '../ui/FaqAccordion';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { SectionHeading } from '../ui/SectionHeading';
+import { FeaturedPortfolioBand } from '../portfolio/FeaturedPortfolioBand';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface TechnologySolutionsPageViewProps {
@@ -705,32 +706,20 @@ export function TechnologySolutionsPageView({
         </div>
       </section>
 
-      {/* Verified Portfolio Band */}
-      <section className="py-12 sm:py-14 bg-white border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
-          <div className="max-w-2xl space-y-1.5">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
-              Portfolio &amp; Case Studies
-            </p>
-            <h2 className="text-xl sm:text-2xl font-semibold text-[#003b4f]">
-              See verified builds across websites, eCommerce, and web applications.
-            </h2>
-            <p className="text-sm text-[#57626c]">
-              Published case studies include verified technology stacks, accurate attribution, and approved screenshots only.
-            </p>
-          </div>
-          <a
-            href="/portfolio/"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigatePath('/portfolio/');
-            }}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-5 py-2.5 text-sm font-semibold transition-colors shrink-0"
-          >
-            Explore Portfolio
-          </a>
-        </div>
-      </section>
+      {/* Verified Portfolio Showcase Band */}
+      <FeaturedPortfolioBand
+        id="technology-portfolio-band"
+        eyebrow="Portfolio & Case Studies"
+        heading="See What We Have Built"
+        description="Published case studies document verified technology stacks, accurate attribution, and approved screenshots only."
+        emptyCtaLabel="Explore Portfolio"
+        viewAllLabel="Browse Full Portfolio"
+        enquirySource="technology-solutions-portfolio-band"
+        surface="white"
+        limit={3}
+        layout="grid"
+        onNavigatePath={onNavigatePath}
+      />
 
       {/* Section 5: FAQs */}
       <section id="faqs" className="scroll-mt-20 py-16 lg:py-24 bg-[#f7f9fa] border-b border-[#dde6eb]">

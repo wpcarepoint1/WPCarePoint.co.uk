@@ -7,6 +7,7 @@ import {
   didMaterialVerificationChange,
   extractLocalPortfolioMediaFilename,
   getPortfolioPublicationBlockers,
+  getProjectCompletionChecklist,
   isPortfolioProjectPublic,
   isSafeHttpUrl,
   isSafePortfolioImageUrl,
@@ -789,7 +790,12 @@ export function saveAdminPortfolioProject(
     seoDescription: cleanStr(body.seoDescription, 180),
     status,
     publicationApproved,
-    featuredOnHome: Boolean(body.featuredOnHome),
+    featuredOnHome: status === 'published' ? Boolean(body.featuredOnHome) : false,
+    ...(typeof body.featuredOrder === 'number' && Number.isFinite(body.featuredOrder)
+      ? { featuredOrder: Math.max(1, Math.round(body.featuredOrder)) }
+      : typeof existing?.featuredOrder === 'number'
+        ? { featuredOrder: existing.featuredOrder }
+        : {}),
     relatedProjectSlugs: cleanStrArray(body.relatedProjectSlugs, 6, 80),
     sortOrder:
       typeof body.sortOrder === 'number' && Number.isFinite(body.sortOrder)
@@ -1765,5 +1771,113 @@ export function getPortfolioMediaAdminSummary() {
     cacheMediaDir: CACHE_PORTFOLIO_MEDIA_DIR,
     ...manifest,
     hasReadableMissing: (filename: string) => Boolean(readPortfolioMediaFile(filename)),
+  };
+}
+
+export function getAdminPortfolioProjectPreview(idOrSlug: string): {
+  project: PublicPortfolioCaseStudy;
+  status: PortfolioPublicationStatus;
+  isPublic: boolean;
+  blockers: string[];
+  completion: ReturnType<typeof getProjectCompletionChecklist>;
+} | null {
+  const clean = idOrSlug.trim().toLowerCase();
+  if (!clean) return null;
+  const ws = readPortfolioWorkspace();
+  const doc = ws.projects.find(
+    (p) => p.id.toLowerCase() === clean || p.slug.toLowerCase() === clean
+  );
+  if (!doc) return null;
+  const blockers = getPortfolioPublicationBlockers(doc);
+  return {
+    project: toPublicPortfolioCaseStudy(doc),
+    status: doc.status,
+    isPublic: isPortfolioProjectPublic(doc),
+    blockers,
+    completion: getProjectCompletionChecklist(doc),
+  };
+}
+
+export function updateFeaturedPortfolioProjects(
+  featuredOrderedIds: string[],
+  actorLabel = 'wpc-owner'
+): {
+  projects: PortfolioCaseStudyDoc[];
+  featuredCount: number;
+  storage: PortfolioStorageStatus;
+} {
+  assertWritableStorage();
+  if (!Array.isArray(featuredOrderedIds)) {
+    throw new PortfolioValidationError('featuredOrderedIds must be an array.', 400);
+  }
+  const cleanIds = Array.from(
+    new Set(
+      featuredOrderedIds
+        .filter((item): item is string => typeof item === 'string')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 12);
+
+  const ws = readPortfolioWorkspace();
+  const byId = new Map(ws.projects.map((p) => [p.id, p]));
+
+  for (const id of cleanIds) {
+    const proj = byId.get(id);
+    if (!proj) {
+      throw new PortfolioValidationError(`Portfolio project "${id}" was not found.`, 404);
+    }
+    if (!isPortfolioProjectPublic(proj)) {
+      throw new PortfolioValidationError(
+        `Only verified, approved, and published projects can be featured ("${proj.title}" is not public).`,
+        400
+      );
+    }
+  }
+
+  const orderMap = new Map<string, number>();
+  cleanIds.forEach((id, idx) => orderMap.set(id, idx + 1));
+
+  const now = new Date().toISOString();
+  ws.projects = ws.projects.map((proj) => {
+    const nextOrder = orderMap.get(proj.id);
+    const shouldFeature = nextOrder !== undefined;
+    if (
+      proj.featuredOnHome === shouldFeature &&
+      (shouldFeature ? proj.featuredOrder === nextOrder : proj.featuredOrder === undefined)
+    ) {
+      return proj;
+    }
+    const next: PortfolioCaseStudyDoc = {
+      ...proj,
+      featuredOnHome: shouldFeature,
+      ...(shouldFeature ? { featuredOrder: nextOrder } : {}),
+      updatedAt: now,
+      updatedBy: cleanStr(actorLabel, 60) || 'wpc-owner',
+    };
+    if (!shouldFeature) {
+      delete next.featuredOrder;
+    }
+    return next;
+  });
+
+  appendGlobalActivity(
+    ws,
+    makeActivityEntry(
+      'featured_updated',
+      'workspace',
+      'featured-showcase',
+      `Updated homepage featured showcase order (${cleanIds.length} approved project${cleanIds.length === 1 ? '' : 's'}).`,
+      actorLabel
+    )
+  );
+  const storage = writePortfolioWorkspaceAtomic(ws, {
+    createRollbackSnapshot: true,
+    syncPublicSnapshot: true,
+  });
+  return {
+    projects: listAdminPortfolioProjects(),
+    featuredCount: cleanIds.length,
+    storage,
   };
 }

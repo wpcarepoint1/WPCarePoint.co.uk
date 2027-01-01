@@ -414,3 +414,12 @@ Updated from `23` to **`22` planned pages** following owner approval of **Option
   - Upgraded CareBot system prompt and standby fallback so `POST /api/carebot/chat` returns `200` with grounded service recommendations and booking escalation instead of `503`.
 - **Verification:** `compile_applet` PASS | `lint_applet` (`tsc --noEmit`) PASS | `verify-build-artifacts.mjs` PASS (40 routes / 40-URL sitemap parity) | `src/lib/__tests__/*.test.ts` **36/36 PASS** (`projectEnquiryP288.test.ts` **7/7**) | `server/admin/__tests__/*.test.ts` **15/18 PASS** (3 pre-existing P2.79 cache-seed failures) | Live HTTP checks: `8/8` `200`, `1/1` `400`, `3/3` `401`, `1/1` `404` | `NO_BROWSER_BIN`.
 - **Governance:** `Tasks 1.1–2.87` and `Decisions #1–#75` preserved verbatim. **No `Decision #76` created.** `VER-17: ON HOLD`. Stage 3 remains `NOT READY / NOT AUTHORISED`. Next valid Task ID: `WPCP-P2.89-V01`.
+
+
+### WPCP-P2.89-V01 — Premium Portfolio Showcase, Interactive Case Studies & Project Discovery Experience
+- **Status:** COMPLETE (Stage 2 local only; Stage 3 remains `NOT READY / NOT AUTHORISED`; no `Decision #76`; `VER-17: ON HOLD`)
+- **Date:** 2026-12-31
+- **Summary:** Added reusable `PortfolioProjectCard` (5 variants), keyboard-accessible `PortfolioLightboxModal`, live-aware `FeaturedPortfolioBand` across `/`, `/services/`, and `/technology-solutions/`, compact `ServiceRelatedProjectsSection` across all 18 service pages, upgraded `/portfolio/` editorial hub with active-only discovery filters, reusable 12-section `PortfolioCaseStudyArticle` with shared admin Draft Preview, Featured Showcase ordering sub-tab, 13-step completion checklist, gallery ordering/kind/alt editor, SEO counters, and `401`-gated server endpoints (`GET /api/admin/portfolio-projects/:id/preview`, `PUT /api/admin/portfolio-featured`).
+- **Verification:** `compile_applet` PASS, `lint_applet` (`tsc --noEmit`) PASS, `verify-build-artifacts.mjs` PASS (40 routes, 40-URL sitemap parity), `src/lib/__tests__/*.test.ts` 42/42 PASS, `server/admin/__tests__/*.test.ts` 15/18 PASS (3 pre-existing P2.79 cache-seed failures), live HTTP checks PASS (`200`/`404`/`401`), `NO_BROWSER_BIN` noted.
+- **Data State:** 0 published projects, 3 preserved `P2.86` audit candidates, zero fabricated content.
+- **Report:** `TASK_2_89_PREMIUM_PORTFOLIO_SHOWCASE_AND_CASE_STUDIES.md`

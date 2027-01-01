@@ -44,6 +44,12 @@ export const ALLOWED_PORTFOLIO_SERVICE_ROUTES = new Set<string>(
   PORTFOLIO_SERVICE_OPTIONS.map((o) => o.route)
 );
 
+export const PORTFOLIO_SERVICE_LABEL_BY_ROUTE: Record<string, string> =
+  PORTFOLIO_SERVICE_OPTIONS.reduce<Record<string, string>>((acc, opt) => {
+    acc[opt.route] = opt.label;
+    return acc;
+  }, {});
+
 export const PORTFOLIO_WORKSPACE_SCHEMA_VERSION = 'wpcarepoint-portfolio-workspace/v2' as const;
 export const PORTFOLIO_PROJECT_SCHEMA_VERSION = 'wpcarepoint-portfolio-project/v2' as const;
 export const PORTFOLIO_BACKUP_SCHEMA_VERSION = 'wpcarepoint-portfolio-backup/v1' as const;
@@ -179,6 +185,7 @@ export type PortfolioActivityAction =
   | 'media_uploaded'
   | 'media_replaced'
   | 'media_deleted'
+  | 'featured_updated'
   | 'public_snapshot_synced';
 
 export interface PortfolioActivityEntry {
@@ -234,6 +241,7 @@ export interface PortfolioCaseStudyDoc {
   status: PortfolioPublicationStatus;
   publicationApproved: boolean;
   featuredOnHome: boolean;
+  featuredOrder?: number;
   relatedProjectSlugs: string[];
   sortOrder: number;
   lastMaterialChangeAt?: string;
@@ -272,6 +280,7 @@ export interface PublicPortfolioCaseStudy {
   seoTitle: string;
   seoDescription: string;
   featuredOnHome: boolean;
+  featuredOrder?: number;
   relatedProjectSlugs: string[];
   sortOrder: number;
   updatedAt: string;
@@ -380,6 +389,7 @@ export const PORTFOLIO_ALLOWED_PROJECT_KEYS = new Set<string>([
   'status',
   'publicationApproved',
   'featuredOnHome',
+  'featuredOrder',
   'relatedProjectSlugs',
   'sortOrder',
   'lastMaterialChangeAt',
@@ -671,6 +681,9 @@ export function toPublicPortfolioCaseStudy(
     seoTitle: doc.seoTitle || `${doc.title} | WPCarePoint Portfolio`,
     seoDescription: doc.seoDescription || doc.summary.slice(0, 155),
     featuredOnHome: doc.featuredOnHome,
+    ...(typeof doc.featuredOrder === 'number' && Number.isFinite(doc.featuredOrder)
+      ? { featuredOrder: doc.featuredOrder }
+      : {}),
     relatedProjectSlugs: doc.relatedProjectSlugs,
     sortOrder: doc.sortOrder,
     updatedAt: doc.updatedAt,
@@ -684,6 +697,235 @@ export function getActivePortfolioCategories(
   return PORTFOLIO_CATEGORIES.filter((cat) => present.has(cat));
 }
 
+export function getActivePortfolioTechnologies(
+  projects: PublicPortfolioCaseStudy[]
+): Array<{ name: string; count: number }> {
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const project of projects) {
+    const seenInProject = new Set<string>();
+    for (const raw of project.technologies || []) {
+      const label = raw.trim();
+      if (!label) continue;
+      const key = label.toLowerCase();
+      if (seenInProject.has(key)) continue;
+      seenInProject.add(key);
+      const existing = counts.get(key);
+      if (existing) existing.count += 1;
+      else counts.set(key, { label, count: 1 });
+    }
+  }
+  return Array.from(counts.values())
+    .map((entry) => ({ name: entry.label, count: entry.count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+export function getActivePortfolioServices(
+  projects: PublicPortfolioCaseStudy[]
+): Array<{ route: string; label: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const project of projects) {
+    const uniqueRoutes = new Set(
+      (project.relatedServiceRoutes || []).filter((r) => ALLOWED_PORTFOLIO_SERVICE_ROUTES.has(r))
+    );
+    for (const route of uniqueRoutes) {
+      counts.set(route, (counts.get(route) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([route, count]) => ({
+      route,
+      label: PORTFOLIO_SERVICE_LABEL_BY_ROUTE[route] || route,
+      count,
+    }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+export interface PortfolioDiscoveryFilters {
+  category?: 'all' | PortfolioCategory;
+  technology?: string;
+  serviceRoute?: string;
+  query?: string;
+}
+
+export function filterPublishedPortfolioProjects(
+  projects: PublicPortfolioCaseStudy[],
+  filters: PortfolioDiscoveryFilters
+): PublicPortfolioCaseStudy[] {
+  const category = filters.category && filters.category !== 'all' ? filters.category : null;
+  const techNeedle = (filters.technology || '').trim().toLowerCase();
+  const serviceNeedle = (filters.serviceRoute || '').trim().toLowerCase();
+  const queryNeedle = (filters.query || '').trim().toLowerCase();
+
+  return projects.filter((project) => {
+    if (category && project.category !== category) return false;
+    if (
+      techNeedle &&
+      !(project.technologies || []).some((t) => t.trim().toLowerCase() === techNeedle)
+    ) {
+      return false;
+    }
+    if (
+      serviceNeedle &&
+      !(project.relatedServiceRoutes || []).some((r) => r.trim().toLowerCase() === serviceNeedle)
+    ) {
+      return false;
+    }
+    if (queryNeedle) {
+      const haystack = [
+        project.title,
+        project.summary,
+        project.overview,
+        project.clientIndustry,
+        project.category,
+        ...(project.technologies || []),
+        ...(project.deliveredFunctionality || []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(queryNeedle)) return false;
+    }
+    return true;
+  });
+}
+
+export function getFeaturedHomepageProjects(
+  projects: PublicPortfolioCaseStudy[],
+  limit = 3
+): PublicPortfolioCaseStudy[] {
+  return projects
+    .filter((p) => p.featuredOnHome)
+    .sort((a, b) => {
+      const orderA =
+        typeof a.featuredOrder === 'number' && Number.isFinite(a.featuredOrder)
+          ? a.featuredOrder
+          : a.sortOrder;
+      const orderB =
+        typeof b.featuredOrder === 'number' && Number.isFinite(b.featuredOrder)
+          ? b.featuredOrder
+          : b.sortOrder;
+      if (orderA !== orderB) return orderA - orderB;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    })
+    .slice(0, limit);
+}
+
+export function getProjectCompletionChecklist(
+  project: Partial<PortfolioCaseStudyDoc>
+): {
+  completed: number;
+  total: number;
+  percent: number;
+  items: Array<{ id: string; label: string; done: boolean; required: boolean }>;
+} {
+  const slugOk = Boolean(project.slug?.trim() && SAFE_PORTFOLIO_SLUG_RE.test(project.slug.trim()));
+  const imageOk = Boolean(
+    project.featuredImageUrl?.trim() &&
+      isSafePortfolioImageUrl(project.featuredImageUrl) &&
+      project.featuredImageAlt?.trim()
+  );
+  const galleryOrderedOk =
+    !Array.isArray(project.gallery) ||
+    project.gallery.length === 0 ||
+    project.gallery.every((g) => isSafePortfolioImageUrl(g.url) && Boolean(g.alt?.trim()));
+  const permOk =
+    project.permissionStatus === 'approved' || project.permissionStatus === 'anonymous_approved';
+  const verOk = project.evidenceStatus === 'verified';
+  const items = [
+    {
+      id: 'info',
+      label: 'Project information (title, slug & summary)',
+      done: Boolean(project.title?.trim() && slugOk && project.summary?.trim()),
+      required: true,
+    },
+    {
+      id: 'attribution',
+      label: 'Project attribution & source recorded',
+      done: Boolean(project.attributionType && project.sourceType),
+      required: true,
+    },
+    {
+      id: 'mapping',
+      label: 'Category & related service mapping',
+      done: Boolean(
+        project.category &&
+          PORTFOLIO_CATEGORIES.includes(project.category) &&
+          Array.isArray(project.relatedServiceRoutes) &&
+          project.relatedServiceRoutes.length > 0
+      ),
+      required: false,
+    },
+    {
+      id: 'technology',
+      label: 'Verified platform or technology tags',
+      done: Boolean(Array.isArray(project.technologies) && project.technologies.length > 0),
+      required: false,
+    },
+    {
+      id: 'description',
+      label: 'Project overview / description',
+      done: Boolean(project.overview?.trim() || project.fullDescription?.trim()),
+      required: true,
+    },
+    {
+      id: 'narrative',
+      label: 'Challenge & implemented solution',
+      done: Boolean(project.solution?.trim() && project.challenges?.trim()),
+      required: true,
+    },
+    {
+      id: 'featured-image',
+      label: 'Approved featured screenshot & alt text',
+      done: imageOk,
+      required: true,
+    },
+    {
+      id: 'gallery',
+      label: 'Gallery screenshots ordered with alt text',
+      done: Boolean(Array.isArray(project.gallery) && project.gallery.length > 0 && galleryOrderedOk),
+      required: false,
+    },
+    {
+      id: 'seo',
+      label: 'Custom SEO title & meta description',
+      done: Boolean(project.seoTitle?.trim() && project.seoDescription?.trim()),
+      required: false,
+    },
+    {
+      id: 'evidence',
+      label: 'Evidence verification confirmed',
+      done: verOk,
+      required: true,
+    },
+    {
+      id: 'permission',
+      label: 'Client permission or anonymous display approved',
+      done: permOk,
+      required: true,
+    },
+    {
+      id: 'preview',
+      label: 'Ready for public layout preview',
+      done: Boolean(project.title?.trim() && project.summary?.trim() && project.solution?.trim() && imageOk),
+      required: false,
+    },
+    {
+      id: 'approval',
+      label: 'Final publication approval ticked',
+      done: Boolean(project.publicationApproved),
+      required: true,
+    },
+  ];
+  const completed = items.filter((item) => item.done).length;
+  const total = items.length;
+  return {
+    completed,
+    total,
+    percent: Math.round((completed / total) * 100),
+    items,
+  };
+}
+
 export function getRelatedProjectsForService(
   projects: PublicPortfolioCaseStudy[],
   serviceRoutePath: string,
@@ -694,7 +936,19 @@ export function getRelatedProjectsForService(
     .filter((p) =>
       p.relatedServiceRoutes.some((r) => r.trim().toLowerCase() === norm)
     )
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .sort((a, b) => {
+      if (a.featuredOnHome !== b.featuredOnHome) return a.featuredOnHome ? -1 : 1;
+      const orderA =
+        typeof a.featuredOrder === 'number' && Number.isFinite(a.featuredOrder)
+          ? a.featuredOrder
+          : a.sortOrder;
+      const orderB =
+        typeof b.featuredOrder === 'number' && Number.isFinite(b.featuredOrder)
+          ? b.featuredOrder
+          : b.sortOrder;
+      if (orderA !== orderB) return orderA - orderB;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    })
     .slice(0, limit);
 }
 

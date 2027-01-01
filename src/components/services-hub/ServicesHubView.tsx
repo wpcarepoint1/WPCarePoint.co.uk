@@ -33,6 +33,7 @@ import { FaqAccordion } from '../ui/FaqAccordion';
 import { InteractiveTiltFrame } from '../ui/InteractiveTiltFrame';
 import { ScrollReveal } from '../ui/ScrollReveal';
 import { SectionHeading } from '../ui/SectionHeading';
+import { FeaturedPortfolioBand } from '../portfolio/FeaturedPortfolioBand';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface ServicesHubViewProps {
@@ -901,32 +902,20 @@ export function ServicesHubView({
         </div>
       </section>
 
-      {/* Verified Portfolio Link Band */}
-      <section className="py-12 sm:py-14 bg-[#f7f9fa] border-b border-[#dde6eb]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
-          <div className="max-w-2xl space-y-1.5">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-[#00749c]">
-              Verified Portfolio
-            </p>
-            <h2 className="text-xl sm:text-2xl font-semibold text-[#003b4f]">
-              Explore published project case studies &amp; delivery proof.
-            </h2>
-            <p className="text-sm text-[#57626c]">
-              View verified website, WordPress, WooCommerce, and custom development work—with separate links to the founder’s Fiverr profile.
-            </p>
-          </div>
-          <a
-            href="/portfolio/"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigatePath('/portfolio/');
-            }}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#003b4f] hover:bg-[#00749c] text-white px-5 py-2.5 text-sm font-semibold transition-colors shrink-0"
-          >
-            View Portfolio
-          </a>
-        </div>
-      </section>
+      {/* Verified Portfolio Experience Band */}
+      <FeaturedPortfolioBand
+        id="services-portfolio-band"
+        eyebrow="Portfolio & Case Studies"
+        heading="Explore Our Project Experience"
+        description="View verified website, WordPress, WooCommerce, and custom development case studies—kept separate from our external Fiverr profile reference."
+        emptyCtaLabel="Explore Portfolio"
+        viewAllLabel="View All Projects"
+        enquirySource="services-hub-portfolio-band"
+        surface="slate"
+        limit={3}
+        layout="grid"
+        onNavigatePath={onNavigatePath}
+      />
 
       {/* Section 6: Frequently Asked Questions */}
       <section

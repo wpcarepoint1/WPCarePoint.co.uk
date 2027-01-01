@@ -91,6 +91,7 @@ import {
   deleteAdminPortfolioProject,
   deletePortfolioCandidate,
   deletePortfolioMediaSafely,
+  getAdminPortfolioProjectPreview,
   getPortfolioStorageStatus,
   getPublicPortfolioProjectBySlug,
   isPortfolioMediaPubliclyAccessible,
@@ -105,6 +106,7 @@ import {
   saveAdminPortfolioProject,
   savePortfolioCandidate,
   syncPublicPortfolioSnapshotFiles,
+  updateFeaturedPortfolioProjects,
 } from './server/admin/portfolioStore.ts';
 import {
   isSafePortfolioMediaFilename,
@@ -1519,6 +1521,42 @@ async function startServer() {
       const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
       res.status(code).json({
         error: err instanceof Error ? err.message : 'Unable to delete portfolio project.',
+      });
+    }
+  });
+
+  app.get('/api/admin/portfolio-projects/:id/preview', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    const preview = getAdminPortfolioProjectPreview(String(req.params.id || '').trim());
+    if (!preview) {
+      res.status(404).json({ error: 'Portfolio project not found.' });
+      return;
+    }
+    res.json(preview);
+  });
+
+  app.put('/api/admin/portfolio-featured', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as { featuredOrderedIds?: unknown };
+      const ids = Array.isArray(body.featuredOrderedIds)
+        ? body.featuredOrderedIds.filter((v): v is string => typeof v === 'string')
+        : null;
+      if (!ids) {
+        res.status(400).json({ error: 'featuredOrderedIds must be an array of project IDs.' });
+        return;
+      }
+      res.json(updateFeaturedPortfolioProjects(ids, session.label));
+    } catch (err) {
+      const code = err instanceof PortfolioValidationError ? err.statusCode : 400;
+      res.status(code).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to update featured portfolio selections.',
       });
     }
   });
