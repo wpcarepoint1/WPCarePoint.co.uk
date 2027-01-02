@@ -423,3 +423,17 @@ Updated from `23` to **`22` planned pages** following owner approval of **Option
 - **Verification:** `compile_applet` PASS, `lint_applet` (`tsc --noEmit`) PASS, `verify-build-artifacts.mjs` PASS (40 routes, 40-URL sitemap parity), `src/lib/__tests__/*.test.ts` 42/42 PASS, `server/admin/__tests__/*.test.ts` 15/18 PASS (3 pre-existing P2.79 cache-seed failures), live HTTP checks PASS (`200`/`404`/`401`), `NO_BROWSER_BIN` noted.
 - **Data State:** 0 published projects, 3 preserved `P2.86` audit candidates, zero fabricated content.
 - **Report:** `TASK_2_89_PREMIUM_PORTFOLIO_SHOWCASE_AND_CASE_STUDIES.md`
+
+
+---
+
+## WPCP-P2.90-V01 — AI-Powered Blog Batch Generation, 20-Article Draft Queue & Manual Publishing Approval
+- **Status:** COMPLETE (Stage 2 local only; Stage 3 remains `NOT READY / NOT AUTHORISED`).
+- **Scope Delivered:**
+  - Server-side Gemini generator (`/server/admin/aiBlogGenerator.ts`) using `@google/genai` `ai.interactions.create` (`gemini-helium`, `store: false`) with inventory analysis across 12 built-in published posts + existing drafts, similarity/cannibalisation detection, retry/idempotency, British English & brand/integrity guardrails, manual JSON import fallback, and publish readiness validator.
+  - Authenticated, `no-store`, rate-limited admin endpoints in `server.ts` + typed client helpers in `src/lib/adminService.ts`: `/api/admin/blog-ai/{status,plan,generate-one,save-drafts,import-json}` and `/api/admin/blog-posts/:id/{publish-check,make-publish}`.
+  - New `/src/components/admin/AdminBlogAiGeneratorPanel.tsx` integrated into `AdminGuidesTab.tsx` / `AdminDashboard.tsx`, plus dedicated **`Make Publish`** buttons (list & editor) with explicit single-article confirmation modal.
+- **Inventory & Privacy Verified:** `12` built-in published guides untouched; `20` drafts in `server/.cache/` (`0` published, `0` leaked publicly, `draft_in_sitemap: false`, `draft_in_rss: false`).
+- **Verification:** `compile_applet` PASS, `lint_applet` PASS (`tsc --noEmit` 0 errors), `verify-build-artifacts.mjs` PASS (40 routes / 40-URL sitemap parity), `aiBlogGeneratorP290.test.ts` 9/9 PASS (27/27 server suite + 42/42 `src/lib` suite), live HTTP `401`/`200` checks PASS.
+- **Honest Caveats:** Blog CMS uses `local_dev_cache` (`SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` unset — not durable across redeploys); `NO_BROWSER_BIN` in container (real-browser visual QA pending).
+- **Report:** `TASK_2_90_AI_BLOG_BATCH_GENERATION_AND_MANUAL_PUBLISH.md`. No `Decision #76` created. `VER-17: ON HOLD`.

@@ -289,3 +289,6 @@ Every completed prompt response MUST include:
 
 
 | WPCP-P2.89-V01 | 2026-12-31 | Premium Portfolio Showcase, Interactive Case Studies & Project Discovery Experience (superseding prompt; prior lead-persistence prompt deferred for WPCP-P2.90-V01 if requested) | COMPLETE (Stage 2 local only) | `TASK_2_89_PREMIUM_PORTFOLIO_SHOWCASE_AND_CASE_STUDIES.md` |
+
+
+| `WPCP-P2.90-V01` | AI-Powered Blog Batch Generation, 20-Article Draft Queue & Manual Publishing Approval | Stage 2 local only | `COMPLETE` | Built server-side Gemini batch generator (`/server/admin/aiBlogGenerator.ts`, `gemini-helium`, `ai.interactions.create`), authenticated admin endpoints (`/api/admin/blog-ai/*`, `/api/admin/blog-posts/:id/{publish-check,make-publish}`), `AdminBlogAiGeneratorPanel.tsx` with manual JSON import fallback, and dedicated single-article **`Make Publish`** buttons/modal in `AdminGuidesTab.tsx`. 12 built-in published guides untouched; 20 drafts remain unpublished (`publicCmsLeaked: 0`). Tests 9/9 P2.90 + 40-route build verification + HTTP 401/200 PASS. Local cache (`local_dev_cache`) and `NO_BROWSER_BIN` honestly documented. No Decision #76. `VER-17: ON HOLD`. | `TASK_2_90_AI_BLOG_BATCH_GENERATION_AND_MANUAL_PUBLISH.md` |

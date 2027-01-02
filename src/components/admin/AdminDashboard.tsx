@@ -3490,6 +3490,18 @@ export default function AdminDashboard({ onClose }: AdminDashboardProps) {
                 });
                 showToast(`Removed guide record "${title}".`);
               }}
+              onArticlesMutated={(docs) => {
+                if (!docs.length) return;
+                setSnapshot((prev) => {
+                  const incomingIds = new Set(docs.map((d) => d.id));
+                  const next = [
+                    ...docs,
+                    ...prev.blogPosts.filter((b) => !incomingIds.has(b.id)),
+                  ].sort((a, b) => b.datePublished.localeCompare(a.datePublished));
+                  applyBlogPostsOverride(next);
+                  return { ...prev, blogPosts: next };
+                });
+              }}
             />
           )}
 

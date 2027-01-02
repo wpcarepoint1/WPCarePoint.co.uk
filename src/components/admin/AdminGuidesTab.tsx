@@ -28,6 +28,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Table2,
   Trash2,
   Upload,
@@ -46,9 +47,12 @@ import {
 } from '../../lib/adminTypes';
 import {
   AdminRequestError,
+  checkBlogPublishReadiness,
   fetchBlogMediaList,
+  makePublishBlogArticle,
   uploadBlogMedia,
   type BlogMediaItem,
+  type BlogPublishCheckResponse,
 } from '../../lib/adminService';
 import {
   estimateReadingTime,
@@ -61,6 +65,7 @@ import {
 } from '../../lib/markdownParser';
 import { STUDIO_IMAGES } from '../../data/imageSeoData';
 import { BlogStorageBackupPanel } from './BlogStorageBackupPanel';
+import { AdminBlogAiGeneratorPanel } from './AdminBlogAiGeneratorPanel';
 
 export interface AdminBlogDraftSeed {
   title: string;
@@ -96,6 +101,7 @@ interface AdminGuidesTabProps {
     expectedUpdatedAt?: string
   ) => Promise<void>;
   onDelete: (id: string, title: string) => Promise<void>;
+  onArticlesMutated?: (docs: BlogArticleDoc[]) => void;
 }
 
 const INPUT_CLASS =
@@ -606,8 +612,10 @@ export function AdminGuidesTab({
   onSave,
   onStatusChange,
   onDelete,
+  onArticlesMutated,
 }: AdminGuidesTabProps) {
   // List / filter state
+  const [workspaceMode, setWorkspaceMode] = useState<'articles' | 'ai_generator'>('articles');
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -616,6 +624,18 @@ export function AdminGuidesTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [listFeedback, setListFeedback] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
+
+  // Explicit single-article "Make Publish" confirmation modal state
+  const [makePublishTarget, setMakePublishTarget] = useState<{
+    id: string;
+    title: string;
+    slug: string;
+    updatedAt: string;
+  } | null>(null);
+  const [publishCheck, setPublishCheck] = useState<BlogPublishCheckResponse | null>(null);
+  const [checkingPublish, setCheckingPublish] = useState(false);
+  const [confirmingPublish, setConfirmingPublish] = useState(false);
+  const [publishModalError, setPublishModalError] = useState<string | null>(null);
 
   // Editor state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -1272,6 +1292,68 @@ export function AdminGuidesTab({
     }
   };
 
+  const openMakePublishModal = async (target: {
+    id: string;
+    title: string;
+    slug: string;
+    updatedAt: string;
+  }) => {
+    setMakePublishTarget(target);
+    setPublishCheck(null);
+    setPublishModalError(null);
+    if (!authToken) {
+      setPublishModalError('Sign in to the backend server to verify and publish this article.');
+      return;
+    }
+    setCheckingPublish(true);
+    try {
+      const check = await checkBlogPublishReadiness(authToken, target.id);
+      setPublishCheck(check);
+    } catch (err) {
+      setPublishModalError(
+        err instanceof Error ? err.message : 'Unable to run publish readiness validation.'
+      );
+    } finally {
+      setCheckingPublish(false);
+    }
+  };
+
+  const handleConfirmMakePublish = async () => {
+    if (!makePublishTarget || !authToken) return;
+    setConfirmingPublish(true);
+    setPublishModalError(null);
+    try {
+      const result = await makePublishBlogArticle(
+        authToken,
+        makePublishTarget.id,
+        makePublishTarget.updatedAt
+      );
+      const publishedDoc = result.post;
+      if (onArticlesMutated) {
+        onArticlesMutated([publishedDoc]);
+      }
+      if (editorOpen && existingId === publishedDoc.id) {
+        setStatus(publishedDoc.status);
+        setBaseUpdatedAt(publishedDoc.updatedAt);
+        setLastSavedAt(publishedDoc.updatedAt);
+        setDateModified(publishedDoc.dateModified);
+        setDirty(false);
+      }
+      setListFeedback({
+        kind: 'ok',
+        message: `Published "${publishedDoc.title}" (/blog/${publishedDoc.slug}/). All other drafts remain private.`,
+      });
+      setMakePublishTarget(null);
+      setPublishCheck(null);
+    } catch (err) {
+      setPublishModalError(
+        err instanceof Error ? err.message : 'Unable to publish this article.'
+      );
+    } finally {
+      setConfirmingPublish(false);
+    }
+  };
+
   const handleConfirmDelete = async (row: CombinedRow) => {
     if (!row.cmsDoc) return;
     setBusyRowId(row.id);
@@ -1369,19 +1451,54 @@ export function AdminGuidesTab({
               <span>Save Draft</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleSave('published')}
-              disabled={saving || !publishValidation.canPublish}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#00749c] hover:bg-[#003b4f] px-4 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
+            {status === 'draft' && existingId && !dirty ? (
+              <button
+                type="button"
+                onClick={() =>
+                  void openMakePublishModal({
+                    id: existingId,
+                    title: title || 'Untitled draft',
+                    slug: normalizedSlug || existingId,
+                    updatedAt: baseUpdatedAt || '',
+                  })
+                }
+                disabled={saving}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#00749c] hover:bg-[#003b4f] px-4 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              >
                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{status === 'published' ? 'Update Published' : 'Publish'}</span>
-            </button>
+                <span>Make Publish</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (status === 'draft') {
+                    void (async () => {
+                      await handleSave('draft');
+                      if (existingId && !slugCollisionError) {
+                        void openMakePublishModal({
+                          id: existingId,
+                          title: title || 'Untitled draft',
+                          slug: normalizedSlug || existingId,
+                          updatedAt: '',
+                        });
+                      }
+                    })();
+                  } else {
+                    void handleSave('published');
+                  }
+                }}
+                disabled={saving || !publishValidation.canPublish}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#00749c] hover:bg-[#003b4f] px-4 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{status === 'published' ? 'Update Published' : 'Make Publish'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -2141,8 +2258,57 @@ export function AdminGuidesTab({
         </button>
       </div>
 
-      {/* Durable Persistence Status, Backup Export & Migration Dry-Run Panel */}
-      <BlogStorageBackupPanel authToken={authToken} builtInCount={BLOG_POSTS.length} />
+      {/* Blog Workspace Mode Switch */}
+      <div
+        role="tablist"
+        aria-label="Blog management workspace"
+        className="flex flex-wrap items-center gap-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workspaceMode === 'articles'}
+          onClick={() => setWorkspaceMode('articles')}
+          className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+            workspaceMode === 'articles'
+              ? 'border-[#003b4f] bg-[#003b4f] text-white'
+              : 'border-[#d7e1e7] bg-white text-[#003b4f] hover:border-[#00749c]'
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>All Articles ({counts.all})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workspaceMode === 'ai_generator'}
+          onClick={() => setWorkspaceMode('ai_generator')}
+          className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+            workspaceMode === 'ai_generator'
+              ? 'border-[#00749c] bg-[#00749c] text-white'
+              : 'border-[#d7e1e7] bg-white text-[#003b4f] hover:border-[#00749c]'
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>AI Draft Generator (20-Article Queue)</span>
+        </button>
+      </div>
+
+      {workspaceMode === 'ai_generator' ? (
+        <AdminBlogAiGeneratorPanel
+          authToken={authToken}
+          onDraftsSaved={(docs) => {
+            if (onArticlesMutated) onArticlesMutated(docs);
+          }}
+          onOpenDraftInEditor={(doc) => {
+            setWorkspaceMode('articles');
+            openEditCmsDoc(doc);
+          }}
+        />
+      ) : (
+        <>
+          {/* Durable Persistence Status, Backup Export & Migration Dry-Run Panel */}
+          <BlogStorageBackupPanel authToken={authToken} builtInCount={BLOG_POSTS.length} />
 
       {/* Interrupted Recovery Banner */}
       {recoveryCandidate && (
@@ -2392,10 +2558,17 @@ export function AdminGuidesTab({
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => void handleRowStatusAction(row, 'published')}
-                              className="rounded-md border border-[#00749c] bg-white px-2 py-1 text-[11px] font-semibold text-[#00749c] hover:bg-[#00749c] hover:text-white cursor-pointer"
+                              onClick={() =>
+                                void openMakePublishModal({
+                                  id: row.id,
+                                  title: row.title,
+                                  slug: row.slug,
+                                  updatedAt: row.cmsDoc!.updatedAt,
+                                })
+                              }
+                              className="rounded-md border border-[#00749c] bg-[#00749c] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#003b4f] cursor-pointer"
                             >
-                              Publish
+                              Make Publish
                             </button>
                           )}
                           {row.cmsDoc && row.status === 'published' && (
@@ -2472,6 +2645,129 @@ export function AdminGuidesTab({
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
+          </div>
+        </div>
+      )}
+        </>
+      )}
+
+      {/* Explicit Single-Article Make Publish Confirmation Modal */}
+      {makePublishTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm publishing blog article"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#002430]/55 p-4"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[#d7e1e7] bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#00749c]">
+                  Manual Owner Approval
+                </p>
+                <h3 className="text-lg font-semibold text-[#003b4f]">
+                  Make Publish This Single Article?
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close publish confirmation"
+                onClick={() => setMakePublishTarget(null)}
+                className="rounded-lg border border-[#d7e1e7] p-1 text-[#57626c] hover:text-[#003b4f] cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#e6edf1] bg-[#f7f9fa] p-3 text-xs space-y-1">
+              <p className="font-semibold text-[#003b4f]">{makePublishTarget.title}</p>
+              <p className="font-mono text-[11px] text-[#57626c]">
+                /blog/{makePublishTarget.slug}/
+              </p>
+              <p className="text-[11px] text-[#57626c]">
+                Only this single article will become public on the blog, sitemap, and RSS feed. All other drafts stay private.
+              </p>
+            </div>
+
+            {checkingPublish && (
+              <div className="flex items-center gap-2 text-xs text-[#00749c]">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Running validation and duplicate-slug checks…</span>
+              </div>
+            )}
+
+            {publishCheck && (
+              <div className="space-y-2">
+                <ul className="space-y-1.5 text-xs">
+                  {publishCheck.checks.map((chk) => (
+                    <li
+                      key={chk.id}
+                      className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 ${
+                        chk.passed
+                          ? 'border-[#b7e2c8] bg-[#f4fbf7] text-[#0d653b]'
+                          : 'border-[#f4b4b4] bg-[#fef2f2] text-[#991b1b]'
+                      }`}
+                    >
+                      {chk.passed ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        <strong>{chk.label}:</strong> {chk.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                {publishCheck.warnings.length > 0 && (
+                  <div className="rounded-lg border border-[#f5d08a] bg-[#fffbeb] p-2.5 text-[11px] text-[#92400e] space-y-1">
+                    <p className="font-semibold">Human review reminders:</p>
+                    <ul className="list-disc pl-4 space-y-0.5">
+                      {publishCheck.warnings.map((w, wi) => (
+                        <li key={wi}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {publishModalError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#f4b4b4] bg-[#fee2e2] px-3 py-2 text-xs text-[#991b1b]"
+              >
+                {publishModalError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#edf2f5]">
+              <button
+                type="button"
+                onClick={() => setMakePublishTarget(null)}
+                className="rounded-lg border border-[#d1dde4] bg-white px-3.5 py-2 text-xs font-semibold text-[#003b4f] cursor-pointer"
+              >
+                Cancel (Keep Draft)
+              </button>
+              <button
+                type="button"
+                disabled={
+                  checkingPublish ||
+                  confirmingPublish ||
+                  Boolean(publishCheck && !publishCheck.canPublish)
+                }
+                onClick={() => void handleConfirmMakePublish()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#00749c] hover:bg-[#003b4f] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              >
+                {confirmingPublish ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>Confirm Make Publish</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1175,6 +1175,249 @@ export async function previewBlogCacheMigration(
   });
 }
 
+/* ============================================================================
+ * WPCP-P2.90-V01: AI Blog Batch Generation (Drafts Only) & Manual Make Publish
+ * ========================================================================== */
+
+export interface AiBlogSimilarityWarning {
+  severity: 'error' | 'warning';
+  kind: 'slug_collision' | 'title_duplicate' | 'high_similarity' | 'topic_overlap';
+  existingSlug: string;
+  existingTitle: string;
+  existingStatus: 'published' | 'draft' | 'archived';
+  score: number;
+  message: string;
+}
+
+export interface AiBlogTopicPlanItem {
+  order: number;
+  title: string;
+  slug: string;
+  category: string;
+  primaryTopic: string;
+  searchIntent: 'informational' | 'commercial' | 'technical' | 'comparison';
+  targetKeywords: string[];
+  angleSummary: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  companionPostPath: string;
+  companionPostLabel: string;
+  similarityWarnings: AiBlogSimilarityWarning[];
+}
+
+export interface AiGeneratedBlogDraft {
+  clientRequestId: string;
+  title: string;
+  slug: string;
+  metaTitle: string;
+  description: string;
+  excerpt: string;
+  summaryAnswer: string;
+  category: string;
+  tags: string[];
+  primaryTopic: string;
+  relatedKeywords: string[];
+  featuredImageSuggestion: string;
+  featuredImageAlt: string;
+  imagePrompt: string;
+  relatedServicePath: string;
+  relatedServiceLabel: string;
+  companionPostPath: string;
+  companionPostLabel: string;
+  readingTime: string;
+  author: string;
+  bodyMarkdown: string;
+  status: 'draft';
+  createdAt: string;
+  generationSource: 'gemini_ai' | 'manual_json_import';
+  modelUsed: string | null;
+  similarityWarnings: AiBlogSimilarityWarning[];
+  verificationFlags: string[];
+}
+
+export interface BlogAiWorkspaceStatus {
+  configured: boolean;
+  model: string;
+  envVar: string;
+  message: string;
+  storage: BlogStorageStatusResponse;
+  inventory: {
+    builtInPublishedCount: number;
+    cmsTotalCount: number;
+    cmsPublishedCount: number;
+    cmsDraftCount: number;
+    cmsArchivedCount: number;
+    totalPublishedCount: number;
+  };
+  categories: string[];
+  serviceRoutes: Array<{ path: string; label: string }>;
+  publishedCompanions: Array<{ path: string; label: string; category: string }>;
+  existingItems: Array<{
+    slug: string;
+    title: string;
+    category: string;
+    status: 'published' | 'draft' | 'archived';
+    source: string;
+  }>;
+}
+
+export interface BlogPublishCheckResponse {
+  postId: string;
+  slug: string;
+  title: string;
+  status: BlogArticleDoc['status'];
+  updatedAt: string;
+  canPublish: boolean;
+  blockers: string[];
+  warnings: string[];
+  checks: Array<{ id: string; label: string; passed: boolean; detail: string }>;
+}
+
+export async function fetchBlogAiStatus(token: string): Promise<BlogAiWorkspaceStatus> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'AI draft generation requires the Express backend server.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<BlogAiWorkspaceStatus>('/api/admin/blog-ai/status', {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function generateBlogTopicPlan(
+  token: string,
+  options?: { focusGuidance?: string; count?: number }
+): Promise<{ model: string; topics: AiBlogTopicPlanItem[]; generatedAt: string }> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'AI content planning requires the Express backend server.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<{ model: string; topics: AiBlogTopicPlanItem[]; generatedAt: string }>(
+    '/api/admin/blog-ai/plan',
+    {
+      method: 'POST',
+      token,
+      body: options || {},
+    }
+  );
+}
+
+export async function generateSingleAiBlogDraft(
+  token: string,
+  input: {
+    topic: Partial<AiBlogTopicPlanItem> & { title: string };
+    clientRequestId?: string;
+    revisionNote?: string;
+    regenerate?: boolean;
+    saveAsDraft?: boolean;
+  }
+): Promise<{ draft: AiGeneratedBlogDraft; savedPost: BlogArticleDoc | null }> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'AI article generation requires the Express backend server.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<{ draft: AiGeneratedBlogDraft; savedPost: BlogArticleDoc | null }>(
+    '/api/admin/blog-ai/generate-one',
+    {
+      method: 'POST',
+      token,
+      body: input,
+    }
+  );
+}
+
+export async function saveAiBlogDraftsBatch(
+  token: string,
+  drafts: Array<Partial<AiGeneratedBlogDraft>>
+): Promise<{
+  saved: BlogArticleDoc[];
+  failed: Array<{ slug: string; title: string; error: string }>;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Saving AI drafts requires the Express backend server.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<{
+    saved: BlogArticleDoc[];
+    failed: Array<{ slug: string; title: string; error: string }>;
+  }>('/api/admin/blog-ai/save-drafts', {
+    method: 'POST',
+    token,
+    body: { drafts },
+  });
+}
+
+export async function importBlogDraftsFromJson(
+  token: string,
+  jsonText: string,
+  saveImmediately = false
+): Promise<{
+  drafts: AiGeneratedBlogDraft[];
+  rejected: Array<{ index: number; reason: string }>;
+  saved: BlogArticleDoc[];
+  saveFailed: Array<{ slug: string; title: string; error: string }>;
+}> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Manual JSON draft import requires the Express backend server.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson('/api/admin/blog-ai/import-json', {
+    method: 'POST',
+    token,
+    body: { json: jsonText, saveImmediately },
+  });
+}
+
+export async function checkBlogPublishReadiness(
+  token: string,
+  postId: string
+): Promise<BlogPublishCheckResponse> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Server publish validation requires the Express backend.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson<BlogPublishCheckResponse>(
+    `/api/admin/blog-posts/${encodeURIComponent(postId)}/publish-check`,
+    { method: 'GET', token }
+  );
+}
+
+export async function makePublishBlogArticle(
+  token: string,
+  postId: string,
+  expectedUpdatedAt?: string
+): Promise<{ post: BlogArticleDoc; readiness: Omit<BlogPublishCheckResponse, 'postId' | 'slug' | 'title' | 'status' | 'updatedAt'> }> {
+  if (isStaticAdminSession(token)) {
+    throw new AdminBackendUnavailableError(
+      'Manual Make Publish requires the Express backend.',
+      { code: 'static_host_no_backend', statusCode: 404 }
+    );
+  }
+  return requestAdminJson(
+    `/api/admin/blog-posts/${encodeURIComponent(postId)}/make-publish`,
+    {
+      method: 'POST',
+      token,
+      body: {
+        confirmPublish: true,
+        ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+      },
+    }
+  );
+}
+
 export function buildWorkspaceBackupPayload(snapshot: AdminWorkspaceSnapshot) {
   return {
     schemaVersion: 'wpcarepoint-cms-backup-v1',

@@ -84,6 +84,18 @@ import {
   mergePublishedPostsIntoSitemapXml,
 } from './server/admin/feedBuilder.ts';
 import {
+  AiBlogGenerationError,
+  ALLOWED_BLOG_CATEGORIES,
+  buildContentInventory,
+  buildDraftSavePayload,
+  checkGeminiBlogConfig,
+  generateSingleBlogDraft,
+  parseAndValidateManualBlogJsonImport,
+  proposeTwentyBlogTopics,
+  VALID_SERVICE_ROUTES,
+  validatePublishReadiness,
+} from './server/admin/aiBlogGenerator.ts';
+import {
   applyPortfolioBackupRestore,
   buildPortfolioAssetManifest,
   createPortfolioBackupExport,
@@ -2071,6 +2083,374 @@ async function startServer() {
       res.json({ ok: true });
     } catch (err) {
       handleBlogWriteError(res, err, 'Unable to delete blog post.');
+    }
+  });
+
+  // =========================================================================
+  // WPCP-P2.90-V01: AI Blog Batch Generation (Drafts Only) & Manual Publish
+  // =========================================================================
+  const blogAiRateLimiter = createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 40,
+  });
+
+  const handleBlogAiError = (res: ExpressResponse, err: unknown, fallback: string) => {
+    if (err instanceof AiBlogGenerationError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    if (err instanceof BlogPersistenceError || err instanceof BlogStoreError) {
+      handleBlogWriteError(res, err, fallback);
+      return;
+    }
+    res.status(500).json({ error: err instanceof Error ? err.message : fallback });
+  };
+
+  app.get('/api/admin/blog-ai/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const repo = getBlogCmsRepository();
+      const [storage, cmsPosts] = await Promise.all([repo.getStatus(), repo.getAllPostsRaw()]);
+      const config = checkGeminiBlogConfig(storage);
+      const inventory = buildContentInventory(cmsPosts);
+      res.json({
+        ...config,
+        inventory: {
+          builtInPublishedCount: inventory.builtInPublishedCount,
+          cmsTotalCount: inventory.cmsTotalCount,
+          cmsPublishedCount: inventory.cmsPublishedCount,
+          cmsDraftCount: inventory.cmsDraftCount,
+          cmsArchivedCount: inventory.cmsArchivedCount,
+          totalPublishedCount: inventory.builtInPublishedCount + inventory.cmsPublishedCount,
+        },
+        categories: ALLOWED_BLOG_CATEGORIES,
+        serviceRoutes: VALID_SERVICE_ROUTES,
+        publishedCompanions: inventory.publishedCompanionLinks,
+        existingItems: inventory.items.map((item) => ({
+          slug: item.slug,
+          title: item.title,
+          category: item.category,
+          status: item.status,
+          source: item.source,
+        })),
+      });
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to read AI blog workspace status.');
+    }
+  });
+
+  app.post('/api/admin/blog-ai/plan', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    const ip = getClientIp(req);
+    const limit = blogAiRateLimiter.check(`blog-ai:${session.label}:${ip}`);
+    if (!limit.allowed) {
+      res.status(429).json({
+        error: 'Too many AI planning requests in a short period. Please wait a moment and try again.',
+        code: 'rate_limited',
+      });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const focusGuidance = typeof body.focusGuidance === 'string' ? body.focusGuidance : '';
+      const count = Number.isFinite(Number(body.count)) ? Number(body.count) : 20;
+      const repo = getBlogCmsRepository();
+      const cmsPosts = await repo.getAllPostsRaw();
+      const inventory = buildContentInventory(cmsPosts);
+      const result = await proposeTwentyBlogTopics(inventory, focusGuidance, count);
+      await repo.appendAuditLog({
+        action: 'ai_plan_generated',
+        entity: 'blogPosts',
+        summary: `Generated ${result.topics.length}-topic AI blog content plan using ${result.model} (zero articles published).`,
+        actorLabel: session.label,
+      });
+      res.json(result);
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to generate the 20-topic blog plan.');
+    }
+  });
+
+  app.post('/api/admin/blog-ai/generate-one', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    const ip = getClientIp(req);
+    const limit = blogAiRateLimiter.check(`blog-ai:${session.label}:${ip}`);
+    if (!limit.allowed) {
+      res.status(429).json({
+        error: 'AI generation rate limit reached. Please pause briefly before continuing.',
+        code: 'rate_limited',
+      });
+      return;
+    }
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const topicObj = (body.topic && typeof body.topic === 'object'
+        ? body.topic
+        : body) as Record<string, unknown>;
+      const title = typeof topicObj.title === 'string' ? topicObj.title.trim() : '';
+      if (!title) {
+        res.status(400).json({ error: 'Topic title is required.', code: 'missing_title' });
+        return;
+      }
+
+      const repo = getBlogCmsRepository();
+      const cmsPosts = await repo.getAllPostsRaw();
+      const inventory = buildContentInventory(cmsPosts);
+      const draft = await generateSingleBlogDraft(
+        {
+          title,
+          slug: typeof topicObj.slug === 'string' ? topicObj.slug : undefined,
+          category: typeof topicObj.category === 'string' ? topicObj.category : undefined,
+          primaryTopic: typeof topicObj.primaryTopic === 'string' ? topicObj.primaryTopic : undefined,
+          searchIntent:
+            topicObj.searchIntent === 'commercial' ||
+            topicObj.searchIntent === 'technical' ||
+            topicObj.searchIntent === 'comparison'
+              ? topicObj.searchIntent
+              : 'informational',
+          targetKeywords: Array.isArray(topicObj.targetKeywords)
+            ? topicObj.targetKeywords.filter((k): k is string => typeof k === 'string')
+            : [],
+          angleSummary: typeof topicObj.angleSummary === 'string' ? topicObj.angleSummary : undefined,
+          relatedServicePath:
+            typeof topicObj.relatedServicePath === 'string' ? topicObj.relatedServicePath : undefined,
+          relatedServiceLabel:
+            typeof topicObj.relatedServiceLabel === 'string' ? topicObj.relatedServiceLabel : undefined,
+          companionPostPath:
+            typeof topicObj.companionPostPath === 'string' ? topicObj.companionPostPath : undefined,
+          companionPostLabel:
+            typeof topicObj.companionPostLabel === 'string' ? topicObj.companionPostLabel : undefined,
+        },
+        inventory,
+        {
+          clientRequestId: typeof body.clientRequestId === 'string' ? body.clientRequestId : undefined,
+          revisionNote: typeof body.revisionNote === 'string' ? body.revisionNote : undefined,
+          bypassIdempotency: Boolean(body.regenerate),
+        }
+      );
+
+      let savedPost = null;
+      if (body.saveAsDraft === true) {
+        const savePayload = buildDraftSavePayload(draft);
+        // Double-enforce draft status regardless of input
+        savePayload.status = 'draft';
+        savedPost = await repo.savePost(null, savePayload, { actorLabel: session.label });
+        await repo.appendAuditLog({
+          action: body.regenerate ? 'ai_draft_regenerated' : 'ai_draft_saved',
+          entity: 'blogPosts',
+          summary: `Saved AI-generated draft "/blog/${savedPost.slug}/" (status=draft, awaiting manual Make Publish).`,
+          actorLabel: session.label,
+        });
+      }
+
+      res.json({
+        draft: { ...draft, status: 'draft' as const },
+        savedPost,
+      });
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to generate blog article draft.');
+    }
+  });
+
+  app.post('/api/admin/blog-ai/save-drafts', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const items = Array.isArray(body.drafts) ? body.drafts : body.draft ? [body.draft] : [];
+      if (items.length === 0) {
+        res.status(400).json({ error: 'Provide at least one draft to save.' });
+        return;
+      }
+      if (items.length > 25) {
+        res.status(400).json({ error: 'Save up to 25 drafts per batch.' });
+        return;
+      }
+      const repo = getBlogCmsRepository();
+      const saved: unknown[] = [];
+      const failed: Array<{ slug: string; title: string; error: string }> = [];
+
+      for (const rawItem of items) {
+        const rec = (rawItem && typeof rawItem === 'object' ? rawItem : {}) as Record<string, unknown>;
+        const itemTitle = String(rec.title || '').trim();
+        const itemSlug = String(rec.slug || '').trim();
+        try {
+          const payload = buildDraftSavePayload(rec);
+          // Mandatory safeguard: batch save endpoint NEVER publishes.
+          payload.status = 'draft';
+          payload.isBuiltInOverride = false;
+          const doc = await repo.savePost(null, payload, { actorLabel: session.label });
+          saved.push(doc);
+        } catch (itemErr) {
+          failed.push({
+            slug: itemSlug,
+            title: itemTitle,
+            error: itemErr instanceof Error ? itemErr.message : 'Unable to save draft.',
+          });
+        }
+      }
+
+      if (saved.length > 0) {
+        await repo.appendAuditLog({
+          action: 'ai_draft_batch_saved',
+          entity: 'blogPosts',
+          summary: `Saved ${saved.length} draft(s) via AI Draft Queue (${failed.length} skipped/failed). All remain unpublished drafts.`,
+          actorLabel: session.label,
+        });
+      }
+
+      res.json({ saved, failed });
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to save generated drafts.');
+    }
+  });
+
+  app.post('/api/admin/blog-ai/import-json', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const repo = getBlogCmsRepository();
+      const cmsPosts = await repo.getAllPostsRaw();
+      const inventory = buildContentInventory(cmsPosts);
+      const parsed = parseAndValidateManualBlogJsonImport(body.json ?? body.articles ?? body, inventory);
+
+      let saved: unknown[] = [];
+      const saveFailed: Array<{ slug: string; title: string; error: string }> = [];
+
+      if (body.saveImmediately === true) {
+        const nextSaved: unknown[] = [];
+        for (const draft of parsed.drafts) {
+          try {
+            const payload = buildDraftSavePayload(draft);
+            payload.status = 'draft';
+            payload.isBuiltInOverride = false;
+            const doc = await repo.savePost(null, payload, { actorLabel: session.label });
+            nextSaved.push(doc);
+          } catch (itemErr) {
+            saveFailed.push({
+              slug: draft.slug,
+              title: draft.title,
+              error: itemErr instanceof Error ? itemErr.message : 'Failed to save imported draft.',
+            });
+          }
+        }
+        saved = nextSaved;
+        if (saved.length > 0) {
+          await repo.appendAuditLog({
+            action: 'manual_json_drafts_imported',
+            entity: 'blogPosts',
+            summary: `Imported ${saved.length} draft(s) via Manual JSON fallback (all strictly status=draft).`,
+            actorLabel: session.label,
+          });
+        }
+      }
+
+      res.json({
+        drafts: parsed.drafts,
+        rejected: parsed.rejected,
+        saved,
+        saveFailed,
+      });
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to import JSON blog drafts.');
+    }
+  });
+
+  app.get('/api/admin/blog-posts/:id/publish-check', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!requireAdminPasswordSession(req, res)) return;
+    try {
+      const repo = getBlogCmsRepository();
+      const [post, allCms] = await Promise.all([
+        repo.getPostById(req.params.id),
+        repo.getAllPostsRaw(),
+      ]);
+      if (!post) {
+        res.status(404).json({ error: 'Blog post not found.' });
+        return;
+      }
+      const readiness = validatePublishReadiness(post, allCms);
+      res.json({
+        postId: post.id,
+        slug: post.slug,
+        title: post.title,
+        status: post.status,
+        updatedAt: post.updatedAt,
+        ...readiness,
+      });
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to run publish readiness validation.');
+    }
+  });
+
+  app.post('/api/admin/blog-posts/:id/make-publish', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const session = requireAdminPasswordSession(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      if (body.confirmPublish !== true) {
+        res.status(400).json({
+          error: 'Explicit owner confirmation (confirmPublish: true) is required to publish this article.',
+          code: 'confirmation_required',
+        });
+        return;
+      }
+
+      const repo = getBlogCmsRepository();
+      const [post, allCms] = await Promise.all([
+        repo.getPostById(req.params.id),
+        repo.getAllPostsRaw(),
+      ]);
+      if (!post) {
+        res.status(404).json({ error: 'Blog post not found.' });
+        return;
+      }
+
+      const readiness = validatePublishReadiness(post, allCms);
+      if (!readiness.canPublish) {
+        res.status(400).json({
+          error: `Cannot publish "${post.title}": ${readiness.blockers[0]}`,
+          code: 'publish_validation_failed',
+          blockers: readiness.blockers,
+          warnings: readiness.warnings,
+          checks: readiness.checks,
+        });
+        return;
+      }
+
+      const expectedUpdatedAt =
+        typeof body.expectedUpdatedAt === 'string' && body.expectedUpdatedAt.trim()
+          ? body.expectedUpdatedAt.trim()
+          : undefined;
+
+      const updated = await repo.updatePostStatus(
+        post.id,
+        'published',
+        expectedUpdatedAt,
+        session.label
+      );
+
+      await repo.appendAuditLog({
+        action: 'manual_publish_approved',
+        entity: 'blogPosts',
+        summary: `Owner manually clicked Make Publish for single article "/blog/${updated.slug}/".`,
+        actorLabel: session.label,
+      });
+
+      res.json({
+        post: updated,
+        readiness,
+      });
+    } catch (err) {
+      handleBlogAiError(res, err, 'Unable to publish the selected article.');
     }
   });
 
